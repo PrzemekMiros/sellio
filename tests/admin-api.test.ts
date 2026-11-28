@@ -139,6 +139,9 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
   assert.equal(imported.status, 200);
   assert.equal(lastCatalogToken, 'presta-secret');
   assert.equal(records.get(`product:${result.store_id}:presta-product-1`).name, 'PrestaShop product');
+  const products = await handler(prestaRequest(`/${result.store_id}/products?limit=100`));
+  assert.equal(products.status, 200);
+  assert.equal((await products.json()).products[0].name, 'PrestaShop product');
 });
 
 test('reconnecting the same WooCommerce site updates one catalog instead of creating duplicates', async () => {

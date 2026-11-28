@@ -38,6 +38,21 @@ test('renews an expired legacy session and loads products from the saved databas
   expect(refreshes).toBe(1);
 });
 
+test('product list switches between WooCommerce and PrestaShop warehouses', async ({ page }) => {
+  await setup(page);
+  const woo = { ...store, provider: 'woocommerce', name: 'Woo store' };
+  const presta = { ...store, id: 'presta-row', external_id: 'ps_test', provider: 'prestashop', name: 'Presta store' };
+  await page.unroute('https://sellio-test.supabase.co/rest/v1/stores?**');
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => route.fulfill({ json: [woo, presta] }));
+  await page.route('**/v1/admin/prestashop/stores/ps_test/products?**', route => route.fulfill({ json: { products: [{ id: '22', name: 'Presta product', stock_quantity: 4 }], total: 1 } }));
+  await page.goto('/admin/produkty/lista');
+  const warehouses = page.getByRole('combobox', { name: 'Wybierz magazyn' });
+  await expect(warehouses.locator('option')).toHaveCount(2);
+  await warehouses.selectOption('presta-row');
+  await expect(page.getByRole('button', { name: 'Presta product' })).toBeVisible();
+  await expect(page.locator('[data-products-body]')).toContainText('PrestaShop');
+});
+
 test('retries a 401 once with a new token', async ({ page }) => {
   await setup(page);
   let requests = 0;

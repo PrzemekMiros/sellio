@@ -215,7 +215,7 @@ export default async (request: Request) => {
       for (const entry of entries.blobs) {
         const connection = await find(entry.key.slice('store:'.length));
         if (connection?.owner_id !== user.id) continue;
-        await registerConnection(request, user.id, entry.key.slice('store:'.length), connection);
+        await registerConnection(request, user.id, entry.key.slice('store:'.length), connection, connection.metadata.platform === 'prestashop' ? 'prestashop' : 'woocommerce');
         restored++;
       }
       return json({ restored });
@@ -284,7 +284,7 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(importMatch[1], input, user.id);
   }
-  const productsMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/products$/);
+  const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
     const current = await findOwned(productsMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
@@ -326,7 +326,7 @@ export default async (request: Request) => {
       return json({ order: data });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
-  const productMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/products\/([\w-]+)$/);
+  const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products\/([^/]+)$/);
   if (request.method === 'PATCH' && productMatch) {
     const current = await findOwned(productMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
