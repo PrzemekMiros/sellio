@@ -67,7 +67,7 @@ import Icon from './Icon.astro';
       const meta = platform(store), backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
       const response = await authenticatedFetch(`${backend}/v1/admin/${meta.path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) });
       const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Import katalogu nie powiódł się.');
-      feedback.className = 'integration-feedback success'; feedback.textContent = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach.`;
+      feedback.className = 'integration-feedback success'; feedback.textContent = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji z Sellio` : ''}.`;
     } catch (error) { feedback.className = 'integration-feedback error'; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zaimportować katalogu.'; }
     finally { button.disabled = false; }
   }

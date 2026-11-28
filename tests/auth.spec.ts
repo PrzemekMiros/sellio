@@ -53,6 +53,23 @@ test('product list switches between WooCommerce and PrestaShop warehouses', asyn
   await expect(page.locator('[data-products-body]')).toContainText('PrestaShop');
 });
 
+test('deletes a PrestaShop product from the Sellio catalog after confirmation', async ({ page }) => {
+  await setup(page);
+  const presta = { ...store, id: 'presta-row', external_id: 'ps_test', provider: 'prestashop', name: 'Presta store' };
+  await page.unroute('https://sellio-test.supabase.co/rest/v1/stores?**');
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => route.fulfill({ json: [presta] }));
+  await page.route('**/v1/admin/prestashop/stores/ps_test/products?**', route => route.fulfill({ json: { products: [{ id: '12:3', name: 'Presta variant', stock_quantity: 4 }], total: 1 } }));
+  let deleted = false;
+  await page.route('**/v1/admin/prestashop/stores/ps_test/products/12%3A3', route => { deleted = true; return route.fulfill({ json: { deleted: true, product_id: '12:3' } }); });
+  page.on('dialog', dialog => dialog.accept());
+  await page.goto('/admin/produkty/lista');
+  await page.getByRole('button', { name: 'Otwórz menu edycji produktu' }).click();
+  await page.getByRole('menuitem', { name: 'Usuń' }).click();
+  await expect(page.getByRole('button', { name: 'Presta variant' })).toHaveCount(0);
+  await expect(page.locator('[data-products-feedback]')).toContainText('Produkt w PrestaShop nie został zmieniony');
+  expect(deleted).toBe(true);
+});
+
 test('retries a 401 once with a new token', async ({ page }) => {
   await setup(page);
   let requests = 0;

@@ -98,7 +98,8 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   if (!catalogToken) return json({ error: 'Token katalogu jest wymagany.' }, 400);
   const incremental = input.mode === 'incremental' && typeof current.metadata.catalog_imported_at === 'string';
   const modifiedAfter = incremental ? String(current.metadata.catalog_imported_at) : '';
-  let imported = 0, page = 1, pages = 1;
+  let imported = 0, removed = 0, page = 1, pages = 1;
+  const seenProductIds = new Set<string>();
   try {
     while (page <= pages && page <= 100) {
       const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
@@ -116,13 +117,22 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
       pages = Math.max(1, Number(response.headers.get('x-wp-totalpages') ?? 1));
       await Promise.all(products.map(product => {
         if (!product || typeof product.id !== 'string') throw new Error('Nieprawidłowy produkt w katalogu.');
+        seenProductIds.add(product.id);
         return blobs.setJSON(`product:${id}:${product.id}`, { ...product, store_id: id, imported_at: new Date().toISOString() });
       }));
       imported += products.length; page++;
     }
     if (page <= pages) throw new Error('Katalog jest zbyt duży dla jednorazowego importu.');
-    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: new Date().toISOString(), product_count: imported }, updated_at: new Date().toISOString() });
-    return json({ imported, pages: page - 1, mode: incremental ? 'incremental' : 'full' });
+    if (!incremental) {
+      const prefix = `product:${id}:`;
+      const existing = (await blobs.list({ prefix })).blobs;
+      const stale = existing.filter(entry => !seenProductIds.has(entry.key.slice(prefix.length)));
+      await Promise.all(stale.map(entry => blobs.delete(entry.key)));
+      removed = stale.length;
+    }
+    const productCount = incremental ? Number(current.metadata.product_count ?? imported) : imported;
+    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: new Date().toISOString(), product_count: productCount }, updated_at: new Date().toISOString() });
+    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full' });
   } catch (error) { return json({ error: error instanceof Error ? error.message : 'Catalog unavailable' }, 502); }
 }
 
@@ -327,14 +337,22 @@ export default async (request: Request) => {
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
   const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products\/([^/]+)$/);
-  if (request.method === 'PATCH' && productMatch) {
+  if (productMatch) {
     const current = await findOwned(productMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const productId = decodeURIComponent(productMatch[2]);
+    if (request.method === 'DELETE') {
+      const key = `product:${productMatch[1]}:${productId}`;
+      if (!await blobs.get(key, { type: 'json' })) return json({ error: 'Product not found' }, 404);
+      await blobs.delete(key);
+      return json({ deleted: true, product_id: productId });
+    }
+    if (request.method !== 'PATCH') return json({ error: 'Niedozwolona metoda.' }, 405);
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    const existing = await blobs.get(`product:${productMatch[1]}:${productMatch[2]}`, { type: 'json' }) as Record<string, unknown> | null;
+    const existing = await blobs.get(`product:${productMatch[1]}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
     if (!existing) return json({ error: 'Product not found' }, 404);
     try {
       const product = { ...existing, ...productUpdate(input), modified_at: new Date().toISOString() };
-      await blobs.setJSON(`product:${productMatch[1]}:${productMatch[2]}`, product);
+      await blobs.setJSON(`product:${productMatch[1]}:${productId}`, product);
       return json({ product });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
   }

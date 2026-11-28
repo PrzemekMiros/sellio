@@ -38,8 +38,10 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
     {
         $page = max(1, (int) Tools::getValue('page', 1)); $limit = min(100, max(1, (int) Tools::getValue('per_page', 50))); $offset = ($page - 1) * $limit; $modified = trim((string) Tools::getValue('modified_after', ''));
         $where = $modified ? ' AND p.date_upd > \'' . pSQL($modified) . '\'' : '';
-        $total = (int) Db::getInstance()->getValue('SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'product` p WHERE 1' . $where);
-        $rows = Db::getInstance()->executeS('SELECT p.id_product FROM `' . _DB_PREFIX_ . 'product` p WHERE 1' . $where . ' ORDER BY p.id_product ASC LIMIT ' . (int) $offset . ',' . (int) $limit);
+        $shop = (int) $this->context->shop->id;
+        $from = ' FROM `' . _DB_PREFIX_ . 'product` p INNER JOIN `' . _DB_PREFIX_ . 'product_shop` ps ON ps.id_product = p.id_product AND ps.id_shop = ' . $shop;
+        $total = (int) Db::getInstance()->getValue('SELECT COUNT(*)' . $from . ' WHERE 1' . $where);
+        $rows = Db::getInstance()->executeS('SELECT p.id_product' . $from . ' WHERE 1' . $where . ' ORDER BY p.id_product ASC LIMIT ' . (int) $offset . ',' . (int) $limit);
         $items = array(); foreach ($rows as $row) { $data = $this->productData((int) $row['id_product']); if ($data) { $items[] = $data; } }
         header('X-WP-Total: ' . $total); header('X-WP-TotalPages: ' . (int) ceil($total / $limit));
         $this->respond($items);

@@ -234,8 +234,20 @@ const editorTabs = [
     else if (action === 'deliveries') feedback.textContent = 'Obsługa dostaw produktu nie jest jeszcze dostępna w Sellio.';
     else if (action === 'history') openEditor(product, 'information');
     else if (action === 'duplicate') feedback.textContent = 'Duplikowanie produktów nie jest jeszcze dostępne w Sellio.';
-    else if (action === 'delete') feedback.textContent = 'Usuwanie produktów nie jest jeszcze obsługiwane przez połączony katalog.';
+    else if (action === 'delete') void deleteProduct(product);
   });
+  async function deleteProduct(product: Record<string, any>) {
+    const saved = currentConnection; if (!saved) { feedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
+    const name = String(product.name || `ID ${product.id}`);
+    if (!confirm(`Usunąć „${name}” z katalogu Sellio?\n\nProdukt pozostanie w ${saved.label} i może zostać ponownie pobrany podczas kolejnego importu.`)) return;
+    feedback.textContent = `Usuwanie „${name}”…`;
+    try {
+      const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(String(product.id))}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się usunąć produktu.');
+      products = products.filter(item => String(item.id) !== String(product.id)); selectedProducts.delete(String(product.id)); catalogTotal = Math.max(0, catalogTotal - 1); renderProducts();
+      feedback.textContent = `Usunięto „${name}” z katalogu Sellio. Produkt w ${saved.label} nie został zmieniony.`;
+    } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć produktu.'; }
+  }
   rowMenu.addEventListener('keydown', event => {
     const index = rowMenuItems.indexOf(document.activeElement as HTMLButtonElement); let next = index;
     if (event.key === 'ArrowDown') next = (index + 1) % rowMenuItems.length;

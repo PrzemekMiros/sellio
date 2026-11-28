@@ -135,10 +135,14 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
     backend_url: 'https://panel.example.com',
     catalog_url: 'https://presta.example.com/module/allsellioconnector/api',
   });
+  records.set(`product:${result.store_id}:deleted-in-presta`, { id: 'deleted-in-presta', name: 'Stale product' });
   const imported = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full' }));
   assert.equal(imported.status, 200);
+  const importResult = await imported.json();
+  assert.equal(importResult.removed, 1);
   assert.equal(lastCatalogToken, 'presta-secret');
   assert.equal(records.get(`product:${result.store_id}:presta-product-1`).name, 'PrestaShop product');
+  assert.equal(records.has(`product:${result.store_id}:deleted-in-presta`), false);
   const products = await handler(prestaRequest(`/${result.store_id}/products?limit=100`));
   assert.equal(products.status, 200);
   assert.equal((await products.json()).products[0].name, 'PrestaShop product');
@@ -182,4 +186,15 @@ test('stored catalog secrets are never forwarded to a different URL or used by a
   assert.equal((await handler(request('/wp_own/catalog/import', 'POST', { catalog_url: 'https://other.example.com' }))).status, 400);
   assert.equal((await handler(request('/wp_other/catalog/import', 'POST', { mode: 'full' }))).status, 404);
   assert.equal(catalogRequests, 0);
+});
+
+test('catalog products can be deleted only by their store owner', async () => {
+  records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop' } });
+  records.set('store:ps_other', { ...connection('other-user'), metadata: { ...connection('other-user').metadata, platform: 'prestashop' } });
+  records.set('product:ps_own:12:3', { id: '12:3', name: 'Variant' });
+  const remove = new Request('https://panel.example.com/v1/admin/prestashop/stores/ps_own/products/12%3A3', { method: 'DELETE', headers: { Authorization: 'Bearer test-session' } });
+  assert.equal((await handler(remove)).status, 200);
+  assert.equal(records.has('product:ps_own:12:3'), false);
+  const forbidden = new Request('https://panel.example.com/v1/admin/prestashop/stores/ps_other/products/1', { method: 'DELETE', headers: { Authorization: 'Bearer test-session' } });
+  assert.equal((await handler(forbidden)).status, 404);
 });
