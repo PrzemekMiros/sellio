@@ -259,7 +259,7 @@ export function initAllegroListing() {
     wrapper.append(select); return wrapper;
   }
   function renderEditor() {
-    const cards = get('offer-cards'); cards.replaceChildren(); get('editing-count').textContent = `Szkice: ${editing.length}`;
+    const cards = get('offer-cards'); cards.replaceChildren(); get('editing-count').textContent = `Oferty: ${editing.length}`; get('editing-count-footer').textContent = `Postęp: 0% (0/${editing.length})`;
     for (const draft of editing) {
       const product = products.find(item => String(item.id) === draft.productId)!;
       const card = text('article', '', 'al-card al-offer'); card.dataset.productId = draft.productId;
@@ -267,7 +267,8 @@ export function initAllegroListing() {
       const selectedBox = document.createElement('input'); selectedBox.type = 'checkbox'; selectedBox.checked = true; selectedBox.setAttribute('aria-label', `Uwzględnij ${product.name}`);
       const match = text('span', '⌕ DOPASUJ: 1', 'al-match-badge');
       const amount = text('div', '', 'al-strip-amount'); amount.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', `Cena ${product.currency || 'PLN'}`));
-      const options = text('div', '', 'al-strip-options'); options.append(text('span', 'PARAM'), text('span', 'DANE'), text('span', 'WARUNKI'));
+      const options = text('div', '', 'al-strip-options');
+      for (const label of ['PARAM', 'DANE', 'WARUNKI']) options.append(button(label, () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option'));
       heading.append(selectedBox, identity(product), match, amount, options, button('Usuń', () => {
         if (dirty && !window.confirm('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.')) return;
         editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
@@ -276,7 +277,7 @@ export function initAllegroListing() {
       const condition = text('label', 'Stan produktu'), select = document.createElement('select'); select.dataset.field = 'condition';
       for (const [value, label] of [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']]) select.add(new Option(label, value));
       select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; markDirty(); }); condition.append(select); grid.append(condition);
-      const details = document.createElement('details'); details.open = true; details.append(text('summary', 'Parametry produktu i dane oferty'));
+      const details = document.createElement('details'); details.append(text('summary', 'Parametry produktu i dane oferty'));
       const extra = text('div', '', 'al-form-grid');
       extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'), editorField(draft, 'images', 'Adresy zdjęć HTTPS — jeden w wierszu', 'textarea', 'al-full'));
       extra.append(
@@ -285,9 +286,9 @@ export function initAllegroListing() {
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
         handlingTimeField(draft)
       );
-      details.append(extra);
+      details.append(grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
-      card.append(heading, grid, details, status); cards.append(card);
+      card.append(heading, details, status); cards.append(card);
     }
     renderSettingSelects();
   }
@@ -302,6 +303,7 @@ export function initAllegroListing() {
       catch (error) { cardFeedback(index, (error as Error).message); }
     });
   });
+  get('toggle-bulk').addEventListener('click', () => { const bulk = get<HTMLFormElement>('bulk'); bulk.hidden = !bulk.hidden; if (!bulk.hidden) bulk.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   get('save').addEventListener('click', async () => {
     if (busy) return;
     let payloads: AllegroDraft[];

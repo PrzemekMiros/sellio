@@ -33,13 +33,17 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await expect(page.locator('[data-product-id=led] select[data-field=returnPolicyId]')).toHaveCount(1);
   await expect(page.locator('[data-product-id=led] select[data-field=warrantyId]')).toHaveCount(1);
   await expect(page.locator('[data-product-id=led] select[data-field=handlingTime]')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/allegro-editor.png', fullPage: true });
+  await page.getByRole('button', { name: 'Wypełnij parametry w ofertach' }).click();
   await page.locator('[data-bulk] [name=category]').fill('12345');
   await page.locator('[data-bulk] [name=percent]').fill('10');
   await page.locator('[data-bulk] button').click();
   await expect(page.locator('[data-product-id=led] [data-field=price]')).toHaveValue('132.00');
+  await page.locator('[data-product-id=led] details').evaluate((details: HTMLDetailsElement) => { details.open = true; });
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   // Regression: editing a field again after saving must still update the live draft.
+  await page.locator('[data-product-id=led] details').evaluate((details: HTMLDetailsElement) => { details.open = true; });
   await page.locator('[data-product-id=led] [data-field=title]').fill('Nowy tytuł lampy');
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
@@ -47,9 +51,10 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await page.getByRole('button', { name: 'Zapisane szkice' }).click();
   await expect(page.locator('[data-products] tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'PARAM' }).first().click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Nowy tytuł lampy');
   await expect(page.locator('[data-field=categoryId]')).toHaveValue('12345');
-  await expect(page.getByRole('button', { name: 'Opublikuj na Allegro' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Wystaw oferty' })).toBeEnabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).products[0].price)).toBe('120.00');
   expect(errors).toEqual([]);
 });
