@@ -1,0 +1,44 @@
+---
+import Icon from './Icon.astro';
+---
+<dialog class="ebay-connection" id="ebay-connection" aria-labelledby="ebay-connection-title">
+  <button type="button" class="ebay-dialog-close" data-ebay-close aria-label="Zamknij połączenie z eBay">×</button>
+  <header><div><span class="eyebrow">MARKETPLACE · EBAY</span><h2 id="ebay-connection-title">Połączenie z eBay</h2></div><span class="ebay-state" data-ebay-state>Sprawdzanie…</span></header>
+  <p>Połącz produkcyjne konto sprzedawcy eBay. Sellio zapisze zaszyfrowany token odnowienia i będzie automatycznie odnawiać dostęp.</p>
+  <div class="ebay-account" data-ebay-account hidden><strong data-ebay-username></strong><span data-ebay-marketplace></span></div>
+  <div class="ebay-setup" data-ebay-setup hidden><strong>Wymagana konfiguracja aplikacji eBay</strong><p>Dodaj w Netlify zmienne <code>EBAY_CLIENT_ID</code>, <code>EBAY_CLIENT_SECRET</code> i <code>EBAY_RUNAME</code>. W panelu eBay Developer ustaw Accepted URL na:</p><code>https://allsellio.netlify.app/api/ebay/callback</code></div>
+  <div class="ebay-actions"><button type="button" class="button button-primary" data-ebay-connect disabled><Icon name="plug" size={16} />Połącz konto eBay</button><button type="button" class="button" data-ebay-check hidden>Sprawdź połączenie</button><button type="button" class="button" data-ebay-refresh>Odśwież status</button><button type="button" class="button" data-ebay-disconnect hidden>Odłącz od Sellio</button></div>
+  <p class="ebay-feedback" data-ebay-feedback role="status" aria-live="polite"></p>
+</dialog>
+<script>
+  import { authenticatedFetch } from '../lib/auth';
+  type Status = { configured: boolean; connected: boolean; reconnect?: boolean; account?: { username?: string; accountType?: string; marketplace?: string } | null; checkedAt?: string };
+  const root = document.querySelector<HTMLDialogElement>('#ebay-connection')!;
+  const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-ebay-${name}]`)!;
+  let status: Status | null = null, busy = false;
+  const open = () => { if (!root.open) root.showModal(); };
+  get('close').addEventListener('click', () => root.close());
+  document.querySelectorAll<HTMLElement>('[data-open-ebay-setup]').forEach(button => button.addEventListener('click', open));
+  const render = () => {
+    get<HTMLButtonElement>('connect').disabled = busy || !status?.configured;
+    get<HTMLButtonElement>('check').hidden = !status?.connected; get<HTMLButtonElement>('disconnect').hidden = !status?.connected;
+    get('setup').hidden = status?.configured !== false; get('account').hidden = !status?.account;
+    get('username').textContent = status?.account?.username ? `Konto: ${status.account.username}` : '';
+    get('marketplace').textContent = [status?.account?.accountType, status?.account?.marketplace].filter(Boolean).join(' · ');
+    get('state').textContent = !status ? 'Nie odczytano' : !status.configured ? 'Wymaga konfiguracji' : status.reconnect ? 'Połącz ponownie' : status.connected ? 'Połączono' : 'Niepołączone';
+    window.dispatchEvent(new CustomEvent('sellio:ebay-status', { detail: status || { connected: false } }));
+  };
+  const request = async (path: string, method = 'GET') => { const response = await authenticatedFetch(`/v1/admin/ebay/${path}`, { method }); const data = await response.json().catch(() => null); if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z eBay.'); return data; };
+  const run = async (action: () => Promise<void>) => { if (busy) return; busy = true; render(); try { await action(); } catch (error) { get('feedback').textContent = (error as Error).message; } finally { busy = false; render(); } };
+  const load = () => run(async () => { status = await request('status'); const url = new URL(location.href); if (url.searchParams.get('ebay') === 'connected') get('feedback').textContent = 'Konto eBay zostało połączone i zapisane na serwerze.'; if (url.searchParams.get('ebay') === 'failed') get('feedback').textContent = `Nie udało się dokończyć autoryzacji eBay.${url.searchParams.get('ebay_ref') ? ` Identyfikator: ${url.searchParams.get('ebay_ref')}.` : ''}`; ['ebay', 'ebay_ref'].forEach(key => url.searchParams.delete(key)); history.replaceState(null, '', url); });
+  get('connect').addEventListener('click', () => run(async () => { const data = await request('connect', 'POST'), target = new URL(data.url); if (target.origin !== 'https://auth.ebay.com') throw new Error('Nieprawidłowy adres autoryzacji eBay.'); location.assign(target.href); }));
+  get('check').addEventListener('click', () => run(async () => { status = await request('check', 'POST'); get('feedback').textContent = 'Połączenie eBay działa poprawnie.'; }));
+  get('refresh').addEventListener('click', load);
+  get('disconnect').addEventListener('click', () => { if (!confirm('Odłączyć konto eBay od Sellio? Oferty w eBay pozostaną bez zmian.')) return; void run(async () => { await request('connection', 'DELETE'); status = await request('status'); get('feedback').textContent = 'Połączenie eBay zostało usunięte z Sellio.'; }); });
+  if (location.hash === '#ebay-connection' || new URL(location.href).searchParams.has('ebay')) open();
+  void load();
+</script>
+<style>
+  .ebay-connection { box-sizing:border-box; width:min(720px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 32px); margin:auto; padding:28px; overflow-y:auto; color:var(--text); border:1px solid var(--border); border-radius:12px; background:var(--surface); box-shadow:0 24px 80px #11182055; }
+  .ebay-connection::backdrop { background:#111820a8; backdrop-filter:blur(3px); }.ebay-dialog-close{position:sticky;z-index:2;top:0;float:right;width:36px;height:36px;border:1px solid var(--border);border-radius:50%;color:var(--text);background:var(--surface);font-size:24px;cursor:pointer}.ebay-connection header{display:flex;justify-content:space-between;gap:16px;padding-right:30px}.ebay-connection h2{margin:6px 0 0}.ebay-connection p,.ebay-account span{color:var(--muted);line-height:1.6}.ebay-state{flex-shrink:0;padding:7px 10px;border-radius:6px;background:color-mix(in srgb,var(--surface) 82%,#e53238)}.ebay-account,.ebay-setup{margin:18px 0;padding:16px;border:1px solid var(--border);border-radius:8px}.ebay-account{display:flex;flex-direction:column;gap:6px}.ebay-setup code{display:block;margin-top:8px;overflow-wrap:anywhere}.ebay-actions{display:flex;flex-wrap:wrap;gap:10px}.button{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border:1px solid var(--border);border-radius:6px;color:inherit;background:var(--surface);cursor:pointer}.button-primary{color:#fff;background:#e53238;border-color:#e53238}.button:disabled{opacity:.5;cursor:not-allowed}.ebay-feedback{font-weight:650}.ebay-feedback:empty{display:none}[hidden]{display:none!important}
+</style>

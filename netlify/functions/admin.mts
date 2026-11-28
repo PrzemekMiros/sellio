@@ -3,6 +3,7 @@ import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft } from '../../src/lib/allegro-drafts.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
+import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer } from '../lib/allegro-offers.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 
@@ -163,6 +164,23 @@ export default async (request: Request) => {
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć połączenia Allegro. Spróbuj ponownie.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
+  }
+  if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
+    try {
+      const service = new EbayOAuth();
+      if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(user.id));
+      if (request.method === 'POST' && url.pathname.endsWith('/connect')) {
+        const result = await service.start(user.id);
+        return Response.json({ url: result.url }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': result.cookie } });
+      }
+      if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(user.id));
+      if (request.method === 'DELETE' && url.pathname.endsWith('/connection')) {
+        return Response.json(await service.disconnect(user.id), { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': ebayCookie('', 0) } });
+      }
+      return json({ error: 'Niedozwolona metoda.' }, 405);
+    } catch (error) {
+      return json({ error: error instanceof EbayError ? error.message : 'Nie udało się obsłużyć połączenia eBay.' }, error instanceof EbayError ? (error.status === 401 ? 409 : error.status) : 503);
+    }
   }
   const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([\w-]+))?$/);
   if (draftMatch) {

@@ -1,0 +1,113 @@
+import { getStore } from '@netlify/blobs';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+
+const cookieName = '__Host-sellio-ebay-oauth';
+const scopes = [
+  'https://api.ebay.com/oauth/api_scope',
+  'https://api.ebay.com/oauth/api_scope/commerce.identity.readonly',
+  'https://api.ebay.com/oauth/api_scope/sell.account',
+  'https://api.ebay.com/oauth/api_scope/sell.inventory',
+  'https://api.ebay.com/oauth/api_scope/sell.fulfillment',
+];
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
+type Account = { id: string; username: string; accountType?: string; marketplace?: string };
+type EbayRecord = { clientId: string; account?: Account; tokens?: Tokens; connectedAt?: string; checkedAt?: string; reconnect?: boolean };
+
+export class EbayError extends Error {
+  status: number;
+  constructor(message: string, status = 502) { super(message); this.status = status; }
+}
+export function ebayCookie(value: string, age = 600) { return `${cookieName}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`; }
+export function ebayConfiguration() {
+  const clientId = process.env.EBAY_CLIENT_ID?.trim() || '';
+  const clientSecret = process.env.EBAY_CLIENT_SECRET?.trim() || '';
+  const runame = process.env.EBAY_RUNAME?.trim() || '';
+  const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY || process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
+  const origin = 'https://allsellio.netlify.app';
+  return { clientId, clientSecret, runame, key, origin, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
+}
+
+export class EbayOAuth {
+  config = ebayConfiguration();
+  storage = getStore({ name: 'sellio-ebay', consistency: 'strong' });
+  fetcher: typeof fetch;
+  constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher; }
+  private requireConfig() { if (!this.config.ready) throw new EbayError('Administrator musi skonfigurować EBAY_CLIENT_ID, EBAY_CLIENT_SECRET i EBAY_RUNAME w Netlify.', 503); }
+  private seal(userId: string, record: EbayRecord) {
+    const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', this.config.key, iv); cipher.setAAD(Buffer.from(userId));
+    const body = Buffer.concat([cipher.update(JSON.stringify(record), 'utf8'), cipher.final()]);
+    return { sealed: Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64') };
+  }
+  private async read(userId: string): Promise<EbayRecord | null> {
+    const value = await this.storage.get(`account:${userId}`, { type: 'json' }) as { sealed?: string } | null;
+    if (!value?.sealed) return null;
+    try {
+      const data = Buffer.from(value.sealed, 'base64'), decipher = createDecipheriv('aes-256-gcm', this.config.key, data.subarray(0, 12));
+      decipher.setAAD(Buffer.from(userId)); decipher.setAuthTag(data.subarray(12, 28));
+      const record = JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8')) as EbayRecord;
+      return record.clientId === this.config.clientId ? record : null;
+    } catch { throw new EbayError('Nie można odczytać zapisanego połączenia eBay.', 503); }
+  }
+  private write(userId: string, record: EbayRecord) { return this.storage.setJSON(`account:${userId}`, this.seal(userId, record)); }
+  async status(userId: string) {
+    if (!this.config.ready) return { configured: false, connected: false, account: null, redirectUri: this.config.redirectUri };
+    const record = await this.read(userId);
+    return { configured: true, connected: Boolean(record?.tokens && record.account), reconnect: Boolean(record?.reconnect), account: record?.account || null, connectedAt: record?.connectedAt || null, checkedAt: record?.checkedAt || null, redirectUri: this.config.redirectUri };
+  }
+  async start(userId: string) {
+    this.requireConfig();
+    const state = randomBytes(32).toString('base64url');
+    await this.storage.setJSON(`state:${digest(state)}`, { userId, expiresAt: Date.now() + 600_000 });
+    const url = new URL('https://auth.ebay.com/oauth2/authorize');
+    url.search = new URLSearchParams({ client_id: this.config.clientId, redirect_uri: this.config.runame, response_type: 'code', scope: scopes.join(' '), state, locale: 'pl-PL' }).toString();
+    return { url: url.href, cookie: ebayCookie(state) };
+  }
+  private async token(params: Record<string, string>) {
+    let response: Response;
+    try { response = await this.fetcher('https://api.ebay.com/identity/v1/oauth2/token', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { Authorization: `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() }); }
+    catch { throw new EbayError('Serwer autoryzacji eBay nie odpowiedział.'); }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new EbayError(data?.error === 'invalid_grant' ? 'Zgoda eBay wygasła lub została cofnięta. Połącz konto ponownie.' : `eBay odrzucił autoryzację (HTTP ${response.status}).`, response.status === 401 ? 401 : 502);
+    if (typeof data?.access_token !== 'string' || !Number.isFinite(data.expires_in)) throw new EbayError('eBay zwrócił nieprawidłową odpowiedź autoryzacji.');
+    return { accessToken: data.access_token as string, refreshToken: String(data.refresh_token || params.refresh_token || ''), expiresAt: Date.now() + Number(data.expires_in) * 1000 };
+  }
+  private async profile(accessToken: string): Promise<Account> {
+    const response = await this.fetcher('https://apiz.ebay.com/commerce/identity/v1/user/', { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (!response) throw new EbayError('Nie udało się połączyć z API eBay.');
+    if (!response.ok) throw new EbayError(`Nie udało się odczytać konta eBay (HTTP ${response.status}).`, response.status === 401 ? 401 : 502);
+    const data = await response.json().catch(() => null);
+    if (typeof data?.userId !== 'string' || typeof data?.username !== 'string') throw new EbayError('eBay zwrócił nieprawidłowe dane konta.');
+    return { id: data.userId, username: data.username, accountType: data.accountType, marketplace: data.registrationMarketplaceId };
+  }
+  async callback(request: Request) {
+    this.requireConfig(); const url = new URL(request.url), state = url.searchParams.get('state') || '';
+    const cookie = (request.headers.get('cookie') || '').split(';').map(value => value.trim()).find(value => value.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1) || '';
+    if (!state || state.length !== cookie.length || !timingSafeEqual(Buffer.from(state), Buffer.from(cookie))) throw new EbayError('Sesja połączenia eBay wygasła. Rozpocznij ponownie.', 400);
+    const key = `state:${digest(state)}`, pending = await this.storage.get(key, { type: 'json' }) as { userId?: string; expiresAt?: number } | null;
+    await this.storage.delete(key);
+    if (!pending?.userId || Number(pending.expiresAt) < Date.now()) throw new EbayError('Próba połączenia eBay wygasła lub została już użyta.', 400);
+    if (url.searchParams.has('error')) throw new EbayError('Nie udzielono zgody na połączenie z eBay.', 400);
+    const code = url.searchParams.get('code'); if (!code || code.length > 4096) throw new EbayError('Brak kodu autoryzacji eBay.', 400);
+    const tokens = await this.token({ grant_type: 'authorization_code', code, redirect_uri: this.config.runame });
+    const account = await this.profile(tokens.accessToken), now = new Date().toISOString();
+    await this.write(pending.userId, { clientId: this.config.clientId, account, tokens, connectedAt: now, checkedAt: now });
+    return account;
+  }
+  private async activeToken(userId: string) {
+    this.requireConfig(); const record = await this.read(userId);
+    if (!record?.tokens || !record.account) throw new EbayError('Połącz najpierw konto eBay.', 409);
+    if (record.reconnect) throw new EbayError('Połącz konto eBay ponownie.', 409);
+    if (record.tokens.expiresAt > Date.now() + 60_000) return record.tokens.accessToken;
+    try {
+      const tokens = await this.token({ grant_type: 'refresh_token', refresh_token: record.tokens.refreshToken, scope: scopes.join(' ') });
+      await this.write(userId, { ...record, tokens }); return tokens.accessToken;
+    } catch (error) { await this.write(userId, { ...record, reconnect: true }); throw error; }
+  }
+  async check(userId: string) {
+    const record = await this.read(userId), account = await this.profile(await this.activeToken(userId));
+    if (!record?.tokens) throw new EbayError('Połącz najpierw konto eBay.', 409);
+    await this.write(userId, { ...record, account, checkedAt: new Date().toISOString(), reconnect: false }); return this.status(userId);
+  }
+  async disconnect(userId: string) { this.requireConfig(); await this.storage.delete(`account:${userId}`); return { disconnected: true }; }
+}
