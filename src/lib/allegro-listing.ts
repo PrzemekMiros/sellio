@@ -32,12 +32,16 @@ export function initAllegroListing() {
   function markDirty() { dirty = true; get('save-state').textContent = 'Niezapisane zmiany'; }
   function renderSettingSelects() {
     root!.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach(select => {
-      const key = select.dataset.setting as keyof AllegroSettings, current = select.value;
+      const key = select.dataset.setting as keyof AllegroSettings;
+      const draft = select.dataset.productId ? editing.find(item => item.productId === select.dataset.productId) : undefined;
+      const draftKey = (select.dataset.common || select.dataset.field) as keyof AllegroDraft | undefined;
+      const shared = select.dataset.common && draftKey && editing.length && editing.every(item => item[draftKey] === editing[0][draftKey])
+        ? String(editing[0][draftKey] || '') : '';
+      const current = draft && draftKey ? String(draft[draftKey] || '') : shared || select.value;
       select.replaceChildren(new Option(allegroSettings ? `Wybierz ${key === 'shippingRates' ? 'cennik wysyłki' : 'warunki'}` : 'Ustawienia niedostępne', ''));
       for (const item of allegroSettings?.[key] || []) select.add(new Option(item.name, item.id));
-      const draftKey = select.dataset.common as keyof AllegroDraft;
-      const shared = editing.length && editing.every(draft => draft[draftKey] === editing[0][draftKey]) ? String(editing[0][draftKey] || '') : '';
-      select.value = shared || current;
+      if (current && !Array.from(select.options).some(option => option.value === current)) select.add(new Option(`Zapisane ustawienie (${current})`, current));
+      select.value = current;
       select.disabled = !allegroSettings || !allegroSettings[key].length;
     });
   }
@@ -241,6 +245,19 @@ export function initAllegroListing() {
       markDirty();
     }); wrapper.append(input); return wrapper;
   }
+  function settingField(draft: AllegroDraft, key: 'shippingRatesId' | 'returnPolicyId' | 'warrantyId', label: string, setting: keyof AllegroSettings) {
+    const wrapper = text('label', label), select = document.createElement('select');
+    select.dataset.field = key; select.dataset.setting = setting; select.dataset.productId = draft.productId;
+    select.addEventListener('change', () => { draft[key] = select.value; markDirty(); });
+    wrapper.append(select); return wrapper;
+  }
+  function handlingTimeField(draft: AllegroDraft) {
+    const wrapper = text('label', 'Czas wysyłki'), select = document.createElement('select'); select.dataset.field = 'handlingTime';
+    for (const [value, label] of [['', 'Wybierz czas wysyłki'], ['PT24H', '24 godziny'], ['PT48H', '2 dni'], ['PT72H', '3 dni'], ['P4D', '4 dni'], ['P5D', '5 dni'], ['P7D', '7 dni'], ['P10D', '10 dni'], ['P14D', '14 dni']]) select.add(new Option(label, value));
+    if (draft.handlingTime && !Array.from(select.options).some(option => option.value === draft.handlingTime)) select.add(new Option(`Zapisany czas (${draft.handlingTime})`, draft.handlingTime));
+    select.value = draft.handlingTime; select.addEventListener('change', () => { draft.handlingTime = select.value; markDirty(); });
+    wrapper.append(select); return wrapper;
+  }
   function renderEditor() {
     const cards = get('offer-cards'); cards.replaceChildren(); get('editing-count').textContent = `Szkice: ${editing.length}`;
     for (const draft of editing) {
@@ -262,11 +279,17 @@ export function initAllegroListing() {
       const details = document.createElement('details'); details.open = true; details.append(text('summary', 'Parametry produktu i dane oferty'));
       const extra = text('div', '', 'al-form-grid');
       extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'), editorField(draft, 'images', 'Adresy zdjęć HTTPS — jeden w wierszu', 'textarea', 'al-full'));
-      for (const [key, label] of [['shippingRatesId', 'Cennik wysyłki — ID'], ['returnPolicyId', 'Warunki zwrotów — ID'], ['warrantyId', 'Warunki reklamacji — ID'], ['handlingTime', 'Czas wysyłki (np. PT24H)']] as const) extra.append(editorField(draft, key, label));
+      extra.append(
+        settingField(draft, 'shippingRatesId', 'Cennik wysyłki', 'shippingRates'),
+        settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
+        settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
+        handlingTimeField(draft)
+      );
       details.append(extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
       card.append(heading, grid, details, status); cards.append(card);
     }
+    renderSettingSelects();
   }
   function backToCatalog(force = false) {
     if (!force && dirty && !window.confirm('Wrócić do listy bez zapisania zmian? Zapisane wcześniej szkice pozostaną dostępne.')) return;

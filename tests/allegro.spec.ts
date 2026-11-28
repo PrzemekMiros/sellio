@@ -29,6 +29,10 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await page.screenshot({ path: 'test-results/allegro-listing-settings.png', fullPage: true });
   await page.getByRole('button', { name: 'Przejdź do formularza wystawiania' }).click();
   await expect(page.locator('.al-offer')).toHaveCount(2);
+  await expect(page.locator('[data-product-id=led] select[data-field=shippingRatesId]')).toHaveCount(1);
+  await expect(page.locator('[data-product-id=led] select[data-field=returnPolicyId]')).toHaveCount(1);
+  await expect(page.locator('[data-product-id=led] select[data-field=warrantyId]')).toHaveCount(1);
+  await expect(page.locator('[data-product-id=led] select[data-field=handlingTime]')).toHaveCount(1);
   await page.locator('[data-bulk] [name=category]').fill('12345');
   await page.locator('[data-bulk] [name=percent]').fill('10');
   await page.locator('[data-bulk] button').click();
