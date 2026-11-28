@@ -37,3 +37,12 @@ export function draftIssues(draft: AllegroDraft): string[] {
   if (!draft.description.trim()) issues.push('opis');
   return issues;
 }
+export function publicationIssues(draft: AllegroDraft): string[] {
+  const issues = draftIssues(draft);
+  if (!draft.condition) issues.push('stan produktu');
+  if (!draft.shippingRatesId) issues.push('cennik wysyłki');
+  if (!draft.returnPolicyId) issues.push('warunki zwrotów');
+  if (!draft.warrantyId) issues.push('warunki reklamacji');
+  if (!draft.handlingTime) issues.push('czas wysyłki');
+  return issues;
+}

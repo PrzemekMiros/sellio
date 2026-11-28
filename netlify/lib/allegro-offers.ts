@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { draftIssues, type AllegroDraft } from '../../src/lib/allegro-drafts.ts';
+import { publicationIssues, type AllegroDraft } from '../../src/lib/allegro-drafts.ts';
 import { AllegroError, AllegroOAuth } from './allegro-oauth.ts';
 
 type AllegroApiError = { code?: string; message?: string; userMessage?: string; path?: string };
@@ -16,11 +16,8 @@ function html(value: string) {
 function condition(value: string) { return value === 'used' ? 'Używany' : value === 'refurbished' ? 'Odnowiony' : 'Nowy'; }
 
 export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: string) {
-  const missing = draftIssues(draft);
+  const missing = publicationIssues(draft);
   if (missing.length) throw new AllegroError(`Uzupełnij przed publikacją: ${missing.join(', ')}.`, 400);
-  if (!draft.shippingRatesId || !draft.returnPolicyId || !draft.warrantyId || !draft.handlingTime) {
-    throw new AllegroError('Uzupełnij cennik dostawy, warunki zwrotów, reklamacji i czas wysyłki.', 400);
-  }
   const product: Record<string, unknown> = draft.ean
     ? { id: draft.ean, idType: 'GTIN', category: { id: draft.categoryId }, parameters: [{ name: 'Stan', values: [condition(draft.condition)] }] }
     : { name: draft.title.slice(0, 75), category: { id: draft.categoryId }, images: draft.images, parameters: [{ name: 'Stan', values: [condition(draft.condition)] }] };

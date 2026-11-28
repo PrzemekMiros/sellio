@@ -1,6 +1,6 @@
 import { authenticatedFetch, databaseFetch, isLocalPreview } from './auth';
 import { loadWordpressStore, type WordpressStore } from './wordpress';
-import { normalizeDraft, draftIssues, type AllegroDraft } from './allegro-drafts';
+import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
 
 type Product = Record<string, any>;
 export function initAllegroListing() {
@@ -271,8 +271,14 @@ export function initAllegroListing() {
     if (busy) return;
     if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', true); return; }
     if (dirty || editing.some(draft => !drafts.has(draft.productId))) { feedback('Najpierw zapisz wszystkie szkice.', true); return; }
-    const invalid = editing.map((draft, index) => ({ index, issues: draftIssues(draft) })).filter(item => item.issues.length);
-    if (invalid.length) { invalid.forEach(item => cardFeedback(item.index, `Do uzupełnienia: ${item.issues.join(', ')}.`)); feedback('Uzupełnij wymagane dane przed publikacją.', true); return; }
+    const invalid = editing.map((draft, index) => ({ index, issues: publicationIssues(draft) })).filter(item => item.issues.length);
+    if (invalid.length) {
+      invalid.forEach(item => {
+        cardFeedback(item.index, `Do uzupełnienia przed publikacją: ${item.issues.join(', ')}.`);
+        get('offer-cards').children[item.index].querySelector<HTMLDetailsElement>('details')!.open = true;
+      });
+      feedback('Uzupełnij pola wskazane przy ofertach, zapisz szkice i spróbuj ponownie.', true); return;
+    }
     if (!window.confirm(`Opublikować ${editing.length} ${editing.length === 1 ? 'ofertę' : 'oferty'} na połączonym koncie Allegro? Ta operacja może naliczyć opłaty zgodnie z cennikiem Allegro.`)) return;
     busy = true;
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);

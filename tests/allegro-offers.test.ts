@@ -20,5 +20,5 @@ test('builds an active Allegro product offer without leaking local identifiers',
 });
 
 test('requires delivery and after-sales settings before publication', () => {
-  assert.throws(() => offerPayload({ ...draft, shippingRatesId: '' }, 'owner', 'store'), /cennik dostawy/);
+  assert.throws(() => offerPayload({ ...draft, shippingRatesId: '', warrantyId: '' }, 'owner', 'store'), /cennik wysyłki, warunki reklamacji/);
 });
