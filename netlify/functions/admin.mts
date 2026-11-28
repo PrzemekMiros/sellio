@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft } from '../../src/lib/allegro-drafts.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { publishOffer } from '../lib/allegro-offers.ts';
+import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -125,6 +126,11 @@ export default async (request: Request) => {
   const user = await currentUser(request);
   if (!user) return json({ error: 'Zaloguj się ponownie, aby zarządzać integracjami.' }, 401);
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/allegro/settings') {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try { return json(await loadAllegroSettings(new AllegroOAuth(), user.id)); }
+    catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać ustawień sprzedaży Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
+  }
   if (['/v1/admin/allegro/status', '/v1/admin/allegro/connect', '/v1/admin/allegro/check', '/v1/admin/allegro/connection'].includes(url.pathname)) {
     try {
       const service = new AllegroOAuth();

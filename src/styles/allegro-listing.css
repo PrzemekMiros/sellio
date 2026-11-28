@@ -235,6 +235,8 @@
 .al-common:not([open]) .al-section-chevron { transform: rotate(180deg); }
 .al-common-body { max-width: 920px; margin: 0 auto; padding: 28px 22px 42px; }
 .al-common-body>p { margin: 0 0 20px !important; color: var(--al-editor-muted) !important; }
+.al-settings-load { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: -8px 0 18px; padding: 10px 12px; border: 1px solid var(--al-editor-line); border-radius: 4px; color: var(--al-editor-muted); background: #2e3439; font-size: 11px; }
+.al-settings-load .al-link { color: #56b9ef; white-space: nowrap; }
 .al-common-body .al-form-grid { grid-template-columns: 1fr; gap: 14px; }
 .al-common-body .al-full { grid-column: auto; }
 .al-common-check { flex-direction: row !important; align-items: center; margin: 24px 0 8px; padding-top: 22px; border-top: 1px solid var(--al-editor-line); }

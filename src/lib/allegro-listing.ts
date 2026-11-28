@@ -3,6 +3,8 @@ import { loadWordpressStore, type WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
 
 type Product = Record<string, any>;
+type AllegroSetting = { id: string; name: string };
+type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
 export function initAllegroListing() {
   const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
   if (!root) return;
@@ -13,6 +15,7 @@ export function initAllegroListing() {
   let products: Product[] = [], drafts = new Map<string, AllegroDraft>();
   let selected = new Set<string>(), editing: AllegroDraft[] = [];
   let pendingEditorIds: string[] = [];
+  let allegroSettings: AllegroSettings | null = null, settingsBusy = false;
   let page = 1, view = 'all', busy = false, dirty = false, loadFailed = false, allegroConnected = false;
   let retryBatch: { action: string; ids: string[] } | null = null;
   const feedback = (message: string, error = false) => { get('feedback').textContent = message; get('feedback').dataset.error = String(error); };
@@ -27,6 +30,31 @@ export function initAllegroListing() {
     return result;
   }
   function markDirty() { dirty = true; get('save-state').textContent = 'Niezapisane zmiany'; }
+  function renderSettingSelects() {
+    root!.querySelectorAll<HTMLSelectElement>('select[data-setting]').forEach(select => {
+      const key = select.dataset.setting as keyof AllegroSettings, current = select.value;
+      select.replaceChildren(new Option(allegroSettings ? `Wybierz ${key === 'shippingRates' ? 'cennik wysyłki' : 'warunki'}` : 'Ustawienia niedostępne', ''));
+      for (const item of allegroSettings?.[key] || []) select.add(new Option(item.name, item.id));
+      const draftKey = select.dataset.common as keyof AllegroDraft;
+      const shared = editing.length && editing.every(draft => draft[draftKey] === editing[0][draftKey]) ? String(editing[0][draftKey] || '') : '';
+      select.value = shared || current;
+      select.disabled = !allegroSettings || !allegroSettings[key].length;
+    });
+  }
+  async function loadSettings() {
+    if (settingsBusy || isLocalPreview()) return;
+    settingsBusy = true; get<HTMLButtonElement>('load-settings').hidden = true; get('settings-feedback').textContent = 'Pobieranie cenników i warunków z Allegro…';
+    try {
+      const response = await authenticatedFetch('/v1/admin/allegro/settings');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || !Array.isArray(data.shippingRates) || !Array.isArray(data.returnPolicies) || !Array.isArray(data.impliedWarranties)) throw new Error(data?.error || 'Allegro zwróciło nieprawidłowe ustawienia sprzedaży.');
+      allegroSettings = data; renderSettingSelects();
+      const count = data.shippingRates.length + data.returnPolicies.length + data.impliedWarranties.length;
+      get('settings-feedback').textContent = count ? 'Ustawienia sprzedaży pobrane z połączonego konta Allegro.' : 'Na koncie Allegro nie znaleziono cenników ani warunków sprzedaży.';
+    } catch (error) {
+      allegroSettings = null; renderSettingSelects(); get('settings-feedback').textContent = error instanceof Error ? error.message : 'Nie udało się pobrać ustawień Allegro.'; get<HTMLButtonElement>('load-settings').hidden = false;
+    } finally { settingsBusy = false; }
+  }
   function thumbnail(product: Product) {
     const url = product.images?.[0]?.url;
     if (typeof url === 'string' && /^https:\/\//i.test(url)) { const image = document.createElement('img'); image.className = 'al-thumb'; image.src = url; image.alt = ''; image.loading = 'lazy'; return image; }
@@ -188,8 +216,8 @@ export function initAllegroListing() {
     get('save-state').textContent = dirty ? 'Niezapisane zmiany' : 'Wczytano zapisane szkice';
     get('catalog').hidden = true; get('editor').hidden = false;
     root!.querySelector('[data-step="catalog"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="editor"]')!.setAttribute('aria-current', 'step');
-    get<HTMLFormElement>('bulk').reset(); root!.querySelectorAll<HTMLInputElement>('[data-common]').forEach(input => input.value = '');
-    feedback(''); renderEditor(); document.getElementById('al-editor-title')!.focus();
+    get<HTMLFormElement>('bulk').reset(); root!.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-common]').forEach(input => input.value = '');
+    feedback(''); renderEditor(); renderSettingSelects(); document.getElementById('al-editor-title')!.focus();
   }
   function closeListingSettings() {
     get<HTMLDialogElement>('listing-settings').close();
@@ -327,6 +355,7 @@ export function initAllegroListing() {
     root!.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-common]').forEach(input => { if (input.value.trim()) for (const draft of editing) (draft as any)[input.dataset.common!] = input.value.trim(); });
     markDirty(); renderEditor(); feedback('Wspólne ustawienia zastosowane. Zapisz szkice, aby je zachować.');
   });
+  get('load-settings').addEventListener('click', () => void loadSettings());
   get('back').addEventListener('click', () => backToCatalog());
   get('open-selected').addEventListener('click', () => openListingSettings([...selected]));
   get<HTMLFormElement>('listing-settings-form').addEventListener('submit', event => {
@@ -396,5 +425,6 @@ export function initAllegroListing() {
     const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
     get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
     get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
+    if (allegroConnected) await loadSettings();
   }).catch(() => get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option('Sprawdź połączenie w Integracjach', '')));
 }
