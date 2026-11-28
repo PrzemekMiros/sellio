@@ -16,20 +16,24 @@ export class AllegroError extends Error {
   constructor(message: string, status = 502, code: AllegroErrorCode = 'internal', upstreamStatus?: number) { super(message); this.status = status; this.code = code; this.upstreamStatus = upstreamStatus; }
 }
 export function allegroConfiguration() {
-  const clientId = process.env.ALLEGRO_CLIENT_ID?.trim() || '';
-  const clientSecret = process.env.ALLEGRO_CLIENT_SECRET?.trim() || '';
+  const environment = process.env.ALLEGRO_ENVIRONMENT?.trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
+  const sandbox = environment === 'sandbox';
+  const clientId = (sandbox ? process.env.ALLEGRO_SANDBOX_CLIENT_ID : process.env.ALLEGRO_CLIENT_ID)?.trim() || '';
+  const clientSecret = (sandbox ? process.env.ALLEGRO_SANDBOX_CLIENT_SECRET : process.env.ALLEGRO_CLIENT_SECRET)?.trim() || '';
   const userAgent = process.env.ALLEGRO_USER_AGENT?.trim() || '';
   // Keep the generated identifier verbatim; reject values unsafe for HTTP headers.
   const validUserAgent = Boolean(userAgent && userAgent.length <= 1024 && /^[\x20-\x7e]+$/.test(userAgent) && !userAgent.includes('*'));
   const key = Buffer.from(process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
   const origin = 'https://allsellio.netlify.app';
+  const authOrigin = sandbox ? 'https://allegro.pl.allegrosandbox.pl' : 'https://allegro.pl';
+  const apiOrigin = sandbox ? 'https://api.allegro.pl.allegrosandbox.pl' : 'https://api.allegro.pl';
   const ready = Boolean(clientId && clientSecret && !clientId.includes('*') && !clientSecret.includes('*') && key.length === 32 && validUserAgent);
-  return { clientId, clientSecret, userAgent, key, ready, origin, redirectUri: `${origin}/api/allegro/callback` };
+  return { clientId, clientSecret, userAgent, key, ready, origin, environment, authOrigin, apiOrigin, redirectUri: `${origin}/api/allegro/callback` };
 }
 export function oauthCookie(value: string, age = 600) { return `${cookieName}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`; }
 export class AllegroOAuth {
-  storage = getStore({ name: 'sellio-allegro', consistency: 'strong' });
   config = allegroConfiguration();
+  storage = getStore({ name: `sellio-allegro-${this.config.environment}`, consistency: 'strong' });
   fetcher: typeof fetch;
   constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher; }
   private requireConfig() { if (!this.config.ready) throw new AllegroError('Administrator musi najpierw skonfigurować aplikację API Sellio w Netlify.', 503, 'configuration'); }
@@ -56,9 +60,9 @@ export class AllegroOAuth {
     return result.etag;
   }
   async status(userId: string) {
-    if (!this.config.ready) return { configured: false, connected: false, account: null, redirectUri: this.config.redirectUri };
+    if (!this.config.ready) return { configured: false, connected: false, account: null, environment: this.config.environment, redirectUri: this.config.redirectUri };
     const row = await this.read(userId), record = row?.record;
-    return { configured: true, connected: Boolean(record?.tokens && record.account), account: record?.account ?? null,
+    return { configured: true, connected: Boolean(record?.tokens && record.account), account: record?.account ?? null, environment: this.config.environment,
       reconnect: record?.reconnect ?? false, connectedAt: record?.connectedAt ?? null, checkedAt: record?.checkedAt ?? null, redirectUri: this.config.redirectUri };
   }
   async start(userId: string) {
@@ -68,7 +72,7 @@ export class AllegroOAuth {
     if (row?.record.lease && row.record.lease > Date.now()) throw new AllegroError('Trwa odświeżanie połączenia. Spróbuj ponownie za chwilę.', 409);
     await this.write(userId, { ...(row?.record || { clientId: this.config.clientId }), pending: { state: hash(state), verifier, expires: Date.now() + 600000 } }, row?.etag);
     await this.storage.setJSON(`state:${hash(state)}`, { userId, expires: Date.now() + 600000 });
-    const url = new URL('https://allegro.pl/auth/oauth/authorize');
+    const url = new URL('/auth/oauth/authorize', this.config.authOrigin);
     url.search = new URLSearchParams({ response_type: 'code', client_id: this.config.clientId, redirect_uri: this.config.redirectUri, state,
       scope: scopes.join(' '), code_challenge_method: 'S256', code_challenge: createHash('sha256').update(verifier).digest('base64url'), prompt: 'confirm' }).toString();
     return { url: url.href, cookie: oauthCookie(state) };
@@ -81,7 +85,7 @@ export class AllegroOAuth {
     const body = new URLSearchParams(params);
     if (params.grant_type === 'authorization_code' && params.code_verifier) body.set('client_id', this.config.clientId);
     else headers.Authorization = `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString('base64')}`;
-    try { response = await this.fetcher('https://allegro.pl/auth/oauth/token', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+    try { response = await this.fetcher(`${this.config.authOrigin}/auth/oauth/token`, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
       headers, body: body.toString() }); }
     catch { throw new AllegroError('Allegro nie odpowiedziało. Spróbuj ponownie.', 502, 'token_network'); }
     const data = await response.json().catch(() => null);
@@ -95,7 +99,7 @@ export class AllegroOAuth {
   }
   private async profile(token: string): Promise<Account> {
     let response: Response;
-    try { response = await this.fetcher('https://api.allegro.pl/me', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.allegro.public.v1+json', 'User-Agent': this.config.userAgent, 'Accept-Language': 'pl-PL' }, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
+    try { response = await this.fetcher(`${this.config.apiOrigin}/me`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.allegro.public.v1+json', 'User-Agent': this.config.userAgent, 'Accept-Language': 'pl-PL' }, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
     catch { throw new AllegroError('Nie udało się połączyć z API Allegro.', 502, 'profile_network'); }
     if (!response.ok) throw new AllegroError(`Nie udało się odczytać konta Allegro (HTTP ${response.status}).`, response.status === 401 ? 401 : 502,
       response.status === 401 ? 'profile_unauthorized' : response.status === 403 ? 'profile_forbidden' : 'profile_rejected', response.status);
@@ -149,7 +153,7 @@ export class AllegroOAuth {
   async api(userId: string, path: string, init: RequestInit = {}) {
     if (!path.startsWith('/')) throw new AllegroError('Nieprawidłowy adres API Allegro.', 500);
     let token = await this.activeToken(userId);
-    const request = async (accessToken: string) => this.fetcher(`https://api.allegro.pl${path}`, {
+    const request = async (accessToken: string) => this.fetcher(`${this.config.apiOrigin}${path}`, {
       ...init,
       redirect: 'error',
       signal: init.signal ?? AbortSignal.timeout(20000),

@@ -219,15 +219,19 @@ export function initAllegroListing() {
       const product = products.find(item => String(item.id) === draft.productId)!;
       const card = text('article', '', 'al-card al-offer'); card.dataset.productId = draft.productId;
       const heading = text('div', '', 'al-offer-heading');
-      heading.append(identity(product), button('Usuń z formularza', () => {
+      const selectedBox = document.createElement('input'); selectedBox.type = 'checkbox'; selectedBox.checked = true; selectedBox.setAttribute('aria-label', `Uwzględnij ${product.name}`);
+      const match = text('span', '⌕ DOPASUJ: 1', 'al-match-badge');
+      const amount = text('div', '', 'al-strip-amount'); amount.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', `Cena ${product.currency || 'PLN'}`));
+      const options = text('div', '', 'al-strip-options'); options.append(text('span', 'PARAM'), text('span', 'DANE'), text('span', 'WARUNKI'));
+      heading.append(selectedBox, identity(product), match, amount, options, button('Usuń', () => {
         if (dirty && !window.confirm('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.')) return;
         editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
       }, 'al-link'));
-      const grid = text('div', '', 'al-form-grid'); grid.append(editorField(draft, 'title', 'Tytuł oferty', 'text', 'al-wide'), editorField(draft, 'price', `Cena (${product.currency || 'PLN'})`), editorField(draft, 'quantity', 'Ilość do wystawienia', 'number'), editorField(draft, 'categoryId', 'ID kategorii Allegro'), editorField(draft, 'ean', 'EAN / GTIN'));
+      const grid = text('div', '', 'al-form-grid'); grid.append(editorField(draft, 'title', 'Tytuł oferty', 'text', 'al-wide'), editorField(draft, 'categoryId', 'ID kategorii Allegro'), editorField(draft, 'ean', 'EAN / GTIN'));
       const condition = text('label', 'Stan produktu'), select = document.createElement('select'); select.dataset.field = 'condition';
       for (const [value, label] of [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']]) select.add(new Option(label, value));
       select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; markDirty(); }); condition.append(select); grid.append(condition);
-      const details = document.createElement('details'); details.append(text('summary', 'Opis, zdjęcia i ustawienia oferty'));
+      const details = document.createElement('details'); details.open = true; details.append(text('summary', 'Parametry produktu i dane oferty'));
       const extra = text('div', '', 'al-form-grid');
       extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'), editorField(draft, 'images', 'Adresy zdjęć HTTPS — jeden w wierszu', 'textarea', 'al-full'));
       for (const [key, label] of [['shippingRatesId', 'Cennik wysyłki — ID'], ['returnPolicyId', 'Warunki zwrotów — ID'], ['warrantyId', 'Warunki reklamacji — ID'], ['handlingTime', 'Czas wysyłki (np. PT24H)']] as const) extra.append(editorField(draft, key, label));
@@ -389,7 +393,9 @@ export function initAllegroListing() {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
-    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
+    const market = status.environment === 'sandbox' ? 'Allegro Sandbox' : 'Allegro.pl';
+    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ` · ${market}`}` : `Połącz konto ${market} w Integracjach`;
     get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
+    get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
   }).catch(() => get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option('Sprawdź połączenie w Integracjach', '')));
 }
