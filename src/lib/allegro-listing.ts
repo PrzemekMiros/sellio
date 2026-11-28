@@ -393,8 +393,7 @@ export function initAllegroListing() {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
-    const market = status.environment === 'sandbox' ? 'Allegro Sandbox' : 'Allegro.pl';
-    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ` · ${market}`}` : `Połącz konto ${market} w Integracjach`;
+    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
     get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
     get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
   }).catch(() => get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option('Sprawdź połączenie w Integracjach', '')));

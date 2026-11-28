@@ -21,22 +21,10 @@ let requests: { url: string; init?: RequestInit }[];
 let response: (url: string, init?: RequestInit) => Promise<Response>;
 beforeEach(() => {
   records.clear(); revision = 0; requests = [];
-  delete process.env.ALLEGRO_ENVIRONMENT; delete process.env.ALLEGRO_SANDBOX_CLIENT_ID; delete process.env.ALLEGRO_SANDBOX_CLIENT_SECRET;
   process.env.ALLEGRO_CLIENT_ID = 'test-application'; process.env.ALLEGRO_CLIENT_SECRET = 'test-client-secret';
   process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
   process.env.ALLEGRO_USER_AGENT = 'Sellio/0.1.0 (+https://allsellio.netlify.app/integracja-allegro/)';
   response = async (url: string) => url.endsWith('/token') ? Response.json({ access_token: 'access-secret', refresh_token: 'refresh-secret', expires_in: 43200 }) : Response.json({ id: 'allegro-user', login: 'Sklep-testowy' });
-});
-test('sandbox uses separate credentials, authorization host, API host and storage namespace', async () => {
-  process.env.ALLEGRO_ENVIRONMENT = 'sandbox';
-  process.env.ALLEGRO_SANDBOX_CLIENT_ID = 'sandbox-application'; process.env.ALLEGRO_SANDBOX_CLIENT_SECRET = 'sandbox-secret';
-  const client = service(), flow = await begin(client);
-  assert.equal(flow.url.origin, 'https://allegro.pl.allegrosandbox.pl');
-  assert.equal(flow.url.searchParams.get('client_id'), 'sandbox-application');
-  await client.callback(flow.request);
-  assert.equal(requests[0].url, 'https://allegro.pl.allegrosandbox.pl/auth/oauth/token');
-  assert.equal(requests[1].url, 'https://api.allegro.pl.allegrosandbox.pl/me');
-  assert.equal((await client.status('owner-1')).environment, 'sandbox');
 });
 const service = () => new AllegroOAuth((async (url: string, init?: RequestInit) => { requests.push({ url, init }); return response(url, init); }) as typeof fetch);
 async function begin(client: InstanceType<typeof AllegroOAuth>, owner = 'owner-1') {

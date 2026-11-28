@@ -38,15 +38,6 @@ Wymagania Allegro: https://developer.allegro.pl/tutorials/informacje-podstawowe-
 
 `npm run test:allegro`, `npm run test:admin-api`, `npm run test:auth`, `npm run check`, `npm run build`.
 
-## Testy w Allegro Sandbox
-
-1. Załóż i aktywuj osobne konto sprzedawcy na `https://allegro.pl.allegrosandbox.pl/`.
-2. Zarejestruj osobną aplikację na `https://apps.developer.allegro.pl.allegrosandbox.pl/`, z tymi samymi zakresami i Redirect URI `https://allsellio.netlify.app/api/allegro/callback`.
-3. W Netlify ustaw `ALLEGRO_ENVIRONMENT=sandbox`, `ALLEGRO_SANDBOX_CLIENT_ID` oraz `ALLEGRO_SANDBOX_CLIENT_SECRET`. Pozostałe bezpieczne ustawienia, w tym `ALLEGRO_TOKEN_ENCRYPTION_KEY` i `ALLEGRO_USER_AGENT`, pozostają wymagane.
-4. Wdróż funkcje ponownie i połącz konto testowe w Sellio. Etykieta konta musi wskazywać „Allegro Sandbox”.
-
-Tryby używają osobnych danych aplikacji, hostów API i magazynów tokenów. Przełączenie na produkcję wymaga ustawienia `ALLEGRO_ENVIRONMENT=production` (lub usunięcia tej zmiennej), ponownego wdrożenia oraz połączenia konta produkcyjnego.
-
 Netlify maskuje sekrety dla buildów lokalnych. Buduj na Netlify albo dostarcz poprawne publiczne ustawienia Supabase lokalnie przed `npm run build` i użyj `netlify deploy --no-build`. Przed publikacją potwierdź, że bundle nie zawiera zamaskowanych wartości. Sekrety Allegro są potrzebne wyłącznie funkcjom.
 
 Dokumentacja Allegro: https://developer.allegro.pl/tutorials/uwierzytelnianie-i-autoryzacja-zlq9e75GdIR
