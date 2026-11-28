@@ -1267,3 +1267,11 @@ h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 .integration-picker-feedback { min-height: 42px; margin: 0; padding: 0 30px 22px; color: #ffae7f; font-size: 12px; }
 @media (max-width:900px) { .integration-picker-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width:650px) { .integration-picker { width: calc(100vw - 18px); max-height: calc(100vh - 18px); }.integration-picker header { min-height: 0; padding: 20px 18px; }.integration-picker header h2 { font-size: 20px; }.integration-picker-search { margin: 16px 18px 0; }.integration-picker-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; padding: 14px 18px 20px; }.integration-choice { min-height: 154px; }.integration-choice-logo { height: 78px; }.integration-picker-feedback { padding-inline: 18px; } }
+
+/* Live integration overview. */
+.integration-nodes { grid-template-columns: repeat(var(--integration-count, 2), minmax(180px, 208px)); }
+.presta-node strong { color: #151515; font-size: 25px; }
+.presta-node small { color: #7b43c6; }
+.presta-type { background: #684193; }
+.integration-loading, .integration-empty-state { grid-column: 1 / -1; margin: 44px 0 20px; color: #c4cbd3; text-align: center; }
+.integration-empty { padding: 26px !important; color: #bdc6d0; text-align: center !important; }

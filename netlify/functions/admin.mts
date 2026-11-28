@@ -40,7 +40,11 @@ async function registerConnection(request: Request, userId: string, id: string, 
   };
   const query = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${base}/rest/v1/${path}`, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error('Nie udało się zapisać integracji w bazie danych. Spróbuj ponownie.');
+    if (!response.ok) {
+      const failure = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+      const detail = failure?.code || failure?.message;
+      throw new Error(`Nie udało się zapisać integracji w bazie danych.${detail ? ` (${detail})` : ''} Spróbuj ponownie.`);
+    }
     return response;
   };
   const existing = await (await query(`stores?provider=eq.${encodeURIComponent(provider)}&external_id=eq.${encodeURIComponent(id)}&select=id&limit=1`)).json();

@@ -41,6 +41,7 @@ import Icon from './Icon.astro';
       const importedResponse = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'full' }) });
       const imported = await importedResponse.json(); if (!importedResponse.ok) throw new Error(imported.error || 'Połączenie utworzono, ale import produktów nie powiódł się.');
       feedback.textContent = `Połączono PrestaShop i zaimportowano ${imported.imported} produktów. Skopiuj dane do modułu — token API jest widoczny tylko teraz.`;
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { state.textContent = 'Błąd konfiguracji'; state.classList.add('error'); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się połączyć PrestaShop.'; }
   });
   dialog.querySelector('[data-prestashop-copy]')?.addEventListener('click', async () => {

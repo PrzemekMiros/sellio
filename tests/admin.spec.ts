@@ -101,3 +101,12 @@ test('wybór integracji otwiera popup i właściwy konfigurator', async ({ page 
   await picker.getByRole('button', { name: /PrestaShop/ }).click();
   await expect(page.getByRole('dialog', { name: 'Połącz PrestaShop' })).toBeVisible();
 });
+
+test('widok integracji pokazuje wyłącznie aktualnie zapisane połączenia', async ({ page }) => {
+  await page.goto('/admin/integracje');
+  const table = page.locator('[data-current-integrations]');
+  await expect(table).toContainText('Sklep testowy');
+  await expect(table).toContainText('WooCommerce');
+  await expect(table).not.toContainText('Allegro');
+  await expect(page.locator('[data-current-integration-nodes] .integration-node')).toHaveCount(1);
+});
