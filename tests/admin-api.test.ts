@@ -41,10 +41,21 @@ beforeEach(() => {
       lastCatalogToken = new Headers(init.headers).get('X-Sellio-Catalog-Token');
       return Response.json([{ id: 'product-1', name: 'Stored product' }]);
     }
+    if (url.pathname === '/module/allsellioconnector/api') {
+      if (url.searchParams.get('action') === 'connection') return Response.json({ contract_version: '1', platform: 'prestashop' });
+      if (url.searchParams.get('action') === 'products') {
+        catalogRequests++;
+        lastCatalogToken = new Headers(init.headers).get('X-Sellio-Catalog-Token');
+        return Response.json([{ id: 'presta-product-1', name: 'PrestaShop product' }], { headers: { 'X-WP-TotalPages': '1' } });
+      }
+    }
     throw new Error(`Unexpected request ${url}`);
   });
 });
 const request = (path = '', method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/wordpress/stores${path}`, {
+  method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+});
+const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/prestashop/stores${path}`, {
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
@@ -107,6 +118,27 @@ test('connection is saved to the account before returning success; secrets stay 
   assert.equal(stores[0].organization_id, 'organization-1');
   assert.deepEqual(stores[0].credentials, { backend_url: 'https://panel.example.com' });
   assert.equal(records.get(`store:${result.store_id}`).metadata.catalog_token, 'catalog-secret');
+});
+
+test('PrestaShop connection is verified, registered and imports its catalog', async () => {
+  const response = await handler(prestaRequest('', 'POST', {
+    name: 'Presta store',
+    site_url: 'https://presta.example.com',
+    catalog_url: 'https://presta.example.com/module/allsellioconnector/api',
+    catalog_token: 'presta-secret',
+  }));
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.match(result.store_id, /^ps_/);
+  assert.equal(stores[0].provider, 'prestashop');
+  assert.deepEqual(stores[0].credentials, {
+    backend_url: 'https://panel.example.com',
+    catalog_url: 'https://presta.example.com/module/allsellioconnector/api',
+  });
+  const imported = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full' }));
+  assert.equal(imported.status, 200);
+  assert.equal(lastCatalogToken, 'presta-secret');
+  assert.equal(records.get(`product:${result.store_id}:presta-product-1`).name, 'PrestaShop product');
 });
 
 test('reconnecting the same WooCommerce site updates one catalog instead of creating duplicates', async () => {

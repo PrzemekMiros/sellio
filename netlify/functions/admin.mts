@@ -31,7 +31,7 @@ async function findOwned(id: string, userId: string) {
 }
 const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description'] as const;
 
-async function registerConnection(request: Request, userId: string, id: string, connection: Connection) {
+async function registerConnection(request: Request, userId: string, id: string, connection: Connection, provider = 'woocommerce') {
   const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
   const headers = {
     apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '',
@@ -43,13 +43,13 @@ async function registerConnection(request: Request, userId: string, id: string, 
     if (!response.ok) throw new Error('Nie udało się zapisać integracji w bazie danych. Spróbuj ponownie.');
     return response;
   };
-  const existing = await (await query(`stores?provider=eq.woocommerce&external_id=eq.${encodeURIComponent(id)}&select=id&limit=1`)).json();
+  const existing = await (await query(`stores?provider=eq.${encodeURIComponent(provider)}&external_id=eq.${encodeURIComponent(id)}&select=id&limit=1`)).json();
   if (existing.length) return;
   const memberships = await (await query(`organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc&limit=1`)).json();
   if (!memberships[0]) throw new Error('Nie znaleziono firmy dla tego konta.');
   const organizationId = memberships[0].organization_id;
   const siteUrl = String(connection.metadata.site_url || '');
-  const sameCatalog = await (await query(`stores?organization_id=eq.${encodeURIComponent(organizationId)}&provider=eq.woocommerce&site_url=eq.${encodeURIComponent(siteUrl)}&select=id,credentials&order=updated_at.desc&limit=1`)).json();
+  const sameCatalog = await (await query(`stores?organization_id=eq.${encodeURIComponent(organizationId)}&provider=eq.${encodeURIComponent(provider)}&site_url=eq.${encodeURIComponent(siteUrl)}&select=id,credentials&order=updated_at.desc&limit=1`)).json();
   if (sameCatalog[0]) {
     await query(`stores?id=eq.${encodeURIComponent(sameCatalog[0].id)}`, {
       method: 'PATCH', headers: { Prefer: 'return=minimal' },
@@ -59,7 +59,7 @@ async function registerConnection(request: Request, userId: string, id: string, 
   }
   await query('stores?on_conflict=organization_id,provider,external_id', {
     method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    body: JSON.stringify({ organization_id: organizationId, provider: 'woocommerce', external_id: id, name: connection.metadata.name, site_url: siteUrl, credentials: { backend_url: new URL(request.url).origin } }),
+    body: JSON.stringify({ organization_id: organizationId, provider, external_id: id, name: connection.metadata.name, site_url: siteUrl, credentials: { backend_url: new URL(request.url).origin, ...(connection.metadata.catalog_url ? { catalog_url: connection.metadata.catalog_url } : {}) } }),
   });
 }
 
@@ -84,6 +84,7 @@ function productUpdate(input: Record<string, unknown>) {
 
 async function importCatalog(id: string, input: Record<string, unknown>, userId: string) {
   const current = await findOwned(id, userId); if (!current) return json({ error: 'Store not found' }, 404);
+  const platformName = current.metadata.platform === 'prestashop' ? 'PrestaShop' : 'WordPress';
   let siteUrl: string;
   try { siteUrl = validUrl(input.catalog_url || current.metadata.site_url); }
   catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy adres sklepu.' }, 400); }
@@ -96,16 +97,18 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   let imported = 0, page = 1, pages = 1;
   try {
     while (page <= pages && page <= 100) {
-      const catalogUrl = new URL(`${siteUrl}/wp-json/sellio/v1/products`); catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter) catalogUrl.searchParams.set('modified_after', modifiedAfter);
+      const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
+      if (current.metadata.platform === 'prestashop') catalogUrl.searchParams.set('action', 'products');
+      catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter) catalogUrl.searchParams.set('modified_after', modifiedAfter);
       const response = await fetch(catalogUrl, { headers: { 'X-Sellio-Catalog-Token': catalogToken }, signal: AbortSignal.timeout(15_000) });
       const products = await response.json().catch(() => null);
       if (!response.ok) {
         const retryAfter = response.headers.get('retry-after');
-        if (response.status === 429) throw new Error(`Serwer WordPress ograniczył liczbę zapytań. Odczekaj ${retryAfter ? `${retryAfter} sekund` : 'kilka minut'} i spróbuj ponownie.`);
-        if (response.status === 401 || response.status === 403) throw new Error('Token katalogu jest nieprawidłowy lub wygasł. Wygeneruj nowy token we wtyczce WordPress.');
-        throw new Error(`Katalog WordPress zwrócił HTTP ${response.status}.`);
+        if (response.status === 429) throw new Error(`Serwer ${platformName} ograniczył liczbę zapytań. Odczekaj ${retryAfter ? `${retryAfter} sekund` : 'kilka minut'} i spróbuj ponownie.`);
+        if (response.status === 401 || response.status === 403) throw new Error(`Token katalogu jest nieprawidłowy lub wygasł. Wygeneruj nowy token w module ${platformName}.`);
+        throw new Error(`Katalog ${platformName} zwrócił HTTP ${response.status}.`);
       }
-      if (!Array.isArray(products)) throw new Error('Katalog WordPress zwrócił nieprawidłowy format odpowiedzi.');
+      if (!Array.isArray(products)) throw new Error(`Katalog ${platformName} zwrócił nieprawidłowy format odpowiedzi.`);
       pages = Math.max(1, Number(response.headers.get('x-wp-totalpages') ?? 1));
       await Promise.all(products.map(product => {
         if (!product || typeof product.id !== 'string') throw new Error('Nieprawidłowy produkt w katalogu.');
@@ -231,6 +234,32 @@ export default async (request: Request) => {
       catch (error) { await blobs.delete(`store:${id}`); throw error; }
       return json({ store_id: id, api_token: token }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
+  }
+  if (request.method === 'POST' && url.pathname === '/v1/admin/prestashop/stores') {
+    let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    try {
+      if (typeof input.name !== 'string' || !input.name.trim()) throw new Error('Nazwa sklepu jest wymagana.');
+      const siteUrl = validUrl(input.site_url);
+      const catalogUrl = validUrl(input.catalog_url);
+      if (new URL(catalogUrl).origin !== new URL(siteUrl).origin) throw new Error('Endpoint modułu musi należeć do podanego sklepu PrestaShop.');
+      if (typeof input.catalog_token !== 'string' || !input.catalog_token) throw new Error('Token katalogu jest wymagany.');
+      const checkUrl = new URL(catalogUrl); checkUrl.searchParams.set('action', 'connection');
+      const catalogResponse = await fetch(checkUrl, { headers: { 'X-Sellio-Catalog-Token': input.catalog_token }, signal: AbortSignal.timeout(15_000) });
+      const catalog = await catalogResponse.json().catch(() => null);
+      if (!catalogResponse.ok) throw new Error(`Moduł PrestaShop zwrócił HTTP ${catalogResponse.status}. Sprawdź endpoint i token katalogu.`);
+      if (!catalog || catalog.contract_version !== '1' || catalog.platform !== 'prestashop') throw new Error('Moduł PrestaShop zwrócił nieprawidłowy format odpowiedzi.');
+      const id = `ps_${randomBytes(9).toString('hex')}`, token = randomBytes(32).toString('base64url'), now = new Date().toISOString();
+      const connection = { secret_hash: hash(token), owner_id: user.id, metadata: { name: input.name.trim().slice(0, 100), site_url: siteUrl, catalog_url: catalogUrl, catalog_token: input.catalog_token, catalog_status: 'connected', catalog_checked_at: now, catalog, platform: 'prestashop' }, created_at: now, updated_at: now };
+      await blobs.setJSON(`store:${id}`, connection);
+      try { await registerConnection(request, user.id, id, connection, 'prestashop'); }
+      catch (error) { await blobs.delete(`store:${id}`); throw error; }
+      return json({ store_id: id, api_token: token }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
+  }
+  const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
+  if (request.method === 'POST' && prestaImportMatch) {
+    let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    return importCatalog(prestaImportMatch[1], input, user.id);
   }
   const match = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/check$/);
   if (request.method === 'POST' && match) {

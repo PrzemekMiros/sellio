@@ -5,7 +5,7 @@ const integrations = [
   { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep internetowy', logo: '/brands/wordpress.png', ready: true },
   { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay.ico' },
   { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI' },
-  { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', mark: 'PrestaShop' },
+  { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', mark: 'PrestaShop', ready: true },
   { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost' },
   { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka.svg' },
   { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd' },
@@ -50,6 +50,7 @@ const integrations = [
 <script>
   const setup = document.querySelector<HTMLDialogElement>('#wordpress-setup');
   const allegroSetup = document.querySelector<HTMLDialogElement>('#allegro-connection');
+  const prestashopSetup = document.querySelector<HTMLDialogElement>('#prestashop-setup');
   const picker = document.querySelector<HTMLDialogElement>('#integration-picker');
   const pickerTrigger = document.querySelector<HTMLElement>('[data-scroll-to-woo]');
   const search = picker?.querySelector<HTMLInputElement>('[data-integration-search]');
@@ -68,6 +69,7 @@ const integrations = [
     const id = choice.dataset.integrationChoice;
     if (id === 'woocommerce') { picker.close(); showSetup(); return; }
     if (id === 'allegro') { picker.close(); if (allegroSetup && !allegroSetup.open) allegroSetup.showModal(); return; }
+    if (id === 'prestashop') { picker.close(); if (prestashopSetup && !prestashopSetup.open) prestashopSetup.showModal(); return; }
     if (pickerFeedback) pickerFeedback.textContent = `${choice.querySelector('.integration-choice-copy strong')?.textContent || 'Ta integracja'} będzie dostępna wkrótce.`;
   }));
   document.querySelector<HTMLElement>('[data-open-wordpress-setup]')?.addEventListener('click', event => { event.preventDefault(); showSetup(); });

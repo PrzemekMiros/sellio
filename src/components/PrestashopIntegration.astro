@@ -1,0 +1,50 @@
+---
+import Icon from './Icon.astro';
+---
+<dialog id="prestashop-setup" class="wordpress-setup" aria-labelledby="prestashop-setup-title">
+  <button type="button" class="integration-dialog-close" data-prestashop-close aria-label="Zamknij konfigurację">×</button>
+  <div class="section-heading"><div><span class="eyebrow">AKTYWNA INTEGRACJA</span><h2 id="prestashop-setup-title">Połącz PrestaShop</h2></div><span class="integration-state" data-prestashop-state>Nie skonfigurowano</span></div>
+  <p class="setup-intro">W module Allsellio Connector wygeneruj token katalogu i skopiuj adres endpointu. Sellio sprawdzi moduł, utworzy połączenie i zaimportuje produkty.</p>
+  <form class="integration-form" data-prestashop-form>
+    <label>Adres backendu Sellio<input name="backend_url" type="url" value="https://allsellio.netlify.app" required /></label>
+    <label>Nazwa sklepu<input name="name" placeholder="Mój sklep PrestaShop" required /></label>
+    <label>Adres sklepu PrestaShop<input name="site_url" type="url" placeholder="https://sklep.example.pl" required /></label>
+    <label class="full-width">Endpoint modułu<input name="catalog_url" type="url" placeholder="https://sklep.example.pl/module/allsellioconnector/api" required /><small>Skopiuj adres wyświetlany w konfiguracji modułu Allsellio Connector.</small></label>
+    <div class="catalog-details"><strong>Dostęp do katalogu</strong><p>W konfiguracji modułu wybierz „Wygeneruj/rotuj token katalogu” i wklej token poniżej.</p><label>Token katalogu<input name="catalog_token" type="password" autocomplete="off" required /></label></div>
+    <button class="button button-primary" type="submit"><Icon name="plug" size={16} />Utwórz połączenie</button>
+  </form>
+  <div class="credentials-box" data-prestashop-credentials hidden>
+    <div><span class="eyebrow">DANE DO MODUŁU PRESTASHOP</span><h3>Połączenie zostało utworzone</h3><p>Wklej poniższe wartości w konfiguracji modułu, zapisz i wybierz „Sprawdź połączenie”.</p></div>
+    <dl><div><dt>API Allsellio</dt><dd data-prestashop-api></dd></div><div><dt>ID sklepu</dt><dd data-prestashop-store-id></dd></div><div><dt>Token API</dt><dd data-prestashop-api-token></dd></div></dl>
+    <button class="button" type="button" data-prestashop-copy>Skopiuj dane</button>
+  </div>
+  <p class="integration-feedback" role="status" data-prestashop-feedback></p>
+</dialog>
+<script>
+  import { authenticatedFetch } from '../lib/auth';
+  const dialog = document.querySelector<HTMLDialogElement>('#prestashop-setup')!;
+  const form = dialog.querySelector<HTMLFormElement>('[data-prestashop-form]')!;
+  const feedback = dialog.querySelector<HTMLElement>('[data-prestashop-feedback]')!;
+  const credentials = dialog.querySelector<HTMLElement>('[data-prestashop-credentials]')!;
+  const state = dialog.querySelector<HTMLElement>('[data-prestashop-state]')!;
+  const value = (name: string) => (new FormData(form).get(name) as string).trim();
+  const backend = () => value('backend_url').replace(/\/$/, '');
+  dialog.querySelector('[data-prestashop-close]')?.addEventListener('click', () => dialog.close());
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); credentials.hidden = true; feedback.textContent = 'Sprawdzam moduł PrestaShop i tworzę połączenie…'; state.textContent = 'Łączenie…';
+    try {
+      const payload = { name: value('name'), site_url: value('site_url').replace(/\/$/, ''), catalog_url: value('catalog_url'), catalog_token: value('catalog_token') };
+      const response = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się utworzyć połączenia PrestaShop.');
+      dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent = backend(); dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent = data.store_id; dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent = data.api_token;
+      credentials.hidden = false; state.textContent = 'Połączono'; state.classList.add('pending');
+      const importedResponse = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'full' }) });
+      const imported = await importedResponse.json(); if (!importedResponse.ok) throw new Error(imported.error || 'Połączenie utworzono, ale import produktów nie powiódł się.');
+      feedback.textContent = `Połączono PrestaShop i zaimportowano ${imported.imported} produktów. Skopiuj dane do modułu — token API jest widoczny tylko teraz.`;
+    } catch (error) { state.textContent = 'Błąd konfiguracji'; state.classList.add('error'); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się połączyć PrestaShop.'; }
+  });
+  dialog.querySelector('[data-prestashop-copy]')?.addEventListener('click', async () => {
+    const api = dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent; const id = dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent; const token = dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent;
+    await navigator.clipboard.writeText(`API Allsellio: ${api}\nID sklepu: ${id}\nToken API: ${token}`); feedback.textContent = 'Dane skopiowane do schowka.';
+  });
+</script>

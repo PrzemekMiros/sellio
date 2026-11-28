@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import IntegrationOverview from './IntegrationOverview.astro';
 import WordpressIntegration from './WordpressIntegration.astro';
+import PrestashopIntegration from './PrestashopIntegration.astro';
 import WordpressProductImport from './WordpressProductImport.astro';
 import WordpressProducts from './WordpressProducts.astro';
 import WordpressOrders from './WordpressOrders.astro';
@@ -17,6 +18,7 @@ const completedModules = ['integracje', 'produkty/import-eksport', 'zamowienia/l
 {module.slug === 'integracje' && <IntegrationOverview />}
 {module.slug === 'integracje' && <AllegroIntegration />}
 {module.slug === 'integracje' && <WordpressIntegration />}
+{module.slug === 'integracje' && <PrestashopIntegration />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}

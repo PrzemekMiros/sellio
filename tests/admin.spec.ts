@@ -95,4 +95,9 @@ test('wybór integracji otwiera popup i właściwy konfigurator', async ({ page 
   await picker.getByRole('searchbox', { name: 'Szukaj integracji' }).fill('WooCommerce');
   await picker.getByRole('button', { name: /WooCommerce/ }).click();
   await expect(page.getByRole('dialog', { name: 'Połącz WooCommerce' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Połącz WooCommerce' }).getByRole('button', { name: 'Zamknij konfigurację' }).click();
+  await page.getByRole('button', { name: 'Dodaj integrację' }).click();
+  await picker.getByRole('searchbox', { name: 'Szukaj integracji' }).fill('PrestaShop');
+  await picker.getByRole('button', { name: /PrestaShop/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Połącz PrestaShop' })).toBeVisible();
 });
