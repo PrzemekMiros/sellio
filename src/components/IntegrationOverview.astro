@@ -1,5 +1,20 @@
 ---
 import Icon from './Icon.astro';
+const integrations = [
+  { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
+  { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep internetowy', logo: '/brands/wordpress.png', ready: true },
+  { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay.ico' },
+  { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI' },
+  { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', mark: 'PrestaShop' },
+  { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost' },
+  { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka.svg' },
+  { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd' },
+  { id: 'furgonetka', name: 'Furgonetka', type: 'Dostawy', mark: 'Furgonetka' },
+  { id: 'paczkomaty', name: 'Paczkomaty', type: 'Dostawy', mark: 'Paczkomaty' },
+  { id: 'fakturownia', name: 'Fakturownia', type: 'Faktury', logo: '/brands/fakturownia.png' },
+  { id: 'slack', name: 'Slack', type: 'Powiadomienia', mark: 'Slack' },
+  { id: 'thunderbird', name: 'Thunderbird', type: 'Poczta e-mail', mark: 'Thunderbird' },
+];
 ---
 <section class="integration-overview" aria-labelledby="integration-overview-title">
   <div class="integration-map">
@@ -11,8 +26,20 @@ import Icon from './Icon.astro';
       <article class="integration-node woo-node"><strong>woo</strong><span>WooCommerce</span><small>Główny magazyn</small></article>
     </div>
   </div>
-  <div class="integration-actions"><button class="add-integration" type="button" data-scroll-to-woo><span>+</span>Dodaj integrację</button></div>
+  <div class="integration-actions"><button class="add-integration" type="button" data-scroll-to-woo aria-haspopup="dialog" aria-controls="integration-picker"><span>+</span>Dodaj integrację</button></div>
 </section>
+<dialog class="integration-picker" id="integration-picker" aria-labelledby="integration-picker-title">
+  <header><div><span class="eyebrow">CENTRUM INTEGRACJI</span><h2 id="integration-picker-title">Wybierz system do połączenia</h2><p>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</p></div><button type="button" class="integration-picker-close" data-integration-picker-close aria-label="Zamknij">×</button></header>
+  <label class="integration-picker-search"><Icon name="search" size={18} /><input type="search" data-integration-search placeholder="Szukaj integracji" aria-label="Szukaj integracji" /></label>
+  <div class="integration-picker-grid" data-integration-grid>
+    {integrations.map(item => <button type="button" class="integration-choice" data-integration-choice={item.id} data-integration-name={`${item.name} ${item.type}`.toLowerCase()} aria-label={`${item.name} — ${item.type}${item.ready ? '' : ', wkrótce'}`}>
+      <span class={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span>
+      <span class="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span>
+      <span class:list={['integration-choice-state', { ready: item.ready }]}>{item.ready ? 'Połącz' : 'Wkrótce'}</span>
+    </button>)}
+  </div>
+  <p class="integration-picker-feedback" data-integration-picker-feedback role="status" aria-live="polite"></p>
+</dialog>
 <section class="integration-settings" aria-labelledby="integration-settings-title">
   <h2 id="integration-settings-title">Ustawienia integracji</h2>
   <div class="integration-table-wrap"><table><thead><tr><th>Typ</th><th>Nazwa</th><th>Pobierane dane</th><th>Wysyłane dane</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody>
@@ -22,7 +49,26 @@ import Icon from './Icon.astro';
 </section>
 <script>
   const setup = document.querySelector<HTMLDialogElement>('#wordpress-setup');
+  const allegroSetup = document.querySelector<HTMLDialogElement>('#allegro-connection');
+  const picker = document.querySelector<HTMLDialogElement>('#integration-picker');
+  const pickerTrigger = document.querySelector<HTMLElement>('[data-scroll-to-woo]');
+  const search = picker?.querySelector<HTMLInputElement>('[data-integration-search]');
+  const pickerFeedback = picker?.querySelector<HTMLElement>('[data-integration-picker-feedback]');
   const showSetup = () => { if (setup && !setup.open) setup.showModal(); };
-  document.querySelector<HTMLElement>('[data-scroll-to-woo]')?.addEventListener('click', showSetup);
+  const showPicker = () => { if (!picker?.open) picker?.showModal(); search?.focus(); };
+  pickerTrigger?.addEventListener('click', showPicker);
+  picker?.querySelector<HTMLElement>('[data-integration-picker-close]')?.addEventListener('click', () => picker.close());
+  picker?.addEventListener('click', event => { if (event.target === picker) picker.close(); });
+  picker?.addEventListener('close', () => pickerTrigger?.focus());
+  search?.addEventListener('input', () => {
+    const query = search.value.trim().toLocaleLowerCase('pl');
+    picker?.querySelectorAll<HTMLElement>('[data-integration-choice]').forEach(choice => { choice.hidden = !choice.dataset.integrationName?.includes(query); });
+  });
+  picker?.querySelectorAll<HTMLButtonElement>('[data-integration-choice]').forEach(choice => choice.addEventListener('click', () => {
+    const id = choice.dataset.integrationChoice;
+    if (id === 'woocommerce') { picker.close(); showSetup(); return; }
+    if (id === 'allegro') { picker.close(); if (allegroSetup && !allegroSetup.open) allegroSetup.showModal(); return; }
+    if (pickerFeedback) pickerFeedback.textContent = `${choice.querySelector('.integration-choice-copy strong')?.textContent || 'Ta integracja'} będzie dostępna wkrótce.`;
+  }));
   document.querySelector<HTMLElement>('[data-open-wordpress-setup]')?.addEventListener('click', event => { event.preventDefault(); showSetup(); });
 </script>

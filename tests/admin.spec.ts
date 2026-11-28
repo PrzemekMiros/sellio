@@ -80,3 +80,19 @@ test('mobilne menu: klawiatura, pułapka fokusu, Escape, nawigacja i rozmiary', 
   await page.goto('/admin');
   await page.screenshot({ path: 'test-results/dashboard-mobile.png', fullPage: true, animations: 'disabled' });
 });
+
+test('wybór integracji otwiera popup i właściwy konfigurator', async ({ page }) => {
+  await page.goto('/admin/integracje');
+  await page.getByRole('button', { name: 'Dodaj integrację' }).click();
+  const picker = page.getByRole('dialog', { name: 'Wybierz system do połączenia' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('[data-integration-choice]')).toHaveCount(13);
+  await page.screenshot({ path: 'test-results/integration-picker.png', fullPage: true });
+  await picker.getByRole('searchbox', { name: 'Szukaj integracji' }).fill('InPost');
+  await expect(picker.locator('[data-integration-choice]:visible')).toHaveCount(1);
+  await picker.getByRole('button', { name: /InPost/ }).click();
+  await expect(picker.getByRole('status')).toContainText('dostępna wkrótce');
+  await picker.getByRole('searchbox', { name: 'Szukaj integracji' }).fill('WooCommerce');
+  await picker.getByRole('button', { name: /WooCommerce/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Połącz WooCommerce' })).toBeVisible();
+});

@@ -58,7 +58,6 @@ export const navigation: NavigationItem[] = [
   ]),
   link('Analityka', 'analityka', 'chart', 'Analiza sprzedaży, zamówień i wyników według kanału.'),
   link('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.'),
-  link('Base Connect', 'base-connect', 'plug', 'Współpraca B2B oraz wymiana danych produktowych pomiędzy partnerami.'),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
