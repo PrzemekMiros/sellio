@@ -81,10 +81,10 @@ test('saves synchronization preferences in the database and restores after reloa
     await route.fulfill({ json: [saved] });
   });
   await page.goto('/admin/produkty/import-eksport');
-  await expect(page.locator('input[name="store_id"]')).toHaveValue('wp_test');
+  await expect(page.locator('.catalog-accordion')).toContainText('wp_test');
   await page.locator('input[name="sync_prices"]').uncheck();
   await page.getByRole('button', { name: 'Zapisz zasady synchronizacji' }).click();
-  await expect(page.locator('[data-sync-feedback]')).toContainText('Zasady zapisane w bazie danych');
+  await expect(page.locator('[data-sync-feedback]')).toContainText('Zasady synchronizacji zostały zapisane');
   await page.reload();
   await expect(page.locator('input[name="sync_prices"]')).not.toBeChecked();
   await expect(page.locator('input[name="sync_stock"]')).toBeChecked();
@@ -96,6 +96,21 @@ test('shows a database failure instead of claiming preferences were saved', asyn
   await page.goto('/admin/produkty/import-eksport');
   await page.getByRole('button', { name: 'Zapisz zasady synchronizacji' }).click();
   await expect(page.locator('[data-sync-feedback]')).toContainText('Nie udało się zapisać zasad w bazie');
+});
+
+test('imports a saved PrestaShop catalog from its accordion', async ({ page }) => {
+  await setup(page);
+  const presta = { ...store, external_id: 'ps_test', provider: 'prestashop', name: 'Presta test' };
+  await page.unroute('https://sellio-test.supabase.co/rest/v1/stores?**');
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => route.fulfill({ json: [presta] }));
+  await page.route('**/v1/admin/prestashop/stores/ps_test/catalog/import', async route => {
+    expect(route.request().postDataJSON()).toEqual({ mode: 'incremental' });
+    await route.fulfill({ json: { imported: 7, pages: 1, mode: 'incremental' } });
+  });
+  await page.goto('/admin/produkty/import-eksport');
+  await expect(page.locator('.catalog-accordion')).toContainText('PrestaShop');
+  await page.getByRole('button', { name: 'Importuj produkty' }).click();
+  await expect(page.locator('.catalog-accordion .integration-feedback')).toContainText('Pobrano 7');
 });
 
 test('Allegro connection setup is disabled until server credentials are configured', async ({ page }) => {
