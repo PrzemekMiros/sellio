@@ -184,7 +184,9 @@ const editorTabs = [
     }
   }
   let stores: CatalogStore[] = [];
-  let currentConnection: { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop'; label: string } | null = null;
+  type CatalogConnection = { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop'; label: string };
+  let currentConnection: CatalogConnection | null = null;
+  let editorConnection: CatalogConnection | null = null;
   const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
   async function loadStores() {
     const read = () => databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
@@ -195,11 +197,13 @@ const editorTabs = [
       const recovery = await authenticatedFetch('/v1/admin/wordpress/stores');
       if (recovery.ok) { response = await read(); if (response.ok) stores = await response.json(); }
     }
+    const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
+    const seen = new Set<string>(); stores = stores.filter(store => { const key = `${store.provider}:${String(store.site_url || store.name).trim().replace(/\/$/, '').toLowerCase()}`; if (hiddenIds.has(store.id) || seen.has(key)) return false; seen.add(key); return true; });
     storeSelect.replaceChildren();
+    storeSelect.append(new Option('Wszystkie sklepy', '', true, true));
     for (const store of stores) storeSelect.append(new Option(`${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
     if (!stores.length) { storeSelect.append(new Option('Brak połączonych magazynów', '')); storeSelect.disabled = true; currentConnection = null; return null; }
-    const remembered = localStorage.getItem('sellio-products-store-id'); const selected = stores.find(store => store.id === remembered) || stores[0];
-    storeSelect.disabled = false; storeSelect.value = selected.id; currentConnection = connectionFrom(selected); return currentConnection;
+    storeSelect.disabled = false; storeSelect.value = ''; currentConnection = null; return null;
   }
   let products: Record<string, any>[] = [];
   let catalogTotal = 0;
@@ -237,7 +241,7 @@ const editorTabs = [
     else if (action === 'delete') void deleteProduct(product);
   });
   async function deleteProduct(product: Record<string, any>) {
-    const saved = currentConnection; if (!saved) { feedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
+    const saved = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection; if (!saved) { feedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
     const name = String(product.name || `ID ${product.id}`);
     if (!confirm(`Usunąć „${name}” z katalogu Sellio?\n\nProdukt pozostanie w ${saved.label} i może zostać ponownie pobrany podczas kolejnego importu.`)) return;
     feedback.textContent = `Usuwanie „${name}”…`;
@@ -262,21 +266,30 @@ const editorTabs = [
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !rowMenu.hidden) { event.preventDefault(); closeRowMenu(true); } });
   document.addEventListener('scroll', () => closeRowMenu(), true);
   window.addEventListener('resize', () => closeRowMenu());
+  async function fetchCatalog(connection: CatalogConnection) {
+    const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products?limit=100`, {});
+    const raw = await response.text(); let data: Record<string, any> = {};
+    try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error(`Backend zwrócił nieprawidłową odpowiedź (HTTP ${response.status}). Sprawdź adres backendu w Integracjach.`); }
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('Sesja wygasła. Zaloguj się ponownie.');
+      if (response.status === 404) throw new Error('Nie znaleziono zapisanego połączenia sklepu. Otwórz Integracje i utwórz je ponownie.');
+      throw new Error(data.error || `Nie udało się pobrać katalogu (HTTP ${response.status}).`);
+    }
+    const catalog = Array.isArray(data.products) ? data.products : [];
+    for (const product of catalog) Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
+    return { products: catalog, total: Number(data.total) || catalog.length };
+  }
+  async function loadCatalog(connections: CatalogConnection[]) {
+    result.hidden = true; feedback.textContent = 'Pobieram produkty…';
+    try {
+      const catalogs = await Promise.all(connections.map(fetchCatalog));
+      products = catalogs.flatMap(catalog => catalog.products); catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0); currentPage = 1; selectedProducts.clear(); renderProducts();
+      result.hidden = false; feedback.textContent = products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
+    } catch (error) { feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault(); result.hidden = true; feedback.textContent = 'Pobieram produkty…';
-    const input = new FormData(form); const url = String(input.get('backend_url')).trim().replace(/\/$/, '');
-    try {
-      const response = await authenticatedFetch(`${url}/v1/admin/${currentConnection?.provider || 'wordpress'}/stores/${String(input.get('store_id')).trim()}/products?limit=100`, {});
-      const raw = await response.text(); let data: Record<string, any> = {};
-      try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error(`Backend zwrócił nieprawidłową odpowiedź (HTTP ${response.status}). Sprawdź adres backendu w Integracjach.`); }
-      if (!response.ok) {
-        if (response.status === 401) throw new Error('Sesja wygasła. Zaloguj się ponownie.');
-        if (response.status === 404) throw new Error('Nie znaleziono zapisanego połączenia sklepu. Otwórz Integracje i utwórz je ponownie.');
-        throw new Error(data.error || `Nie udało się pobrać katalogu (HTTP ${response.status}).`);
-      }
-      products = data.products; catalogTotal = Number(data.total) || data.products.length; currentPage = 1; selectedProducts.clear(); renderProducts();
-      result.hidden = false; feedback.textContent = data.products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
-    } catch (error) { feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
+    if (currentConnection) await loadCatalog([currentConnection]);
   });
   search.addEventListener('input', () => { currentPage = 1; renderProducts(); });
   sort.addEventListener('change', () => { currentPage = 1; renderProducts(); });
@@ -317,7 +330,7 @@ const editorTabs = [
       const meta = document.createElement('span'); meta.className = 'product-meta'; meta.textContent = `ID ${product.id ?? '—'}  |  SKU ${product.sku || '—'}`; productCell.append(openButton, meta);
       const stockCell = document.createElement('td'); stockCell.className = 'product-stock'; const stock = product.stock_quantity; stockCell.textContent = stock === null || stock === undefined ? '—' : `${stock} szt.`; if (Number(stock) <= 0) stockCell.classList.add('is-empty');
       const priceCell = document.createElement('td'); priceCell.className = 'product-price'; priceCell.textContent = product.price ? `${product.price} ${product.currency ?? ''}`.trim() : '—';
-      const integrationsCell = document.createElement('td'); integrationsCell.className = 'product-integrations'; const sourceBadge = document.createElement('span'); sourceBadge.className = `integration-pill ${currentConnection?.provider === 'prestashop' ? 'integration-pill-presta' : 'integration-pill-woo'}`; sourceBadge.textContent = currentConnection?.label || 'Sklep'; const statusBadge = document.createElement('span'); statusBadge.className = `integration-pill integration-pill-status status-${product.status || 'unknown'}`; statusBadge.textContent = ({ publish: 'Aktywny', draft: 'Szkic', private: 'Prywatny', pending: 'Oczekujący' } as Record<string, string>)[product.status] || product.status || 'Zaimportowany'; integrationsCell.append(sourceBadge, statusBadge);
+      const source = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection; const integrationsCell = document.createElement('td'); integrationsCell.className = 'product-integrations'; const sourceBadge = document.createElement('span'); sourceBadge.className = `integration-pill ${source?.provider === 'prestashop' ? 'integration-pill-presta' : 'integration-pill-woo'}`; sourceBadge.textContent = source?.label || 'Sklep'; const statusBadge = document.createElement('span'); statusBadge.className = `integration-pill integration-pill-status status-${product.status || 'unknown'}`; statusBadge.textContent = ({ publish: 'Aktywny', draft: 'Szkic', private: 'Prywatny', pending: 'Oczekujący' } as Record<string, string>)[product.status] || product.status || 'Zaimportowany'; integrationsCell.append(sourceBadge, statusBadge);
       const actionCell = document.createElement('td'); actionCell.className = 'products-actions-column'; const editButton = document.createElement('button'); editButton.type = 'button'; editButton.className = 'product-more-button'; editButton.textContent = '•••'; editButton.setAttribute('aria-label', 'Otwórz menu edycji produktu'); editButton.setAttribute('aria-haspopup', 'menu'); editButton.setAttribute('aria-expanded', 'false'); editButton.setAttribute('aria-controls', 'product-row-menu'); editButton.title = product.name || 'Produkt';
       editButton.addEventListener('click', event => { event.stopPropagation(); openRowMenu(editButton, product); });
       editButton.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); openRowMenu(editButton, product); rowMenuItems[0]?.focus(); } }); actionCell.append(editButton);
@@ -329,6 +342,7 @@ const editorTabs = [
     pageLabel.textContent = `${currentPage} / ${pageCount}`; previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;
   }
   function openEditor(product: Record<string, any>, initialTab = 'product') {
+    editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
     editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt';
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
     renderProductDetails(product); selectTab(initialTab);
@@ -344,7 +358,7 @@ const editorTabs = [
       invalid.reportValidity(); return;
     }
     editorFeedback.textContent = 'Zapisuję zmiany…';
-    const saved = currentConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
+    const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
     const values = new FormData(editorForm); const id = String(values.get('id')); const payload: Record<string, unknown> = {};
     for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description']) payload[field] = values.get(field) || null;
     payload.price = payload.sale_price || payload.regular_price;
@@ -360,6 +374,7 @@ const editorTabs = [
     (form.elements.namedItem('backend_url') as HTMLInputElement).value = currentConnection.backend_url;
     (form.elements.namedItem('store_id') as HTMLInputElement).value = currentConnection.store_id; form.requestSubmit();
   };
-  storeSelect.addEventListener('change', () => { const store = stores.find(item => item.id === storeSelect.value); if (store) activateStore(store); });
-  loadStores().then(saved => { if (saved) { const store = stores.find(item => item.id === storeSelect.value)!; activateStore(store); } else { feedback.textContent = 'Najpierw połącz WooCommerce lub PrestaShop w zakładce Integracje.'; } }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; });
+  const activateAllStores = () => { currentConnection = null; localStorage.removeItem('sellio-products-store-id'); void loadCatalog(stores.map(connectionFrom)); };
+  storeSelect.addEventListener('change', () => { const store = stores.find(item => item.id === storeSelect.value); if (store) activateStore(store); else activateAllStores(); });
+  loadStores().then(() => { if (stores.length) activateAllStores(); else feedback.textContent = 'Najpierw połącz WooCommerce lub PrestaShop w zakładce Integracje.'; }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; });
 </script>
