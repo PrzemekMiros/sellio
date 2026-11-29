@@ -298,12 +298,6 @@ const editorTabs = [
         slot.classList.add('has-image'); const img = document.createElement('img'); const source = document.createElement('span');
         img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} — zdjęcie ${index + 1}`; img.loading = 'lazy';
         source.className = 'product-media-source'; source.textContent = 'zewnętrzne'; slot.append(img, source);
-      } else {
-        const add = document.createElement('button'); const plus = document.createElement('span'); const label = document.createElement('span');
-        add.type = 'button'; add.className = 'product-media-add'; add.setAttribute('aria-label', `Dodaj zdjęcie ${index + 1}`);
-        plus.className = 'product-media-plus'; plus.textContent = '+'; label.textContent = 'Dodaj'; add.append(plus, label);
-        add.addEventListener('click', () => { editorFeedback.textContent = 'Dodaj zdjęcie w WooCommerce, a następnie ponownie zaimportuj produkt do Sellio.'; });
-        slot.append(add);
       }
       gallery.append(slot);
     }

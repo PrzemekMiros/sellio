@@ -99,6 +99,10 @@ test('product associations action opens a dedicated Sellio relations view', asyn
   await page.getByRole('menuitem', { name: 'Powiązania', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Powiązania produktu „Persisted product”' });
   await expect(dialog).toBeVisible();
+  const dialogBounds = await dialog.boundingBox();
+  const shellBounds = await page.locator('.page-shell').boundingBox();
+  expect(dialogBounds!.x).toBeGreaterThanOrEqual(shellBounds!.x);
+  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(shellBounds!.x + shellBounds!.width);
   await expect(dialog.getByRole('heading', { name: 'Powiązania z magazynami zewnętrznymi' })).toBeVisible();
   await expect(dialog.locator('[data-associations-body]')).toContainText('WooCommerce · wp_test');
   await expect(dialog.locator('[data-associations-body]')).toContainText('2 szt.');
@@ -482,6 +486,8 @@ test('order details show received data and update status only after a successful
     return route.fulfill({ json: { order: { id: order.id, status: order.status } } });
   });
   await page.goto('/admin/zamowienia/lista');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: 'test-results/orders-list-sellio.png', animations: 'disabled' });
   await page.getByRole('button', { name: 'Otwórz zamówienie 102', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Zamówienie #102');
   await page.keyboard.press('Escape');
