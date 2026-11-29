@@ -53,6 +53,46 @@ test('product list switches between WooCommerce and PrestaShop warehouses', asyn
   await expect(page.locator('[data-products-body]')).toContainText('PrestaShop');
 });
 
+test('product edit action opens the full Sellio product workspace', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin/produkty/lista');
+  await page.getByRole('button', { name: 'Otwórz menu edycji produktu' }).click();
+  await page.getByRole('menuitem', { name: 'Edytuj', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Persisted product' });
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('[data-editor-id]')).toHaveText('[ID: 1]');
+  await expect(editor.getByRole('tab')).toHaveText(['Produkt', 'Sprzedaż i magazyn', 'Informacje', 'Media', 'Warianty0', 'Relacje']);
+  await expect(editor.getByLabel('Nazwa produktu (PL)')).toHaveValue('Persisted product');
+  await expect(editor.getByLabel('Kategoria')).toHaveValue('Brak przypisanej kategorii');
+  await expect(editor.getByLabel('Waga')).toHaveValue('0');
+  await expect(editor.getByRole('button', { name: 'Usuń produkt' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/product-editor-sellio.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(editor.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/product-editor-sellio-mobile.png', animations: 'disabled' });
+});
+
+test('product associations action opens a dedicated Sellio relations view', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin/produkty/lista');
+  await page.getByRole('button', { name: 'Otwórz menu edycji produktu' }).click();
+  await page.getByRole('menuitem', { name: 'Powiązania', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Powiązania produktu „Persisted product”' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Powiązania z magazynami zewnętrznymi' })).toBeVisible();
+  await expect(dialog.locator('[data-associations-body]')).toContainText('WooCommerce · wp_test');
+  await expect(dialog.locator('[data-associations-body]')).toContainText('2 szt.');
+  await expect(dialog.getByRole('button', { name: 'Dodaj powiązanie' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Wystaw produkt' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/product-associations-sellio.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/product-associations-sellio-mobile.png', animations: 'disabled' });
+});
+
 test('deletes a PrestaShop product from the Sellio catalog after confirmation', async ({ page }) => {
   await setup(page);
   const presta = { ...store, id: 'presta-row', external_id: 'ps_test', provider: 'prestashop', name: 'Presta store' };

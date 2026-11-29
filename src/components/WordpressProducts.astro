@@ -39,21 +39,44 @@ const editorTabs = [
   <button type="button" role="menuitem" data-tid="duplicateProduct" data-product-menu-action="duplicate"><Icon name="copy" size={18} /><span>Duplikuj</span></button>
   <button type="button" role="menuitem" class="product-menu-delete" data-tid="deleteProduct" data-product-menu-action="delete"><Icon name="trash" size={18} /><span>Usuń</span></button>
 </div>
-<dialog class="product-editor" data-product-editor aria-labelledby="product-editor-title">
-  <form method="dialog" class="product-editor-header"><div><span class="eyebrow">EDYCJA PRODUKTU</span><h2 id="product-editor-title" data-editor-title>Produkt</h2></div><button class="icon-button" value="cancel" aria-label="Zamknij edycję">×</button></form>
+<dialog class="product-editor catalog-product-editor" data-product-editor aria-labelledby="product-editor-title">
+  <form method="dialog" class="product-editor-header">
+    <div class="product-editor-identity"><h2 id="product-editor-title" data-editor-title>Produkt</h2><span data-editor-id></span></div>
+    <div class="product-editor-navigation">
+      <button class="icon-button" type="button" data-editor-previous aria-label="Poprzedni produkt">←</button>
+      <button class="icon-button" type="button" data-editor-next aria-label="Następny produkt">→</button>
+      <button class="icon-button" value="cancel" aria-label="Zamknij edycję">×</button>
+    </div>
+  </form>
   <div class="product-editor-tabs" role="tablist" aria-label="Sekcje edycji produktu">
-    {editorTabs.map(([id, label], index) => <button type="button" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}</button>)}
+    {editorTabs.map(([id, label], index) => <button type="button" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}{id === 'variants' && <span class="tab-count" data-editor-variant-count>0</span>}</button>)}
   </div>
   <form class="product-editor-form" data-product-editor-form novalidate>
     <input type="hidden" name="id" />
     <div class="product-editor-content">
       <section class="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
-        <div class="product-panel-heading"><h3>Podstawowe dane produktu</h3><p>Nazwa, identyfikacja i widoczność w katalogu.</p></div>
-        <div class="product-editor-grid">
-          <label class="product-editor-full">Nazwa produktu<input name="name" required maxlength="255" /></label>
+        <div class="product-primary-grid">
+          <label class="product-field-name">Nazwa produktu (PL)<span class="field-with-suffix"><input name="name" required maxlength="255" /><span class="field-suffix" data-name-count>Liczba znaków: 0</span></span></label>
+          <label>Kategoria<input name="category_display" readonly /></label>
+          <label>Producent<input name="manufacturer" readonly placeholder="Brak danych" /></label>
+          <label>Tagi<input name="tags" readonly placeholder="Brak tagów produktu" /></label>
           <label>SKU<input name="sku" maxlength="100" /></label>
-          <label>Status<select name="status"><option value="publish">Opublikowany</option><option value="draft">Szkic</option><option value="private">Prywatny</option><option value="pending">Oczekujący</option></select></label>
-          <label class="product-editor-full">Krótki opis<textarea name="short_description" rows="6"></textarea></label>
+          <label>EAN<input name="ean" readonly placeholder="Brak danych" /></label>
+          <label>ASIN<input name="asin" readonly placeholder="Brak danych" /></label>
+        </div>
+        <div class="product-dimensions-grid">
+          <label>Waga<span class="field-with-suffix"><input name="weight" readonly value="0" /><span class="field-suffix">kg</span></span></label>
+          <label>Wysokość<span class="field-with-suffix"><input name="height" readonly value="0" /><span class="field-suffix">cm</span></span></label>
+          <label>Szerokość<span class="field-with-suffix"><input name="width" readonly value="0" /><span class="field-suffix">cm</span></span></label>
+          <label>Długość<span class="field-with-suffix"><input name="length" readonly value="0" /><span class="field-suffix">cm</span></span></label>
+        </div>
+        <section class="product-custom-fields" aria-labelledby="custom-fields-title">
+          <h3 id="custom-fields-title">Twoje pola dodatkowe</h3>
+          <label>Wysyłka<span class="product-checkbox-field"><input type="checkbox" data-shipping-field disabled /><span>Tak</span></span></label>
+          <p>Pola oznaczone jako informacyjne są synchronizowane, gdy udostępni je połączony sklep.</p>
+        </section>
+        <div class="product-description-field">
+          <label>Krótki opis<textarea name="short_description" rows="5"></textarea></label>
         </div>
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-sales" aria-labelledby="product-tab-sales" data-editor-panel="sales" hidden>
@@ -87,9 +110,28 @@ const editorTabs = [
     </div>
     <div class="product-editor-footer">
       <p class="integration-feedback" role="status" data-editor-feedback></p>
-      <div class="product-editor-actions"><button class="button" type="button" data-editor-cancel>Anuluj</button><button class="button button-primary" type="submit">Zapisz zmiany</button></div>
+      <div class="product-editor-actions"><button class="button product-editor-delete" type="button" data-editor-delete><Icon name="trash" size={15} />Usuń produkt</button><span></span><button class="button" type="button" data-editor-cancel>Anuluj</button><button class="button button-primary" type="submit">Zapisz</button></div>
     </div>
   </form>
+</dialog>
+<dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
+  <form method="dialog" class="associations-header">
+    <h2 id="product-associations-title" data-associations-title>Powiązania produktu</h2>
+    <button class="icon-button" value="cancel" aria-label="Zamknij powiązania">×</button>
+  </form>
+  <div class="associations-content">
+    <div class="associations-notice"><Icon name="info" size={19} /><p>Produkt z katalogu Sellio możesz powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace.</p></div>
+    <section class="associations-card" aria-labelledby="external-associations-title">
+      <header><h3 id="external-associations-title">Powiązania z magazynami zewnętrznymi</h3><div class="associations-actions"><button type="button" data-association-action="add"><Icon name="link" size={14} />Dodaj powiązanie</button><button type="button" data-association-action="create"><span aria-hidden="true">＋</span>Utwórz produkt w sklepie</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
+      <div class="associations-table-wrap"><table><thead><tr><th>Integracja</th><th>ID produktu</th><th>ID wariantu</th><th>Stan w sklepie</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-associations-body></tbody></table></div>
+    </section>
+    <section class="associations-card marketplace-associations" aria-labelledby="marketplace-associations-title">
+      <header><h3 id="marketplace-associations-title">Powiązania z ofertami marketplace</h3><div class="associations-actions"><button type="button" data-association-action="offer"><span aria-hidden="true">＋</span>Wystaw produkt</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
+      <p class="associations-empty" data-associations-marketplace>Brak powiązanych ofert marketplace.</p>
+    </section>
+    <p class="integration-feedback associations-feedback" role="status" data-associations-feedback></p>
+  </div>
+  <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
   import { authenticatedFetch, databaseFetch } from "../lib/auth";
@@ -114,7 +156,16 @@ const editorTabs = [
   const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
   const editorForm = document.querySelector<HTMLFormElement>('[data-product-editor-form]')!;
   const editorTitle = document.querySelector<HTMLElement>('[data-editor-title]')!;
+  const editorId = document.querySelector<HTMLElement>('[data-editor-id]')!;
   const editorFeedback = document.querySelector<HTMLElement>('[data-editor-feedback]')!;
+  const editorPrevious = document.querySelector<HTMLButtonElement>('[data-editor-previous]')!;
+  const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
+  const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
+  const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
+  const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
+  const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
+  const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
+  const associationsFeedback = associationsDialog.querySelector<HTMLElement>('[data-associations-feedback]')!;
   const tabs = Array.from(editor.querySelectorAll<HTMLButtonElement>('[data-editor-tab]'));
   const panels = Array.from(editor.querySelectorAll<HTMLElement>('[data-editor-panel]'));
   function selectTab(id: string, focus = false) {
@@ -236,7 +287,7 @@ const editorTabs = [
     if (!item || !menuProduct) return;
     const product = menuProduct; const action = item.dataset.productMenuAction; closeRowMenu();
     if (action === 'edit') openEditor(product, 'product');
-    else if (action === 'associations') openEditor(product, 'relations');
+    else if (action === 'associations') openAssociations(product);
     else if (action === 'reservations') openEditor(product, 'sales');
     else if (action === 'deliveries') feedback.textContent = 'Obsługa dostaw produktu nie jest jeszcze dostępna w Sellio.';
     else if (action === 'history') openEditor(product, 'information');
@@ -255,6 +306,33 @@ const editorTabs = [
       feedback.textContent = `Usunięto „${name}” z katalogu Sellio. Produkt w ${saved.label} nie został zmieniony.`;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć produktu.'; }
   }
+  function associationCell(value: unknown, className = '') {
+    const item = document.createElement('td'); item.className = className; item.textContent = value === null || value === undefined || value === '' ? '—' : String(value); return item;
+  }
+  function openAssociations(product: Record<string, any>) {
+    associationsFeedback.textContent = ''; associationsTitle.textContent = `Powiązania produktu „${product.name || 'Produkt'}”`;
+    const connection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
+    associationsBody.replaceChildren();
+    const row = document.createElement('tr');
+    const integration = associationCell(connection ? `${connection.label} · ${connection.store_id}` : 'Katalog Sellio');
+    const productId = associationCell(product.id, 'association-product-id');
+    const variantId = associationCell(product.type === 'variation' ? product.id : product.parent_id);
+    const stock = associationCell(product.stock_quantity === null || product.stock_quantity === undefined ? 'Stan nieokreślony' : `${product.stock_quantity} szt.`);
+    const actions = document.createElement('td'); actions.className = 'association-row-actions';
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'association-icon-button'; edit.setAttribute('aria-label', `Edytuj produkt ${product.name || product.id}`); edit.innerHTML = '<span aria-hidden="true">✎</span>'; edit.addEventListener('click', () => { associationsDialog.close(); openEditor(product); });
+    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'association-icon-button'; remove.disabled = true; remove.title = 'Usuwanie powiązania będzie dostępne po uruchomieniu synchronizacji relacji'; remove.setAttribute('aria-label', 'Usuń powiązanie — funkcja niedostępna'); remove.innerHTML = '<span aria-hidden="true">×</span>';
+    actions.append(edit, remove); row.append(integration, productId, variantId, stock, actions); associationsBody.append(row);
+    associationsDialog.showModal();
+  }
+  associationsDialog.querySelectorAll<HTMLButtonElement>('[data-association-action]').forEach(button => button.addEventListener('click', () => {
+    const messages: Record<string, string> = {
+      add: 'Dodawanie ręcznych powiązań będzie dostępne po uruchomieniu synchronizacji relacji.',
+      create: 'Tworzenie produktu w sklepie z poziomu Sellio jest w przygotowaniu.',
+      offer: 'Wystawianie ofert rozpoczniesz w module wybranego marketplace. Automatyczne przekazanie produktu jest w przygotowaniu.',
+      refresh: 'Powiązania są aktualne dla ostatnio pobranego katalogu.',
+    };
+    associationsFeedback.textContent = messages[button.dataset.associationAction || ''] || '';
+  }));
   rowMenu.addEventListener('keydown', event => {
     const index = rowMenuItems.indexOf(document.activeElement as HTMLButtonElement); let next = index;
     if (event.key === 'ArrowDown') next = (index + 1) % rowMenuItems.length;
@@ -344,14 +422,32 @@ const editorTabs = [
     selectedLabel.textContent = `${selectedProducts.size} zaznaczonych`; count.textContent = search.value ? `${filtered.length} wyników` : `${catalogTotal} produktów`;
     pageLabel.textContent = `${currentPage} / ${pageCount}`; previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;
   }
+  let editorProduct: Record<string, any> | null = null;
+  const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
+  editorName.addEventListener('input', updateNameCount);
   function openEditor(product: Record<string, any>, initialTab = 'product') {
+    editorProduct = product;
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
-    editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt';
+    editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '—'}]`;
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
+    const categories = Array.isArray(product.categories) ? product.categories.map((category: Record<string, any>) => category.name).filter(Boolean).join(' / ') : '';
+    (editorForm.elements.namedItem('category_display') as HTMLInputElement).value = categories || 'Brak przypisanej kategorii';
+    (editorForm.elements.namedItem('manufacturer') as HTMLInputElement).value = product.manufacturer || product.brand || '';
+    (editorForm.elements.namedItem('tags') as HTMLInputElement).value = Array.isArray(product.tags) ? product.tags.map((tag: Record<string, any>) => tag.name || tag).join(', ') : product.tags || '';
+    for (const field of ['ean', 'asin', 'weight', 'height', 'width', 'length']) (editorForm.elements.namedItem(field) as HTMLInputElement).value = product[field] ?? product.dimensions?.[field] ?? (['weight', 'height', 'width', 'length'].includes(field) ? '0' : '');
+    editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
+    const variants = products.filter(item => product.id != null && item.parent_id != null && String(item.parent_id) === String(product.id));
+    editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
+    const index = products.indexOf(product); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= products.length - 1;
+    updateNameCount();
     renderProductDetails(product); selectTab(initialTab);
     editor.showModal();
   }
+  const openAdjacentProduct = (direction: number) => { if (!editorProduct) return; const index = products.indexOf(editorProduct), next = products[index + direction]; if (next) openEditor(next); };
+  editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
+  editorNext.addEventListener('click', () => openAdjacentProduct(1));
   document.querySelector<HTMLElement>('[data-editor-cancel]')!.addEventListener('click', () => editor.close());
+  document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const id = String(editorProduct.id); await deleteProduct(editorProduct); if (!products.some(product => String(product.id) === id)) editor.close(); });
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
