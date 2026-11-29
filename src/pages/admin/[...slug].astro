@@ -14,7 +14,7 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   <aside class="getting-started"><span class="section-kicker">PIERWSZE KROKI</span><h2>Dobre miejsce na start</h2><p>Poznaj swoją nową przestrzeń do zarządzania sprzedażą.</p><div class="start-step"><span class="step-icon"><Icon name="dashboard" size={18} /></span><div><h3>Poznaj pulpit</h3><p>Najważniejsze informacje zawsze pod ręką.</p><span class="ready-label"><Icon name="check" size={13} />Jesteś tutaj</span></div></div><div class="start-step"><span class="step-icon muted"><Icon name="plug" size={18} /></span><div><h3>Połącz kanały sprzedaży</h3><p>Allegro i Wordpress w jednej przestrzeni.</p><span class="soon-label">W przygotowaniu</span></div></div><div class="start-step"><span class="step-icon muted"><Icon name="bolt" size={18} /></span><div><h3>Uprość codzienną pracę</h3><p>Zamówienia, wysyłki i automatyzacje.</p><span class="soon-label">W przygotowaniu</span></div></div><div class="preview-note"><Icon name="shield" size={19} /><p>To podgląd Twojego panelu.<br />Dane pojawią się po uruchomieniu integracji.</p></div></aside></div>
 </>}
 </AdminLayout>
-<style>
+<style is:global>
   .recent-orders-list:empty { display: none; }
   .orders-heading-actions { display: flex; align-items: center; gap: 12px; }
   .orders-view-all { color: var(--accent); font-size: .78rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
@@ -36,10 +36,10 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   .recent-order-status[data-tone="info"] { color: #245d86; background: #e1f0fb; }
   .recent-order-status[data-tone="warning"] { color: #855315; background: #fff0cf; }
   .recent-order-status[data-tone="danger"] { color: #963f42; background: #fde7e7; }
-  :global(:root[data-theme="dark"]) .recent-order-status { color: #9de2b9; background: #183a2a; }
-  :global(:root[data-theme="dark"]) .recent-order-status[data-tone="info"] { color: #9ed1f5; background: #183248; }
-  :global(:root[data-theme="dark"]) .recent-order-status[data-tone="warning"] { color: #f1c66e; background: #44351b; }
-  :global(:root[data-theme="dark"]) .recent-order-status[data-tone="danger"] { color: #f0a5a8; background: #482326; }
+  :root[data-theme="dark"] .recent-order-status { color: #9de2b9; background: #183a2a; }
+  :root[data-theme="dark"] .recent-order-status[data-tone="info"] { color: #9ed1f5; background: #183248; }
+  :root[data-theme="dark"] .recent-order-status[data-tone="warning"] { color: #f1c66e; background: #44351b; }
+  :root[data-theme="dark"] .recent-order-status[data-tone="danger"] { color: #f0a5a8; background: #482326; }
   .recent-order-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 620px) { .panel-heading { align-items: flex-start; } .orders-heading-actions { align-items: flex-end; flex-direction: column-reverse; gap: 7px; } .orders-view-all { font-size: .7rem; } .recent-order { padding: 15px 18px 14px 21px; } .recent-order-main { align-items: flex-start; flex-direction: column; gap: 4px; } .recent-order-meta { grid-template-columns: 1fr auto; } .recent-order-source { grid-column: 1 / -1; } }
 </style>

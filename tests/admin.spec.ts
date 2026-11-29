@@ -16,6 +16,8 @@ test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) 
   await expect(page.locator('.recent-order-channel')).toHaveText(['WooCommerce', 'WooCommerce']);
   await expect(page.locator('.recent-order-status')).toHaveText(['W realizacji', 'Oczekuje']);
   await expect(page.locator('[data-orders-count]')).toHaveText('2');
+  await expect(page.locator('.recent-order').first()).toHaveCSS('display', 'grid');
+  await expect(page.locator('.recent-order-status').first()).toHaveCSS('border-radius', '999px');
   for (const module of menuModules) {
     const link = mainNavigation.locator(`a[href="${module.href}"]`);
     if (!(await link.isVisible())) await mainNavigation.locator('details').filter({ has: page.locator(`a[href="${module.href}"]`) }).locator('summary').click();
