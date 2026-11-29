@@ -533,3 +533,66 @@ test('PrestaShop orders use statuses from the store and update through its endpo
   await expect(page.locator('[data-orders-feedback]')).toContainText('zmieniony w PrestaShop');
   await expect(page.locator('select[data-order-id="501"]')).toHaveValue('4');
 });
+
+test('invite error link displays expired message and lets user request a new password link', async ({ page }) => {
+  let recoverEmail = '';
+  await page.route('https://sellio-test.supabase.co/auth/v1/recover**', async route => {
+    recoverEmail = route.request().postDataJSON().email;
+    await route.fulfill({ json: {} });
+  });
+  await page.goto('/logowanie?zaproszenie=1#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=');
+  await expect(page.getByRole('heading', { name: 'Ustaw nowe hasło' })).toBeVisible();
+  await expect(page.locator('[data-auth-feedback]')).toContainText('wygasł albo został już wcześniej otwarty');
+  await page.locator('[data-reset-form] input[name="email"]').fill('jan@firma.pl');
+  await page.getByRole('button', { name: 'Wyślij link do ustawienia hasła' }).click();
+  await expect(page.locator('[data-auth-feedback]')).toContainText('wysłaliśmy link do ustawienia hasła');
+  expect(recoverEmail).toBe('jan@firma.pl');
+});
+
+test('valid invite callback lets invited user set password before entering admin', async ({ page }) => {
+  const inviteSession = session();
+  let updatedPassword = '';
+  await page.route('https://sellio-test.supabase.co/auth/v1/user', async route => {
+    if (route.request().method() === 'PUT') {
+      updatedPassword = route.request().postDataJSON().password;
+      return route.fulfill({ json: user });
+    }
+    return route.fulfill({ json: user });
+  });
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => route.fulfill({ json: [store] }));
+  await page.goto(`/logowanie?zaproszenie=1#access_token=${inviteSession.access_token}&refresh_token=${inviteSession.refresh_token}&expires_in=3600&token_type=bearer&type=invite`);
+  await expect(page.getByRole('heading', { name: 'Ustaw własne hasło' })).toBeVisible();
+  await page.locator('[data-password-form] input[name="password"]').fill('tajnehaslo1');
+  await page.locator('[data-password-form] input[name="confirm_password"]').fill('innehaslo1');
+  await page.getByRole('button', { name: 'Zapisz hasło i wejdź do panelu' }).click();
+  await expect(page.locator('[data-auth-feedback]')).toHaveText('Hasła muszą być takie same.');
+  await page.locator('[data-password-form] input[name="confirm_password"]').fill('tajnehaslo1');
+  await page.getByRole('button', { name: 'Zapisz hasło i wejdź do panelu' }).click();
+  await expect(page).toHaveURL('/admin');
+  expect(updatedPassword).toBe('tajnehaslo1');
+});
+
+test('team management lists members, invites new users, and offers resend for pending invites', async ({ page }) => {
+  await setup(page);
+  const members: Array<Record<string, unknown>> = [
+    { user_id: 'user-1', role: 'owner', created_at: '2026-11-29T10:00:00Z', profiles: { full_name: 'Test Seller' }, email: 'seller@example.com', last_sign_in_at: '2026-11-29T10:05:00Z' },
+  ];
+  await page.route('**/api/team', async route => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON();
+      if (!members.some(m => m.email === body.email)) {
+        members.push({ user_id: 'user-2', role: body.role, created_at: '2026-11-29T21:00:00Z', profiles: { full_name: body.full_name }, email: body.email, last_sign_in_at: null });
+      }
+      return route.fulfill({ status: 201, json: { ok: true, message: `Zaproszenie zostało wysłane na ${body.email}.` } });
+    }
+    return route.fulfill({ json: { members } });
+  });
+  await page.goto('/admin/ustawienia');
+  await expect(page.locator('[data-team-count]')).toHaveText('1 użytkowników');
+  await page.locator('[data-team-form] input[name="full_name"]').fill('Anna Nowak');
+  await page.locator('[data-team-form] input[name="email"]').fill('anna@example.com');
+  await page.getByRole('button', { name: 'Wyślij zaproszenie' }).click();
+  await expect(page.locator('[data-team-feedback]')).toHaveText('Zaproszenie zostało wysłane na anna@example.com.');
+  await expect(page.locator('[data-team-count]')).toHaveText('2 użytkowników');
+  await expect(page.getByRole('button', { name: 'Wyślij ponownie' })).toBeVisible();
+});

@@ -30,20 +30,54 @@ import '../styles/auth.css';
           <div class="auth-divider"><span>lub użyj adresu e-mail</span></div>
           <form class="auth-form" data-auth-form data-mode="register"><label>Adres e-mail<input type="email" name="email" autocomplete="email" placeholder="ty@firma.pl" required /></label><label>Hasło<input type="password" name="password" autocomplete="new-password" placeholder="Minimum 8 znaków" required minlength="8" /></label><label class="auth-check"><input type="checkbox" required /> <span>Akceptuję regulamin i politykę prywatności.</span></label><button class="auth-submit" type="submit">Załóż konto</button></form>
         </div>
+        <div id="set-password-panel" role="region" aria-labelledby="set-password-title" data-auth-panel="set-password" hidden>
+          <div class="auth-heading"><p>AKTYWACJA KONTA</p><h1 id="set-password-title">Ustaw własne hasło</h1><span data-invite-email>Utwórz hasło, aby wejść do przestrzeni Sellio.</span></div>
+          <form class="auth-form" data-password-form><label>Nowe hasło<input type="password" name="password" autocomplete="new-password" placeholder="Minimum 8 znaków" required minlength="8" /></label><label>Powtórz hasło<input type="password" name="confirm_password" autocomplete="new-password" placeholder="Wpisz hasło ponownie" required minlength="8" /></label><button class="auth-submit" type="submit">Zapisz hasło i wejdź do panelu</button></form>
+        </div>
+        <div id="reset-panel" role="region" aria-labelledby="reset-title" data-auth-panel="reset" hidden>
+          <div class="auth-heading"><p>ODZYSKIWANIE DOSTĘPU</p><h1 id="reset-title">Ustaw nowe hasło</h1><span>Wyślemy jednorazowy link na Twój adres e-mail.</span></div>
+          <form class="auth-form" data-reset-form><label>Adres e-mail<input type="email" name="email" autocomplete="email" placeholder="ty@firma.pl" required /></label><button class="auth-submit" type="submit">Wyślij link do ustawienia hasła</button><a class="forgot-link" href="#login" data-back-to-login>← Wróć do logowania</a></form>
+        </div>
         <p class="auth-feedback" role="status" data-auth-feedback></p>
       </section>
       <p class="auth-back"><a href="/">← Wróć na stronę główną</a></p>
     </main>
     <script>
       import { authClient, isLocalPreview } from '../lib/auth';
+      const tablist = document.querySelector<HTMLElement>('.auth-tabs')!;
       const tabs = document.querySelectorAll<HTMLButtonElement>('[data-auth-tab]');
       const panels = document.querySelectorAll<HTMLElement>('[data-auth-panel]');
       const feedback = document.querySelector<HTMLElement>('[data-auth-feedback]')!;
+      const inviteEmail = document.querySelector<HTMLElement>('[data-invite-email]')!;
+      const initialHash = new URLSearchParams(location.hash.startsWith('#') ? location.hash.slice(1) : location.hash);
+      const initialSearch = new URLSearchParams(location.search);
+      const linkType = initialHash.get('type') || initialSearch.get('type') || '';
+      let isInviteOrRecovery = initialSearch.get('zaproszenie') === '1' || linkType === 'invite' || linkType === 'recovery';
+      const linkErrorCode = initialHash.get('error_code') || initialSearch.get('error_code') || '';
+      const linkErrorDesc = initialHash.get('error_description') || initialSearch.get('error_description') || initialHash.get('error') || initialSearch.get('error') || '';
+      const hasLinkError = Boolean(linkErrorCode || linkErrorDesc);
+
+      function showPanel(mode: string) {
+        const isPrimary = mode === 'login' || mode === 'register';
+        tablist.hidden = !isPrimary;
+        tabs.forEach(item => { const active = item.dataset.authTab === mode; item.classList.toggle('is-active', active); item.setAttribute('aria-selected', String(active)); });
+        panels.forEach(panel => panel.hidden = panel.dataset.authPanel !== mode);
+      }
+
+      function showPasswordSetup(email?: string | null) {
+        if (email) inviteEmail.textContent = `Konto: ${email}. Utwórz hasło do logowania.`;
+        showPanel('set-password');
+      }
+
       tabs.forEach(tab => tab.addEventListener('click', () => {
-        const mode = tab.dataset.authTab;
-        tabs.forEach(item => { const active = item === tab; item.classList.toggle('is-active', active); item.setAttribute('aria-selected', String(active)); });
-        panels.forEach(panel => panel.hidden = panel.dataset.authPanel !== mode); feedback.textContent = '';
+        showPanel(tab.dataset.authTab || 'login'); feedback.textContent = '';
       }));
+      document.querySelector<HTMLAnchorElement>('.forgot-link[href="#reset"]')?.addEventListener('click', event => {
+        event.preventDefault(); feedback.textContent = ''; showPanel('reset');
+      });
+      document.querySelector<HTMLAnchorElement>('[data-back-to-login]')?.addEventListener('click', event => {
+        event.preventDefault(); feedback.textContent = ''; showPanel('login');
+      });
       document.querySelectorAll<HTMLFormElement>('[data-auth-form]').forEach(form => form.addEventListener('submit', async event => {
         event.preventDefault(); if (!form.reportValidity()) return;
         const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -61,18 +95,72 @@ import '../styles/auth.css';
         } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zalogować.'; }
         finally { button.disabled = false; }
       }));
+      document.querySelector<HTMLFormElement>('[data-password-form]')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget as HTMLFormElement;
+        if (!form.reportValidity()) return;
+        const data = new FormData(form);
+        const password = String(data.get('password'));
+        const confirm = String(data.get('confirm_password'));
+        if (password !== confirm) { feedback.textContent = 'Hasła muszą być takie same.'; return; }
+        const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+        button.disabled = true; feedback.textContent = 'Zapisywanie hasła…';
+        try {
+          const { error } = await authClient().auth.updateUser({ password });
+          if (error) throw error;
+          location.assign('/admin');
+        } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać hasła.'; }
+        finally { button.disabled = false; }
+      });
+      document.querySelector<HTMLFormElement>('[data-reset-form]')?.addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget as HTMLFormElement;
+        if (!form.reportValidity()) return;
+        const email = String(new FormData(form).get('email')).trim();
+        const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+        button.disabled = true; feedback.textContent = 'Wysyłanie linku…';
+        try {
+          const { error } = await authClient().auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/logowanie?zaproszenie=1` });
+          if (error) throw error;
+          feedback.textContent = 'Jeśli konto istnieje i zostało aktywowane, wysłaliśmy link do ustawienia hasła na podany adres e-mail.';
+        } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się wysłać linku.'; }
+        finally { button.disabled = false; }
+      });
       document.querySelectorAll<HTMLButtonElement>('[data-google]').forEach(button => button.addEventListener('click', async () => {
         try {
           const { error } = await authClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/logowanie` } });
           if (error) throw error;
         } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zalogować.'; }
       }));
-      // Also handles the Google callback and restores an existing session.
+      // Also handles the Google callback, invite password setup, link errors and existing sessions.
       async function restoreSession() {
         if (isLocalPreview()) { location.replace('/admin'); return; }
-        const { data, error } = await authClient().auth.getSession();
+        if (hasLinkError) {
+          history.replaceState(null, '', location.pathname + location.search);
+          if (isInviteOrRecovery) showPanel('reset');
+          feedback.textContent = linkErrorCode === 'otp_expired'
+            ? 'Link zaproszenia lub resetu hasła wygasł albo został już wcześniej otwarty (np. przez skaner poczty). Wpisz swój adres e-mail poniżej, aby otrzymać nowy link, lub poproś administratora o ponowne wysłanie zaproszenia.'
+            : linkErrorDesc;
+          return;
+        }
+        if (location.hash === '#reset') showPanel('reset');
+        const client = authClient();
+        client.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY' && session) {
+            isInviteOrRecovery = true;
+            showPasswordSetup(session.user?.email);
+          }
+        });
+        const { data, error } = await client.auth.getSession();
         if (error) throw error;
-        if (data.session) location.replace('/admin');
+        if (data.session) {
+          if (isInviteOrRecovery) {
+            if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+            showPasswordSetup(data.session.user?.email);
+            return;
+          }
+          location.replace('/admin');
+        }
       }
       restoreSession().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odnowić sesji.'; });
     </script>
