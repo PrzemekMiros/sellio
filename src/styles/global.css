@@ -181,6 +181,9 @@ button {
   align-items: center;
   gap: 10px;
 }
+.sidebar-users-link { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; padding: 7px; margin: -7px; border-radius: 8px; color: inherit; text-decoration: none; }
+.sidebar-users-link:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sidebar-users-link > span:last-child { margin-left: auto; color: var(--muted); }
 .avatar {
   height: 34px;
   width: 34px;
