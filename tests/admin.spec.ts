@@ -18,6 +18,12 @@ test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) 
   await expect(page.locator('[data-orders-count]')).toHaveText('2');
   await expect(page.locator('.recent-order').first()).toHaveCSS('display', 'grid');
   await expect(page.locator('.recent-order-status').first()).toHaveCSS('border-radius', '999px');
+  await expect(page.locator('.recent-order-number').first()).toHaveCSS('font-size', '12px');
+  await page.locator('.recent-order').first().click();
+  await expect(page).toHaveURL('/admin/zamowienia/lista?order=101&store=wp_local');
+  await expect(page.getByRole('dialog')).toContainText('Zamówienie #TEST-101');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/admin/zamowienia/lista');
   for (const module of menuModules) {
     const link = mainNavigation.locator(`a[href="${module.href}"]`);
     if (!(await link.isVisible())) await mainNavigation.locator('details').filter({ has: page.locator(`a[href="${module.href}"]`) }).locator('summary').click();

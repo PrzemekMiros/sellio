@@ -1,11 +1,71 @@
 ---
 import Icon from '../Icon.astro';
+
 const integrations = [
-  {name:'Marketplace', label:'SPRZEDAŻ', icon:'tag', systems:['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo']},
-  {name:'Subiekt', label:'ERP I MAGAZYN', icon:'box', systems:['Subiekt']},
-  {name:'Fakturownia', label:'DOKUMENTY', icon:'file', systems:['Fakturownia']},
-  {name:'Dostawy', label:'WYSYŁKA', icon:'truck', systems:['Apaczka', 'Furgonetka', 'DPD']},
+  { name: 'Kanały sprzedaży', label: 'MARKETPLACE', icon: 'tag', systems: ['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo'] },
+  { name: 'Magazyn i ERP', label: 'OPERACJE', icon: 'box', systems: ['Subiekt'] },
+  { name: 'Dokumenty', label: 'FAKTUROWANIE', icon: 'file', systems: ['Fakturownia'] },
+  { name: 'Nadawanie przesyłek', label: 'DOSTAWY', icon: 'truck', systems: ['Apaczka', 'Furgonetka', 'DPD'] },
 ];
-const steps = [{title:'Połącz kanały sprzedaży', text:'Allegro, eBay, OLX, ERLI i Ceneo znajdą się we wspólnej przestrzeni Sellio.', icon:'plug'}, {title:'Synchronizuj produkty i dokumenty', text:'Subiekt oraz Fakturownia połączą dane magazynowe, sprzedażowe i dokumenty.', icon:'box'}, {title:'Obsługuj zamówienia i wysyłki', text:'Apaczka, Furgonetka i DPD ułatwią przygotowanie przesyłek bez przełączania systemów.', icon:'truck'}];
+
+const steps = [
+  { title: 'Połącz kanały', text: 'Dodaj używane marketplace’y i systemy.', icon: 'plug' },
+  { title: 'Zbierz dane', text: 'Produkty, zamówienia i dokumenty trafiają do Sellio.', icon: 'box' },
+  { title: 'Pracuj w jednym miejscu', text: 'Obsługuj sprzedaż i wysyłki bez przełączania kart.', icon: 'truck' },
+];
 ---
-<section class="integrations-section" id="integracje"><div class="container"><div class="light-section-heading"><span class="eyebrow">TWOJE NARZĘDZIA. WSPÓLNY KIERUNEK.</span><h2>Połącz to, co już znasz.</h2><p>Zakres integracji Sellio obejmuje marketplace, system magazynowy, fakturowanie i dostawy.</p></div><div class="integration-tiles">{integrations.map(item => <article><span class="integration-emblem"><Icon name={item.icon} size={30} /></span><span class="eyebrow">{item.label}</span><h3>{item.name}</h3><p class="integration-systems">{item.systems.join(' · ')}</p><span class="integration-status">Planowany zakres integracji</span></article>)}</div><div class="workflow" id="jak-to-dziala"><div class="workflow-heading"><span class="eyebrow">PLANOWANY PRZEBIEG PRACY</span><h2>Od połączenia<br />do pierwszej paczki.</h2></div><div class="workflow-steps">{steps.map(step => <article><span class="workflow-icon"><Icon name={step.icon} size={22} /></span><div><h3>{step.title}</h3><p>{step.text}</p></div></article>)}</div></div></div></section>
+
+<section class="integrations-section" id="integracje" aria-labelledby="integrations-title">
+  <div class="container">
+    <header class="light-section-heading integrations-heading">
+      <span class="eyebrow">TWOJE NARZĘDZIA. WSPÓLNY KIERUNEK.</span>
+      <h2 id="integrations-title">Połącz to, co już znasz.</h2>
+      <p>Sellio spina sprzedaż, magazyn, dokumenty i dostawy w jeden uporządkowany proces.</p>
+    </header>
+
+    <div class="integration-map">
+      <div class="sellio-hub">
+        <span class="hub-mark" aria-hidden="true"><Icon name="plug" size={25} /></span>
+        <span class="eyebrow">CENTRUM INTEGRACJI</span>
+        <h3>Jeden panel.<br />Cały przepływ.</h3>
+        <p>Dane z połączonych narzędzi spotykają się w Sellio — bez ręcznego przepisywania i szukania między kartami.</p>
+        <dl class="hub-stats">
+          <div><dt>10</dt><dd>systemów</dd></div>
+          <div><dt>4</dt><dd>obszary pracy</dd></div>
+          <div><dt>1</dt><dd>wspólny widok</dd></div>
+        </dl>
+      </div>
+
+      <div class="integration-groups" aria-label="Planowany zakres integracji">
+        {integrations.map(item => (
+          <article class="integration-group">
+            <span class="integration-emblem" aria-hidden="true"><Icon name={item.icon} size={21} /></span>
+            <div class="integration-group-copy">
+              <span class="eyebrow">{item.label}</span>
+              <h3>{item.name}</h3>
+            </div>
+            <ul class="integration-systems" aria-label={`Systemy: ${item.systems.join(', ')}`}>
+              {item.systems.map(system => <li>{system}</li>)}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </div>
+
+    <div class="workflow" id="jak-to-dziala">
+      <div class="workflow-heading">
+        <span class="eyebrow">JAK TO DZIAŁA</span>
+        <h2>Od połączenia<br />do pierwszej paczki.</h2>
+      </div>
+      <ol class="workflow-steps">
+        {steps.map((step, index) => (
+          <li>
+            <span class="workflow-number" aria-hidden="true">0{index + 1}</span>
+            <span class="workflow-icon" aria-hidden="true"><Icon name={step.icon} size={19} /></span>
+            <div><h3>{step.title}</h3><p>{step.text}</p></div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</section>

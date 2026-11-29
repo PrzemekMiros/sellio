@@ -25,7 +25,7 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   .recent-order:hover::before { background: var(--accent); }
   .recent-order-main, .recent-order-meta { min-width: 0; }
   .recent-order-main { display: flex; align-items: center; gap: 10px; }
-  .recent-order-number { color: var(--accent); font-size: .9rem; font-weight: 800; }
+  .recent-order-number { color: color-mix(in srgb, var(--accent) 82%, var(--muted)); font-size: .75rem; font-weight: 700; letter-spacing: .01em; }
   .recent-order-customer { overflow: hidden; color: var(--text); font-size: .875rem; text-overflow: ellipsis; white-space: nowrap; }
   .recent-order-total { align-self: center; color: var(--text); font-size: .95rem; font-variant-numeric: tabular-nums; font-weight: 800; }
   .recent-order-meta { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 12px; color: var(--muted); font-size: .72rem; }
@@ -74,7 +74,9 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
     const sorted = entries.sort((a, b) => orderDate(b.order).getTime() - orderDate(a.order).getTime());
     recentCount.textContent = String(sorted.length); recentCount.title = `${sorted.length} ${sorted.length === 1 ? 'zamówienie' : 'zamówień'}`; recentList.replaceChildren();
     for (const { order, store, statuses } of sorted.slice(0, 5)) {
-      const link = document.createElement('a'); link.className = 'recent-order'; link.href = '/admin/zamowienia/lista';
+      const link = document.createElement('a'); link.className = 'recent-order';
+      const target = new URLSearchParams({ order: String(order.id || order.number || ''), store: String(store.external_id) });
+      link.href = `/admin/zamowienia/lista?${target}`;
       link.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`);
       const main = element('span', 'recent-order-main', '');
       main.append(element('span', 'recent-order-number', `#${order.number || order.id}`), element('span', 'recent-order-customer', customerName(order)));

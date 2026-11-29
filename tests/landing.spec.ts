@@ -9,8 +9,10 @@ test('landing: sekcje, linki, demo, responsywność i menu klawiaturą', async (
   await expect(page.locator('h1')).toHaveText("Marketplace'yw jednym panelu");
   await expect(page.locator('.feature-section')).toHaveCount(4);
   await expect(page.locator('.module-tile')).toHaveCount(13);
-  await expect(page.locator('.integration-tiles article')).toHaveCount(4);
-  await expect(page.locator('.integration-systems')).toHaveText(['Allegro · eBay · OLX · ERLI · Ceneo', 'Subiekt', 'Fakturownia', 'Apaczka · Furgonetka · DPD']);
+  await expect(page.locator('.integration-group')).toHaveCount(4);
+  await expect(page.locator('.integration-systems li')).toHaveText(['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo', 'Subiekt', 'Fakturownia', 'Apaczka', 'Furgonetka', 'DPD']);
+  await expect(page.locator('.hub-stats dt')).toHaveText(['10', '4', '1']);
+  await expect(page.locator('.workflow-steps li')).toHaveCount(3);
   const links = await page.locator('a').evaluateAll(elements => [...new Set(elements.map(element => element.getAttribute('href')!))]);
   for (const href of links) {
     if (href.startsWith('#')) await expect(page.locator(href)).toHaveCount(1);
