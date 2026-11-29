@@ -1,0 +1,87 @@
+<section class="account-settings" aria-labelledby="account-settings-title">
+  <header><div><span class="eyebrow">KONTO I BEZPIECZEŃSTWO</span><h1 id="account-settings-title">Ustawienia konta</h1><p>Zarządzaj swoimi danymi logowania oraz bezpieczeństwem dostępu do Sellio.</p></div></header>
+  <div class="settings-grid">
+    <form data-profile-form>
+      <h2>Dane konta</h2>
+      <p>Twoje imię i nazwisko widoczne w panelu oraz dla współpracowników.</p>
+      <label>Adres e-mail<input name="email" type="email" readonly data-account-email /></label>
+      <label>Imię i nazwisko<input name="full_name" required minlength="2" maxlength="120" data-account-fullname /></label>
+      <button type="submit">Zapisz dane</button>
+      <p role="status" data-profile-feedback></p>
+    </form>
+    <form data-password-change-form>
+      <h2>Zmiana hasła</h2>
+      <p>Ustaw nowe hasło do swojego konta Sellio (minimum 8 znaków).</p>
+      <label>Nowe hasło<input name="password" type="password" autocomplete="new-password" required minlength="8" /></label>
+      <label>Powtórz hasło<input name="confirm_password" type="password" autocomplete="new-password" required minlength="8" /></label>
+      <button type="submit">Zmień hasło</button>
+      <p role="status" data-password-feedback></p>
+    </form>
+  </div>
+</section>
+<style>
+  .account-settings{--c:var(--accent);--b:var(--border);--m:var(--muted);--s:var(--surface);--t:var(--text);color:var(--t)}.account-settings>header{margin-bottom:24px}.account-settings h1{margin:5px 0}.account-settings header p,.account-settings form>p{margin:0;color:var(--m)}.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}.settings-grid>form{padding:24px;border:1px solid var(--b);border-radius:10px;background:var(--s)}.account-settings h2{margin:0 0 8px;font-size:1.05rem}.account-settings form label{display:grid;gap:7px;margin-top:16px;font-size:.78rem;font-weight:650}.account-settings input{min-height:43px;padding:0 11px;border:1px solid var(--b);border-radius:6px;color:var(--t);background:var(--s)}.account-settings input[readonly]{opacity:.7}.account-settings form button{width:100%;min-height:44px;margin-top:22px;border:0;border-radius:7px;color:#211109;background:var(--c);font-weight:750}.account-settings [role=status]{min-height:20px;color:var(--m);font-size:.76rem}
+</style>
+<script>
+  import { authClient, databaseFetch, isLocalPreview } from '../lib/auth';
+  const emailInput = document.querySelector<HTMLInputElement>('[data-account-email]')!;
+  const nameInput = document.querySelector<HTMLInputElement>('[data-account-fullname]')!;
+  const profileForm = document.querySelector<HTMLFormElement>('[data-profile-form]')!;
+  const profileFeedback = document.querySelector<HTMLElement>('[data-profile-feedback]')!;
+  const passwordForm = document.querySelector<HTMLFormElement>('[data-password-change-form]')!;
+  const passwordFeedback = document.querySelector<HTMLElement>('[data-password-feedback]')!;
+
+  async function loadAccount() {
+    if (isLocalPreview()) {
+      emailInput.value = 'podglad@sellio.local';
+      nameInput.value = 'Podgląd lokalny';
+      return;
+    }
+    const { data, error } = await authClient().auth.getUser();
+    if (error || !data.user) return;
+    emailInput.value = data.user.email ?? '';
+    nameInput.value = String(data.user.user_metadata?.full_name || '');
+  }
+
+  profileForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (isLocalPreview()) { profileFeedback.textContent = 'Zapisywanie jest wyłączone w podglądzie lokalnym.'; return; }
+    const fullName = nameInput.value.trim();
+    if (fullName.length < 2 || fullName.length > 120) { profileFeedback.textContent = 'Imię i nazwisko musi mieć od 2 do 120 znaków.'; return; }
+    const button = profileForm.querySelector('button')!;
+    button.disabled = true; profileFeedback.textContent = 'Zapisywanie…';
+    try {
+      const client = authClient();
+      const { data, error } = await client.auth.updateUser({ data: { full_name: fullName } });
+      if (error) throw error;
+      if (data.user?.id) {
+        await databaseFetch(`profiles?id=eq.${encodeURIComponent(data.user.id)}`, { method: 'PATCH', body: JSON.stringify({ full_name: fullName }) }).catch(() => {});
+      }
+      document.querySelectorAll<HTMLElement>('[data-user-name]').forEach(el => { el.textContent = fullName; });
+      profileFeedback.textContent = 'Dane konta zostały zapisane.';
+    } catch (error) {
+      profileFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać danych.';
+    } finally { button.disabled = false; }
+  });
+
+  passwordForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (isLocalPreview()) { passwordFeedback.textContent = 'Zmiana hasła jest wyłączona w podglądzie lokalnym.'; return; }
+    const values = new FormData(passwordForm);
+    const password = String(values.get('password') || '');
+    const confirm = String(values.get('confirm_password') || '');
+    if (password !== confirm) { passwordFeedback.textContent = 'Hasła muszą być takie same.'; return; }
+    const button = passwordForm.querySelector('button')!;
+    button.disabled = true; passwordFeedback.textContent = 'Zapisywanie hasła…';
+    try {
+      const { error } = await authClient().auth.updateUser({ password });
+      if (error) throw error;
+      passwordForm.reset();
+      passwordFeedback.textContent = 'Hasło zostało zmienione.';
+    } catch (error) {
+      passwordFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zmienić hasła.';
+    } finally { button.disabled = false; }
+  });
+
+  void loadAccount();
+</script>

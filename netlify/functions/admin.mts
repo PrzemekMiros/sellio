@@ -26,9 +26,45 @@ async function currentUser(request: Request) {
     return typeof user?.id === 'string' ? user as { id: string } : null;
   } catch { return null; }
 }
-async function findOwned(id: string, userId: string) {
+async function getOrganizationMemberIds(request: Request, userId: string) {
+  const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+  const apiKey = process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '';
+  const authorization = request.headers.get('authorization') ?? '';
+  if (!base || !apiKey || !authorization) return [userId];
+  const headers = { apikey: apiKey, Authorization: authorization };
+  try {
+    const ownRes = await fetch(`${base}/rest/v1/organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc&limit=1`, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!ownRes.ok) return [userId];
+    const memberships = await ownRes.json() as Array<{ organization_id?: string }>;
+    const organizationId = memberships[0]?.organization_id;
+    if (typeof organizationId !== 'string' || !organizationId) return [userId];
+    const membersRes = await fetch(`${base}/rest/v1/organization_members?organization_id=eq.${encodeURIComponent(organizationId)}&select=user_id,role&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
+    if (!membersRes.ok) return [userId];
+    const rows = await membersRes.json() as Array<{ user_id?: string; role?: string }>;
+    const rank = (role?: string) => role === 'owner' ? 0 : role === 'admin' ? 1 : 2;
+    rows.sort((a, b) => rank(a.role) - rank(b.role));
+    const ids = new Set<string>([userId]);
+    for (const row of rows) if (typeof row.user_id === 'string' && row.user_id) ids.add(row.user_id);
+    return [...ids];
+  } catch { return [userId]; }
+}
+async function findOwned(id: string, userId: string, getMembers: () => Promise<string[]>) {
   const connection = await find(id);
-  return connection?.owner_id === userId ? connection : null;
+  if (!connection) return null;
+  if (connection.owner_id === userId) return connection;
+  if (!connection.owner_id) return null;
+  const members = await getMembers();
+  return members.includes(connection.owner_id) ? connection : null;
+}
+async function resolveSharedAccountId<T extends { status(id: string): Promise<{ connected: boolean; reconnect?: boolean; account?: unknown }> }>(service: T, userId: string, getMembers: () => Promise<string[]>) {
+  const own = await service.status(userId);
+  if (own.connected || own.reconnect || own.account) return userId;
+  for (const memberId of await getMembers()) {
+    if (memberId === userId) continue;
+    const status = await service.status(memberId).catch(() => null);
+    if (status && (status.connected || status.reconnect || status.account)) return memberId;
+  }
+  return userId;
 }
 const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description'] as const;
 
@@ -87,8 +123,8 @@ function productUpdate(input: Record<string, unknown>) {
   return update;
 }
 
-async function importCatalog(id: string, input: Record<string, unknown>, userId: string) {
-  const current = await findOwned(id, userId); if (!current) return json({ error: 'Store not found' }, 404);
+async function importCatalog(id: string, input: Record<string, unknown>, userId: string, getMembers: () => Promise<string[]>) {
+  const current = await findOwned(id, userId, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
   const platformName = current.metadata.platform === 'prestashop' ? 'PrestaShop' : 'WordPress';
   let siteUrl: string;
   try { siteUrl = validUrl(input.catalog_url || current.metadata.site_url); }
@@ -143,23 +179,30 @@ export default async (request: Request) => {
   }
   const user = await currentUser(request);
   if (!user) return json({ error: 'Zaloguj się ponownie, aby zarządzać integracjami.' }, 401);
+  let membersPromise: Promise<string[]> | undefined;
+  const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
   if (url.pathname === '/v1/admin/allegro/settings') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
-    try { return json(await loadAllegroSettings(new AllegroOAuth(), user.id)); }
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await loadAllegroSettings(service, accountId));
+    }
     catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać ustawień sprzedaży Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
   }
   if (['/v1/admin/allegro/status', '/v1/admin/allegro/connect', '/v1/admin/allegro/check', '/v1/admin/allegro/connection'].includes(url.pathname)) {
     try {
       const service = new AllegroOAuth();
-      if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(user.id));
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(accountId));
       if (request.method === 'POST' && url.pathname.endsWith('/connect')) {
-        const result = await service.start(user.id);
+        const result = await service.start(accountId);
         return Response.json({ url: result.url }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': result.cookie } });
       }
-      if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(user.id));
+      if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(accountId));
       if (request.method === 'DELETE' && url.pathname.endsWith('/connection')) {
-        const result = await service.disconnect(user.id);
+        const result = await service.disconnect(accountId);
         return Response.json(result, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': oauthCookie('', 0) } });
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -168,14 +211,15 @@ export default async (request: Request) => {
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
     try {
       const service = new EbayOAuth();
-      if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(user.id));
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(accountId));
       if (request.method === 'POST' && url.pathname.endsWith('/connect')) {
-        const result = await service.start(user.id);
+        const result = await service.start(accountId);
         return Response.json({ url: result.url }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': result.cookie } });
       }
-      if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(user.id));
+      if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(accountId));
       if (request.method === 'DELETE' && url.pathname.endsWith('/connection')) {
-        return Response.json(await service.disconnect(user.id), { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': ebayCookie('', 0) } });
+        return Response.json(await service.disconnect(accountId), { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': ebayCookie('', 0) } });
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch (error) {
@@ -204,19 +248,23 @@ export default async (request: Request) => {
   }
   const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([\w-]+))?$/);
   if (draftMatch) {
-    if (!await findOwned(draftMatch[1], user.id)) return json({ error: 'Nie znaleziono magazynu.' }, 404);
-    const prefix = `allegro-draft:${user.id}:${draftMatch[1]}:`;
+    const owned = await findOwned(draftMatch[1], user.id, getMembers);
+    if (!owned) return json({ error: 'Nie znaleziono magazynu.' }, 404);
+    const scopeOwnerId = owned.owner_id || user.id;
+    const prefix = `allegro-draft:${scopeOwnerId}:${draftMatch[1]}:`;
     if (request.method === 'POST' && draftMatch[2] && url.searchParams.get('action') === 'publish') {
       const draft = await draftBlobs.get(`${prefix}${draftMatch[2]}`, { type: 'json' });
       if (!draft) return json({ error: 'Zapisz szkic przed publikacją.' }, 404);
-      const publicationKey = `allegro-publication:${user.id}:${draftMatch[1]}:${draftMatch[2]}`;
+      const publicationKey = `allegro-publication:${scopeOwnerId}:${draftMatch[1]}:${draftMatch[2]}`;
       const existing = await draftBlobs.get(publicationKey, { type: 'json' }) as Record<string, unknown> | null;
       if (existing?.offerId) return json({ publication: existing, alreadyPublished: true });
       if (existing?.state === 'submitting' || existing?.state === 'unknown') return json({ error: 'Poprzednia publikacja ma niepewny wynik. Sprawdź oferty na koncie Allegro przed ponowieniem.' }, 409);
       const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString() }, { onlyIfNew: true });
       if (!claimed.modified) return json({ error: 'Publikacja tego szkicu już trwa.' }, 409);
       try {
-        const publication = await publishOffer(new AllegroOAuth(), user.id, draftMatch[1], normalizeDraft(draft));
+        const service = new AllegroOAuth();
+        const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+        const publication = await publishOffer(service, accountId, draftMatch[1], normalizeDraft(draft));
         const saved = { ...publication, state: 'submitted', productId: draftMatch[2] };
         await draftBlobs.setJSON(publicationKey, saved);
         return json({ publication: saved }, 201);
@@ -258,14 +306,15 @@ export default async (request: Request) => {
   }
   if (request.method === 'GET' && url.pathname === '/v1/admin/wordpress/stores') {
     try {
+      const memberIds = await getMembers();
       const entries = await blobs.list({ prefix: 'store:' });
       let restored = 0;
       for (const entry of entries.blobs) {
         const connection = await find(entry.key.slice('store:'.length));
-        if (connection?.owner_id !== user.id) continue;
+        if (!connection?.owner_id || !memberIds.includes(connection.owner_id)) continue;
         const platform = connection.metadata.platform;
         if (platform === 'fakturownia') continue;
-        await registerConnection(request, user.id, entry.key.slice('store:'.length), connection, platform === 'prestashop' ? 'prestashop' : 'woocommerce');
+        await registerConnection(request, connection.owner_id, entry.key.slice('store:'.length), connection, platform === 'prestashop' ? 'prestashop' : 'woocommerce');
         restored++;
       }
       return json({ restored });
@@ -313,11 +362,11 @@ export default async (request: Request) => {
   const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && prestaImportMatch) {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    return importCatalog(prestaImportMatch[1], input, user.id);
+    return importCatalog(prestaImportMatch[1], input, user.id, getMembers);
   }
   const match = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/check$/);
   if (request.method === 'POST' && match) {
-    const current = await findOwned(match[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(match[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     try {
       const siteUrl = validUrl(input.catalog_url); if (typeof input.catalog_token !== 'string' || !input.catalog_token) throw new Error('Token katalogu jest wymagany.');
@@ -332,11 +381,11 @@ export default async (request: Request) => {
   const importMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && importMatch) {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    return importCatalog(importMatch[1], input, user.id);
+    return importCatalog(importMatch[1], input, user.id, getMembers);
   }
   const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
-    const current = await findOwned(productsMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(productsMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') ?? 0) || 0));
     const keys = (await blobs.list({ prefix: `product:${productsMatch[1]}:` })).blobs;
@@ -347,7 +396,7 @@ export default async (request: Request) => {
   }
   const ordersMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/orders$/);
   if (request.method === 'GET' && ordersMatch) {
-    const current = await findOwned(ordersMatch[2], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(ordersMatch[2], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const eventKeys = (await blobs.list({ prefix: 'event:' })).blobs;
     const events = await Promise.all(eventKeys.map(entry => blobs.get(entry.key, { type: 'json' }) as Promise<Record<string, any> | null>));
     const latest = new Map<string, Record<string, any>>();
@@ -363,7 +412,7 @@ export default async (request: Request) => {
   }
   const prestaStatusesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/order-statuses$/);
   if (request.method === 'GET' && prestaStatusesMatch) {
-    const current = await findOwned(prestaStatusesMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(prestaStatusesMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     try {
       const target = new URL(String(current.metadata.catalog_url)); target.searchParams.set('action', 'order-statuses');
       const response = await fetch(target, { headers: { 'X-Sellio-Catalog-Token': String(current.metadata.catalog_token || '') }, signal: AbortSignal.timeout(15_000) });
@@ -374,7 +423,7 @@ export default async (request: Request) => {
   }
   const prestaOrderStatusMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/orders\/(\d+)\/status$/);
   if (request.method === 'POST' && prestaOrderStatusMatch) {
-    const current = await findOwned(prestaOrderStatusMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(prestaOrderStatusMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     const status = String(input.status ?? '');
     if (!/^\d+$/.test(status)) return json({ error: 'Nieprawidłowy status zamówienia PrestaShop.' }, 400);
@@ -388,7 +437,7 @@ export default async (request: Request) => {
   }
   const orderStatusMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/orders\/(\d+)\/status$/);
   if (request.method === 'POST' && orderStatusMatch) {
-    const current = await findOwned(orderStatusMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(orderStatusMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     const status = String(input.status ?? '').replace(/^wc-/, '');
     if (!['pending', 'on-hold', 'processing', 'completed', 'cancelled', 'refunded', 'failed'].includes(status)) return json({ error: 'Nieprawidłowy status zamówienia.' }, 400);
@@ -403,7 +452,7 @@ export default async (request: Request) => {
   }
   const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products\/([^/]+)$/);
   if (productMatch) {
-    const current = await findOwned(productMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(productMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const productId = decodeURIComponent(productMatch[2]);
     if (request.method === 'DELETE') {
       const key = `product:${productMatch[1]}:${productId}`;

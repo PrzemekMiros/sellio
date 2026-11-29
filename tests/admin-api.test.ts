@@ -214,3 +214,24 @@ test('PrestaShop orders are listed with store statuses and status changes are pr
   assert.deepEqual((await changed.json()).order, { id: '501', status: '4' });
   assert.equal((await handler(prestaRequest('/ps_own/orders/501/status', 'POST', { status: 'invalid' }))).status, 400);
 });
+
+test('organization teammates can access stores and drafts created by another member of the same organization', async () => {
+  records.set('store:wp_team', connection('teammate-owner'));
+  records.set('product:wp_team:product-1', { id: 'product-1', name: 'Shared product' });
+  records.set('allegro-draft:teammate-owner:wp_team:product-1', { ...sampleDraft(), title: 'Shared draft' });
+  mock.method(globalThis, 'fetch', async (input: string | URL) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
+    if (url.pathname === '/rest/v1/organization_members') {
+      if (url.searchParams.get('user_id')) return Response.json([{ organization_id: 'org-shared' }]);
+      return Response.json([{ user_id: 'teammate-owner', role: 'owner' }, { user_id: 'owner-1', role: 'member' }]);
+    }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  const products = await handler(request('/wp_team/products'));
+  assert.equal(products.status, 200);
+  assert.equal((await products.json()).products[0].name, 'Shared product');
+  const drafts = await handler(draftRequest('wp_team'));
+  assert.equal(drafts.status, 200);
+  assert.equal((await drafts.json()).drafts[0].title, 'Shared draft');
+});

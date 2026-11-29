@@ -11,12 +11,13 @@ import AllegroIntegration from './AllegroIntegration.astro';
 import EbayIntegration from './EbayIntegration.astro';
 import HelpOverview from './HelpOverview.astro';
 import FakturowniaIntegration from './FakturowniaIntegration.astro';
+import AccountSettings from './AccountSettings.astro';
 import TeamManagement from './TeamManagement.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
 interface Props { module: Module; }
 const { module } = Astro.props;
 ---
-{!['integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt'].includes(module.slug) && <div class="page-heading"><div><p class="eyebrow">TWOJE CENTRUM SPRZEDAŻY</p><h1>{module.name}</h1><p>{module.description}</p></div>{!completedModuleSlugs.has(module.slug) && <span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span>}</div>}
+{!['integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt', 'ustawienia', 'uzytkownicy'].includes(module.slug) && <div class="page-heading"><div><p class="eyebrow">TWOJE CENTRUM SPRZEDAŻY</p><h1>{module.name}</h1><p>{module.description}</p></div>{!completedModuleSlugs.has(module.slug) && <span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span>}</div>}
 {!completedModuleSlugs.has(module.slug) && <section class="module-placeholder" aria-label={`${module.name} — w przygotowaniu`}><div class="placeholder-art"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
 {module.slug === 'integracje' && <IntegrationOverview />}
 {module.slug === 'integracje' && <AllegroIntegration />}
@@ -30,4 +31,5 @@ const { module } = Astro.props;
 
 {module.slug === 'allegro/wystawianie' && <AllegroListing />}
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
-{module.slug === 'ustawienia' && <TeamManagement />}
+{module.slug === 'ustawienia' && <AccountSettings />}
+{module.slug === 'uzytkownicy' && <TeamManagement />}

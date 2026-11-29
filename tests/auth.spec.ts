@@ -587,7 +587,8 @@ test('team management lists members, invites new users, and offers resend for pe
     }
     return route.fulfill({ json: { members } });
   });
-  await page.goto('/admin/ustawienia');
+  await page.goto('/admin/uzytkownicy');
+  await expect(page.getByRole('heading', { name: 'Użytkownicy konta' })).toBeVisible();
   await expect(page.locator('[data-team-count]')).toHaveText('1 użytkowników');
   await page.locator('[data-team-form] input[name="full_name"]').fill('Anna Nowak');
   await page.locator('[data-team-form] input[name="email"]').fill('anna@example.com');
@@ -595,4 +596,8 @@ test('team management lists members, invites new users, and offers resend for pe
   await expect(page.locator('[data-team-feedback]')).toHaveText('Zaproszenie zostało wysłane na anna@example.com.');
   await expect(page.locator('[data-team-count]')).toHaveText('2 użytkowników');
   await expect(page.getByRole('button', { name: 'Wyślij ponownie' })).toBeVisible();
+  await page.goto('/admin/ustawienia');
+  await expect(page.getByRole('heading', { name: 'Ustawienia konta' })).toBeVisible();
+  await expect(page.locator('[data-account-email]')).toHaveValue('seller@example.com');
+  await expect(page.locator('[data-team-form]')).toHaveCount(0);
 });

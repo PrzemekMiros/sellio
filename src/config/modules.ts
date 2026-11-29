@@ -12,12 +12,13 @@ const legacyModules = [
   { name: 'Integracje', slug: 'integracje', icon: 'plug', group: 'Zarządzanie', description: 'Połączenia z Allegro, Wordpress, przewoźnikami i systemem fakturowania.' },
   { name: 'Raporty', slug: 'raporty', icon: 'chart', group: 'Zarządzanie', description: 'Sprzedaż, zamówienia i wyniki według kanału.' },
   { name: 'Dziennik zdarzeń', slug: 'dziennik-zdarzen', icon: 'activity', group: 'Zarządzanie', description: 'Historia synchronizacji, błędy i zdarzenia systemowe.' },
-  { name: 'Ustawienia', slug: 'ustawienia', icon: 'settings', group: 'Zarządzanie', description: 'Dane firmy, użytkownicy, uprawnienia i konfiguracja aplikacji.' },
+  { name: 'Ustawienia', slug: 'ustawienia', icon: 'settings', group: 'Zarządzanie', description: 'Dane konta, hasło i konfiguracja aplikacji.' },
+  { name: 'Użytkownicy i konta', slug: 'uzytkownicy', icon: 'users', group: 'Zarządzanie', description: 'Zapraszaj współpracowników, zarządzaj rolami i dostępem do przestrzeni Sellio.' },
 ].map(module => ({ ...module, href: `/admin${module.slug ? `/${module.slug}` : ''}` }));
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
-export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt', 'ustawienia']);
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt', 'ustawienia', 'uzytkownicy']);
 
 function page(name: string, slug: string, icon: string, description: string, group = ''): Module {
   return { name, slug, icon, description, group, href: `/admin${slug ? `/${slug}` : ''}` };
