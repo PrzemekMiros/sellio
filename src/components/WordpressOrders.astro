@@ -10,7 +10,7 @@ import '../styles/product-editor.css';
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
-  <div class="orders-result" data-orders-result hidden><div class="orders-result-meta"><p data-orders-count></p><div class="orders-pagination"><button type="button" disabled aria-label="Poprzednia strona">‹</button><button type="button" disabled aria-label="Następna strona">›</button></div></div><div class="orders-table-wrap"><table class="orders-operations-table"><thead><tr><th><span class="sr-only">Wybór</span></th><th>Numer<small>w sklepie</small></th><th>Imię i nazwisko<small>źródło</small></th><th>Przedmioty</th><th>Informacje</th><th>Kwota</th><th>Informacje dodatkowe<small>sposób wysyłki</small></th><th>Data złożenia<small>ostatnia zmiana</small></th><th><span class="sr-only">Akcja</span></th></tr></thead><tbody data-orders-body></tbody></table></div></div>
+  <div class="orders-result" data-orders-result hidden><div class="orders-result-meta"><p data-orders-count></p><div class="orders-pagination"><button type="button" disabled aria-label="Poprzednia strona">‹</button><button type="button" disabled aria-label="Następna strona">›</button></div></div><div class="orders-table-wrap"><table class="orders-operations-table"><thead><tr><th><span class="sr-only">Wybór</span></th><th>Numer<small>w sklepie</small></th><th>Przedmioty</th><th>Kwota</th><th>Informacje dodatkowe<small>sposób wysyłki</small></th><th>Data złożenia<small>ostatnia zmiana</small></th><th><span class="sr-only">Akcja</span></th></tr></thead><tbody data-orders-body></tbody></table></div></div>
 </section>
 <dialog class="product-editor order-details" data-order-dialog aria-labelledby="order-details-title">
   <form method="dialog" class="product-editor-header"><div><span class="eyebrow">SZCZEGÓŁY ZAMÓWIENIA</span><h2 id="order-details-title" data-order-title></h2></div><button class="icon-button" aria-label="Zamknij zamówienie">×</button></form>
@@ -58,19 +58,19 @@ import '../styles/product-editor.css';
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
   .orders-pagination button:last-child { border-left: 0; border-radius: 0 999px 999px 0; }
   .orders-table-wrap { overflow: auto; border: 0; border-radius: 0; }
-  .orders-table-wrap .orders-operations-table { width: 100%; min-width: 1450px; border-collapse: collapse; table-layout: fixed; font-size: .72rem; }
+  .orders-table-wrap .orders-operations-table { width: 100%; min-width: 1050px; border-collapse: collapse; table-layout: fixed; font-size: .72rem; }
   .orders-operations-table th, .orders-operations-table td { padding: 9px 8px; overflow: hidden; border-bottom: 1px solid var(--orders-border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
   .orders-operations-table th { color: var(--orders-muted); background: color-mix(in srgb, var(--orders-surface) 94%, var(--orders-text)); font-size: .65rem; font-weight: 750; text-transform: uppercase; }
   .orders-operations-table th small { display: block; margin-top: 4px; color: var(--orders-accent); font-size: .61rem; font-weight: 500; text-transform: none; }
-  .orders-operations-table th:nth-child(1) { width: 34px; } .orders-operations-table th:nth-child(2) { width: 105px; } .orders-operations-table th:nth-child(3) { width: 175px; } .orders-operations-table th:nth-child(4) { width: 390px; } .orders-operations-table th:nth-child(5) { width: 180px; } .orders-operations-table th:nth-child(6) { width: 95px; } .orders-operations-table th:nth-child(7) { width: 220px; } .orders-operations-table th:nth-child(8) { width: 145px; } .orders-operations-table th:nth-child(9) { width: 58px; }
+  .orders-operations-table th:nth-child(1) { width: 34px; } .orders-operations-table th:nth-child(2) { width: 105px; } .orders-operations-table th:nth-child(3) { width: 430px; } .orders-operations-table th:nth-child(4) { width: 110px; } .orders-operations-table th:nth-child(5) { width: 220px; } .orders-operations-table th:nth-child(6) { width: 145px; } .orders-operations-table th:nth-child(7) { width: 58px; }
   .orders-operations-table tbody tr:hover { background: color-mix(in srgb, var(--orders-accent) 5%, transparent); }
   .order-select { width: 16px; height: 16px; accent-color: var(--orders-accent); }
   .order-number-cell { display: flex; align-items: center; gap: 5px; }
   .order-number-cell::before { color: var(--orders-muted); content: '☆'; }
   .orders-operations-table .product-name-button { color: var(--orders-accent); font-size: .73rem; }
-  .order-customer strong, .order-items strong { display: block; margin-bottom: 4px; color: var(--orders-text); font-weight: 600; }
-  .order-customer small, .order-items small, .order-information, .order-dates small { display: block; color: var(--orders-muted); line-height: 1.45; }
-  .order-source, .order-shipping { color: var(--orders-accent); }
+  .order-items strong { display: block; margin-bottom: 4px; color: var(--orders-text); font-weight: 600; }
+  .order-items small, .order-dates small { display: block; color: var(--orders-muted); line-height: 1.45; }
+  .order-shipping { color: var(--orders-accent); }
   .order-amount { text-align: right !important; font-weight: 650; text-decoration: underline dotted; }
   .order-status-cell .order-status-select { width: 100%; padding: 5px 24px 5px 7px; font-size: .67rem; }
   .order-shipping { display: block; margin-top: 5px; line-height: 1.35; }
@@ -78,6 +78,14 @@ import '../styles/product-editor.css';
   .order-dates small { margin-top: 4px; color: var(--orders-accent); }
   .order-save-button { padding: 4px 7px; border: 1px solid var(--orders-accent); border-radius: 5px; color: var(--orders-on-accent); background: var(--orders-accent); font-size: .62rem; font-weight: 750; }
   .order-addresses { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
+  .product-editor.order-details {
+    inset: 16px auto auto calc(var(--editor-shell-offset) + 16px);
+    width: calc(100vw - var(--editor-shell-offset) - 32px);
+    height: calc(100dvh - 32px);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+  }
   .order-details h3 { margin: 0 0 14px; font-size: 1rem; }
   .order-addresses p { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.7; font-size: .875rem; }
   .order-status-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
@@ -88,7 +96,7 @@ import '../styles/product-editor.css';
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
   .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-command-group { width: 100%; overflow-x: auto; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .order-addresses { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-command-group { width: 100%; overflow-x: auto; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
@@ -187,7 +195,6 @@ import '../styles/product-editor.css';
   }
   function render(orders: Record<string, any>[], config: OrderConfig, statuses: [string, string][]) {
     for (const order of orders) {
-      const customer = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.email || order.customer?.email;
       const items = Array.isArray(order.items) ? order.items : [];
       const itemCount = items.reduce((sum: number, item: Record<string, any>) => sum + Number(item.quantity || 0), 0);
       const statusCell = document.createElement('td'); statusCell.className = 'order-status-cell'; const select = document.createElement('select'); select.className = 'order-status-select';
@@ -196,12 +203,10 @@ import '../styles/product-editor.css';
       const actionCell = document.createElement('td'); const save = document.createElement('button'); save.type = 'button'; save.className = 'order-save-button'; save.textContent = 'Zapisz'; save.addEventListener('click', () => updateStatus(config, order, select.value, save)); actionCell.append(save);
       const selectCell = document.createElement('td'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'order-select'; checkbox.setAttribute('aria-label', `Zaznacz zamówienie ${order.number || order.id}`); selectCell.append(checkbox);
       const numberCell = document.createElement('td'); numberCell.className = 'order-number-cell'; const open = document.createElement('button'); open.type = 'button'; open.className = 'product-name-button'; open.textContent = String(order.number || order.id); open.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`); open.addEventListener('click', () => openOrder(order, config)); numberCell.append(open);
-      const customerCell = document.createElement('td'); customerCell.className = 'order-customer'; const customerName = document.createElement('strong'); customerName.textContent = customer || 'Klient bez nazwy'; const customerMeta = document.createElement('small'); customerMeta.textContent = order.email || order.customer?.email || 'Brak adresu e-mail'; const source = document.createElement('small'); source.className = 'order-source'; source.textContent = `${config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`; customerCell.append(customerName, customerMeta, source);
       const itemsCell = document.createElement('td'); itemsCell.className = 'order-items'; if (items.length) { items.slice(0, 2).forEach((item: Record<string, any>) => { const line = document.createElement('strong'); line.textContent = `${item.quantity || 1}× ${item.name || 'Produkt'}`; itemsCell.append(line); }); if (items.length > 2) { const more = document.createElement('small'); more.textContent = `oraz ${items.length - 2} więcej`; itemsCell.append(more); } } else { const empty = document.createElement('small'); empty.textContent = `${itemCount} pozycji`; itemsCell.append(empty); }
-      const informationCell = document.createElement('td'); informationCell.className = 'order-information'; informationCell.textContent = order.payment_method ? `Płatność: ${order.payment_method}` : order.transaction_id ? `ID płatności: ${order.transaction_id}` : 'Brak dodatkowych informacji';
       const amountCell = cell(money(order.total, order.currency || '')); amountCell.className = 'order-amount';
       const datesCell = document.createElement('td'); datesCell.className = 'order-dates'; datesCell.textContent = displayDate(order.created_at); const modified = document.createElement('small'); modified.textContent = displayDate(order.modified_at || order.created_at); datesCell.append(modified);
-      const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, informationCell, amountCell, statusCell, datesCell, actionCell); body.append(row);
+      const row = document.createElement('tr'); row.append(selectCell, numberCell, itemsCell, amountCell, statusCell, datesCell, actionCell); body.append(row);
     }
   }
   async function load() {

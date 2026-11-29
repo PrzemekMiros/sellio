@@ -489,7 +489,12 @@ test('order details show received data and update status only after a successful
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'test-results/orders-list-sellio.png', animations: 'disabled' });
   await page.getByRole('button', { name: 'Otwórz zamówienie 102', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Zamówienie #102');
+  const orderDialog = page.getByRole('dialog');
+  await expect(orderDialog).toContainText('Zamówienie #102');
+  const orderDialogBounds = await orderDialog.boundingBox();
+  const pageShellBounds = await page.locator('.page-shell').boundingBox();
+  expect(orderDialogBounds!.x).toBeGreaterThanOrEqual(pageShellBounds!.x);
+  expect(orderDialogBounds!.x + orderDialogBounds!.width).toBeLessThanOrEqual(pageShellBounds!.x + pageShellBounds!.width);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Otwórz zamówienie 101', exact: true }).click();
   const dialog = page.getByRole('dialog');
