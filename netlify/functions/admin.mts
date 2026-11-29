@@ -33,12 +33,15 @@ async function getOrganizationMemberIds(request: Request, userId: string) {
   if (!base || !apiKey || !authorization) return [userId];
   const headers = { apikey: apiKey, Authorization: authorization };
   try {
-    const ownRes = await fetch(`${base}/rest/v1/organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc&limit=1`, { headers, signal: AbortSignal.timeout(10_000) });
+    const ownRes = await fetch(`${base}/rest/v1/organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
     if (!ownRes.ok) return [userId];
     const memberships = await ownRes.json() as Array<{ organization_id?: string }>;
-    const organizationId = memberships[0]?.organization_id;
-    if (typeof organizationId !== 'string' || !organizationId) return [userId];
-    const membersRes = await fetch(`${base}/rest/v1/organization_members?organization_id=eq.${encodeURIComponent(organizationId)}&select=user_id,role&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
+    const organizationIds = [...new Set(memberships.map(item => item.organization_id).filter((id): id is string => typeof id === 'string' && id.length > 0))];
+    if (!organizationIds.length) return [userId];
+    const filter = organizationIds.length === 1
+      ? `organization_id=eq.${encodeURIComponent(organizationIds[0])}`
+      : `organization_id=in.(${organizationIds.map(id => encodeURIComponent(id)).join(',')})`;
+    const membersRes = await fetch(`${base}/rest/v1/organization_members?${filter}&select=user_id,role&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
     if (!membersRes.ok) return [userId];
     const rows = await membersRes.json() as Array<{ user_id?: string; role?: string }>;
     const rank = (role?: string) => role === 'owner' ? 0 : role === 'admin' ? 1 : 2;
