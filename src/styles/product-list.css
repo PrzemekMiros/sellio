@@ -136,10 +136,10 @@
 .product-row-menu svg { flex-shrink: 0; }
 .products-pagination { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 58px; border-top: 1px solid var(--border); }
 .products-pagination button,
-.products-pagination span { display: grid; min-width: 36px; height: 36px; place-items: center; border-radius: 6px; }
+.products-pagination span { display: grid; min-width: 44px; height: 44px; place-items: center; border-radius: 6px; }
 .products-pagination button { border: 1px solid var(--border); color: inherit; background: transparent; font-size: 24px; cursor: pointer; }
 .products-pagination button:disabled { opacity: .35; cursor: default; }
-.products-pagination span { color: #251207; background: var(--accent); font-size: .8rem; font-weight: 800; }
+.products-pagination span { color: #251207; font-size: .8rem; font-weight: 800; }
 
 :root[data-theme="dark"] .products-search input,
 :root[data-theme="dark"] .products-sort select,

@@ -2,11 +2,11 @@
 :root {
   color-scheme: dark;
   color: #f5f5f7;
-  background: #0d0e11;
+  background: #1c1e26;
   --sidebar-width: 280px;
   --accent: #ff681f;
-  --surface: #20222a;
-  --surface-deep: #191a22;
+  --surface: #202333;
+  --surface-deep: #181a23;
   --muted: #c5c7d0;
   --border: #454651;
   font-family: Arial, "Segoe UI", sans-serif;

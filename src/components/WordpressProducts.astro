@@ -75,23 +75,62 @@ const editorTabs = [
           <label>Wysyłka<span class="product-checkbox-field"><input type="checkbox" data-shipping-field disabled /><span>Tak</span></span></label>
           <p>Pola oznaczone jako informacyjne są synchronizowane, gdy udostępni je połączony sklep.</p>
         </section>
-        <div class="product-description-field">
-          <label>Krótki opis<textarea name="short_description" rows="5"></textarea></label>
-        </div>
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-sales" aria-labelledby="product-tab-sales" data-editor-panel="sales" hidden>
-        <div class="product-panel-heading"><h3>Sprzedaż i magazyn</h3><p>Ceny produktu i dostępna ilość w magazynie.</p></div>
-        <div class="product-editor-grid">
-          <label>Cena regularna<input name="regular_price" type="text" inputmode="decimal" /></label>
-          <label>Cena promocyjna<input name="sale_price" type="text" inputmode="decimal" /></label>
-          <label>Stan magazynowy<input name="stock_quantity" type="number" min="0" step="1" /></label>
+        <div class="sales-prices-grid">
+          <label>Cena domyślna<span class="field-with-suffix"><input name="regular_price" type="text" inputmode="decimal" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
+          <label>Cena promocyjna<span class="field-with-suffix"><input name="sale_price" type="text" inputmode="decimal" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
+          <label>Cena aktualna<span class="field-with-suffix"><input name="price_display" readonly /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
+          <label>Status produktu<select name="status"><option value="publish">Opublikowany</option><option value="draft">Szkic</option><option value="private">Prywatny</option><option value="pending">Oczekujący</option></select></label>
         </div>
-        <dl class="product-editor-details" data-editor-sales></dl>
+        <div class="sales-tax-field"><label>Stawka VAT<span class="tax-rate-control"><input name="tax_rate" readonly value="Brak danych" /><span class="tax-rate-option is-selected">23%</span><span class="tax-rate-option">8%</span><span class="tax-rate-option">5%</span><span class="tax-rate-option">0%</span></span></label></div>
+        <section class="inventory-section" aria-labelledby="inventory-section-title">
+          <h3 id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</h3>
+          <div class="inventory-grid">
+            <label>Stan<span class="field-with-suffix"><input name="stock_quantity" type="number" min="0" step="1" /><span class="field-suffix">szt.</span></span></label>
+            <label>Rezerwacja<span class="field-with-suffix"><input name="reserved_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
+            <label>Stan zamówiony<span class="field-with-suffix"><input name="ordered_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
+            <label>Stan – próg<span class="field-with-suffix"><input name="stock_threshold" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
+            <label>Lokalizacja<input name="stock_location" readonly placeholder="Brak lokalizacji" /></label>
+          </div>
+        </section>
+        <section class="purchase-price-section" aria-labelledby="purchase-price-title">
+          <h3 id="purchase-price-title">Cena zakupu</h3>
+          <div class="purchase-price-grid">
+            <label>Cena zakupu (średnia)<span class="field-with-suffix"><input name="purchase_price" readonly value="0.00" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
+            <label>Koszt dodatkowy (średni)<span class="field-with-suffix"><input name="additional_cost" readonly value="0.00" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
+          </div>
+          <p>Ceny zakupu, rezerwacje i lokalizacje pojawią się po udostępnieniu ich przez połączony system magazynowy.</p>
+        </section>
+        <dl class="product-editor-details sales-system-details" data-editor-sales></dl>
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
-        <div class="product-panel-heading"><h3>Informacje o produkcie</h3><p>Pełny opis oraz dane zaimportowane ze sklepu.</p></div>
-        <label>Opis<textarea name="description" rows="10"></textarea></label>
-        <dl class="product-editor-details" data-editor-information></dl>
+        <div class="information-context">
+          <label>Kanał<select data-information-channel><option>Domyślny</option></select></label>
+          <div class="information-language"><span>Język</span><div role="group" aria-label="Język opisu"><button type="button" class="is-active" aria-pressed="true">PL</button><button type="button" disabled>EN</button><button type="button" disabled>DE</button><button type="button" disabled>FR</button></div></div>
+        </div>
+        <div class="information-accordions">
+          <details class="information-card" open>
+            <summary>Nazwa i opisy<span aria-hidden="true">⌄</span></summary>
+            <div class="information-card-content">
+              <p class="information-product-name" data-information-name></p>
+              <div class="rich-description-editor" data-rich-editor="short_description">
+                <div class="rich-editor-heading"><label>Krótki opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji krótkiego opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
+                <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie krótkiego opisu"><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
+                <div class="rich-editor-visual" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Krótki opis — edytor wizualny" data-editor-visual></div>
+                <textarea name="short_description" rows="7" aria-label="Krótki opis — kod HTML" data-editor-html hidden></textarea>
+              </div>
+              <div class="rich-description-editor" data-rich-editor="description">
+                <div class="rich-editor-heading"><label>Opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
+                <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie opisu"><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
+                <div class="rich-editor-visual rich-editor-visual-large" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis — edytor wizualny" data-editor-visual></div>
+                <textarea name="description" rows="12" aria-label="Opis — kod HTML" data-editor-html hidden></textarea>
+              </div>
+            </div>
+          </details>
+          <details class="information-card"><summary>Parametry<span aria-hidden="true">⌄</span></summary><div class="information-card-content"><dl class="product-editor-details" data-editor-information></dl></div></details>
+          <details class="information-card"><summary>Media<span aria-hidden="true">⌄</span></summary><div class="information-card-content"><p class="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</p></div></details>
+        </div>
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
         <p class="sr-only">Galeria zdjęć produktu zaimportowanych z WooCommerce.</p>
@@ -162,6 +201,7 @@ const editorTabs = [
   const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
   const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
   const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
+  const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
@@ -188,6 +228,39 @@ const editorTabs = [
       else return;
       event.preventDefault(); selectTab(tabs[next].dataset.editorTab!, true);
     });
+  });
+  function sanitizeEditorHtml(value: string) {
+    const template = document.createElement('template'); template.innerHTML = value;
+    template.content.querySelectorAll('script, style, iframe, object, embed, form').forEach(element => element.remove());
+    template.content.querySelectorAll<HTMLElement>('*').forEach(element => {
+      for (const attribute of Array.from(element.attributes)) if (attribute.name.startsWith('on') || (['href', 'src'].includes(attribute.name) && /^\s*javascript:/i.test(attribute.value))) element.removeAttribute(attribute.name);
+    });
+    return template.innerHTML;
+  }
+  function syncRichEditor(container: HTMLElement, source: 'html' | 'visual') {
+    const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
+    const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+    if (source === 'html') visual.innerHTML = sanitizeEditorHtml(html.value);
+    else html.value = visual.innerHTML;
+  }
+  richEditors.forEach(container => {
+    const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
+    const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+    const toolbar = container.querySelector<HTMLElement>('.rich-editor-toolbar')!;
+    visual.addEventListener('input', () => syncRichEditor(container, 'visual'));
+    html.addEventListener('input', () => syncRichEditor(container, 'html'));
+    container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.addEventListener('click', () => {
+      const showHtml = button.dataset.editorMode === 'html';
+      syncRichEditor(container, showHtml ? 'visual' : 'html');
+      visual.hidden = showHtml; html.hidden = !showHtml; toolbar.hidden = showHtml;
+      container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(item => item.classList.toggle('is-active', item === button));
+      (showHtml ? html : visual).focus();
+    }));
+    container.querySelectorAll<HTMLButtonElement>('[data-editor-command]').forEach(button => button.addEventListener('click', () => {
+      visual.focus(); const command = button.dataset.editorCommand!;
+      const value = command === 'createLink' ? window.prompt('Wpisz adres linku (https://…)') : undefined;
+      if (command !== 'createLink' || value) document.execCommand(command, false, value ?? undefined); syncRichEditor(container, 'visual');
+    }));
   });
   function details(selector: string, entries: [string, unknown][]) {
     const target = editor.querySelector<HTMLElement>(selector)!; target.replaceChildren();
@@ -430,11 +503,24 @@ const editorTabs = [
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
     editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '—'}]`;
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
+    richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
+    editor.querySelector<HTMLElement>('[data-information-name]')!.textContent = product.name || 'Produkt bez nazwy';
     const categories = Array.isArray(product.categories) ? product.categories.map((category: Record<string, any>) => category.name).filter(Boolean).join(' / ') : '';
     (editorForm.elements.namedItem('category_display') as HTMLInputElement).value = categories || 'Brak przypisanej kategorii';
     (editorForm.elements.namedItem('manufacturer') as HTMLInputElement).value = product.manufacturer || product.brand || '';
     (editorForm.elements.namedItem('tags') as HTMLInputElement).value = Array.isArray(product.tags) ? product.tags.map((tag: Record<string, any>) => tag.name || tag).join(', ') : product.tags || '';
     for (const field of ['ean', 'asin', 'weight', 'height', 'width', 'length']) (editorForm.elements.namedItem(field) as HTMLInputElement).value = product[field] ?? product.dimensions?.[field] ?? (['weight', 'height', 'width', 'length'].includes(field) ? '0' : '');
+    const currency = product.currency || 'PLN';
+    editor.querySelectorAll<HTMLElement>('[data-editor-currency]').forEach(element => { element.textContent = currency; });
+    (editorForm.elements.namedItem('price_display') as HTMLInputElement).value = product.price ?? product.sale_price ?? product.regular_price ?? '';
+    const rawTaxRate = product.tax_rate;
+    (editorForm.elements.namedItem('tax_rate') as HTMLInputElement).value = rawTaxRate === null || rawTaxRate === undefined || rawTaxRate === '' ? 'Brak danych' : String(rawTaxRate).includes('%') ? String(rawTaxRate) : `${rawTaxRate}%`;
+    (editorForm.elements.namedItem('reserved_stock') as HTMLInputElement).value = product.reserved_stock ?? '0';
+    (editorForm.elements.namedItem('ordered_stock') as HTMLInputElement).value = product.ordered_stock ?? '0';
+    (editorForm.elements.namedItem('stock_threshold') as HTMLInputElement).value = product.stock_threshold ?? product.low_stock_amount ?? '0';
+    (editorForm.elements.namedItem('stock_location') as HTMLInputElement).value = product.stock_location ?? '';
+    (editorForm.elements.namedItem('purchase_price') as HTMLInputElement).value = product.purchase_price ?? '0.00';
+    (editorForm.elements.namedItem('additional_cost') as HTMLInputElement).value = product.additional_cost ?? '0.00';
     editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
     const variants = products.filter(item => product.id != null && item.parent_id != null && String(item.parent_id) === String(product.id));
     editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
