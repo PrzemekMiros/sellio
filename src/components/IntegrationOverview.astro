@@ -63,6 +63,16 @@ const integrations = [
   const provider = (store: Store) => store.provider === 'prestashop'
     ? { label: 'PrestaShop', mark: 'PrestaShop', node: 'presta-node', type: 'presta-type', setup: 'prestashop' as const }
     : { label: 'WooCommerce', mark: 'woo', node: 'woo-node', type: 'woo-type', setup: 'woocommerce' as const };
+  const uniqueStores = (stores: Store[]) => {
+    const seen = new Set<string>();
+    return stores.filter(store => {
+      const site = store.site_url.trim().replace(/\/+$/, '').toLocaleLowerCase('pl');
+      const key = `${store.provider}:${site || store.name.trim().toLocaleLowerCase('pl')}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
   function configureLink(kind: 'allegro' | 'ebay' | 'woocommerce' | 'prestashop') {
     const link = text('a', '⚙ Konfiguruj', 'integration-configure') as HTMLAnchorElement;
     link.href = kind === 'allegro' ? '#allegro-connection' : kind === 'ebay' ? '#ebay-connection' : kind === 'prestashop' ? '#prestashop-setup' : '#wordpress-setup';
@@ -105,7 +115,7 @@ const integrations = [
     try {
       const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
       if (!response.ok) throw new Error('Nie udało się pobrać integracji.');
-      currentStores = await response.json(); renderCurrentIntegrations();
+      currentStores = uniqueStores(await response.json()); renderCurrentIntegrations();
     } catch (error) {
       rows.replaceChildren(); const row = document.createElement('tr'), cell = text('td', (error as Error).message, 'integration-empty') as HTMLTableCellElement; cell.colSpan = 5; row.append(cell); rows.append(row);
       nodes.replaceChildren(text('p', 'Nie udało się pobrać integracji.', 'integration-empty-state'));
