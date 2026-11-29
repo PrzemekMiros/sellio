@@ -9,6 +9,14 @@ export type WordpressStore = {
   credentials: { backend_url: string; inventory_sync?: Record<string, unknown> };
 };
 
+export type OrderStore = WordpressStore & { provider: 'woocommerce' | 'prestashop' };
+
+export async function loadOrderStores(): Promise<OrderStore[]> {
+  const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
+  if (!response.ok) throw new Error('Nie udało się odczytać integracji sklepów z bazy. Spróbuj ponownie.');
+  return response.json();
+}
+
 export async function loadWordpressStore(): Promise<WordpressStore | null> {
   const read = async () => {
     const response = await databaseFetch('stores?provider=eq.woocommerce&select=id,external_id,name,site_url,credentials&order=updated_at.desc&limit=1');

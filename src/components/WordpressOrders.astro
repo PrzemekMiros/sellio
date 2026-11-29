@@ -2,8 +2,8 @@
 import '../styles/product-editor.css';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
-  <div><span class="eyebrow">ZAMÓWIENIA WOO COMMERCE</span><h2 id="wordpress-orders-title">Lista zamówień</h2><p>Nowe zamówienia są przekazywane automatycznie przez Sellio Connector.</p></div>
-  <div class="products-toolbar"><button class="button button-primary" type="button" data-orders-refresh>Odśwież zamówienia</button><a href="/admin/integracje" class="products-integration-link">Ustawienia integracji</a></div>
+  <div><span class="eyebrow">ZAMÓWIENIA ZE SKLEPÓW</span><h2 id="wordpress-orders-title">Lista zamówień</h2><p>Nowe zamówienia z WooCommerce i PrestaShop są przekazywane automatycznie przez Sellio Connector.</p></div>
+  <div class="products-toolbar"><label class="orders-store-picker">Sklep<select data-orders-store aria-label="Sklep z zamówieniami"></select></label><button class="button button-primary" type="button" data-orders-refresh>Odśwież zamówienia</button><a href="/admin/integracje" class="products-integration-link">Ustawienia integracji</a></div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
   <div class="orders-result" data-orders-result hidden><p data-orders-count></p><div class="orders-table-wrap"><table><thead><tr><th>Numer</th><th>Data</th><th>Klient</th><th>Kwota</th><th>Płatność</th><th>Status</th><th>Pozycje</th><th>Akcja</th></tr></thead><tbody data-orders-body></tbody></table></div></div>
 </section>
@@ -36,30 +36,42 @@ import '../styles/product-editor.css';
   .order-status-form .button { padding: 12px 18px; border: 0; border-radius: 7px; background: var(--accent); color: #211109; font-weight: 600; }
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
+  .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
+  .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
   @media (max-width: 640px) { .order-addresses { grid-template-columns: 1fr; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
-  import { loadWordpressStore } from "../lib/wordpress";
+  import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
   const body = section.querySelector<HTMLTableSectionElement>('[data-orders-body]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
   const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
+  const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
   const detailFeedback = dialog.querySelector<HTMLElement>('[data-order-feedback]')!;
   const detailSave = dialog.querySelector<HTMLButtonElement>('[data-order-save]')!;
   let selectedOrder: Record<string, any> | null = null;
-  let selectedConfig: { backendUrl: string; storeId: string } | null = null;
+  type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop'; name: string };
+  let selectedConfig: OrderConfig | null = null;
+  let orderStores: OrderStore[] = [];
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '—' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '—'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
-  async function connection() {
-    const store = await loadWordpressStore();
-    return store ? { storeId: store.external_id, backendUrl: store.credentials.backend_url } : null;
+  function connection(): OrderConfig | null {
+    const store = orderStores.find(item => item.id === storeSelect.value) || orderStores[0];
+    return store ? { storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider === 'prestashop' ? 'prestashop' : 'woocommerce', name: store.name } : null;
   }
-  const statuses = [['pending', 'Oczekuje'], ['on-hold', 'Wstrzymane'], ['processing', 'W realizacji'], ['completed', 'Zrealizowane'], ['cancelled', 'Anulowane'], ['refunded', 'Zwrócone'], ['failed', 'Nieudane']];
+  let statuses: [string, string][] = [['pending', 'Oczekuje'], ['on-hold', 'Wstrzymane'], ['processing', 'W realizacji'], ['completed', 'Zrealizowane'], ['cancelled', 'Anulowane'], ['refunded', 'Zwrócone'], ['failed', 'Nieudane']];
+  async function loadStatuses(config: OrderConfig) {
+    if (config.provider === 'woocommerce') return;
+    const response = await authenticatedFetch(`${config.backendUrl.replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(config.storeId)}/order-statuses`);
+    const data = await response.json();
+    if (!response.ok || !Array.isArray(data.statuses)) throw new Error(data.error || 'Nie udało się pobrać statusów PrestaShop.');
+    statuses = data.statuses.map((item: { value: unknown; label: unknown }) => [String(item.value), String(item.label)]);
+  }
   function statusOptions(select: HTMLSelectElement, status: string) {
     select.replaceChildren();
     for (const [value, label] of statuses) { const option = new Option(label, value); select.append(option); }
@@ -79,14 +91,14 @@ import '../styles/product-editor.css';
     const address = (value: Record<string, any> | undefined) => value ? [[value.first_name, value.last_name].filter(Boolean).join(' '), value.company, value.address_1, value.address_2, [value.postcode, value.city].filter(Boolean).join(' '), value.state, value.country].filter(Boolean).join('\n') || 'Brak danych adresowych.' : 'Brak danych adresowych.';
     dialog.querySelector<HTMLElement>('[data-order-billing]')!.textContent = address(order.billing);
     dialog.querySelector<HTMLElement>('[data-order-shipping]')!.textContent = address(order.shipping);
-    dialog.querySelector<HTMLElement>('[data-order-contact]')!.textContent = [`E-mail: ${order.email || '—'}`, `Telefon: ${order.phone || '—'}`].join('\n');
+    dialog.querySelector<HTMLElement>('[data-order-contact]')!.textContent = [`E-mail: ${order.email || order.customer?.email || '—'}`, `Telefon: ${order.phone || order.customer?.phone || order.shipping?.phone || '—'}`].join('\n');
     const items = Array.isArray(order.items) ? order.items : [];
     const itemBody = dialog.querySelector<HTMLElement>('[data-order-items]')!; itemBody.replaceChildren();
     for (const item of items) { const row = document.createElement('tr'); const attributes = item.variation_attributes && typeof item.variation_attributes === 'object' ? Object.entries(item.variation_attributes).map(([key, value]) => `${key}: ${value}`).join(', ') : ''; row.append(cell(item.name), cell(item.sku), cell(attributes), cell(item.quantity), cell(money(item.total, currency)), cell(money(item.total_tax, currency))); itemBody.append(row); }
     dialog.querySelector<HTMLElement>('[data-order-empty]')!.hidden = items.length > 0;
     details('[data-order-totals]', [['Rabat netto', money(order.discount_total, currency)], ['Dostawa netto', money(order.shipping_total, currency)], ['Podatek', money(order.total_tax, currency)], ['Razem brutto', money(order.total, currency)]]);
   }
-  function openOrder(order: Record<string, any>, config: { backendUrl: string; storeId: string }) {
+  function openOrder(order: Record<string, any>, config: OrderConfig) {
     selectedOrder = order; selectedConfig = config; detailFeedback.textContent = ''; renderDetails(order); dialog.showModal();
     dialog.querySelector<HTMLElement>('.product-editor-content')!.scrollTop = 0;
   }
@@ -94,21 +106,23 @@ import '../styles/product-editor.css';
     event.preventDefault(); if (!selectedOrder || !selectedConfig) return;
     await updateStatus(selectedConfig, selectedOrder, detailStatus.value, detailSave, detailFeedback);
   });
-  async function updateStatus(config: { backendUrl: string; storeId: string }, order: Record<string, any>, status: string, button: HTMLButtonElement, message = feedback) {
-    button.disabled = true; message.textContent = isLocalPreview() ? 'Zapisuję status lokalnie…' : 'Zapisuję status w WooCommerce…';
+  async function updateStatus(config: OrderConfig, order: Record<string, any>, status: string, button: HTMLButtonElement, message = feedback) {
+    const platform = config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
+    button.disabled = true; message.textContent = isLocalPreview() ? 'Zapisuję status lokalnie…' : `Zapisuję status w ${platform}…`;
     try {
-      const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/wordpress/stores/${encodeURIComponent(config.storeId)}/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+      const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać statusu.');
       Object.assign(order, data.order || { status });
       for (const select of body.querySelectorAll<HTMLSelectElement>('select[data-order-id]')) if (select.dataset.orderId === String(order.id)) select.value = order.status;
       if (selectedOrder === order) renderDetails(order);
-      message.textContent = isLocalPreview() ? 'Status zapisany lokalnie.' : 'Status zamówienia został zmieniony w WooCommerce.';
+      message.textContent = isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
     } catch (error) { message.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać statusu.'; } finally { button.disabled = false; }
   }
-  function render(orders: Record<string, any>[], config: { backendUrl: string; storeId: string }) {
+  function render(orders: Record<string, any>[], config: OrderConfig) {
     body.replaceChildren();
     for (const order of orders) {
-      const customer = [order.billing?.first_name, order.billing?.last_name].filter(Boolean).join(' ') || order.email;
+      const customer = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.email || order.customer?.email;
       const items = Array.isArray(order.items) ? order.items.reduce((sum: number, item: Record<string, any>) => sum + Number(item.quantity || 0), 0) : 0;
       const statusCell = document.createElement('td'); const select = document.createElement('select'); select.className = 'order-status-select';
       select.dataset.orderId = String(order.id); select.setAttribute('aria-label', `Status zamówienia ${order.number || order.id}`); statusOptions(select, order.status);
@@ -120,12 +134,20 @@ import '../styles/product-editor.css';
   async function load() {
     result.hidden = true; feedback.textContent = 'Pobieram zamówienia…';
     try {
-      const config = await connection(); if (!config) throw new Error('Najpierw skonfiguruj połączenie WooCommerce w zakładce Integracje.');
-      const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/wordpress/stores/${encodeURIComponent(config.storeId)}/orders`, {});
+      const config = connection(); if (!config) throw new Error('Najpierw skonfiguruj połączenie WooCommerce lub PrestaShop w zakładce Integracje.');
+      await loadStatuses(config);
+      const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+      const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`, {});
       const data = await response.json(); if (!response.ok) throw new Error(data.error || `Nie udało się pobrać zamówień (HTTP ${response.status}).`);
       render(data.orders, config); count.textContent = `Wyświetlono ${data.orders.length} z ${data.total} zamówień.`; result.hidden = false;
-      feedback.textContent = data.orders.length ? '' : 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.';
+      feedback.textContent = data.orders.length ? '' : config.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
   }
-  refresh.addEventListener('click', load); load();
+  async function initialize() {
+    orderStores = await loadOrderStores(); storeSelect.replaceChildren();
+    for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
+    await load();
+  }
+  storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
+  initialize().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; });
 </script>

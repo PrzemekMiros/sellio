@@ -1,0 +1,44 @@
+---
+import Icon from './Icon.astro';
+---
+<dialog id="fakturownia-setup" class="wordpress-setup" aria-labelledby="fakturownia-setup-title">
+  <button type="button" class="integration-dialog-close" data-fakturownia-close aria-label="Zamknij konfigurację">×</button>
+  <div class="section-heading"><div><span class="eyebrow">FAKTURY I KLIENCI</span><h2 id="fakturownia-setup-title">Połącz Fakturownię</h2></div><span class="integration-state" data-fakturownia-state>Nie skonfigurowano</span></div>
+  <p class="setup-intro">Podaj adres swojego konta oraz kod autoryzacyjny API. Sellio sprawdzi dostęp i zapisze token wyłącznie w bezpiecznym magazynie po stronie serwera.</p>
+  <form class="integration-form" data-fakturownia-form>
+    <label>Nazwa połączenia<input name="name" value="Fakturownia" required maxlength="100" /></label>
+    <label>Adres konta Fakturowni<input name="account_url" type="url" placeholder="https://twojafirma.fakturownia.pl" required /><small>Adres widoczny po zalogowaniu do Fakturowni.</small></label>
+    <label class="full-width">Kod autoryzacyjny API<input name="api_token" type="password" autocomplete="new-password" required /><small>Znajdziesz go w: Ustawienia → Ustawienia konta → Integracja → Kod autoryzacyjny API.</small></label>
+    <button class="button button-primary" type="submit"><Icon name="plug" size={16} />Sprawdź i połącz</button>
+  </form>
+  <p class="integration-feedback" role="status" aria-live="polite" data-fakturownia-feedback></p>
+</dialog>
+<script>
+  import { authenticatedFetch } from '../lib/auth';
+  const dialog = document.querySelector<HTMLDialogElement>('#fakturownia-setup')!;
+  const form = dialog.querySelector<HTMLFormElement>('[data-fakturownia-form]')!;
+  const feedback = dialog.querySelector<HTMLElement>('[data-fakturownia-feedback]')!;
+  const state = dialog.querySelector<HTMLElement>('[data-fakturownia-state]')!;
+  dialog.querySelector('[data-fakturownia-close]')?.addEventListener('click', () => dialog.close());
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const values = new FormData(form);
+    submit.disabled = true; state.textContent = 'Sprawdzanie…'; feedback.textContent = 'Łączę z API Fakturowni…';
+    try {
+      const response = await authenticatedFetch('/v1/admin/fakturownia/connection', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: String(values.get('name') || '').trim(), account_url: String(values.get('account_url') || '').trim(), api_token: String(values.get('api_token') || '').trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Nie udało się połączyć z Fakturownią.');
+      state.textContent = 'Połączono'; state.classList.remove('error'); state.classList.add('pending');
+      feedback.textContent = `Połączono konto ${data.account}. Token API został bezpiecznie zapisany na serwerze.`;
+      (form.elements.namedItem('api_token') as HTMLInputElement).value = '';
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) {
+      state.textContent = 'Błąd konfiguracji'; state.classList.add('error');
+      feedback.textContent = error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.';
+    } finally { submit.disabled = false; }
+  });
+</script>

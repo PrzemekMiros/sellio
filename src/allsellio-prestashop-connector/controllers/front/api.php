@@ -20,6 +20,7 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $action = (string) Tools::getValue('action', 'connection');
         if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
         if ($action === 'products') { $this->products(); }
+        if ($action === 'order-statuses') { $this->orderStatuses(); }
         if ($action === 'order-status') { $this->orderStatus(); }
         $this->respond(array('error' => 'Not found'), 404);
     }
@@ -45,6 +46,14 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $items = array(); foreach ($rows as $row) { $data = $this->productData((int) $row['id_product']); if ($data) { $items[] = $data; } }
         header('X-WP-Total: ' . $total); header('X-WP-TotalPages: ' . (int) ceil($total / $limit));
         $this->respond($items);
+    }
+
+    private function orderStatuses()
+    {
+        $states = OrderState::getOrderStates((int) $this->context->language->id);
+        $this->respond(array_map(static function ($state) {
+            return array('value' => (string) $state['id_order_state'], 'label' => (string) $state['name']);
+        }, $states));
     }
 
     private function orderStatus()

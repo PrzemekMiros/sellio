@@ -1,0 +1,28 @@
+---
+import Icon from './Icon.astro';
+
+const functions = [
+  { icon: 'plug', title: 'Integracje', text: 'Połącz WooCommerce, PrestaShop, Allegro lub eBay i sprawdź aktywne połączenia w jednym miejscu.', href: '/admin/integracje', link: 'Przejdź do integracji' },
+  { icon: 'bag', title: 'Zamówienia', text: 'Przeglądaj zamówienia ze sklepu, sprawdzaj ich szczegóły i zmieniaj status realizacji.', href: '/admin/zamowienia/lista', link: 'Otwórz zamówienia' },
+  { icon: 'box', title: 'Produkty', text: 'Importuj katalog produktów, kontroluj nazwy, ceny, stany magazynowe, warianty oraz zdjęcia.', href: '/admin/produkty/lista', link: 'Otwórz produkty' },
+  { icon: 'tag', title: 'Wystawianie na Allegro', text: 'Przygotuj szkice ofert na podstawie produktów ze sklepu i uzupełnij dane potrzebne do publikacji.', href: '/admin/allegro/wystawianie', link: 'Przygotuj ofertę' },
+  { icon: 'chart', title: 'Analityka', text: 'To miejsce będzie zbierać najważniejsze informacje o sprzedaży i wynikach poszczególnych kanałów.', href: '/admin/analityka', link: 'Zobacz analitykę' },
+  { icon: 'dashboard', title: 'Strona główna', text: 'Pulpit daje szybki dostęp do najważniejszych obszarów i bieżących informacji o sprzedaży.', href: '/admin', link: 'Wróć do pulpitu' },
+];
+---
+
+<section class="help-overview" aria-labelledby="help-title">
+  <div class="help-intro">
+    <span class="help-intro-icon"><Icon name="info" size={26} /></span>
+    <div><p class="eyebrow">PIERWSZE KROKI</p><h2 id="help-title">Jak działa Sellio?</h2><p>Sellio łączy obsługę sprzedaży w jednym panelu. Zacznij od dodania integracji, następnie zaimportuj produkty i obsługuj zamówienia bez przełączania się między systemami.</p></div>
+  </div>
+
+  <div class="help-functions" aria-label="Podstawowe funkcje Sellio">
+    {functions.map(item => <article class="help-function-card">
+      <span class="help-function-icon"><Icon name={item.icon} size={22} /></span>
+      <div><h3>{item.title}</h3><p>{item.text}</p><a href={item.href}>{item.link}<span aria-hidden="true"> →</span></a></div>
+    </article>)}
+  </div>
+
+  <aside class="help-tip"><Icon name="info" size={19} /><div><strong>Najlepszy punkt startowy</strong><p>Przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu dane produktów i zamówień pojawią się w odpowiednich zakładkach.</p></div></aside>
+</section>

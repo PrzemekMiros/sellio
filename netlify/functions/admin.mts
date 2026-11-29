@@ -182,6 +182,26 @@ export default async (request: Request) => {
       return json({ error: error instanceof EbayError ? error.message : 'Nie udało się obsłużyć połączenia eBay.' }, error instanceof EbayError ? (error.status === 401 ? 409 : error.status) : 503);
     }
   }
+  if (request.method === 'POST' && url.pathname === '/v1/admin/fakturownia/connection') {
+    let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowe dane formularza.' }, 400); }
+    try {
+      if (typeof input.name !== 'string' || !input.name.trim()) throw new Error('Nazwa połączenia jest wymagana.');
+      if (typeof input.api_token !== 'string' || !input.api_token.trim()) throw new Error('Kod autoryzacyjny API jest wymagany.');
+      const accountUrl = validUrl(input.account_url);
+      const account = new URL(accountUrl);
+      if (account.port || !account.hostname.endsWith('.fakturownia.pl')) throw new Error('Podaj adres konta w domenie fakturownia.pl.');
+      const checkUrl = new URL('/clients.json', accountUrl); checkUrl.searchParams.set('api_token', input.api_token.trim()); checkUrl.searchParams.set('per_page', '1');
+      const check = await fetch(checkUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+      const result = await check.json().catch(() => null);
+      if (!check.ok || !Array.isArray(result)) throw new Error(check.status === 401 || check.status === 403 ? 'Kod autoryzacyjny API jest nieprawidłowy.' : `Fakturownia zwróciła HTTP ${check.status}.`);
+      const id = `fa_${randomBytes(9).toString('hex')}`, now = new Date().toISOString();
+      const connection: Connection = { secret_hash: hash(input.api_token.trim()), owner_id: user.id, metadata: { name: input.name.trim().slice(0, 100), site_url: accountUrl, platform: 'fakturownia', api_token: input.api_token.trim(), checked_at: now }, created_at: now, updated_at: now };
+      await blobs.setJSON(`store:${id}`, connection);
+      try { await registerConnection(request, user.id, id, connection, 'fakturownia'); }
+      catch (error) { await blobs.delete(`store:${id}`); throw error; }
+      return json({ connected: true, account: account.hostname }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.' }, 400); }
+  }
   const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([\w-]+))?$/);
   if (draftMatch) {
     if (!await findOwned(draftMatch[1], user.id)) return json({ error: 'Nie znaleziono magazynu.' }, 404);
@@ -243,7 +263,9 @@ export default async (request: Request) => {
       for (const entry of entries.blobs) {
         const connection = await find(entry.key.slice('store:'.length));
         if (connection?.owner_id !== user.id) continue;
-        await registerConnection(request, user.id, entry.key.slice('store:'.length), connection, connection.metadata.platform === 'prestashop' ? 'prestashop' : 'woocommerce');
+        const platform = connection.metadata.platform;
+        if (platform === 'fakturownia') continue;
+        await registerConnection(request, user.id, entry.key.slice('store:'.length), connection, platform === 'prestashop' ? 'prestashop' : 'woocommerce');
         restored++;
       }
       return json({ restored });
@@ -323,21 +345,46 @@ export default async (request: Request) => {
     products.sort((left: Record<string, unknown>, right: Record<string, unknown>) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
     return json({ products, total: keys.length, store: current.metadata.name });
   }
-  const ordersMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/orders$/);
+  const ordersMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/orders$/);
   if (request.method === 'GET' && ordersMatch) {
-    const current = await findOwned(ordersMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    const current = await findOwned(ordersMatch[2], user.id); if (!current) return json({ error: 'Store not found' }, 404);
     const eventKeys = (await blobs.list({ prefix: 'event:' })).blobs;
     const events = await Promise.all(eventKeys.map(entry => blobs.get(entry.key, { type: 'json' }) as Promise<Record<string, any> | null>));
     const latest = new Map<string, Record<string, any>>();
     for (const event of events) {
       if (!event) continue;
-      const order = event?.store_id === ordersMatch[1] ? event.payload?.data : null;
+      const order = event?.store_id === ordersMatch[2] ? event.payload?.data : null;
       if (!order?.id) continue;
       const existing = latest.get(String(order.id));
       if (!existing || String(event.received_at ?? '') > String(existing.received_at ?? '')) latest.set(String(order.id), { ...order, received_at: event.received_at, event_type: event.event_type });
     }
     const orders = [...latest.values()].sort((left, right) => String(right.modified_at ?? right.created_at ?? '').localeCompare(String(left.modified_at ?? left.created_at ?? '')));
     return json({ orders, total: orders.length, store: current.metadata.name });
+  }
+  const prestaStatusesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/order-statuses$/);
+  if (request.method === 'GET' && prestaStatusesMatch) {
+    const current = await findOwned(prestaStatusesMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    try {
+      const target = new URL(String(current.metadata.catalog_url)); target.searchParams.set('action', 'order-statuses');
+      const response = await fetch(target, { headers: { 'X-Sellio-Catalog-Token': String(current.metadata.catalog_token || '') }, signal: AbortSignal.timeout(15_000) });
+      const statuses = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(statuses)) throw new Error(`PrestaShop zwrócił HTTP ${response.status}.`);
+      return json({ statuses });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać statusów PrestaShop.' }, 502); }
+  }
+  const prestaOrderStatusMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/orders\/(\d+)\/status$/);
+  if (request.method === 'POST' && prestaOrderStatusMatch) {
+    const current = await findOwned(prestaOrderStatusMatch[1], user.id); if (!current) return json({ error: 'Store not found' }, 404);
+    let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
+    const status = String(input.status ?? '');
+    if (!/^\d+$/.test(status)) return json({ error: 'Nieprawidłowy status zamówienia PrestaShop.' }, 400);
+    try {
+      const target = new URL(String(current.metadata.catalog_url)); target.searchParams.set('action', 'order-status'); target.searchParams.set('id', prestaOrderStatusMatch[2]);
+      const response = await fetch(target, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sellio-Catalog-Token': String(current.metadata.catalog_token || '') }, body: JSON.stringify({ status }), signal: AbortSignal.timeout(15_000) });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.message || data?.error || `PrestaShop zwrócił HTTP ${response.status}.`);
+      return json({ order: data });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia PrestaShop.' }, 502); }
   }
   const orderStatusMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/orders\/(\d+)\/status$/);
   if (request.method === 'POST' && orderStatusMatch) {

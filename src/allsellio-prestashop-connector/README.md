@@ -18,6 +18,7 @@ Adres jest widoczny w konfiguracji modułu. Wywołania wymagają nagłówka `X-S
 
 - `?action=connection`
 - `?action=products&page=1&per_page=100&modified_after=2026-01-01T00:00:00Z`
+- `?action=order-statuses`
 - `?action=order-status&id=123` (POST JSON: `{"status": 4}`)
 
 Nowe zamówienia i zmiany statusu są wysyłane do `/v1/connector/events` z kluczem idempotencji.

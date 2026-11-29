@@ -11,7 +11,7 @@ const integrations = [
   { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd' },
   { id: 'furgonetka', name: 'Furgonetka', type: 'Dostawy', mark: 'Furgonetka' },
   { id: 'paczkomaty', name: 'Paczkomaty', type: 'Dostawy', mark: 'Paczkomaty' },
-  { id: 'fakturownia', name: 'Fakturownia', type: 'Faktury', logo: '/brands/fakturownia.png' },
+  { id: 'fakturownia', name: 'Fakturownia', type: 'Faktury', logo: '/brands/fakturownia.png', ready: true },
   { id: 'slack', name: 'Slack', type: 'Powiadomienia', mark: 'Slack' },
   { id: 'thunderbird', name: 'Thunderbird', type: 'Poczta e-mail', mark: 'Thunderbird' },
 ];
@@ -43,13 +43,14 @@ const integrations = [
 </section>
 <script>
   import { databaseFetch } from '../lib/auth';
-  type Store = { id: string; external_id: string; provider: 'woocommerce' | 'prestashop'; name: string; site_url: string; credentials?: Record<string, unknown> };
+  type Store = { id: string; external_id: string; provider: 'woocommerce' | 'prestashop' | 'fakturownia'; name: string; site_url: string; credentials?: Record<string, unknown> };
   type AllegroState = { connected: boolean; account?: { login?: string } | null };
   type EbayState = { connected: boolean; account?: { username?: string; marketplace?: string } | null };
   const setup = document.querySelector<HTMLDialogElement>('#wordpress-setup');
   const allegroSetup = document.querySelector<HTMLDialogElement>('#allegro-connection');
   const ebaySetup = document.querySelector<HTMLDialogElement>('#ebay-connection');
   const prestashopSetup = document.querySelector<HTMLDialogElement>('#prestashop-setup');
+  const fakturowniaSetup = document.querySelector<HTMLDialogElement>('#fakturownia-setup');
   const picker = document.querySelector<HTMLDialogElement>('#integration-picker');
   const pickerTrigger = document.querySelector<HTMLElement>('[data-scroll-to-woo]');
   const search = picker?.querySelector<HTMLInputElement>('[data-integration-search]');
@@ -60,7 +61,9 @@ const integrations = [
   let currentStores: Store[] = [], allegroState: AllegroState = { connected: false }, ebayState: EbayState = { connected: false };
   const text = (tag: string, value: string, className?: string) => { const element = document.createElement(tag); element.textContent = value; if (className) element.className = className; return element; };
   const pills = (values: string[]) => { const cell = document.createElement('td'); values.forEach(value => cell.append(text('span', value, 'sync-pill'))); return cell; };
-  const provider = (store: Store) => store.provider === 'prestashop'
+  const provider = (store: Store) => store.provider === 'fakturownia'
+    ? { label: 'Fakturownia', mark: 'F', node: 'fakturownia-node', type: 'fakturownia-type', setup: 'fakturownia' as const }
+    : store.provider === 'prestashop'
     ? { label: 'PrestaShop', mark: 'PrestaShop', node: 'presta-node', type: 'presta-type', setup: 'prestashop' as const }
     : { label: 'WooCommerce', mark: 'woo', node: 'woo-node', type: 'woo-type', setup: 'woocommerce' as const };
   const uniqueStores = (stores: Store[]) => {
@@ -73,9 +76,9 @@ const integrations = [
       return true;
     });
   };
-  function configureLink(kind: 'allegro' | 'ebay' | 'woocommerce' | 'prestashop') {
+  function configureLink(kind: 'allegro' | 'ebay' | 'woocommerce' | 'prestashop' | 'fakturownia') {
     const link = text('a', '⚙ Konfiguruj', 'integration-configure') as HTMLAnchorElement;
-    link.href = kind === 'allegro' ? '#allegro-connection' : kind === 'ebay' ? '#ebay-connection' : kind === 'prestashop' ? '#prestashop-setup' : '#wordpress-setup';
+    link.href = kind === 'allegro' ? '#allegro-connection' : kind === 'ebay' ? '#ebay-connection' : kind === 'prestashop' ? '#prestashop-setup' : kind === 'fakturownia' ? '#fakturownia-setup' : '#wordpress-setup';
     link.dataset.integrationConfigure = kind;
     return link;
   }
@@ -102,7 +105,7 @@ const integrations = [
       node.append(text('strong', meta.mark), text('span', meta.label), text('small', store.name)); nodes.append(node);
       const row = document.createElement('tr'), typeCell = document.createElement('td'), nameCell = document.createElement('td'), actionCell = document.createElement('td');
       typeCell.append(text('span', `▱ ${meta.label}`, `integration-type ${meta.type}`)); nameCell.append(text('strong', store.name)); actionCell.append(configureLink(meta.setup));
-      row.append(typeCell, nameCell, pills(['Produkty', 'Ceny', 'Stany']), pills(['Zamówienia', 'Statusy']), actionCell); rows.append(row);
+      row.append(typeCell, nameCell, pills(store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany']), pills(store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy']), actionCell); rows.append(row);
     });
     if (!connected) {
       nodes.append(text('p', 'Nie masz jeszcze aktywnych integracji.', 'integration-empty-state'));
@@ -113,7 +116,7 @@ const integrations = [
   }
   async function loadCurrentIntegrations() {
     try {
-      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
+      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop,fakturownia)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
       if (!response.ok) throw new Error('Nie udało się pobrać integracji.');
       currentStores = uniqueStores(await response.json()); renderCurrentIntegrations();
     } catch (error) {
@@ -137,6 +140,7 @@ const integrations = [
     if (id === 'allegro') { picker.close(); if (allegroSetup && !allegroSetup.open) allegroSetup.showModal(); return; }
     if (id === 'ebay') { picker.close(); if (ebaySetup && !ebaySetup.open) ebaySetup.showModal(); return; }
     if (id === 'prestashop') { picker.close(); if (prestashopSetup && !prestashopSetup.open) prestashopSetup.showModal(); return; }
+    if (id === 'fakturownia') { picker.close(); if (fakturowniaSetup && !fakturowniaSetup.open) fakturowniaSetup.showModal(); return; }
     if (pickerFeedback) pickerFeedback.textContent = `${choice.querySelector('.integration-choice-copy strong')?.textContent || 'Ta integracja'} będzie dostępna wkrótce.`;
   }));
   document.querySelector('.integration-settings')?.addEventListener('click', event => {
@@ -145,6 +149,7 @@ const integrations = [
     if (trigger.dataset.integrationConfigure === 'prestashop' && prestashopSetup && !prestashopSetup.open) prestashopSetup.showModal();
     if (trigger.dataset.integrationConfigure === 'allegro' && allegroSetup && !allegroSetup.open) allegroSetup.showModal();
     if (trigger.dataset.integrationConfigure === 'ebay' && ebaySetup && !ebaySetup.open) ebaySetup.showModal();
+    if (trigger.dataset.integrationConfigure === 'fakturownia' && fakturowniaSetup && !fakturowniaSetup.open) fakturowniaSetup.showModal();
   });
   window.addEventListener('sellio:allegro-status', event => { allegroState = (event as CustomEvent<AllegroState>).detail; renderCurrentIntegrations(); });
   window.addEventListener('sellio:ebay-status', event => { ebayState = (event as CustomEvent<EbayState>).detail; renderCurrentIntegrations(); });

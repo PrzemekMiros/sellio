@@ -43,6 +43,8 @@ beforeEach(() => {
     }
     if (url.pathname === '/module/allsellioconnector/api') {
       if (url.searchParams.get('action') === 'connection') return Response.json({ contract_version: '1', platform: 'prestashop' });
+      if (url.searchParams.get('action') === 'order-statuses') return Response.json([{ value: '2', label: 'Płatność zaakceptowana' }, { value: '4', label: 'Wysłane' }]);
+      if (url.searchParams.get('action') === 'order-status' && init.method === 'POST') return Response.json({ id: url.searchParams.get('id'), status: JSON.parse(String(init.body)).status });
       if (url.searchParams.get('action') === 'products') {
         catalogRequests++;
         lastCatalogToken = new Headers(init.headers).get('X-Sellio-Catalog-Token');
@@ -197,4 +199,18 @@ test('catalog products can be deleted only by their store owner', async () => {
   assert.equal(records.has('product:ps_own:12:3'), false);
   const forbidden = new Request('https://panel.example.com/v1/admin/prestashop/stores/ps_other/products/1', { method: 'DELETE', headers: { Authorization: 'Bearer test-session' } });
   assert.equal((await handler(forbidden)).status, 404);
+});
+
+test('PrestaShop orders are listed with store statuses and status changes are proxied', async () => {
+  records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop', catalog_url: 'https://presta.example.com/module/allsellioconnector/api' } });
+  records.set('event:presta-order', { store_id: 'ps_own', event_type: 'order.created', received_at: '2026-11-29T07:00:00Z', payload: { data: { id: '501', status: '2', total: '99.00' } } });
+  const listed = await handler(prestaRequest('/ps_own/orders'));
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json()).orders[0].id, '501');
+  const statuses = await handler(prestaRequest('/ps_own/order-statuses'));
+  assert.deepEqual((await statuses.json()).statuses[1], { value: '4', label: 'Wysłane' });
+  const changed = await handler(prestaRequest('/ps_own/orders/501/status', 'POST', { status: '4' }));
+  assert.equal(changed.status, 200);
+  assert.deepEqual((await changed.json()).order, { id: '501', status: '4' });
+  assert.equal((await handler(prestaRequest('/ps_own/orders/501/status', 'POST', { status: 'invalid' }))).status, 400);
 });
