@@ -255,6 +255,25 @@ test('Allegro collapses duplicate records for the same WooCommerce catalog and u
   await expect(page.locator('[data-products] tr')).toHaveCount(20);
 });
 
+test('Allegro listing can load products from a PrestaShop catalog', async ({ page }) => {
+  await setup(page);
+  const woo = { ...store, provider: 'woocommerce', name: 'Woo store' };
+  const presta = { ...store, id: 'presta-row', external_id: 'ps_test', provider: 'prestashop', name: 'Presta store', site_url: 'https://presta.example' };
+  await page.unroute('https://sellio-test.supabase.co/rest/v1/stores?**');
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => {
+    const query = new URL(route.request().url()).searchParams;
+    return route.fulfill({ json: query.get('limit') === '1' ? [woo] : [presta, woo] });
+  });
+  await page.route('**/v1/admin/wordpress/stores/wp_test/products?**', route => route.fulfill({ json: { products: [], total: 0 } }));
+  await page.route('**/v1/admin/prestashop/stores/ps_test/products?**', route => route.fulfill({ json: { products: [{ id: '501', name: 'Produkt z PrestaShop', price: '49.00', stock_quantity: 3 }], total: 1 } }));
+  await page.route('**/v1/admin/allegro/stores/*/drafts', route => route.fulfill({ json: { drafts: [] } }));
+  await page.goto('/admin/allegro/wystawianie');
+  await expect(page.locator('[data-store] option')).toHaveCount(2);
+  await page.locator('[data-store]').selectOption(presta.id);
+  await expect(page.locator('[data-store] option:checked')).toContainText('PrestaShop · Presta store');
+  await expect(page.locator('[data-products]')).toContainText('Produkt z PrestaShop');
+});
+
 test('Allegro bulk save spans filtered pages, preserves drafts and retries only failed products', async ({ page }) => {
   await setup(page);
   const items = Array.from({ length: 31 }, (_, index) => ({ id: String(index + 1), name: index < 30 ? `Batch ${index + 1}` : 'Other product', price: '12.00', stock_quantity: 2 }));

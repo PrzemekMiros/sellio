@@ -821,7 +821,7 @@ h1 {
 .help-accordion-heading { display: grid; gap: 5px; flex: 1; min-width: 0; }
 .help-accordion-heading strong { font-size: 17px; }
 .help-accordion-heading small { color: var(--muted); font-size: 13px; line-height: 1.45; }
-.help-accordion-chevron { color: var(--muted); font-size: 25px; line-height: 1; transition: transform .2s ease; }
+.help-accordion-chevron { color: var(--muted); font-size: 25px; height: 48px; line-height: 1; transition: transform .2s ease; }
 .help-accordion[open] .help-accordion-chevron { transform: rotate(180deg); }
 .help-accordion-content { padding: 2px 77px 23px; border-top: 1px solid var(--border); }
 .help-accordion-content p { margin: 17px 0 0; max-width: 940px; color: var(--muted); font-size: 14px; line-height: 1.72; }

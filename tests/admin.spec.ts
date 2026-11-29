@@ -1,17 +1,19 @@
 import { test, expect } from '@playwright/test';
-import { menuModules, modules } from '../src/config/modules';
+import { completedModuleSlugs, menuModules, modules } from '../src/config/modules';
 
 test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) => {
   test.setTimeout(90000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/admin');
-  await expect(page.locator('nav a')).toHaveCount(menuModules.length);
-  await expect(page.locator('.metric-value')).toHaveText(['—', '—', '—']);
+  const mainNavigation = page.getByRole('navigation', { name: 'Nawigacja główna' });
+  await expect(mainNavigation.locator('a')).toHaveCount(menuModules.length);
+  await expect(page.locator('.metric-value')).toHaveText(['1', '1', '0']);
+  await expect(page.locator('[data-dashboard-metrics]')).toHaveAttribute('aria-busy', 'false');
   await expect(page.getByText('Zamówienia pojawią się po uruchomieniu integracji')).toBeVisible();
   for (const module of menuModules) {
-    const link = page.locator(`nav a[href="${module.href}"]`);
-    if (!(await link.isVisible())) await page.locator('nav details').filter({ has: page.locator(`a[href="${module.href}"]`) }).locator('summary').click();
+    const link = mainNavigation.locator(`a[href="${module.href}"]`);
+    if (!(await link.isVisible())) await mainNavigation.locator('details').filter({ has: page.locator(`a[href="${module.href}"]`) }).locator('summary').click();
     await link.click();
     await expect(page).toHaveURL(module.href);
     await expect(page.locator('nav [aria-current="page"]')).toHaveText(module.name);
@@ -19,7 +21,7 @@ test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) 
     expect(response?.status()).toBe(200);
     await page.reload();
     await expect(page.locator('nav [aria-current="page"]')).toHaveText(module.name);
-    if (module.slug) {
+    if (module.slug && !completedModuleSlugs.has(module.slug)) {
       await expect(page.locator('main h1')).toHaveText(module.name);
       await expect(page.locator('.module-placeholder .neutral-badge')).toHaveText('W przygotowaniu');
       await expect(page.locator('main button, main input, main table')).toHaveCount(0);

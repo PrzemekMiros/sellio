@@ -3,6 +3,7 @@ import { loadWordpressStore, type WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
 
 type Product = Record<string, any>;
+type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' };
 type AllegroSetting = { id: string; name: string };
 type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
 export function initAllegroListing() {
@@ -11,7 +12,7 @@ export function initAllegroListing() {
   if (!isLocalPreview()) root.querySelector<HTMLDetailsElement>('.al-filter-panel')?.removeAttribute('open');
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const field = (name: string) => get<HTMLInputElement | HTMLSelectElement>(name);
-  let stores: WordpressStore[] = [], store: WordpressStore | undefined;
+  let stores: AllegroStore[] = [], store: AllegroStore | undefined;
   let products: Product[] = [], drafts = new Map<string, AllegroDraft>();
   let selected = new Set<string>(), editing: AllegroDraft[] = [];
   let pendingEditorIds: string[] = [];
@@ -140,7 +141,8 @@ export function initAllegroListing() {
       if (!store) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const collected: Product[] = []; let offset = 0, total = 0;
       do {
-        const result = await api(`/v1/admin/wordpress/stores/${encodeURIComponent(store.external_id)}/products?limit=100&offset=${offset}`);
+        const route = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+        const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(store.external_id)}/products?limit=100&offset=${offset}`);
         if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
         total = Number(result.total) || 0;
         if (!result.products.length && offset < total) throw new Error('Nie udało się wczytać całego katalogu. Odśwież listę.');
@@ -419,12 +421,14 @@ export function initAllegroListing() {
     try {
       // Use the same connection as Products and Import/Export, not the first name match.
       const productStore = await loadWordpressStore();
-      const response = await databaseFetch('stores?provider=eq.woocommerce&select=id,external_id,name,site_url,credentials,created_at&order=updated_at.desc');
+      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials,created_at&order=updated_at.desc');
       if (!response.ok) throw new Error('Nie udało się odczytać magazynów. Odśwież, aby spróbować ponownie.');
-      const savedStores = await response.json() as WordpressStore[];
-      const catalogs = new Map<string, WordpressStore>();
+      const savedStores = await response.json() as AllegroStore[];
+      const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
+      const catalogs = new Map<string, AllegroStore>();
       for (const entry of savedStores) {
-        const key = String(entry.site_url || entry.external_id).trim().replace(/\/$/, '').toLocaleLowerCase('pl');
+        if (hiddenIds.has(entry.id)) continue;
+        const key = `${entry.provider || 'woocommerce'}:${String(entry.site_url || entry.external_id).trim().replace(/\/$/, '').toLocaleLowerCase('pl')}`;
         const current = catalogs.get(key);
         if (!current || entry.id === productStore?.id) catalogs.set(key, entry);
       }
@@ -432,11 +436,12 @@ export function initAllegroListing() {
       const select = get<HTMLSelectElement>('store'); select.replaceChildren();
       if (!stores.length) select.add(new Option('Brak połączonych magazynów', ''));
       for (const entry of stores) {
+        const provider = entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
         const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
         const date = entry.created_at ? new Date(entry.created_at) : null;
         const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';
         const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
-        select.add(new Option(`WooCommerce · ${entry.name}${details}${source}`, entry.id));
+        select.add(new Option(`${provider} · ${entry.name}${details}${source}`, entry.id));
       }
       select.value = store?.id || '';
       await loadCatalog();
