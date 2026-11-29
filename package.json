@@ -12,7 +12,8 @@
     "test": "playwright test",
     "test:auth": "playwright test --config playwright.auth.config.ts",
     "test:admin-api": "node --experimental-strip-types --experimental-test-module-mocks --test tests/admin-api.test.ts",
-    "test:allegro": "node --experimental-strip-types --experimental-test-module-mocks --test tests/allegro-oauth.test.ts tests/allegro-offers.test.ts tests/allegro-settings.test.ts"
+    "test:allegro": "node --experimental-strip-types --experimental-test-module-mocks --test tests/allegro-oauth.test.ts tests/allegro-offers.test.ts tests/allegro-settings.test.ts",
+    "test:ebay": "node --experimental-strip-types --experimental-test-module-mocks --test tests/ebay-oauth.test.ts"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.9",

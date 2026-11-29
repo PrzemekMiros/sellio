@@ -1,0 +1,105 @@
+import { test, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+
+const records = new Map<string, unknown>();
+mock.module('@netlify/blobs', { namedExports: { getStore: () => ({
+  get: async (key: string) => structuredClone(records.get(key) ?? null),
+  setJSON: async (key: string, data: unknown) => { records.set(key, structuredClone(data)); },
+  delete: async (key: string) => { records.delete(key); },
+}) } });
+
+const { EbayOAuth } = await import('../netlify/lib/ebay-oauth.ts');
+const { default: callbackHandler } = await import('../netlify/functions/ebay-callback.mts');
+let requests: { url: string; init?: RequestInit }[] = [];
+let response: (url: string, init?: RequestInit) => Promise<Response>;
+
+beforeEach(() => {
+  records.clear(); requests = [];
+  process.env.EBAY_CLIENT_ID = 'sellio-production-client';
+  process.env.EBAY_CLIENT_SECRET = 'server-only-secret';
+  process.env.EBAY_RUNAME = 'Sellio-SellioProd-PRD-abcdef';
+  process.env.EBAY_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+  response = async url => url.includes('/identity/v1/oauth2/token')
+    ? Response.json({ access_token: 'access-secret', refresh_token: 'refresh-secret', expires_in: 7200 })
+    : Response.json({ userId: 'ebay-user-id', username: 'sellio_shop', accountType: 'BUSINESS', registrationMarketplaceId: 'EBAY_PL' });
+});
+
+const service = () => new EbayOAuth((async (url: string, init?: RequestInit) => {
+  requests.push({ url, init }); return response(url, init);
+}) as typeof fetch);
+
+async function begin(client: InstanceType<typeof EbayOAuth>, owner = 'owner-1') {
+  const start = await client.start(owner), consent = new URL(start.url);
+  const state = consent.searchParams.get('state');
+  const request = new Request(`https://allsellio.netlify.app/api/ebay/callback?state=${state}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } });
+  return { start, consent, request };
+}
+
+test('configuration is required before an eBay consent flow can start', async () => {
+  delete process.env.EBAY_CLIENT_SECRET;
+  const client = service();
+  assert.equal((await client.status('owner-1')).configured, false);
+  await assert.rejects(client.start('owner-1'));
+  assert.equal(records.size, 0);
+});
+
+test('consent uses production eBay OAuth, RuName, requested seller scopes and secure state cookie', async () => {
+  const flow = await begin(service());
+  assert.equal(flow.consent.origin, 'https://auth.ebay.com');
+  assert.equal(flow.consent.searchParams.get('client_id'), 'sellio-production-client');
+  assert.equal(flow.consent.searchParams.get('redirect_uri'), 'Sellio-SellioProd-PRD-abcdef');
+  assert.equal(flow.consent.searchParams.get('response_type'), 'code');
+  assert.match(flow.consent.searchParams.get('scope') || '', /sell\.inventory/);
+  assert.match(flow.consent.searchParams.get('scope') || '', /sell\.fulfillment/);
+  assert.match(flow.start.cookie, /HttpOnly; Secure; SameSite=Lax/);
+});
+
+test('callback validates browser state, exchanges the code and stores tokens encrypted per owner', async () => {
+  const client = service(), flow = await begin(client);
+  await assert.rejects(client.callback(new Request(flow.request.url)));
+  await client.callback(flow.request);
+  const tokenRequest = requests.find(item => item.url.endsWith('/identity/v1/oauth2/token'))!;
+  const tokenBody = new URLSearchParams(String(tokenRequest.init?.body));
+  assert.equal(tokenBody.get('grant_type'), 'authorization_code');
+  assert.equal(tokenBody.get('redirect_uri'), 'Sellio-SellioProd-PRD-abcdef');
+  assert.equal(new Headers(tokenRequest.init?.headers).get('Authorization'), `Basic ${Buffer.from('sellio-production-client:server-only-secret').toString('base64')}`);
+  assert.equal((await service().status('owner-1')).account?.username, 'sellio_shop');
+  assert.equal((await service().status('owner-2')).connected, false);
+  const stored = JSON.stringify([...records.values()]);
+  assert.ok(!stored.includes('access-secret') && !stored.includes('refresh-secret') && !stored.includes('server-only-secret'));
+});
+
+test('expired access token is renewed with the stored refresh token', async () => {
+  response = async url => url.includes('/identity/v1/oauth2/token')
+    ? Response.json({ access_token: 'old-access', refresh_token: 'old-refresh', expires_in: 1 })
+    : Response.json({ userId: 'id', username: 'shop' });
+  const client = service(); await client.callback((await begin(client)).request);
+  response = async (url, init) => {
+    if (url.includes('/identity/v1/oauth2/token')) {
+      const body = new URLSearchParams(String(init?.body));
+      assert.equal(body.get('grant_type'), 'refresh_token'); assert.equal(body.get('refresh_token'), 'old-refresh');
+      return Response.json({ access_token: 'new-access', expires_in: 7200 });
+    }
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer new-access');
+    return Response.json({ userId: 'id', username: 'shop' });
+  };
+  await service().check('owner-1');
+  assert.equal((await service().status('owner-1')).connected, true);
+});
+
+test('disconnect removes the server-side connection without exposing tokens', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  await client.disconnect('owner-1');
+  assert.equal((await service().status('owner-1')).connected, false);
+  assert.ok(!JSON.stringify(await client.status('owner-1')).includes('secret'));
+});
+
+test('public callback never redirects with authorization codes or provider details', async t => {
+  const logs: unknown[] = []; t.mock.method(console, 'warn', (...args: unknown[]) => logs.push(args));
+  const result = await callbackHandler(new Request('https://allsellio.netlify.app/api/ebay/callback?state=bad&code=secret-code'));
+  assert.equal(result.status, 303); assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.equal(result.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(result.headers.get('set-cookie') || '', /Max-Age=0/);
+  const output = JSON.stringify({ location: result.headers.get('location'), logs });
+  assert.ok(!output.includes('secret-code'));
+});

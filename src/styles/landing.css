@@ -1176,6 +1176,13 @@ h2 {
   font-weight: 600;
   letter-spacing: -0.5px;
 }
+.integration-systems {
+  min-height: 42px;
+  margin: 10px auto 0;
+  color: #6f6870;
+  font-size: 13px;
+  line-height: 1.6;
+}
 .integration-status {
   display: block;
   color: #938680;

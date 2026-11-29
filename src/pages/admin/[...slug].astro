@@ -10,15 +10,34 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
 <AdminLayout module={module}>
 {module.slug ? <ModulePage module={module} /> : <>
   <section class="metrics-grid" aria-label="Podsumowanie sprzedaży" aria-busy="true" data-dashboard-metrics>{metrics.map(metric => <article class="metric-card" data-metric={metric.key}><div class="metric-top"><h2>{metric.name}</h2><span class="metric-icon"><Icon name={metric.icon} /></span></div><p class="metric-value" aria-live="polite">…</p><p class="metric-detail">{metric.detail}</p><div class="metric-bottom"><span class="data-dot"></span><span data-metric-status>Pobieranie danych</span></div></article>)}</section>
-  <div class="dashboard-bottom"><section class="orders-panel"><div class="panel-heading"><div><h2>Ostatnie zamówienia</h2><p>Najnowsza aktywność w Twoich kanałach sprzedaży</p></div><span class="count-badge">0</span></div><div class="empty-orders"><div class="empty-illustration"><Icon name="inbox" size={37} /><span><Icon name="bag" size={16} /></span></div><h3>Tu pojawią się Twoje zamówienia</h3><p>Zamówienia pojawią się po uruchomieniu integracji</p><a class="text-link" href="/admin/integracje">Przejdź do integracji</a></div><div class="panel-footer"><Icon name="info" size={15} />Dane z wszystkich kanałów w jednym widoku</div></section>
+  <div class="dashboard-bottom"><section class="orders-panel" aria-busy="true" data-recent-orders><div class="panel-heading"><div><h2>Ostatnie zamówienia</h2><p>Najnowsza aktywność w Twoich kanałach sprzedaży</p></div><span class="count-badge" data-orders-count>…</span></div><div class="recent-orders-list" data-orders-list></div><div class="empty-orders" data-orders-empty><div class="empty-illustration"><Icon name="inbox" size={37} /><span><Icon name="bag" size={16} /></span></div><h3 data-empty-title>Pobieranie zamówień</h3><p data-empty-message>Sprawdzamy najnowszą aktywność we wszystkich sklepach.</p><a class="text-link" href="/admin/zamowienia/lista" data-empty-link>Zobacz wszystkie zamówienia</a></div><div class="panel-footer"><Icon name="info" size={15} /><a href="/admin/zamowienia/lista">Dane z wszystkich kanałów w jednym widoku</a></div></section>
   <aside class="getting-started"><span class="section-kicker">PIERWSZE KROKI</span><h2>Dobre miejsce na start</h2><p>Poznaj swoją nową przestrzeń do zarządzania sprzedażą.</p><div class="start-step"><span class="step-icon"><Icon name="dashboard" size={18} /></span><div><h3>Poznaj pulpit</h3><p>Najważniejsze informacje zawsze pod ręką.</p><span class="ready-label"><Icon name="check" size={13} />Jesteś tutaj</span></div></div><div class="start-step"><span class="step-icon muted"><Icon name="plug" size={18} /></span><div><h3>Połącz kanały sprzedaży</h3><p>Allegro i Wordpress w jednej przestrzeni.</p><span class="soon-label">W przygotowaniu</span></div></div><div class="start-step"><span class="step-icon muted"><Icon name="bolt" size={18} /></span><div><h3>Uprość codzienną pracę</h3><p>Zamówienia, wysyłki i automatyzacje.</p><span class="soon-label">W przygotowaniu</span></div></div><div class="preview-note"><Icon name="shield" size={19} /><p>To podgląd Twojego panelu.<br />Dane pojawią się po uruchomieniu integracji.</p></div></aside></div>
 </>}
 </AdminLayout>
+<style>
+  .recent-orders-list:empty { display: none; }
+  .recent-order { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 20px; padding: 17px 24px; color: inherit; border-bottom: 1px solid var(--border); text-decoration: none; }
+  .recent-order:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .recent-order-main, .recent-order-meta { min-width: 0; }
+  .recent-order-main { display: flex; align-items: center; gap: 10px; }
+  .recent-order-number { color: var(--accent); font-weight: 700; }
+  .recent-order-customer { overflow: hidden; color: var(--text); font-size: .875rem; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-order-total { align-self: center; color: var(--text); font-size: .9rem; font-weight: 700; }
+  .recent-order-meta { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: .72rem; }
+  .recent-order-status { color: var(--accent); font-weight: 650; }
+  .panel-footer a { color: inherit; text-decoration: none; }
+  .panel-footer a:hover { color: var(--accent); }
+  @media (max-width: 620px) { .recent-order { padding: 15px 18px; } .recent-order-main { align-items: flex-start; flex-direction: column; gap: 4px; } }
+</style>
 {!module.slug && <script>
   import { authenticatedFetch } from '../../lib/auth';
   import { loadOrderStores, type OrderStore } from '../../lib/wordpress';
 
   const grid = document.querySelector<HTMLElement>('[data-dashboard-metrics]');
+  const recentPanel = document.querySelector<HTMLElement>('[data-recent-orders]');
+  const recentList = recentPanel?.querySelector<HTMLElement>('[data-orders-list]');
+  const recentEmpty = recentPanel?.querySelector<HTMLElement>('[data-orders-empty]');
+  const recentCount = recentPanel?.querySelector<HTMLElement>('[data-orders-count]');
   const metric = (key: string) => grid?.querySelector<HTMLElement>(`[data-metric="${key}"]`);
   const setMetric = (key: string, value: number | string, status: string, detail?: string) => {
     const card = metric(key); if (!card) return;
@@ -28,6 +47,35 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   };
   const endpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/orders`;
   const normalizedStatus = (order: Record<string, unknown>) => String(order.status || '').trim().toLowerCase();
+  const statusNames: Record<string, string> = { pending: 'Oczekuje', 'on-hold': 'Wstrzymane', processing: 'W realizacji', completed: 'Zrealizowane', cancelled: 'Anulowane', refunded: 'Zwrócone', failed: 'Nieudane' };
+  const orderDate = (order: Record<string, unknown>) => new Date(String(order.modified_at || order.created_at || 0));
+  const customerName = (order: Record<string, any>) => [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.email || order.customer?.email || 'Klient';
+  const formatMoney = (order: Record<string, unknown>) => `${new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(order.total || 0))} ${String(order.currency || '')}`.trim();
+  const element = (tag: string, className: string, value: string) => { const node = document.createElement(tag); node.className = className; node.textContent = value; return node; };
+  function renderRecentOrders(entries: { order: Record<string, any>; store: OrderStore }[], storeErrors: number) {
+    if (!recentPanel || !recentList || !recentEmpty || !recentCount) return;
+    const sorted = entries.sort((a, b) => orderDate(b.order).getTime() - orderDate(a.order).getTime());
+    recentCount.textContent = String(sorted.length); recentList.replaceChildren();
+    for (const { order, store } of sorted.slice(0, 5)) {
+      const link = document.createElement('a'); link.className = 'recent-order'; link.href = '/admin/zamowienia/lista';
+      link.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`);
+      const main = element('span', 'recent-order-main', '');
+      main.append(element('span', 'recent-order-number', `#${order.number || order.id}`), element('span', 'recent-order-customer', customerName(order)));
+      const total = element('strong', 'recent-order-total', formatMoney(order));
+      const meta = element('span', 'recent-order-meta', '');
+      const date = orderDate(order); const dateText = Number.isNaN(date.getTime()) ? 'Brak daty' : date.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
+      meta.append(element('span', '', `${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`), element('span', 'recent-order-status', statusNames[normalizedStatus(order)] || String(order.status || 'Brak statusu')), element('time', '', dateText));
+      link.append(main, total, meta); recentList.append(link);
+    }
+    recentEmpty.hidden = sorted.length > 0;
+    if (!sorted.length) {
+      recentEmpty.querySelector<HTMLElement>('[data-empty-title]')!.textContent = storeErrors ? 'Nie udało się pobrać zamówień' : 'Brak zamówień';
+      recentEmpty.querySelector<HTMLElement>('[data-empty-message]')!.textContent = storeErrors ? 'Sprawdź połączenia sklepów i spróbuj ponownie.' : 'Nowe zamówienia pojawią się tutaj automatycznie.';
+      recentEmpty.querySelector<HTMLElement>('[data-empty-link]')!.textContent = storeErrors ? 'Sprawdź integracje' : 'Zobacz listę zamówień';
+      recentEmpty.querySelector<HTMLAnchorElement>('[data-empty-link]')!.href = storeErrors ? '/admin/integracje' : '/admin/zamowienia/lista';
+    }
+    recentPanel.setAttribute('aria-busy', 'false');
+  }
 
   async function loadDashboardMetrics() {
     if (!grid) return;
@@ -37,15 +85,17 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
         setMetric('new', 0, 'Brak połączonych sklepów');
         setMetric('shipping', 0, 'Brak połączonych sklepów');
         setMetric('errors', 0, 'Wszystko działa poprawnie');
+        renderRecentOrders([], 0);
         return;
       }
       const results = await Promise.allSettled(stores.map(async store => {
         const response = await authenticatedFetch(endpoint(store));
         const data = await response.json();
         if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
-        return Array.isArray(data?.orders) ? data.orders as Record<string, unknown>[] : [];
+        return { store, orders: Array.isArray(data?.orders) ? data.orders as Record<string, any>[] : [] };
       }));
-      const orders = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+      const orderEntries = results.flatMap(result => result.status === 'fulfilled' ? result.value.orders.map(order => ({ order, store: result.value.store })) : []);
+      const orders = orderEntries.map(entry => entry.order);
       const errors = results.filter(result => result.status === 'rejected').length;
       const newOrders = orders.filter(order => ['pending', 'on-hold', '1'].includes(normalizedStatus(order))).length;
       const shipping = orders.filter(order => ['processing', '2', '3'].includes(normalizedStatus(order))).length;
@@ -53,11 +103,13 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
       setMetric('new', newOrders, updated);
       setMetric('shipping', shipping, updated);
       setMetric('errors', errors, errors ? `${errors} ${errors === 1 ? 'sklep wymaga uwagi' : 'sklepy wymagają uwagi'}` : 'Wszystko działa poprawnie');
+      renderRecentOrders(orderEntries, errors);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się pobrać danych.';
       setMetric('new', '—', 'Nie udało się odświeżyć', message);
       setMetric('shipping', '—', 'Nie udało się odświeżyć', message);
       setMetric('errors', '—', 'Sprawdź połączenie', message);
+      renderRecentOrders([], 1);
     } finally { grid.setAttribute('aria-busy', 'false'); }
   }
   void loadDashboardMetrics();

@@ -71,12 +71,12 @@ export const navigation: NavigationItem[] = [
     ['Allegro Ads', 'ads', 'Zarządzanie reklamą ofert w Allegro Ads.'],
     ['Wiadomości', 'wiadomosci', 'Korespondencja z kupującymi na Allegro.'],
   ], 'Marketplace'),
-  submenu('Skroutz V2', 'skroutz-v2', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('InPost Von Halsky', 'inpost-von-halsky', 'store', marketplaceEntries, 'Marketplace'),
+  submenu('eBay', 'ebay', 'store', marketplaceEntries, 'Marketplace'),
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),
   submenu('Ceneo', 'ceneo', 'store', marketplaceEntries, 'Marketplace'),
   submenu('ERLI', 'erli', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('eBay', 'ebay', 'store', marketplaceEntries, 'Marketplace'),
+  submenu('Skroutz V2', 'skroutz-v2', 'store', marketplaceEntries, 'Marketplace'),
+  submenu('InPost Von Halsky', 'inpost-von-halsky', 'store', marketplaceEntries, 'Marketplace'),
 ];
 
 export const menuModules = navigation.flatMap(item => item.children ?? (item.module ? [item.module] : []));

@@ -10,7 +10,10 @@ test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) 
   await expect(mainNavigation.locator('a')).toHaveCount(menuModules.length);
   await expect(page.locator('.metric-value')).toHaveText(['1', '1', '0']);
   await expect(page.locator('[data-dashboard-metrics]')).toHaveAttribute('aria-busy', 'false');
-  await expect(page.getByText('Zamówienia pojawią się po uruchomieniu integracji')).toBeVisible();
+  await expect(page.locator('[data-recent-orders]')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('.recent-order')).toHaveCount(2);
+  await expect(page.locator('.recent-order-number')).toHaveText(['#TEST-101', '#TEST-102']);
+  await expect(page.locator('[data-orders-count]')).toHaveText('2');
   for (const module of menuModules) {
     const link = mainNavigation.locator(`a[href="${module.href}"]`);
     if (!(await link.isVisible())) await mainNavigation.locator('details').filter({ has: page.locator(`a[href="${module.href}"]`) }).locator('summary').click();

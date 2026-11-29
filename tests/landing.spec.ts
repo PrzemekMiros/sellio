@@ -6,10 +6,11 @@ test('landing: sekcje, linki, demo, responsywność i menu klawiaturą', async (
   await page.setViewportSize({ width: 1440, height: 1000 });
   expect((await page.goto('/'))?.status()).toBe(200);
   await expect(page).toHaveURL('/');
-  await expect(page.locator('h1')).toHaveText('Allegro i Wordpressw jednym panelu');
+  await expect(page.locator('h1')).toHaveText("Marketplace'yw jednym panelu");
   await expect(page.locator('.feature-section')).toHaveCount(4);
   await expect(page.locator('.module-tile')).toHaveCount(13);
   await expect(page.locator('.integration-tiles article')).toHaveCount(4);
+  await expect(page.locator('.integration-systems')).toHaveText(['Allegro · eBay · OLX · ERLI · Ceneo', 'Subiekt', 'Fakturownia', 'Apaczka · Furgonetka · DPD']);
   const links = await page.locator('a').evaluateAll(elements => [...new Set(elements.map(element => element.getAttribute('href')!))]);
   for (const href of links) {
     if (href.startsWith('#')) await expect(page.locator(href)).toHaveCount(1);
@@ -37,6 +38,6 @@ test('landing: sekcje, linki, demo, responsywność i menu klawiaturą', async (
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await page.getByRole('link', { name: 'Otwórz demo panelu', exact: true }).click();
   await expect(page).toHaveURL('/admin');
-  await expect(page.locator('.metric-value')).toHaveText(['—', '—', '—']);
+  await expect(page.locator('.metric-value')).toHaveText(['1', '1', '0']);
   expect(errors).toEqual([]);
 });
