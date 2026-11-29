@@ -17,6 +17,8 @@ const legacyModules = [
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt']);
+
 function page(name: string, slug: string, icon: string, description: string, group = ''): Module {
   return { name, slug, icon, description, group, href: `/admin${slug ? `/${slug}` : ''}` };
 }
