@@ -13,6 +13,8 @@ test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) 
   await expect(page.locator('[data-recent-orders]')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('.recent-order')).toHaveCount(2);
   await expect(page.locator('.recent-order-number')).toHaveText(['#TEST-101', '#TEST-102']);
+  await expect(page.locator('.recent-order-channel')).toHaveText(['WooCommerce', 'WooCommerce']);
+  await expect(page.locator('.recent-order-status')).toHaveText(['W realizacji', 'Oczekuje']);
   await expect(page.locator('[data-orders-count]')).toHaveText('2');
   for (const module of menuModules) {
     const link = mainNavigation.locator(`a[href="${module.href}"]`);

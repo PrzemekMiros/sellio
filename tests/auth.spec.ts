@@ -454,6 +454,9 @@ test('PrestaShop orders use statuses from the store and update through its endpo
   const order = { id: '501', status: '2', total: '99.00', currency: 'PLN', customer: { first_name: 'Anna', last_name: 'Nowak', email: 'anna@example.com' }, shipping: { city: 'Poznań' }, items: [] };
   await page.route('**/v1/admin/prestashop/stores/ps_test/orders', route => route.fulfill({ json: { orders: [order], total: 1 } }));
   await page.route('**/v1/admin/prestashop/stores/ps_test/orders/501/status', route => { order.status = route.request().postDataJSON().status; return route.fulfill({ json: { order: { id: '501', status: order.status } } }); });
+  await page.goto('/admin');
+  await expect(page.locator('.recent-order-status')).toHaveText('Płatność zaakceptowana');
+  await expect(page.locator('.recent-order-channel')).toHaveText('PrestaShop');
   await page.goto('/admin/zamowienia/lista');
   await expect(page.getByRole('combobox', { name: 'Sklep z zamówieniami' })).toContainText('PrestaShop · Presta store');
   await expect(page.locator('select[data-order-id="501"]')).toHaveValue('2');
