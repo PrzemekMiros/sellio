@@ -2,27 +2,35 @@
 import Icon from './Icon.astro';
 
 const functions = [
-  { icon: 'plug', title: 'Integracje', text: 'Połącz WooCommerce, PrestaShop, Allegro lub eBay i sprawdź aktywne połączenia w jednym miejscu.', href: '/admin/integracje', link: 'Przejdź do integracji' },
-  { icon: 'bag', title: 'Zamówienia', text: 'Przeglądaj zamówienia ze sklepu, sprawdzaj ich szczegóły i zmieniaj status realizacji.', href: '/admin/zamowienia/lista', link: 'Otwórz zamówienia' },
-  { icon: 'box', title: 'Produkty', text: 'Importuj katalog produktów, kontroluj nazwy, ceny, stany magazynowe, warianty oraz zdjęcia.', href: '/admin/produkty/lista', link: 'Otwórz produkty' },
-  { icon: 'tag', title: 'Wystawianie na Allegro', text: 'Przygotuj szkice ofert na podstawie produktów ze sklepu i uzupełnij dane potrzebne do publikacji.', href: '/admin/allegro/wystawianie', link: 'Przygotuj ofertę' },
-  { icon: 'chart', title: 'Analityka', text: 'To miejsce będzie zbierać najważniejsze informacje o sprzedaży i wynikach poszczególnych kanałów.', href: '/admin/analityka', link: 'Zobacz analitykę' },
-  { icon: 'dashboard', title: 'Strona główna', text: 'Pulpit daje szybki dostęp do najważniejszych obszarów i bieżących informacji o sprzedaży.', href: '/admin', link: 'Wróć do pulpitu' },
+  { icon: 'dashboard', title: 'Strona główna i pulpit', summary: 'Najważniejsze informacje i skróty do codziennej pracy.', paragraphs: ['Pulpit jest punktem startowym pracy w Sellio. Docelowo pokazuje najważniejsze dane ze wszystkich podłączonych kanałów: nowe zamówienia, przesyłki oczekujące na nadanie oraz zdarzenia wymagające uwagi.', 'Z pulpitu możesz szybko przejść do konfiguracji integracji, listy zamówień i katalogu produktów. Dane pojawiają się automatycznie po prawidłowym połączeniu sklepu lub konta marketplace.'], href: '/admin', link: 'Przejdź do pulpitu' },
+  { icon: 'plug', title: 'Integracje', summary: 'Połączenia ze sklepami, marketplace i systemem fakturowym.', paragraphs: ['Centrum Integracji służy do podłączania zewnętrznych systemów do Sellio. Obecnie możesz skonfigurować WooCommerce, PrestaShop, Allegro, eBay oraz Fakturownię. Każde połączenie jest przypisane do Twojego konta i pozostaje zapisane po ponownym zalogowaniu.', 'Dla sklepów internetowych Sellio sprawdza dostęp do katalogu i odbiera dane produktów oraz zamówień. W tabeli aktywnych integracji zobaczysz nazwę systemu, zakres pobieranych i wysyłanych danych oraz przycisk ponownej konfiguracji.'], href: '/admin/integracje', link: 'Przejdź do integracji' },
+  { icon: 'bag', title: 'Zamówienia', summary: 'Obsługa zamówień z WooCommerce i PrestaShop w jednym widoku.', paragraphs: ['Nowe zamówienia oraz późniejsze zmiany statusu są automatycznie przekazywane do Sellio przez zainstalowany w sklepie moduł Connector. Jeśli masz kilka sklepów, możesz przełączać źródło zamówień za pomocą listy nad tabelą.', 'Po otwarciu zamówienia zobaczysz dane klienta, adres rozliczeniowy i dostawy, kontakt, pozycje, ilości, wartości oraz podsumowanie płatności. Status realizacji możesz zmienić bezpośrednio w Sellio — dostępne opcje są dopasowane do wybranego systemu sklepowego.'], href: '/admin/zamowienia/lista', link: 'Otwórz zamówienia' },
+  { icon: 'box', title: 'Produkty i magazyny', summary: 'Import katalogu, wariantów, cen, zdjęć oraz stanów magazynowych.', paragraphs: ['Sellio importuje produkty z podłączonego WooCommerce lub PrestaShop. Katalog obejmuje między innymi nazwę, SKU, cenę, dostępność, stan magazynowy, warianty, opisy i zdjęcia zapisane w sklepie.', 'Przy wielu połączeniach możesz wybrać konkretny magazyn. Import pełny odświeża cały katalog, a kolejne synchronizacje pozwalają pobierać zmienione dane. Usunięcie produktu z katalogu Sellio nie usuwa go automatycznie ze źródłowego sklepu.'], href: '/admin/produkty/lista', link: 'Otwórz produkty' },
+  { icon: 'tag', title: 'Wystawianie ofert na Allegro', summary: 'Przygotowywanie ofert na podstawie produktów ze sklepu.', paragraphs: ['Moduł wystawiania wykorzystuje zaimportowany katalog WooCommerce jako źródło danych. Dla każdego produktu możesz przygotować osobny szkic oferty, uzupełnić tytuł, cenę, ilość, kategorię, opis, zdjęcia oraz wymagane warunki sprzedaży.', 'Szkice są zapisywane na koncie, dlatego można wrócić do nich po odświeżeniu strony lub ponownym zalogowaniu. Dostępne są również operacje zbiorcze, filtrowanie produktów, kontrola błędów i publikowanie poprawnie przygotowanych ofert.'], href: '/admin/allegro/wystawianie', link: 'Przygotuj ofertę' },
+  { icon: 'file', title: 'Fakturownia', summary: 'Połączenie konta fakturowego z panelem Sellio.', paragraphs: ['Integracja z Fakturownią pozwala bezpiecznie połączyć konto za pomocą adresu firmowego i kodu autoryzacyjnego API. Podczas konfiguracji Sellio sprawdza poprawność dostępu, a token pozostaje zapisany wyłącznie po stronie serwera.', 'Połączenie przygotowuje system do wymiany danych o fakturach i klientach. Automatyczne wystawianie dokumentów do zamówień będzie rozwijane jako kolejny etap integracji.'], href: '/admin/integracje', link: 'Skonfiguruj Fakturownię' },
+  { icon: 'chart', title: 'Analityka', summary: 'Zbiorczy obraz sprzedaży i wyników poszczególnych kanałów.', paragraphs: ['Sekcja Analityka jest przeznaczona do prezentowania sprzedaży, liczby zamówień, wartości transakcji i wyników według kanału. Pozwoli porównywać sklepy oraz marketplace bez ręcznego łączenia raportów.', 'Moduł pozostaje w przygotowaniu. Po jego uruchomieniu dane będą pochodziły z zapisanych integracji i pojawią się automatycznie po zakończonej synchronizacji.'], href: '/admin/analityka', link: 'Zobacz analitykę' },
 ];
 ---
 
 <section class="help-overview" aria-labelledby="help-title">
   <div class="help-intro">
     <span class="help-intro-icon"><Icon name="info" size={26} /></span>
-    <div><p class="eyebrow">PIERWSZE KROKI</p><h2 id="help-title">Jak działa Sellio?</h2><p>Sellio łączy obsługę sprzedaży w jednym panelu. Zacznij od dodania integracji, następnie zaimportuj produkty i obsługuj zamówienia bez przełączania się między systemami.</p></div>
+    <div><p class="eyebrow">PRZEWODNIK PO SYSTEMIE</p><h2 id="help-title">Jak działa Sellio?</h2><p>Sellio porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</p></div>
   </div>
 
-  <div class="help-functions" aria-label="Podstawowe funkcje Sellio">
-    {functions.map(item => <article class="help-function-card">
-      <span class="help-function-icon"><Icon name={item.icon} size={22} /></span>
-      <div><h3>{item.title}</h3><p>{item.text}</p><a href={item.href}>{item.link}<span aria-hidden="true"> →</span></a></div>
-    </article>)}
+  <div class="help-accordions" aria-label="Opis funkcji Sellio">
+    {functions.map((item, index) => <details class="help-accordion" open={index === 0}>
+      <summary>
+        <span class="help-function-icon"><Icon name={item.icon} size={22} /></span>
+        <span class="help-accordion-heading"><strong>{item.title}</strong><small>{item.summary}</small></span>
+        <span class="help-accordion-chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="help-accordion-content">
+        {item.paragraphs.map(paragraph => <p>{paragraph}</p>)}
+        <a href={item.href}>{item.link}<span aria-hidden="true"> →</span></a>
+      </div>
+    </details>)}
   </div>
 
-  <aside class="help-tip"><Icon name="info" size={19} /><div><strong>Najlepszy punkt startowy</strong><p>Przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu dane produktów i zamówień pojawią się w odpowiednich zakładkach.</p></div></aside>
+  <aside class="help-tip"><Icon name="info" size={19} /><div><strong>Najlepszy punkt startowy</strong><p>Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</p></div></aside>
 </section>
