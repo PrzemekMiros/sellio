@@ -417,7 +417,13 @@ export default async (request: Request) => {
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') ?? 0) || 0));
     const keys = (await blobs.list({ prefix: `product:${productsMatch[1]}:` })).blobs;
     keys.sort((left, right) => left.key.localeCompare(right.key));
-    const products = (await Promise.all(keys.slice(offset, offset + limit).map(entry => blobs.get(entry.key, { type: 'json' })))).filter(Boolean);
+    const products = (await Promise.all(keys.slice(offset, offset + limit).map(async entry => {
+      const product = await blobs.get(entry.key, { type: 'json' }) as Record<string, unknown> | null;
+      if (!product) return null;
+      const productId = String(product.id ?? entry.key.slice(`product:${productsMatch[1]}:`.length));
+      const overrides = await blobs.get(`product-override:${productsMatch[1]}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
+      return overrides ? { ...product, ...overrides } : product;
+    }))).filter((product): product is Record<string, unknown> => product !== null);
     products.sort((left: Record<string, unknown>, right: Record<string, unknown>) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
     return json({ products, total: keys.length, store: current.metadata.name });
   }
@@ -484,7 +490,7 @@ export default async (request: Request) => {
     if (request.method === 'DELETE') {
       const key = `product:${productMatch[1]}:${productId}`;
       if (!await blobs.get(key, { type: 'json' })) return json({ error: 'Product not found' }, 404);
-      await blobs.delete(key);
+      await Promise.all([blobs.delete(key), blobs.delete(`product-override:${productMatch[1]}:${productId}`)]);
       return json({ deleted: true, product_id: productId });
     }
     if (request.method !== 'PATCH') return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -492,8 +498,11 @@ export default async (request: Request) => {
     const existing = await blobs.get(`product:${productMatch[1]}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
     if (!existing) return json({ error: 'Product not found' }, 404);
     try {
-      const product = { ...existing, ...productUpdate(input), modified_at: new Date().toISOString() };
-      await blobs.setJSON(`product:${productMatch[1]}:${productId}`, product);
+      const overrideKey = `product-override:${productMatch[1]}:${productId}`;
+      const currentOverrides = await blobs.get(overrideKey, { type: 'json' }) as Record<string, unknown> | null;
+      const overrides = { ...currentOverrides, ...productUpdate(input), sellio_modified_at: new Date().toISOString() };
+      await blobs.setJSON(overrideKey, overrides);
+      const product = { ...existing, ...overrides };
       return json({ product });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
   }

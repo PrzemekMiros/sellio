@@ -233,6 +233,26 @@ test('catalog products can be deleted only by their store owner', async () => {
   assert.equal((await handler(forbidden)).status, 404);
 });
 
+test('product descriptions are stored as Sellio overrides without updating the source store', async () => {
+  records.set('store:wp_own', connection());
+  records.set('product:wp_own:product-1', { id: 'product-1', name: 'Stored product', short_description: 'Source short', description: 'Source description' });
+  let sourceStoreRequests = 0;
+  mock.method(globalThis, 'fetch', async (input: string | URL) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([]);
+    sourceStoreRequests++;
+    return Response.json({ error: 'Source store must not be called' }, { status: 500 });
+  });
+  const update = await handler(request('/wp_own/products/product-1', 'PATCH', { short_description: '<p>Sellio short</p>', description: '<h2>Sellio description</h2>' }));
+  assert.equal(update.status, 200);
+  assert.equal(sourceStoreRequests, 0);
+  assert.equal(records.get('product:wp_own:product-1').description, 'Source description');
+  assert.equal(records.get('product-override:wp_own:product-1').description, '<h2>Sellio description</h2>');
+  const listed = await handler(request('/wp_own/products'));
+  assert.equal((await listed.json()).products[0].description, '<h2>Sellio description</h2>');
+});
+
 test('PrestaShop orders are listed with store statuses and status changes are proxied', async () => {
   records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop', catalog_url: 'https://presta.example.com/module/allsellioconnector/api' } });
   records.set('event:presta-order', { store_id: 'ps_own', event_type: 'order.created', received_at: '2026-11-29T07:00:00Z', payload: { data: { id: '501', status: '2', total: '99.00' } } });
