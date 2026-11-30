@@ -9,7 +9,7 @@
   --admin-dialog-backdrop: #0d0e11d9;
 }
 
-/* One dark palette for every administration popup, independent of page theme. */
+/* Administration popups inherit the palette selected with .theme-toggle. */
 :root dialog {
   color-scheme: dark;
   color: var(--admin-dialog-text);
@@ -66,11 +66,19 @@
   color-scheme: light;
   color: #191b23;
   background: #eceef2;
+  --admin-dialog-text: #191b23;
+  --admin-dialog-surface: #fff;
+  --admin-dialog-surface-deep: #f6f7f9;
+  --admin-dialog-muted: #47515f;
+  --admin-dialog-border: #cfd5dd;
+  --admin-dialog-accent: #ff681f;
+  --admin-dialog-backdrop: #18203280;
   --surface: #fff;
   --surface-deep: #181a23;
   --muted: #47515f;
   --border: #cfd5dd;
 }
+:root[data-theme="light"] dialog { color-scheme: light; }
 :root[data-theme="light"] .sidebar { color: #edf0f4; --border: #48515b; }
 :root[data-theme="light"] .nav-link { color: #edf0f4; }
 :root[data-theme="light"] .nav-link.active { color: #ff9b51; background: #1b232b; }
