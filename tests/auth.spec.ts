@@ -104,6 +104,24 @@ test('product edit action opens the full Sellio product workspace', async ({ pag
   await page.screenshot({ path: 'test-results/product-editor-sellio-mobile.png', animations: 'disabled' });
 });
 
+test('product keeps its catalog connection across consecutive saves in the all-stores view', async ({ page }) => {
+  await setup(page);
+  let saves = 0;
+  await page.route('**/v1/admin/wordpress/stores/wp_test/products/1', route => {
+    saves++;
+    return route.fulfill({ json: { product: { id: '1', stock_quantity: 2, ...route.request().postDataJSON() } } });
+  });
+  await page.goto('/admin/produkty/lista');
+  await page.getByRole('button', { name: 'Persisted product' }).click();
+  await page.locator('[data-product-editor-form] input[name="name"]').fill('Produkt po pierwszym zapisie');
+  await page.locator('[data-product-editor-form]').getByRole('button', { name: 'Zapisz', exact: true }).click();
+  await page.getByRole('button', { name: 'Produkt po pierwszym zapisie' }).click();
+  await page.locator('[data-product-editor-form] input[name="name"]').fill('Produkt po drugim zapisie');
+  await page.locator('[data-product-editor-form]').getByRole('button', { name: 'Zapisz', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Produkt po drugim zapisie' })).toBeVisible();
+  expect(saves).toBe(2);
+});
+
 test('product associations action opens a dedicated Sellio relations view', async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 1440, height: 900 });

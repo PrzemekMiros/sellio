@@ -611,7 +611,12 @@ const editorTabs = [
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać produktu.');
-      const index = products.findIndex(product => String(product.id) === id); if (index >= 0) products[index] = data.product; renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.';
+      const index = products.findIndex(product => String(product.id) === id);
+      if (index >= 0 && data.product && typeof data.product === 'object') {
+        Object.defineProperty(data.product, '__sellioConnection', { value: saved, configurable: true });
+        products[index] = data.product; editorProduct = data.product;
+      }
+      renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.';
     } catch (error) { editorFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; }
   });
   const activateStore = (store: CatalogStore) => {
