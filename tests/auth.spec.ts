@@ -87,6 +87,13 @@ test('product edit action opens the full Sellio product workspace', async ({ pag
   await editor.getByRole('button', { name: 'Generuj opis z AI' }).click();
   const aiDialog = page.getByRole('dialog', { name: 'Generator opisów AI' });
   await expect(aiDialog).toBeVisible();
+  await expect(aiDialog).toHaveCSS('background-color', 'rgb(32, 35, 51)');
+  await expect(aiDialog).toHaveCSS('color', 'rgb(245, 245, 247)');
+  await expect(aiDialog.getByLabel('Klucz API OpenAI')).toHaveCSS('background-color', 'rgb(24, 26, 35)');
+  const aiBounds = await aiDialog.boundingBox();
+  const aiShellBounds = await page.locator('.page-shell').boundingBox();
+  expect(aiBounds!.x).toBeGreaterThanOrEqual(aiShellBounds!.x);
+  expect(aiBounds!.x + aiBounds!.width).toBeLessThanOrEqual(aiShellBounds!.x + aiShellBounds!.width);
   await expect(aiDialog.getByLabel('Klucz API OpenAI')).toBeVisible();
   await expect(aiDialog.getByRole('button', { name: 'Zastosuj w edytorze' })).toBeDisabled();
   await aiDialog.getByRole('button', { name: 'Zamknij generator' }).click();
@@ -215,8 +222,10 @@ test('imports a saved PrestaShop catalog from its accordion', async ({ page }) =
 test('Allegro connection setup is disabled until server credentials are configured', async ({ page }) => {
   await setup(page);
   await page.route('**/v1/admin/allegro/status', route => route.fulfill({ json: { configured: false, connected: false, account: null } }));
-  await page.goto('/admin/integracje');
-  await page.getByRole('link', { name: 'Konfiguruj Allegro', exact: true }).click();
+  await page.goto('/admin/integracje#allegro-connection');
+  const connectionDialog = page.getByRole('dialog', { name: 'Połączenie z Allegro' });
+  await expect(connectionDialog).toHaveCSS('background-color', 'rgb(32, 35, 51)');
+  await expect(connectionDialog).toHaveCSS('color', 'rgb(245, 245, 247)');
   await expect(page.getByRole('button', { name: 'Połącz konto Allegro', exact: true })).toBeDisabled();
   await expect(page.locator('[data-allegro-setup]')).toBeVisible();
   await expect(page.locator('[data-allegro-state]')).toHaveText('Wymaga konfiguracji');
@@ -582,8 +591,17 @@ test('team management lists members, invites new users, and offers resend for pe
   await setup(page);
   const members: Array<Record<string, unknown>> = [
     { user_id: 'user-1', role: 'owner', created_at: '2026-11-29T10:00:00Z', profiles: { full_name: 'Test Seller' }, email: 'seller@example.com', last_sign_in_at: '2026-11-29T10:05:00Z' },
+    { user_id: 'user-2', role: 'member', canManage: true, created_at: '2026-11-29T11:00:00Z', profiles: { full_name: 'Jan Pracownik' }, email: 'jan@example.com', last_sign_in_at: '2026-11-29T11:05:00Z' },
   ];
   await page.route('**/api/team', async route => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON(); const member = members.find(item => item.user_id === body.user_id); if (member) member.role = body.role;
+      return route.fulfill({ json: { ok: true, message: 'Rola użytkownika została zmieniona.' } });
+    }
+    if (route.request().method() === 'DELETE') {
+      const body = route.request().postDataJSON(); const index = members.findIndex(item => item.user_id === body.user_id); if (index >= 0) members.splice(index, 1);
+      return route.fulfill({ json: { ok: true, message: 'Użytkownik został usunięty.' } });
+    }
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
       if (!members.some(m => m.email === body.email)) {
@@ -595,7 +613,14 @@ test('team management lists members, invites new users, and offers resend for pe
   });
   await page.goto('/admin/uzytkownicy');
   await expect(page.getByRole('heading', { name: 'Użytkownicy konta' })).toBeVisible();
-  await expect(page.locator('[data-team-count]')).toHaveText('1 użytkowników');
+  await expect(page.locator('[data-team-count]')).toHaveText('2 użytkowników');
+  const roleSelect = page.getByLabel('Rola użytkownika Jan Pracownik');
+  await roleSelect.selectOption('admin');
+  await expect(page.locator('[data-team-feedback]')).toHaveText('Rola użytkownika została zmieniona.');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Usuń użytkownika Jan Pracownik' }).click();
+  await expect(page.locator('[data-team-feedback]')).toHaveText('Użytkownik został usunięty.');
+  await expect(page.locator('[data-team-count]')).toHaveText('1 użytkownik');
   await page.locator('[data-team-form] input[name="full_name"]').fill('Anna Nowak');
   await page.locator('[data-team-form] input[name="email"]').fill('anna@example.com');
   await page.getByRole('button', { name: 'Wyślij zaproszenie' }).click();

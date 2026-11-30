@@ -30,15 +30,53 @@
   .team .member-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   .team .member-role{padding:5px 10px;border:1px solid var(--b);border-radius:99px;color:var(--m);font-size:.72rem;font-weight:600;white-space:nowrap}
   .team .member-role.is-owner{border-color:color-mix(in srgb,var(--c) 45%,var(--b));color:var(--c)}
+  .team .member-role-select{min-height:34px;padding:0 9px;border-radius:99px;font-size:.72rem;font-weight:650}
   .team .member-resend{padding:5px 10px;border:1px solid var(--b);border-radius:99px;color:var(--t);background:transparent;font-size:.72rem;font-weight:600;cursor:pointer;white-space:nowrap}
   .team .member-resend:hover{border-color:var(--c);color:var(--c)}
   .team .member-resend:disabled{opacity:.6;cursor:wait}
+  .team .member-delete{padding:6px 10px;border:1px solid color-mix(in srgb,#e45858 55%,var(--b));border-radius:99px;color:#e45858;background:transparent;font-size:.72rem;font-weight:650;cursor:pointer;white-space:nowrap}
+  .team .member-delete:hover{color:#fff;background:#b83333;border-color:#b83333}
+  .team .member-delete:disabled,.team .member-role-select:disabled{opacity:.55;cursor:wait}
   @media(max-width:850px){.team-grid{grid-template-columns:1fr}.team>header{flex-direction:column}}
   @media(max-width:520px){.team .member{grid-template-columns:42px minmax(0,1fr)}.team .member-actions{grid-column:2;justify-content:flex-start}}
 </style>
 <script>
-  import{authenticatedFetch}from'../lib/auth';const form=document.querySelector<HTMLFormElement>('[data-team-form]')!,feedback=document.querySelector<HTMLElement>('[data-team-feedback]')!,list=document.querySelector<HTMLElement>('[data-team-members]')!,count=document.querySelector<HTMLElement>('[data-team-count]')!;const labels:any={owner:'Właściciel',admin:'Administrator',member:'Współpracownik'};
-  async function sendInvite(payload:{email:string;full_name:string;role:string}){const response=await authenticatedFetch('/api/team',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),data=await response.json();if(!response.ok)throw new Error(data.error);return data.message as string}
-  async function load(){const response=await authenticatedFetch('/api/team'),data=await response.json();if(!response.ok)throw new Error(data.error);list.replaceChildren();for(const item of data.members){const row=document.createElement('article');row.className='member';const avatar=document.createElement('span');avatar.className='member-avatar';const name=item.profiles?.full_name||item.email||'Użytkownik';avatar.textContent=name.trim()[0].toUpperCase();const copy=document.createElement('div');copy.className='member-copy';const strong=document.createElement('strong');strong.textContent=name;const email=document.createElement('small');email.textContent=item.last_sign_in_at?(item.email||''):(item.email?`${item.email} · Zaproszony`:'Zaproszony');copy.append(strong,email);const actions=document.createElement('div');actions.className='member-actions';if(!item.last_sign_in_at&&item.email&&item.role!=='owner'){const resend=document.createElement('button');resend.type='button';resend.className='member-resend';resend.textContent='Wyślij ponownie';resend.addEventListener('click',async()=>{resend.disabled=true;feedback.textContent='Wysyłanie…';try{feedback.textContent=await sendInvite({email:item.email,full_name:name.length>=2?name:item.email,role:item.role});await load().catch(()=>{})}catch(e){feedback.textContent=e instanceof Error?e.message:'Nie udało się ponowić zaproszenia.'}finally{resend.disabled=false}});actions.append(resend)}const role=document.createElement('span');role.className=`member-role${item.role==='owner'?' is-owner':''}`;role.textContent=labels[item.role]||item.role;actions.append(role);row.append(avatar,copy,actions);list.append(row)}count.textContent=`${data.members.length} ${data.members.length===1?'użytkownik':'użytkowników'}`}
-  form.addEventListener('submit',async e=>{e.preventDefault();const button=form.querySelector('button')!;button.disabled=true;feedback.textContent='Wysyłanie…';try{const payload=Object.fromEntries(new FormData(form)) as {email:string;full_name:string;role:string};feedback.textContent=await sendInvite(payload);form.reset();await load().catch(err=>{count.textContent=err instanceof Error?err.message:'Błąd odświeżania listy.'})}catch(e){feedback.textContent=e instanceof Error?e.message:'Błąd zaproszenia.'}finally{button.disabled=false}});document.querySelector('[data-team-refresh]')?.addEventListener('click',()=>load().catch(e=>count.textContent=e.message));load().catch(e=>count.textContent=e.message);
+  import { authenticatedFetch } from '../lib/auth';
+  const form = document.querySelector<HTMLFormElement>('[data-team-form]')!;
+  const feedback = document.querySelector<HTMLElement>('[data-team-feedback]')!;
+  const list = document.querySelector<HTMLElement>('[data-team-members]')!;
+  const count = document.querySelector<HTMLElement>('[data-team-count]')!;
+  const labels: Record<string, string> = { owner: 'Właściciel', admin: 'Administrator', member: 'Współpracownik' };
+  async function request(method: string, payload?: Record<string, unknown>) {
+    const response = await authenticatedFetch('/api/team', { method, headers: { 'Content-Type': 'application/json' }, ...(payload ? { body: JSON.stringify(payload) } : {}) });
+    const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji.'); return data;
+  }
+  async function sendInvite(payload: { email: string; full_name: string; role: string }) { return (await request('POST', payload)).message as string; }
+  async function load() {
+    const data = await request('GET'); list.replaceChildren();
+    for (const item of data.members) {
+      const row = document.createElement('article'); row.className = 'member';
+      const avatar = document.createElement('span'); avatar.className = 'member-avatar';
+      const name = item.profiles?.full_name || item.email || 'Użytkownik'; avatar.textContent = name.trim()[0].toUpperCase();
+      const copy = document.createElement('div'); copy.className = 'member-copy';
+      const strong = document.createElement('strong'); strong.textContent = name;
+      const email = document.createElement('small'); email.textContent = item.last_sign_in_at ? (item.email || '') : (item.email ? `${item.email} · Zaproszony` : 'Zaproszony'); copy.append(strong, email);
+      const actions = document.createElement('div'); actions.className = 'member-actions';
+      if (!item.last_sign_in_at && item.email && item.role !== 'owner') {
+        const resend = document.createElement('button'); resend.type = 'button'; resend.className = 'member-resend'; resend.textContent = 'Wyślij ponownie';
+        resend.addEventListener('click', async () => { resend.disabled = true; feedback.textContent = 'Wysyłanie…'; try { feedback.textContent = await sendInvite({ email: item.email, full_name: name.length >= 2 ? name : item.email, role: item.role }); await load().catch(() => {}); } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się ponowić zaproszenia.'; } finally { resend.disabled = false; } }); actions.append(resend);
+      }
+      if (item.canManage) {
+        const role = document.createElement('select'); role.className = 'member-role-select'; role.setAttribute('aria-label', `Rola użytkownika ${name}`);
+        for (const value of ['member', 'admin']) { const option = document.createElement('option'); option.value = value; option.textContent = labels[value]; option.selected = item.role === value; role.append(option); }
+        role.addEventListener('change', async () => { const previous = item.role; role.disabled = true; feedback.textContent = 'Zmieniam rolę…'; try { const result = await request('PATCH', { user_id: item.user_id, role: role.value }); feedback.textContent = result.message; item.role = role.value; } catch (error) { role.value = previous; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zmienić roli.'; } finally { role.disabled = false; } }); actions.append(role);
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'member-delete'; remove.textContent = 'Usuń'; remove.setAttribute('aria-label', `Usuń użytkownika ${name}`);
+        remove.addEventListener('click', async () => { if (!confirm(`Usunąć użytkownika „${name}” z Sellio? Utraci dostęp do firmy i nie będzie mógł się zalogować.`)) return; remove.disabled = true; role.disabled = true; feedback.textContent = 'Usuwam użytkownika…'; try { const result = await request('DELETE', { user_id: item.user_id }); feedback.textContent = result.message; await load(); } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć użytkownika.'; remove.disabled = false; role.disabled = false; } }); actions.append(remove);
+      } else { const role = document.createElement('span'); role.className = `member-role${item.role === 'owner' ? ' is-owner' : ''}`; role.textContent = labels[item.role] || item.role; actions.append(role); }
+      row.append(avatar, copy, actions); list.append(row);
+    }
+    count.textContent = `${data.members.length} ${data.members.length === 1 ? 'użytkownik' : 'użytkowników'}`;
+  }
+  form.addEventListener('submit', async event => { event.preventDefault(); const button = form.querySelector('button')!; button.disabled = true; feedback.textContent = 'Wysyłanie…'; try { const payload = Object.fromEntries(new FormData(form)) as { email: string; full_name: string; role: string }; feedback.textContent = await sendInvite(payload); form.reset(); await load().catch(error => { count.textContent = error instanceof Error ? error.message : 'Błąd odświeżania listy.'; }); } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Błąd zaproszenia.'; } finally { button.disabled = false; } });
+  document.querySelector('[data-team-refresh]')?.addEventListener('click', () => load().catch(error => count.textContent = error.message)); load().catch(error => count.textContent = error.message);
 </script>

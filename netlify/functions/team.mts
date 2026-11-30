@@ -66,6 +66,8 @@ export default async (request: Request) => {
     try { users = await listAllUsers(admin); } catch (err) { return json({ error: err instanceof Error ? err.message : 'Nie udało się pobrać użytkowników.' }, 500); }
     const byId = new Map(users.map(user => [user.id, user]));
     return json({
+      currentUserId: auth.user.id,
+      currentUserRole: membership.role,
       members: rows.map(member => {
         const authUser = byId.get(member.user_id);
         const fullName = profileById.get(member.user_id) ?? (typeof authUser?.user_metadata?.full_name === 'string' ? authUser.user_metadata.full_name : null);
@@ -75,9 +77,34 @@ export default async (request: Request) => {
           email: authUser?.email ?? '',
           invited_at: authUser?.invited_at ?? null,
           last_sign_in_at: authUser?.last_sign_in_at ?? null,
+          canManage: member.role !== 'owner' && member.user_id !== auth.user.id,
         };
       }),
     });
+  }
+  if (request.method === 'PATCH' || request.method === 'DELETE') {
+    const input = await request.json().catch(() => ({})) as Record<string, unknown>;
+    const userId = typeof input.user_id === 'string' ? input.user_id.trim() : '';
+    if (!/^[a-zA-Z0-9_-]{2,100}$/.test(userId)) return json({ error: 'Nieprawidłowy użytkownik.' }, 400);
+    if (userId === auth.user.id) return json({ error: 'Nie możesz zmienić ani usunąć własnego konta.' }, 409);
+    const { data: target, error: targetError } = await admin.from('organization_members').select('user_id,role').eq('organization_id', membership.organization_id).eq('user_id', userId).maybeSingle();
+    if (targetError) return json({ error: 'Nie udało się sprawdzić użytkownika.' }, 500);
+    if (!target) return json({ error: 'Nie znaleziono użytkownika w tej firmie.' }, 404);
+    if (target.role === 'owner') return json({ error: 'Nie można zmienić ani usunąć właściciela firmy.' }, 409);
+    if (request.method === 'PATCH') {
+      const role = input.role === 'admin' || input.role === 'member' ? input.role : null;
+      if (!role) return json({ error: 'Wybierz rolę Administrator lub Współpracownik.' }, 422);
+      const { error } = await admin.from('organization_members').update({ role }).eq('organization_id', membership.organization_id).eq('user_id', userId);
+      if (error) return json({ error: 'Nie udało się zmienić roli użytkownika.' }, 500);
+      return json({ ok: true, user_id: userId, role, message: 'Rola użytkownika została zmieniona.' });
+    }
+    const { error: membershipError } = await admin.from('organization_members').delete().eq('organization_id', membership.organization_id).eq('user_id', userId);
+    if (membershipError) return json({ error: 'Nie udało się usunąć użytkownika z firmy.' }, 500);
+    const { error: deleteUserError } = await admin.auth.admin.deleteUser(userId);
+    if (deleteUserError) return json({ error: 'Użytkownik stracił dostęp do firmy, ale nie udało się usunąć jego konta.' }, 500);
+    const { error: profileError } = await admin.from('profiles').delete().eq('id', userId);
+    if (profileError) return json({ error: 'Konto zostało usunięte, ale nie udało się wyczyścić profilu.' }, 500);
+    return json({ ok: true, user_id: userId, message: 'Użytkownik został usunięty.' });
   }
   if (request.method !== 'POST') return json({ error: 'Metoda niedozwolona.' }, 405);
   const input = await request.json().catch(() => ({})) as Record<string, unknown>;

@@ -14,7 +14,7 @@ function createQueryBuilder(table: string) {
   let selectedColumns = '';
   let headOnly = false;
   let countMode = false;
-  let action: 'select' | 'delete' | 'insert' | 'upsert' = 'select';
+  let action: 'select' | 'delete' | 'insert' | 'upsert' | 'update' = 'select';
   let payload: any = null;
 
   const exec = async (): Promise<{ data: any; error: any; count?: number }> => {
@@ -34,10 +34,18 @@ function createQueryBuilder(table: string) {
         for (const item of items) memberships.push({ created_at: '2026-11-29T21:00:00Z', ...item });
         return { data: items, error: null };
       }
+      if (action === 'update') {
+        for (const row of memberships) if (filters.every(fn => fn(row))) Object.assign(row, payload);
+        return { data: null, error: null };
+      }
       const matched = memberships.filter(row => filters.every(fn => fn(row)));
       return { data: headOnly ? null : matched, error: null, ...(countMode ? { count: matched.length } : {}) };
     }
     if (table === 'profiles') {
+      if (action === 'delete') {
+        for (const [id, row] of profiles) if (filters.every(fn => fn(row))) profiles.delete(id);
+        return { data: null, error: null };
+      }
       if (action === 'upsert') {
         const items = Array.isArray(payload) ? payload : [payload];
         for (const item of items) profiles.set(item.id, { id: item.id, full_name: item.full_name ?? null });
@@ -63,6 +71,7 @@ function createQueryBuilder(table: string) {
       return builder;
     },
     delete() { action = 'delete'; return builder; },
+    update(value: unknown) { action = 'update'; payload = value; return builder; },
     insert(value: unknown) { action = 'insert'; payload = value; return exec(); },
     upsert(value: unknown) { action = 'upsert'; payload = value; return exec(); },
     eq(col: string, val: unknown) { filters.push(row => row[col] === val); return builder; },
@@ -207,4 +216,27 @@ test('POST /api/team refuses to steal a user belonging to a different organizati
 
   const response = await handler(teamReq('POST', { email: 'other@example.com', full_name: 'Other Owner', role: 'member' }));
   assert.equal(response.status, 409);
+});
+
+test('PATCH /api/team changes a member role but protects owner and current user', async () => {
+  users.set('member-1', { id: 'member-1', email: 'member@example.com' });
+  memberships.push({ organization_id: 'org-1', user_id: 'member-1', role: 'member', created_at: '2026-11-29T20:00:00Z' });
+  const changed = await handler(teamReq('PATCH', { user_id: 'member-1', role: 'admin' }));
+  assert.equal(changed.status, 200);
+  assert.equal(memberships.find(item => item.user_id === 'member-1')?.role, 'admin');
+  assert.equal((await handler(teamReq('PATCH', { user_id: 'admin-1', role: 'member' }))).status, 409);
+  memberships.find(item => item.user_id === 'member-1')!.role = 'member';
+  currentAuthUserId = 'member-1';
+  assert.equal((await handler(teamReq('PATCH', { user_id: 'admin-1', role: 'member' }))).status, 403);
+});
+
+test('DELETE /api/team removes a member account and protects the owner', async () => {
+  users.set('member-1', { id: 'member-1', email: 'member@example.com' });
+  profiles.set('member-1', { id: 'member-1', full_name: 'Member User' });
+  memberships.push({ organization_id: 'org-1', user_id: 'member-1', role: 'member', created_at: '2026-11-29T20:00:00Z' });
+  const removed = await handler(teamReq('DELETE', { user_id: 'member-1' }));
+  assert.equal(removed.status, 200);
+  assert.equal(users.has('member-1'), false); assert.equal(profiles.has('member-1'), false);
+  assert.equal(memberships.some(item => item.user_id === 'member-1'), false);
+  assert.equal((await handler(teamReq('DELETE', { user_id: 'admin-1' }))).status, 409);
 });
