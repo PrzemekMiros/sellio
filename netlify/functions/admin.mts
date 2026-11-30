@@ -2,6 +2,7 @@ import { getStore } from '@netlify/blobs';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft } from '../../src/lib/allegro-drafts.ts';
+import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer } from '../lib/allegro-offers.ts';
@@ -272,6 +273,36 @@ export default async (request: Request) => {
       catch (error) { await blobs.delete(`store:${id}`); throw error; }
       return json({ connected: true, account: account.hostname }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.' }, 400); }
+  }
+  const templateMatch = url.pathname.match(/^\/v1\/admin\/allegro\/templates(?:\/([\w-]+))?$/);
+  if (templateMatch) {
+    const prefix = `allegro-template:${user.id}:`;
+    if (request.method === 'GET' && !templateMatch[1]) {
+      try {
+        const entries = await draftBlobs.list({ prefix });
+        const templates = (await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })))).filter(Boolean);
+        return json({ templates });
+      } catch { return json({ error: 'Nie udało się odczytać szablonów.' }, 503); }
+    }
+    if (request.method === 'PUT' && templateMatch[1]) {
+      try {
+        const raw = await request.text();
+        if (raw.length > 150_000) return json({ error: 'Szablon jest zbyt duży.' }, 413);
+        const template = normalizeAllegroTemplate(JSON.parse(raw));
+        if (template.id !== templateMatch[1]) return json({ error: 'Identyfikator szablonu nie pasuje do adresu.' }, 400);
+        const key = `${prefix}${template.id}`;
+        const existing = await draftBlobs.get(key, { type: 'json' }) as Record<string, unknown> | null;
+        const now = new Date().toISOString();
+        const saved = { ...template, createdAt: typeof existing?.createdAt === 'string' ? existing.createdAt : now, updatedAt: now };
+        await draftBlobs.setJSON(key, saved);
+        return json({ template: saved });
+      } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szablon.' }, 400); }
+    }
+    if (request.method === 'DELETE' && templateMatch[1]) {
+      try { await draftBlobs.delete(`${prefix}${templateMatch[1]}`); return json({ deleted: true }); }
+      catch { return json({ error: 'Nie udało się usunąć szablonu.' }, 503); }
+    }
+    return json({ error: 'Niedozwolona metoda.' }, 405);
   }
   const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([\w-]+))?$/);
   if (draftMatch) {

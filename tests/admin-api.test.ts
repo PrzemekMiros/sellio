@@ -70,6 +70,9 @@ const sampleDraft = () => ({ productId: 'product-1', title: 'Lampa', price: '123
 const aiRequest = (path: string, method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/ai/${path}`, {
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
+const templateRequest = (id = '', method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/allegro/templates${id ? `/${id}` : ''}`, {
+  method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+});
 test('AI settings encrypt the API key and never return it to the browser', async () => {
   const saved = await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt: 'Napisz opis po polsku.' }));
   assert.equal(saved.status, 200);
@@ -79,6 +82,15 @@ test('AI settings encrypt the API key and never return it to the browser', async
   assert.equal(typeof stored.sealed, 'string'); assert.equal(JSON.stringify(stored).includes('sk-test-secret'), false);
   const statusBody = await (await handler(aiRequest('settings'))).json();
   assert.equal(statusBody.configured, true); assert.equal(statusBody.model, 'gpt-test-model'); assert.equal('apiKey' in statusBody, false);
+});
+
+test('Allegro offer templates persist per owner and can be deleted', async () => {
+  const template = { id: 'tpl_test1', name: 'Akcesoria 4x4', category: 'Motoryzacja', status: 'active', sections: [{ id: 'sec_text1', type: 'text', heading: 'Opis', content: 'Treść', imageSource: 'main', imageUrl: '', imageAlt: '', fields: [] }] };
+  assert.equal((await handler(templateRequest(template.id, 'PUT', template))).status, 200);
+  const body = await (await handler(templateRequest())).json();
+  assert.equal(body.templates.length, 1); assert.equal(body.templates[0].name, 'Akcesoria 4x4'); assert.ok(body.templates[0].updatedAt);
+  assert.equal((await handler(templateRequest(template.id, 'DELETE'))).status, 200);
+  assert.equal((await (await handler(templateRequest())).json()).templates.length, 0);
 });
 
 test('AI settings accept prompts longer than the previous 5000 character limit', async () => {

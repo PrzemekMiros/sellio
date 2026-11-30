@@ -11,6 +11,7 @@ const initial = () => ({
     images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
   }] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
+  allegroTemplates: [] as Record<string, any>[],
   orders: [101, 102].map(id => ({
     id: String(id), number: `TEST-${id}`, status: id === 101 ? 'processing' : 'pending',
     created_at: '2026-11-26T10:00:00Z', modified_at: '2026-11-26T10:00:00Z',
@@ -67,6 +68,23 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       if (!data.products.some(product => String(product.id) === draft.productId)) return blocked();
       data.allegroDrafts = [...(data.allegroDrafts || []).filter(item => item.productId !== draft.productId), draft];
       save(data); return Response.json({ draft });
+    } catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }); }
+  }
+  const templateBase = '/v1/admin/allegro/templates';
+  if (method === 'GET' && url.pathname === templateBase) return Response.json({ templates: data.allegroTemplates || [] });
+  if (method === 'DELETE' && url.pathname.startsWith(`${templateBase}/`)) {
+    const id = decodeURIComponent(url.pathname.slice(templateBase.length + 1));
+    data.allegroTemplates = (data.allegroTemplates || []).filter(item => item.id !== id);
+    save(data); return Response.json({ deleted: true });
+  }
+  if (method === 'PUT' && url.pathname.startsWith(`${templateBase}/`)) {
+    const { normalizeAllegroTemplate } = await import('./allegro-templates');
+    try {
+      const now = new Date().toISOString(), template = normalizeAllegroTemplate(JSON.parse(String(init.body)));
+      const existing = (data.allegroTemplates || []).find(item => item.id === template.id);
+      const saved = { ...template, createdAt: existing?.createdAt || now, updatedAt: now };
+      data.allegroTemplates = [...(data.allegroTemplates || []).filter(item => item.id !== template.id), saved];
+      save(data); return Response.json({ template: saved });
     } catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }); }
   }
   if (method === 'GET' && url.pathname === `${base}/orders`) return Response.json({ orders: data.orders, total: data.orders.length });
