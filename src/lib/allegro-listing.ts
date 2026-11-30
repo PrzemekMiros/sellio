@@ -264,13 +264,14 @@ export function initAllegroListing() {
     const cards = get('offer-cards'); cards.replaceChildren(); get('editing-count').textContent = `Oferty: ${editing.length}`; get('editing-count-footer').textContent = `Postęp: 0% (0/${editing.length})`;
     for (const draft of editing) {
       const product = products.find(item => String(item.id) === draft.productId)!;
-      const card = text('article', '', 'al-card al-offer'); card.dataset.productId = draft.productId;
+      const card = text('article', '', 'al-card al-offer'); card.dataset.productId = draft.productId; card.setAttribute('role', 'listitem');
       const heading = text('div', '', 'al-offer-heading');
       const selectedBox = document.createElement('input'); selectedBox.type = 'checkbox'; selectedBox.checked = true; selectedBox.setAttribute('aria-label', `Uwzględnij ${product.name}`);
       const match = text('span', '⌕ DOPASUJ: 1', 'al-match-badge');
       const amount = text('div', '', 'al-strip-amount'); amount.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', `Cena ${product.currency || 'PLN'}`));
       const options = text('div', '', 'al-strip-options');
-      for (const label of ['PARAM', 'DANE', 'WARUNKI']) options.append(button(label, () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option'));
+      const editButton = button('Edytuj ofertę', () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option');
+      editButton.setAttribute('aria-expanded', 'false'); options.append(editButton);
       heading.append(selectedBox, identity(product), match, amount, options, button('Usuń', () => {
         if (dirty && !window.confirm('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.')) return;
         editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
@@ -279,9 +280,13 @@ export function initAllegroListing() {
       const condition = text('label', 'Stan produktu'), select = document.createElement('select'); select.dataset.field = 'condition';
       for (const [value, label] of [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']]) select.add(new Option(label, value));
       select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; markDirty(); }); condition.append(select); grid.append(condition);
-      const details = document.createElement('details'); details.append(text('summary', 'Parametry produktu i dane oferty'));
+      const details = document.createElement('details');
+      const summary = document.createElement('summary'); const summaryText = text('span', '', 'al-offer-summary-text');
+      summaryText.append(text('strong', 'Parametry i dane oferty'), text('small', 'Tytuł, kategoria, EAN, opis i warunki sprzedaży'));
+      summary.append(summaryText, text('span', '⌄', 'al-offer-chevron')); details.append(summary);
+      details.addEventListener('toggle', () => { editButton.textContent = details.open ? 'Zwiń ofertę' : 'Edytuj ofertę'; editButton.setAttribute('aria-expanded', String(details.open)); });
       const extra = text('div', '', 'al-form-grid');
-      extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'), editorField(draft, 'images', 'Adresy zdjęć HTTPS — jeden w wierszu', 'textarea', 'al-full'));
+      extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'));
       extra.append(
         settingField(draft, 'shippingRatesId', 'Cennik wysyłki', 'shippingRates'),
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),

@@ -51,7 +51,7 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await page.getByRole('button', { name: 'Zapisane szkice' }).click();
   await expect(page.locator('[data-products] tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
-  await page.getByRole('button', { name: 'PARAM' }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).first().click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Nowy tytuł lampy');
   await expect(page.locator('[data-field=categoryId]')).toHaveValue('12345');
   await expect(page.getByRole('button', { name: 'Wystaw oferty' })).toBeEnabled();
