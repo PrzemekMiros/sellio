@@ -61,6 +61,18 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   };
   const endpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/orders`;
   const statusesEndpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(store.external_id)}/order-statuses`;
+  async function fetchDashboardData(url: string) {
+    let lastStatus = 0, lastData: any = null;
+    for (const delay of [0, 300, 900]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      const response = await authenticatedFetch(url);
+      const data = await response.json().catch(() => null);
+      if (response.ok) return data;
+      lastStatus = response.status; lastData = data;
+      if (![502, 503, 504].includes(response.status)) break;
+    }
+    throw new Error(lastData?.error || `HTTP ${lastStatus}`);
+  }
   const normalizedStatus = (order: Record<string, unknown>) => String(order.status || '').trim().toLowerCase();
   const statusNames: Record<string, string> = { pending: 'Oczekuje', 'on-hold': 'Wstrzymane', processing: 'W realizacji', completed: 'Zrealizowane', cancelled: 'Anulowane', refunded: 'Zwrócone', failed: 'Nieudane' };
   const orderDate = (order: Record<string, unknown>) => new Date(String(order.modified_at || order.created_at || 0));
@@ -111,9 +123,9 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
         return;
       }
       const results = await Promise.allSettled(stores.map(async store => {
-        const response = await authenticatedFetch(endpoint(store));
-        const data = await response.json();
-        if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+        let data: any;
+        try { data = await fetchDashboardData(endpoint(store)); }
+        catch (error) { throw new Error(`${store.name}: ${error instanceof Error ? error.message : 'nie udało się pobrać danych'}`); }
         let statuses: Record<string, string> = {};
         if (store.provider === 'prestashop') {
           const statusResponse = await authenticatedFetch(statusesEndpoint(store));
@@ -124,13 +136,14 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
       }));
       const orderEntries = results.flatMap(result => result.status === 'fulfilled' ? result.value.orders.map(order => ({ order, store: result.value.store, statuses: result.value.statuses })) : []);
       const orders = orderEntries.map(entry => entry.order);
-      const errors = results.filter(result => result.status === 'rejected').length;
+      const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      const errors = failures.length;
       const newOrders = orders.filter(order => ['pending', 'on-hold', '1'].includes(normalizedStatus(order))).length;
       const shipping = orders.filter(order => ['processing', '2', '3'].includes(normalizedStatus(order))).length;
       const updated = `Aktualne · ${new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`;
       setMetric('new', newOrders, updated);
       setMetric('shipping', shipping, updated);
-      setMetric('errors', errors, errors ? `${errors} ${errors === 1 ? 'sklep wymaga uwagi' : 'sklepy wymagają uwagi'}` : 'Wszystko działa poprawnie');
+      setMetric('errors', errors, errors ? `${errors} ${errors === 1 ? 'sklep wymaga uwagi' : 'sklepy wymagają uwagi'}` : 'Wszystko działa poprawnie', errors ? failures.map(result => result.reason instanceof Error ? result.reason.message : String(result.reason)).join(' · ') : 'Sklepy, z których nie pobrano danych');
       renderRecentOrders(orderEntries, errors);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się pobrać danych.';

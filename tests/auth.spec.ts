@@ -38,6 +38,20 @@ test('renews an expired legacy session and loads products from the saved databas
   expect(refreshes).toBe(1);
 });
 
+test('dashboard retries a transient store error before reporting a synchronization failure', async ({ page }) => {
+  await setup(page);
+  let requests = 0;
+  await page.route('**/v1/admin/wordpress/stores/wp_test/orders', route => {
+    requests++;
+    if (requests === 1) return route.fulfill({ status: 502, body: 'Bad Gateway' });
+    return route.fulfill({ json: { orders: [], total: 0 } });
+  });
+  await page.goto('/admin');
+  await expect(page.locator('[data-metric="errors"] .metric-value')).toHaveText('0');
+  await expect(page.locator('[data-metric="errors"] [data-metric-status]')).toHaveText('Wszystko działa poprawnie');
+  expect(requests).toBe(2);
+});
+
 test('product list switches between WooCommerce and PrestaShop warehouses', async ({ page }) => {
   await setup(page);
   const woo = { ...store, provider: 'woocommerce', name: 'Woo store' };
