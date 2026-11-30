@@ -18,7 +18,7 @@ const legacyModules = [
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
-export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt', 'ustawienia', 'uzytkownicy']);
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
 
 function page(name: string, slug: string, icon: string, description: string, group = ''): Module {
   return { name, slug, icon, description, group, href: `/admin${slug ? `/${slug}` : ''}` };
@@ -61,6 +61,7 @@ export const navigation: NavigationItem[] = [
   ]),
   link('Analityka', 'analityka', 'chart', 'Analiza sprzedaży, zamówień i wyników według kanału.'),
   link('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.'),
+  link('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.'),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),

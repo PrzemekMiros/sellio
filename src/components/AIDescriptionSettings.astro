@@ -1,0 +1,54 @@
+---
+import Icon from './Icon.astro';
+---
+<section class="ai-model-settings" aria-labelledby="ai-model-settings-title">
+  <header>
+    <div><span class="eyebrow">GENEROWANIE TREŚCI</span><h1 id="ai-model-settings-title">Model opisów AI</h1><p>Ustaw model, klucz API i domyślne instrukcje używane podczas tworzenia opisów produktów.</p></div>
+    <span class="configuration-status" data-ai-status><span></span><span data-ai-status-text>Sprawdzam konfigurację…</span></span>
+  </header>
+  <form data-ai-settings-form aria-busy="true">
+    <div class="settings-heading"><span class="settings-icon"><Icon name="bolt" size={20} /></span><div><h2>Konfiguracja generatora</h2><p>Zapisane ustawienia są wspólne dla wszystkich opisów generowanych w Sellio.</p></div></div>
+    <div class="settings-fields">
+      <label>Klucz API OpenAI<input name="apiKey" type="password" autocomplete="off" placeholder="Wklej klucz API" /></label>
+      <label>Model<input name="model" required maxlength="100" placeholder="np. gpt-5-mini" /></label>
+      <label class="prompt-field">Domyślny prompt<textarea name="prompt" required maxlength="5000" rows="10" aria-describedby="prompt-help"></textarea><span id="prompt-help">Ten prompt będzie automatycznie wstawiany w generatorze. Możesz go zmienić dla pojedynczego produktu.</span></label>
+    </div>
+    <div class="security-note"><Icon name="shield" size={18} /><p><strong>Klucz jest chroniony.</strong> Jest wysyłany wyłącznie do Sellio, szyfrowany po stronie serwera i nie będzie ponownie wyświetlany.</p></div>
+    <footer><p role="status" data-ai-feedback></p><button type="submit">Zapisz konfigurację</button></footer>
+  </form>
+</section>
+<style>
+  .ai-model-settings{color:var(--text)}.ai-model-settings>header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}.ai-model-settings h1{margin:5px 0}.ai-model-settings header p,.settings-heading p{margin:0;color:var(--muted)}.configuration-status{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:7px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);background:var(--surface);font-size:.72rem;font-weight:700;white-space:nowrap}.configuration-status>span:first-child{width:7px;height:7px;border-radius:50%;background:var(--muted)}.configuration-status[data-state="ready"]>span:first-child{background:#2fb578}.configuration-status[data-state="error"]>span:first-child{background:#d75b61}.ai-model-settings form{overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--surface)}.settings-heading{display:flex;align-items:center;gap:13px;padding:21px 24px;border-bottom:1px solid var(--border)}.settings-heading h2{margin:0 0 5px;font-size:1.05rem}.settings-icon{display:grid;width:40px;height:40px;flex:0 0 auto;place-items:center;border-radius:8px;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.settings-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:24px}.settings-fields label{display:grid;gap:8px;font-size:.78rem;font-weight:700}.settings-fields input,.settings-fields textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid var(--border);border-radius:7px;color:var(--text);background:var(--surface);font:inherit}.settings-fields input{min-height:44px}.settings-fields textarea{resize:vertical;line-height:1.55}.settings-fields input:focus,.settings-fields textarea:focus{outline:3px solid color-mix(in srgb,var(--accent) 30%,transparent);outline-offset:1px;border-color:var(--accent)}.prompt-field{grid-column:1/-1}.prompt-field span{color:var(--muted);font-size:.72rem;font-weight:400}.security-note{display:flex;align-items:flex-start;gap:10px;margin:0 24px 24px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));border-radius:8px;color:var(--muted);background:color-mix(in srgb,var(--accent) 7%,var(--surface));font-size:.76rem}.security-note p{margin:0;line-height:1.5}.security-note strong{color:var(--text)}.ai-model-settings footer{display:flex;min-height:72px;align-items:center;justify-content:space-between;gap:20px;padding:14px 24px;border-top:1px solid var(--border)}.ai-model-settings footer p{margin:0;color:var(--muted);font-size:.78rem}.ai-model-settings button{min-height:43px;padding:0 20px;border:0;border-radius:7px;color:#211109;background:var(--accent);font:inherit;font-weight:750;cursor:pointer}.ai-model-settings button:disabled{cursor:wait;opacity:.65}.ai-model-settings button:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 42%,transparent);outline-offset:3px}@media(max-width:700px){.ai-model-settings>header{flex-direction:column;gap:8px}.configuration-status{margin-top:0}.settings-fields{grid-template-columns:1fr;padding:18px}.prompt-field{grid-column:1}.security-note{margin:0 18px 18px}.ai-model-settings footer{align-items:stretch;flex-direction:column}.ai-model-settings button{width:100%}}
+</style>
+<script>
+  import { authenticatedFetch } from '../lib/auth';
+  const form = document.querySelector<HTMLFormElement>('[data-ai-settings-form]')!;
+  const feedback = document.querySelector<HTMLElement>('[data-ai-feedback]')!;
+  const status = document.querySelector<HTMLElement>('[data-ai-status]')!;
+  const statusText = document.querySelector<HTMLElement>('[data-ai-status-text]')!;
+  const apiKey = form.elements.namedItem('apiKey') as HTMLInputElement;
+  const model = form.elements.namedItem('model') as HTMLInputElement;
+  const prompt = form.elements.namedItem('prompt') as HTMLTextAreaElement;
+  async function request(init?: RequestInit) {
+    const response = await authenticatedFetch('/v1/admin/ai/settings', init); const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || 'Nie udało się obsłużyć konfiguracji modelu.'); return data;
+  }
+  function display(settings: any) {
+    apiKey.value = ''; apiKey.placeholder = settings.keyHint ? `Zapisano ${settings.keyHint} — wpisz, aby zmienić` : 'Wklej klucz API';
+    model.value = settings.model || ''; prompt.value = settings.prompt || '';
+    const ready = settings.serverReady && settings.configured; status.dataset.state = ready ? 'ready' : 'error';
+    statusText.textContent = !settings.serverReady ? 'Brak szyfrowania na serwerze' : ready ? `Aktywny · ${settings.model}` : 'Wymaga konfiguracji';
+  }
+  async function load() {
+    try { display(await request()); }
+    catch (error) { status.dataset.state = 'error'; statusText.textContent = 'Nie udało się pobrać ustawień'; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'; }
+    finally { form.setAttribute('aria-busy','false'); }
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); const button = form.querySelector<HTMLButtonElement>('button')!; button.disabled = true; form.setAttribute('aria-busy','true'); feedback.textContent = 'Zapisuję bezpiecznie konfigurację…';
+    try { const settings = await request({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:apiKey.value,model:model.value,prompt:prompt.value})}); display(settings); feedback.textContent = 'Konfiguracja została zapisana.'; }
+    catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać konfiguracji.'; }
+    finally { button.disabled = false; form.setAttribute('aria-busy','false'); }
+  });
+  void load();
+</script>
