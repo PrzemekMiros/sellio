@@ -88,6 +88,7 @@
 :root[data-theme="light"] .sidebar-bottom { border-color: #48515b; }
 :root[data-theme="light"] .sidebar-bottom div > span { color: #b8c2ce; }
 :root[data-theme="light"] .topbar { border-bottom: 1px solid #e8ebef; }
+:root[data-theme="light"] .topbar-user-name { color: #303a45; }
 :root[data-theme="light"] :is(.breadcrumb-parent, .overview-label, .page-footer) { color: #47515f; }
 :root[data-theme="light"] .breadcrumb-separator { color: #66717f; }
 :root[data-theme="light"] .prototype-badge { color: #414b59; background: #f8f9fb; border-color: #e0e5eb; }
