@@ -94,6 +94,27 @@
 :root[data-theme="light"] .prototype-badge { color: #414b59; background: #f8f9fb; border-color: #e0e5eb; }
 :root[data-theme="light"] .topbar-divider { background: #e0e5eb; }
 :root[data-theme="light"] .icon-button { background: #fff; color: #414b59; border-color: #dce1e8; }
+:root[data-theme="light"] .integration-form { color: #20242a; }
+:root[data-theme="light"] .integration-form label { color: #303a45; }
+:root[data-theme="light"] .integration-form :is(input:not([type="checkbox"]), select, textarea) {
+  color-scheme: light;
+  color: #20242a;
+  border-color: #c7ced7;
+  background-color: #fff;
+}
+:root[data-theme="light"] .integration-form select option { color: #20242a; background-color: #fff; }
+:root[data-theme="light"] .integration-form :is(input, textarea)::placeholder { color: #7b8692; }
+:root[data-theme="light"] .integration-form :is(input:not([type="checkbox"]), select, textarea):hover { border-color: #aeb8c3; }
+:root[data-theme="light"] .integration-form :is(input:not([type="checkbox"]), select, textarea):focus-visible {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root[data-theme="light"] .integration-form small { color: #596572; }
+:root[data-theme="light"] .integration-form .sync-toggle { color: #303a45; border-color: #d5dbe2; background: #f8f9fb; }
+:root[data-theme="light"] .integration-form .sync-toggle:hover { border-color: #b7c0ca; background: #f3f5f7; }
+:root[data-theme="light"] .integration-form .sync-toggle:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+:root[data-theme="light"] .integration-form input[type="checkbox"] { accent-color: var(--accent); }
 :root[data-theme="light"] #menu-close { color: #eef1f5; background: #252e37; border-color: #56616c; }
 :root[data-theme="light"] :is(.welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card) { background: #fff; box-shadow: 0 2px 5px #202a391c, 0 6px 20px #202a390d; border: 1px solid #d4d9e1; }
 :root[data-theme="light"] :is(h1, h2, h3, .welcome-content h2, .metric-top h2, .empty-orders h3, .start-step h3) { color: #191b23; }

@@ -16,6 +16,7 @@ const { module } = Astro.props;
   <head><meta charset="UTF-8" />
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
+      try { if (localStorage.getItem('sellio-sidebar-collapsed') === 'true') document.documentElement.dataset.sidebar = 'collapsed'; } catch {}
     </script>
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellio | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellio</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head>
   <body>
@@ -23,7 +24,7 @@ const { module } = Astro.props;
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
-      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellio — pulpit"><span class="brand-symbol">s<span></span></span>sellio<span class="brand-dot">.</span></a><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
+      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellio — pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word">sellio<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
       <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial">M</span></div>
       <SidebarNav module={module} />
       <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
@@ -39,8 +40,16 @@ const { module } = Astro.props;
       const closer = document.querySelector<HTMLButtonElement>('#menu-close')!;
       const overlay = document.querySelector<HTMLElement>('#sidebar-overlay')!;
       const shell = document.querySelector<HTMLElement>('.page-shell')!;
+      const collapseButton = document.querySelector<HTMLButtonElement>('#sidebar-collapse')!;
       const mobile = window.matchMedia('(max-width: 900px)');
       let open = false;
+      function setCollapsed(collapsed: boolean) {
+        document.documentElement.dataset.sidebar = collapsed ? 'collapsed' : 'expanded';
+        collapseButton.setAttribute('aria-expanded', String(!collapsed));
+        collapseButton.setAttribute('aria-label', collapsed ? 'Rozwiń menu boczne' : 'Zwiń menu boczne');
+        collapseButton.title = collapsed ? 'Rozwiń menu boczne' : 'Zwiń menu boczne';
+        try { localStorage.setItem('sellio-sidebar-collapsed', String(collapsed)); } catch {}
+      }
       function toggleMenu(next: boolean, restoreFocus = true) {
         open = next;
         sidebar.classList.toggle('is-open', next);
@@ -53,6 +62,7 @@ const { module } = Astro.props;
         else if (restoreFocus) opener.focus();
       }
       opener.addEventListener('click', () => toggleMenu(true));
+      collapseButton.addEventListener('click', () => { if (!mobile.matches) setCollapsed(document.documentElement.dataset.sidebar !== 'collapsed'); });
       closer.addEventListener('click', () => toggleMenu(false));
       overlay.addEventListener('click', () => toggleMenu(false));
       sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { if (open) toggleMenu(false, false); }));
@@ -68,6 +78,7 @@ const { module } = Astro.props;
       });
       mobile.addEventListener('change', () => toggleMenu(false, false));
       sidebar.inert = mobile.matches;
+      setCollapsed(document.documentElement.dataset.sidebar === 'collapsed');
     </script>
     <script>
       import { authClient, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';

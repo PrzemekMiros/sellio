@@ -77,6 +77,20 @@ button {
 .brand-dot {
   color: var(--accent);
 }
+.sidebar-collapse-toggle {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #555c66;
+  border-radius: 7px;
+  color: #c8ced6;
+  background: #2a3036;
+  cursor: pointer;
+}
+.sidebar-collapse-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.sidebar-collapse-toggle svg { transition: transform .18s ease; }
 .brand-symbol {
   background: var(--accent);
   border-radius: 10px;
@@ -139,6 +153,7 @@ button {
   margin-bottom: 10px;
 }
 .nav-link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -209,6 +224,29 @@ button {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+@media (min-width: 901px) {
+  .sidebar, .page-shell { transition: width .2s ease, margin-left .2s ease; }
+  html[data-sidebar="collapsed"] body { --sidebar-width: 80px; }
+  html[data-sidebar="collapsed"] .brand-row { padding-inline: 8px; gap: 6px; }
+  html[data-sidebar="collapsed"] .brand-symbol { margin-right: 0; }
+  html[data-sidebar="collapsed"] .brand-word,
+  html[data-sidebar="collapsed"] .workspace > div,
+  html[data-sidebar="collapsed"] .workspace-initial,
+  html[data-sidebar="collapsed"] .nav-label,
+  html[data-sidebar="collapsed"] .nav-link > span,
+  html[data-sidebar="collapsed"] .nav-children,
+  html[data-sidebar="collapsed"] .sidebar-users-link > div,
+  html[data-sidebar="collapsed"] .sidebar-users-link > span:last-child { display: none; }
+  html[data-sidebar="collapsed"] .sidebar-collapse-toggle svg { transform: rotate(180deg); }
+  html[data-sidebar="collapsed"] .workspace { justify-content: center; margin-inline: 10px; padding-inline: 0; }
+  html[data-sidebar="collapsed"] .sidebar nav { padding-inline: 10px; }
+  html[data-sidebar="collapsed"] .nav-link { justify-content: center; min-height: 48px; padding-inline: 0; }
+  html[data-sidebar="collapsed"] .nav-link svg { width: 21px; height: 21px; }
+  html[data-sidebar="collapsed"] .nav-disclosure { margin-block: 4px; }
+  html[data-sidebar="collapsed"] .sidebar-bottom { justify-content: center; padding-inline: 16px; }
+  html[data-sidebar="collapsed"] .sidebar-users-link { justify-content: center; }
+  html[data-sidebar="collapsed"] .active-dot { position: absolute; right: 7px; display: block; }
 }
 .topbar {
   height: 72px;
@@ -1057,6 +1095,7 @@ main:has(.wordpress-setup) .module-placeholder { display: none; }
   .mobile-only {
     display: flex;
   }
+  .sidebar-collapse-toggle { display: none; }
   .topbar {
     height: 66px;
   }

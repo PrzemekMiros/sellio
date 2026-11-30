@@ -210,15 +210,12 @@
 .al-offer-list { display: grid; gap: 12px; }
 .al-offer-list .al-offer { margin-bottom: 0; }
 .al-listing [data-editor] .al-offer { padding: 0; overflow: hidden; border-color: var(--al-editor-line); border-radius: 5px; background: var(--al-editor-panel); box-shadow: 0 4px 12px #0003; }
-.al-listing [data-editor] .al-offer-heading { min-height: 66px; display: grid; grid-template-columns: 28px minmax(300px,1fr) 125px 285px 205px 55px; gap: 10px; align-items: center; margin: 0; padding: 6px 14px; border-left: 3px solid var(--accent); border-bottom: 1px solid var(--al-editor-line); background: #20222a; }
+.al-listing [data-editor] .al-offer-heading { min-height: 66px; display: grid; grid-template-columns: 28px minmax(300px,1fr) 125px 205px 55px; gap: 10px; align-items: center; margin: 0; padding: 6px 14px; border-left: 3px solid var(--accent); border-bottom: 1px solid var(--al-editor-line); background: #20222a; }
 .al-listing [data-editor] .al-product { max-width: none; min-width: 0; gap: 9px; }
 .al-listing [data-editor] .al-thumb { width: 48px; height: 48px; border-radius: 2px; background: #fff; }
 .al-listing [data-editor] .al-product strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 400; }
 .al-listing [data-editor] .al-product small { color: var(--al-editor-muted); }
 .al-match-badge { justify-self: center; padding: 8px 10px; border: 1px solid #1ca76f; border-radius: 5px; color: #62d5a4; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.al-strip-amount { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.al-strip-amount label { gap: 2px; font-size: 9px; }
-.al-strip-amount input { min-height: 34px; padding: 7px !important; text-align: right; }
 .al-strip-options { display: flex; height: 34px; border: 1px solid var(--al-editor-line); border-radius: 4px; overflow: hidden; }
 .al-strip-option { flex: 1; min-width: 0; padding: 0 6px; border: 0; border-right: 1px solid var(--al-editor-line); border-radius: 0; color: var(--al-editor-text); background: transparent; font-size: 9px; font-weight: 700; }
 .al-strip-option:hover { color: #ff9c68; background: #ff681f12; }
@@ -245,7 +242,7 @@
 .al-listing [data-editor] .al-common>summary::-webkit-details-marker { display: none; }
 .al-section-chevron { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--al-editor-line); border-radius: 4px; transition: transform .2s; }
 .al-common:not([open]) .al-section-chevron { transform: rotate(180deg); }
-.al-common-body { max-width: 980px; margin: 0 auto; padding: 36px 22px 46px; }
+.al-common-body { padding: 36px 22px 46px; }
 .al-common-body>p { margin: 0 0 20px !important; color: var(--al-editor-muted) !important; }
 .al-settings-load { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: -8px 0 18px; padding: 10px 12px; border: 1px solid var(--al-editor-line); border-radius: 4px; color: var(--al-editor-muted); background: #2e3439; font-size: 11px; }
 .al-settings-load .al-link { color: #ff935c; white-space: nowrap; }
@@ -294,6 +291,6 @@
 :root[data-theme=light] .al-listing [data-editor] .al-editor-footer .al-button:hover { border-color: #aeb8c2; background: #e7eaee; }
 :root[data-theme=light] .al-listing [data-editor] .al-editor-footer .al-primary { border-color: var(--accent); color: #fff; background: var(--accent); }
 :root[data-theme=light] .al-listing [data-editor] .al-editor-footer .al-primary:hover { border-color: #e75a11; background: #e75a11; }
-@media (max-width:1500px) { .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(240px,1fr) 110px 240px 130px 55px; }.al-offer-columns { grid-template-columns: 1fr 240px 185px; } }
-@media (max-width:1200px) { .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(200px,1fr) 210px 120px 55px; }.al-match-badge { display: none; }.al-offer-columns { display: none; }.al-listing [data-editor] .al-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.al-listing [data-editor] .al-common-body .al-form-grid { grid-template-columns: 1fr; } }
-@media (max-width:700px) { .al-listing [data-editor] { margin: -12px; padding: 20px 12px 30px; }.al-listing [data-editor] .al-editor-heading { margin-bottom: 24px; }.al-offer-columns { display: none; }.al-listing [data-editor] .al-bulk { grid-template-columns: 1fr 1fr; }.al-listing [data-editor] .al-offer-heading { grid-template-columns: 24px 1fr 45px; padding: 10px; }.al-match-badge,.al-strip-options { display: none; }.al-strip-amount { grid-column: 2 / 4; width: 100%; }.al-listing [data-editor] .al-offer details { padding: 16px 12px; }.al-listing [data-editor] .al-form-grid { grid-template-columns: 1fr; }.al-listing [data-editor] .al-form-grid .al-wide { grid-column: auto; }.al-listing [data-editor] .al-common { margin-top: 28px; }.al-common-body { padding: 18px 12px 26px; }.al-listing [data-editor] .al-editor-footer { position: static; min-height: 0; margin-top: 18px; padding: 14px; border: 1px solid var(--al-editor-line); border-radius: 5px; }.al-listing [data-editor] .al-actions { width: 100%; }.al-listing [data-editor] .al-actions .al-button { flex: 1; } }
+@media (max-width:1500px) { .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(240px,1fr) 110px 130px 55px; }.al-offer-columns { grid-template-columns: 1fr 240px 185px; } }
+@media (max-width:1200px) { .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(200px,1fr) 120px 55px; }.al-match-badge { display: none; }.al-offer-columns { display: none; }.al-listing [data-editor] .al-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }.al-listing [data-editor] .al-common-body .al-form-grid { grid-template-columns: 1fr; } }
+@media (max-width:700px) { .al-listing [data-editor] { margin: -12px; padding: 20px 12px 30px; }.al-listing [data-editor] .al-editor-heading { margin-bottom: 24px; }.al-offer-columns { display: none; }.al-listing [data-editor] .al-bulk { grid-template-columns: 1fr 1fr; }.al-listing [data-editor] .al-offer-heading { grid-template-columns: 24px 1fr 45px; padding: 10px; }.al-match-badge,.al-strip-options { display: none; }.al-listing [data-editor] .al-offer details { padding: 16px 12px; }.al-listing [data-editor] .al-form-grid { grid-template-columns: 1fr; }.al-listing [data-editor] .al-form-grid .al-wide { grid-column: auto; }.al-listing [data-editor] .al-common { margin-top: 28px; }.al-common-body { padding: 18px 12px 26px; }.al-listing [data-editor] .al-editor-footer { position: static; min-height: 0; margin-top: 18px; padding: 14px; border: 1px solid var(--al-editor-line); border-radius: 5px; }.al-listing [data-editor] .al-actions { width: 100%; }.al-listing [data-editor] .al-actions .al-button { flex: 1; } }

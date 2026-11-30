@@ -1,6 +1,24 @@
 import { test, expect } from '@playwright/test';
 import { completedModuleSlugs, menuModules, modules } from '../src/config/modules';
 
+test('sidebar zwija się do ikon i zapamiętuje stan', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin');
+  const sidebar = page.locator('#sidebar');
+  const shell = page.locator('.page-shell');
+  const toggle = page.getByRole('button', { name: 'Zwiń menu boczne' });
+  await expect(sidebar).toHaveCSS('width', '280px');
+  await toggle.click();
+  await expect(sidebar).toHaveCSS('width', '80px');
+  await expect(page.locator('.nav-link svg').first()).toBeVisible();
+  await expect(shell).toHaveCSS('margin-left', '80px');
+  await expect(page.getByRole('button', { name: 'Rozwiń menu boczne' })).toBeVisible();
+  await page.reload();
+  await expect(sidebar).toHaveCSS('width', '80px');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Rozwiń menu boczne' })).toBeHidden();
+});
+
 test('pulpit, wszystkie adresy, odświeżenie i aktywne menu', async ({ page }) => {
   test.setTimeout(90000);
   const errors: string[] = [];

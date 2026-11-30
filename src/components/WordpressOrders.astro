@@ -4,7 +4,7 @@ import '../styles/product-editor.css';
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <header class="orders-page-header"><h2 id="wordpress-orders-title">Wszystkie zamówienia</h2><button type="button" class="orders-filter-button"><span aria-hidden="true">☰</span>Filtrowanie zamówień <span aria-hidden="true">⌄</span></button></header>
   <div class="orders-commandbar">
-    <div class="orders-command-group" aria-label="Działania na zamówieniach"><button type="button" aria-label="Zaznacz zamówienia">☑⌄</button><button type="button" aria-label="Oznacz jako ważne">☆⌄</button><button type="button" aria-label="Wiadomości">✉</button><button type="button" aria-label="Dokumenty">▤</button><button type="button" aria-label="Drukuj">▣</button><button type="button" class="is-primary" aria-label="Wysyłka">♧</button></div>
+    <div class="orders-command-group" aria-label="Działania na zamówieniach"><button type="button" aria-label="Zaznacz zamówienia">☑</button><button type="button" aria-label="Oznacz jako ważne">☆</button><button type="button" aria-label="Wiadomości">✉</button><button type="button" aria-label="Dokumenty">▤</button><button type="button" aria-label="Drukuj">▣</button><button type="button" class="is-primary" aria-label="Wysyłka">♧</button></div>
     <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
     <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
@@ -107,6 +107,7 @@ import '../styles/product-editor.css';
   const body = section.querySelector<HTMLTableSectionElement>('[data-orders-body]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
   const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
+  const selectionToggle = section.querySelector<HTMLButtonElement>('.orders-command-group button:first-child')!;
   const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
@@ -118,6 +119,13 @@ import '../styles/product-editor.css';
   type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop'; name: string };
   let selectedConfig: OrderConfig | null = null;
   let orderStores: OrderStore[] = [];
+  function updateSelectionToggle() {
+    const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
+    const allSelected = checkboxes.length > 0 && checkboxes.every(checkbox => checkbox.checked);
+    selectionToggle.disabled = checkboxes.length === 0;
+    selectionToggle.setAttribute('aria-pressed', String(allSelected));
+    selectionToggle.setAttribute('aria-label', allSelected ? 'Odznacz zamówienia' : 'Zaznacz zamówienia');
+  }
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '—' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '—'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider === 'prestashop' ? 'prestashop' : 'woocommerce', name: store.name });
@@ -201,7 +209,7 @@ import '../styles/product-editor.css';
       select.dataset.orderId = String(order.id); select.dataset.storeId = config.storeId; select.setAttribute('aria-label', `Status zamówienia ${order.number || order.id}`); statusOptions(select, order.status, statuses);
       statusCell.append(select); const shipping = document.createElement('span'); shipping.className = 'order-shipping'; shipping.textContent = order.shipping_method || 'Brak danych o wysyłce'; statusCell.append(shipping);
       const actionCell = document.createElement('td'); const save = document.createElement('button'); save.type = 'button'; save.className = 'order-save-button'; save.textContent = 'Zapisz'; save.addEventListener('click', () => updateStatus(config, order, select.value, save)); actionCell.append(save);
-      const selectCell = document.createElement('td'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'order-select'; checkbox.setAttribute('aria-label', `Zaznacz zamówienie ${order.number || order.id}`); selectCell.append(checkbox);
+      const selectCell = document.createElement('td'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'order-select'; checkbox.setAttribute('aria-label', `Zaznacz zamówienie ${order.number || order.id}`); checkbox.addEventListener('change', updateSelectionToggle); selectCell.append(checkbox);
       const numberCell = document.createElement('td'); numberCell.className = 'order-number-cell'; const open = document.createElement('button'); open.type = 'button'; open.className = 'product-name-button'; open.textContent = String(order.number || order.id); open.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`); open.addEventListener('click', () => openOrder(order, config)); numberCell.append(open);
       const itemsCell = document.createElement('td'); itemsCell.className = 'order-items'; if (items.length) { items.slice(0, 2).forEach((item: Record<string, any>) => { const line = document.createElement('strong'); line.textContent = `${item.quantity || 1}× ${item.name || 'Produkt'}`; itemsCell.append(line); }); if (items.length > 2) { const more = document.createElement('small'); more.textContent = `oraz ${items.length - 2} więcej`; itemsCell.append(more); } } else { const empty = document.createElement('small'); empty.textContent = `${itemCount} pozycji`; itemsCell.append(empty); }
       const amountCell = cell(money(order.total, order.currency || '')); amountCell.className = 'order-amount';
@@ -222,6 +230,7 @@ import '../styles/product-editor.css';
       }));
       const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
       body.replaceChildren(); for (const item of orders) render([item.order], item.config, item.statuses);
+      updateSelectionToggle();
       const total = loaded.reduce((sum, group) => sum + group.total, 0); count.textContent = `Wyświetlono ${orders.length} z ${total} zamówień.`; result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
@@ -238,6 +247,14 @@ import '../styles/product-editor.css';
     if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
     await load();
   }
+  selectionToggle.disabled = true;
+  selectionToggle.setAttribute('aria-pressed', 'false');
+  selectionToggle.addEventListener('click', () => {
+    const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
+    const selectAll = !checkboxes.every(checkbox => checkbox.checked);
+    for (const checkbox of checkboxes) checkbox.checked = selectAll;
+    updateSelectionToggle();
+  });
   storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
   initialize().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; });
 </script>

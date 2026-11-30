@@ -268,11 +268,10 @@ export function initAllegroListing() {
       const heading = text('div', '', 'al-offer-heading');
       const selectedBox = document.createElement('input'); selectedBox.type = 'checkbox'; selectedBox.checked = true; selectedBox.setAttribute('aria-label', `Uwzględnij ${product.name}`);
       const match = text('span', '⌕ DOPASUJ: 1', 'al-match-badge');
-      const amount = text('div', '', 'al-strip-amount'); amount.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', `Cena ${product.currency || 'PLN'}`));
       const options = text('div', '', 'al-strip-options');
       const editButton = button('Edytuj ofertę', () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option');
       editButton.setAttribute('aria-expanded', 'false'); options.append(editButton);
-      heading.append(selectedBox, identity(product), match, amount, options, button('Usuń', () => {
+      heading.append(selectedBox, identity(product), match, options, button('Usuń', () => {
         if (dirty && !window.confirm('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.')) return;
         editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
       }, 'al-link'));
