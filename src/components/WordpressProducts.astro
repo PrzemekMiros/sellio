@@ -108,6 +108,7 @@ const editorTabs = [
         <div class="information-context">
           <label>Kanał<select data-information-channel><option>Domyślny</option></select></label>
           <div class="information-language"><span>Język</span><div role="group" aria-label="Język opisu"><button type="button" class="is-active" aria-pressed="true">PL</button><button type="button" disabled>EN</button><button type="button" disabled>DE</button><button type="button" disabled>FR</button></div></div>
+          <button class="button ai-description-open" type="button" data-ai-description-open>Generuj opis z AI</button>
         </div>
         <div class="information-accordions">
           <details class="information-card" open>
@@ -152,6 +153,31 @@ const editorTabs = [
       <div class="product-editor-actions"><button class="button product-editor-delete" type="button" data-editor-delete><Icon name="trash" size={15} />Usuń produkt</button><span></span><button class="button" type="button" data-editor-cancel>Anuluj</button><button class="button button-primary" type="submit">Zapisz</button></div>
     </div>
   </form>
+</dialog>
+<dialog class="ai-description-dialog" data-ai-description-dialog aria-labelledby="ai-description-title">
+  <form method="dialog" class="ai-description-header"><div><h2 id="ai-description-title">Generator opisów AI</h2><p data-ai-configuration-label>Sprawdzam konfigurację…</p></div><button class="icon-button" value="cancel" aria-label="Zamknij generator">×</button></form>
+  <div class="ai-description-content">
+    <details class="ai-settings" data-ai-settings open>
+      <summary>Konfiguracja modelu</summary>
+      <form data-ai-settings-form>
+        <label>Klucz API OpenAI<input name="apiKey" type="password" autocomplete="off" placeholder="Wklej nowy klucz API" /></label>
+        <label>Model<input name="model" required maxlength="100" /></label>
+        <label class="ai-prompt-field">Domyślny prompt<textarea name="prompt" required maxlength="5000" rows="6"></textarea></label>
+        <p class="ai-security-note">Klucz jest wysyłany wyłącznie do Sellio, szyfrowany po stronie serwera i nie będzie ponownie wyświetlany.</p>
+        <div class="ai-settings-actions"><span class="integration-feedback" role="status" data-ai-settings-feedback></span><button class="button button-primary" type="submit">Zapisz konfigurację</button></div>
+      </form>
+    </details>
+    <section class="ai-generation" aria-labelledby="ai-generation-title">
+      <div class="ai-generation-heading"><div><h3 id="ai-generation-title">Opis dla: <span data-ai-product-name></span></h3><p>Możesz zmienić prompt tylko dla tego generowania.</p></div><button class="button button-primary" type="button" data-ai-generate>Generuj</button></div>
+      <label>Prompt dla tego produktu<textarea data-ai-prompt maxlength="5000" rows="5"></textarea></label>
+      <p class="integration-feedback" role="status" data-ai-generation-feedback></p>
+      <div class="ai-preview" data-ai-preview hidden>
+        <section><h4>Krótki opis</h4><div data-ai-short-preview></div></section>
+        <section><h4>Pełny opis</h4><div data-ai-long-preview></div></section>
+      </div>
+    </section>
+  </div>
+  <form method="dialog" class="ai-description-footer"><button class="button" value="cancel">Anuluj</button><button class="button button-primary" type="button" data-ai-apply disabled>Zastosuj w edytorze</button></form>
 </dialog>
 <dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
   <form method="dialog" class="associations-header">
@@ -202,6 +228,14 @@ const editorTabs = [
   const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
   const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
   const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
+  let editorProduct: Record<string, any> | null = null;
+  const aiDialog = document.querySelector<HTMLDialogElement>('[data-ai-description-dialog]')!;
+  const aiSettingsForm = aiDialog.querySelector<HTMLFormElement>('[data-ai-settings-form]')!;
+  const aiSettingsFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-settings-feedback]')!;
+  const aiGenerationFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-generation-feedback]')!;
+  const aiPrompt = aiDialog.querySelector<HTMLTextAreaElement>('[data-ai-prompt]')!;
+  const aiApply = aiDialog.querySelector<HTMLButtonElement>('[data-ai-apply]')!;
+  let generatedDescriptions: { shortDescription: string; description: string } | null = null;
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
@@ -237,6 +271,62 @@ const editorTabs = [
     });
     return template.innerHTML;
   }
+  async function aiRequest(path: string, init: RequestInit = {}) {
+    const response = await authenticatedFetch(path, init); const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji AI.');
+    return data;
+  }
+  async function loadAISettings() {
+    aiSettingsFeedback.textContent = ''; generatedDescriptions = null; aiApply.disabled = true;
+    aiDialog.querySelector<HTMLElement>('[data-ai-preview]')!.hidden = true;
+    const label = aiDialog.querySelector<HTMLElement>('[data-ai-configuration-label]')!;
+    try {
+      const settings = await aiRequest('/v1/admin/ai/settings');
+      (aiSettingsForm.elements.namedItem('apiKey') as HTMLInputElement).value = '';
+      (aiSettingsForm.elements.namedItem('apiKey') as HTMLInputElement).placeholder = settings.keyHint ? `Zapisano ${settings.keyHint} — wpisz, aby zmienić` : 'Wklej klucz API';
+      (aiSettingsForm.elements.namedItem('model') as HTMLInputElement).value = settings.model;
+      (aiSettingsForm.elements.namedItem('prompt') as HTMLTextAreaElement).value = settings.prompt;
+      aiPrompt.value = settings.prompt;
+      label.textContent = !settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Dodaj klucz API, aby rozpocząć.';
+      aiDialog.querySelector<HTMLDetailsElement>('[data-ai-settings]')!.open = !settings.configured || !settings.serverReady;
+      aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.disabled = !settings.configured || !settings.serverReady;
+    } catch (error) { label.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'; }
+  }
+  aiSettingsForm.addEventListener('submit', async event => {
+    event.preventDefault(); aiSettingsFeedback.textContent = 'Zapisuję bezpiecznie konfigurację…';
+    const values = new FormData(aiSettingsForm);
+    try {
+      const settings = await aiRequest('/v1/admin/ai/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.get('apiKey'), model: values.get('model'), prompt: values.get('prompt') }) });
+      aiPrompt.value = settings.prompt; await loadAISettings(); aiSettingsFeedback.textContent = 'Konfiguracja została zapisana.';
+    } catch (error) { aiSettingsFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać konfiguracji.'; }
+  });
+  document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
+    if (!editorProduct) return; aiDialog.querySelector<HTMLElement>('[data-ai-product-name]')!.textContent = editorProduct.name || 'Produkt';
+    aiGenerationFeedback.textContent = ''; aiDialog.showModal(); void loadAISettings();
+  });
+  aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.addEventListener('click', async event => {
+    if (!editorProduct) return; const button = event.currentTarget as HTMLButtonElement; button.disabled = true; aiApply.disabled = true; generatedDescriptions = null;
+    aiGenerationFeedback.textContent = 'Generuję opisy…'; aiDialog.setAttribute('aria-busy', 'true');
+    const categories = Array.isArray(editorProduct.categories) ? editorProduct.categories.map((item: Record<string, any>) => String(item.name || item)).filter(Boolean) : [];
+    const attributes = Array.isArray(editorProduct.attributes) ? editorProduct.attributes.map((item: Record<string, any>) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`) : [];
+    try {
+      const result = await aiRequest('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: aiPrompt.value, product: { name: editorName.value, sku: (editorForm.elements.namedItem('sku') as HTMLInputElement).value, categories, attributes, currentShortDescription: (editorForm.elements.namedItem('short_description') as HTMLTextAreaElement).value, currentDescription: (editorForm.elements.namedItem('description') as HTMLTextAreaElement).value } }) });
+      generatedDescriptions = { shortDescription: sanitizeEditorHtml(result.shortDescription), description: sanitizeEditorHtml(result.description) };
+      aiDialog.querySelector<HTMLElement>('[data-ai-short-preview]')!.innerHTML = generatedDescriptions.shortDescription;
+      aiDialog.querySelector<HTMLElement>('[data-ai-long-preview]')!.innerHTML = generatedDescriptions.description;
+      aiDialog.querySelector<HTMLElement>('[data-ai-preview]')!.hidden = false; aiApply.disabled = false;
+      aiGenerationFeedback.textContent = `Gotowe${result.usage ? ` · ${result.usage.inputTokens + result.usage.outputTokens} tokenów` : ''}. Sprawdź treść przed zastosowaniem.`;
+    } catch (error) { aiGenerationFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wygenerować opisu.'; }
+    finally { button.disabled = false; aiDialog.removeAttribute('aria-busy'); }
+  });
+  aiApply.addEventListener('click', () => {
+    if (!generatedDescriptions) return;
+    for (const [field, value] of [['short_description', generatedDescriptions.shortDescription], ['description', generatedDescriptions.description]] as const) {
+      const container = richEditors.find(item => item.dataset.richEditor === field)!;
+      container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!.value = value; syncRichEditor(container, 'html');
+    }
+    editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.'; aiDialog.close(); selectTab('information');
+  });
   function syncRichEditor(container: HTMLElement, source: 'html' | 'visual') {
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
     const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
@@ -489,7 +579,6 @@ const editorTabs = [
     selectedLabel.textContent = `${selectedProducts.size} zaznaczonych`; count.textContent = search.value ? `${filtered.length} wyników` : `${catalogTotal} produktów`;
     pageLabel.textContent = `${currentPage} / ${pageCount}`; previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;
   }
-  let editorProduct: Record<string, any> | null = null;
   const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
   editorName.addEventListener('input', updateNameCount);
   function openEditor(product: Record<string, any>, initialTab = 'product') {

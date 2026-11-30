@@ -6,6 +6,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer } from '../lib/allegro-offers.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
+import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -185,6 +186,29 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/ai/settings') {
+    try {
+      if (request.method === 'GET') return json(await aiStatus(user.id));
+      if (request.method === 'PUT') {
+        const raw = await request.text();
+        if (raw.length > 10_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
+        return json(await saveAISettings(user.id, JSON.parse(raw)));
+      }
+      return json({ error: 'Niedozwolona metoda.' }, 405);
+    } catch (error) {
+      return json({ error: error instanceof AIError ? error.message : 'Nie udało się zapisać konfiguracji AI.' }, error instanceof AIError ? error.status : 400);
+    }
+  }
+  if (url.pathname === '/v1/admin/ai/product-descriptions') {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const raw = await request.text();
+      if (raw.length > 30_000) return json({ error: 'Dane produktu są zbyt duże.' }, 413);
+      return json(await generateDescriptions(user.id, JSON.parse(raw)));
+    } catch (error) {
+      return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);
+    }
+  }
   if (url.pathname === '/v1/admin/allegro/settings') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {

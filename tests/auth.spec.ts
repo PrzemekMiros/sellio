@@ -84,6 +84,12 @@ test('product edit action opens the full Sellio product workspace', async ({ pag
   await shortVisual.fill('Opis <strong>wizualny</strong>');
   await editor.getByRole('button', { name: 'HTML', exact: true }).first().click();
   await expect(editor.getByRole('textbox', { name: 'Krótki opis — kod HTML' })).toHaveValue('Opis &lt;strong&gt;wizualny&lt;/strong&gt;');
+  await editor.getByRole('button', { name: 'Generuj opis z AI' }).click();
+  const aiDialog = page.getByRole('dialog', { name: 'Generator opisów AI' });
+  await expect(aiDialog).toBeVisible();
+  await expect(aiDialog.getByLabel('Klucz API OpenAI')).toBeVisible();
+  await expect(aiDialog.getByRole('button', { name: 'Zastosuj w edytorze' })).toBeDisabled();
+  await aiDialog.getByRole('button', { name: 'Zamknij generator' }).click();
   await page.screenshot({ path: 'test-results/product-editor-information-sellio.png', animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await editor.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);

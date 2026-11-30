@@ -14,6 +14,7 @@ mock.module('@netlify/blobs', { namedExports: { getStore: () => ({
 }) } });
 process.env.PUBLIC_SUPABASE_URL = 'https://database.example.com';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
+process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../netlify/functions/admin.mts');
 
 beforeEach(() => {
@@ -66,6 +67,37 @@ const draftRequest = (store = 'wp_own', method = 'GET', body?: unknown) => new R
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
 const sampleDraft = () => ({ productId: 'product-1', title: 'Lampa', price: '123,40', quantity: 2, categoryId: '', ean: '', description: '', images: [], condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '' });
+const aiRequest = (path: string, method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/ai/${path}`, {
+  method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+});
+test('AI settings encrypt the API key and never return it to the browser', async () => {
+  const saved = await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt: 'Napisz opis po polsku.' }));
+  assert.equal(saved.status, 200);
+  const savedBody = await saved.json();
+  assert.equal(savedBody.keyHint, '••••ngth'); assert.equal('apiKey' in savedBody, false);
+  const stored = records.get('settings:owner-1');
+  assert.equal(typeof stored.sealed, 'string'); assert.equal(JSON.stringify(stored).includes('sk-test-secret'), false);
+  const statusBody = await (await handler(aiRequest('settings'))).json();
+  assert.equal(statusBody.configured, true); assert.equal(statusBody.model, 'gpt-test-model'); assert.equal('apiKey' in statusBody, false);
+});
+
+test('AI description generation validates structured output and does not save the product', async () => {
+  await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt: 'Napisz opis.' }));
+  mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
+    if (url.pathname === '/v1/responses') {
+      assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer sk-test-secret-key-with-enough-length');
+      return Response.json({ id: 'resp_1', output: [{ content: [{ type: 'output_text', text: JSON.stringify({ shortDescription: '<p>Krótko</p><script>alert(1)</script>', description: '<h2>Opis</h2><p>Dłużej</p>' }) }] }], usage: { input_tokens: 10, output_tokens: 20 } });
+    }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  const response = await handler(aiRequest('product-descriptions', 'POST', { product: { name: 'Lampa', sku: 'A1', categories: [], attributes: [], currentShortDescription: '', currentDescription: '' } }));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.shortDescription.includes('<script>'), false); assert.deepEqual(result.usage, { inputTokens: 10, outputTokens: 20 });
+  assert.equal([...records.keys()].some(key => key.startsWith('product:')), false);
+});
 test('Allegro drafts persist independently and cannot access another owner or missing product', async () => {
   records.set('store:wp_own', connection()); records.set('store:wp_other', connection('other-owner'));
   records.set('product:wp_own:product-1', { id: 'product-1', price: '90.00' });
