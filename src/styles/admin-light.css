@@ -23,7 +23,7 @@
   --accent: var(--admin-dialog-accent);
 }
 :root dialog::backdrop { background: var(--admin-dialog-backdrop); backdrop-filter: blur(3px); }
-:root .ai-description-dialog::backdrop { backdrop-filter: none; }
+:root :is(.product-editor, .ai-description-dialog)::backdrop { backdrop-filter: none; }
 :root dialog :is(input, select, textarea) {
   color: var(--admin-dialog-text);
   background: var(--admin-dialog-surface-deep);
