@@ -191,7 +191,7 @@ export default async (request: Request) => {
       if (request.method === 'GET') return json(await aiStatus(user.id));
       if (request.method === 'PUT') {
         const raw = await request.text();
-        if (raw.length > 10_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
+        if (raw.length > 25_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
         return json(await saveAISettings(user.id, JSON.parse(raw)));
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -203,7 +203,7 @@ export default async (request: Request) => {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {
       const raw = await request.text();
-      if (raw.length > 30_000) return json({ error: 'Dane produktu są zbyt duże.' }, 413);
+      if (raw.length > 60_000) return json({ error: 'Dane produktu są zbyt duże.' }, 413);
       return json(await generateDescriptions(user.id, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);

@@ -82,8 +82,8 @@ test('AI settings encrypt the API key and never return it to the browser', async
 });
 
 test('AI settings accept prompts longer than the previous 5000 character limit', async () => {
-  const prompt = 'Rozbudowany prompt. '.repeat(350);
-  assert.ok(prompt.length > 5000);
+  const prompt = 'Rozbudowany prompt. '.repeat(800);
+  assert.ok(prompt.length > 10_000 && prompt.length < 20_000);
   const response = await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt }));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).prompt, prompt.trim());
