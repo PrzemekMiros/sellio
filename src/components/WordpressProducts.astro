@@ -494,9 +494,12 @@ const editorTabs = [
   async function loadCatalog(connections: CatalogConnection[]) {
     result.hidden = true; feedback.textContent = 'Pobieram produkty…';
     try {
-      const catalogs = await Promise.all(connections.map(fetchCatalog));
+      const settled = await Promise.allSettled(connections.map(fetchCatalog));
+      const catalogs = settled.filter((entry): entry is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchCatalog>>> => entry.status === 'fulfilled').map(entry => entry.value);
+      const failures = settled.filter((entry): entry is PromiseRejectedResult => entry.status === 'rejected');
+      if (!catalogs.length && failures.length) throw failures[0].reason;
       products = catalogs.flatMap(catalog => catalog.products); catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0); currentPage = 1; selectedProducts.clear(); renderProducts();
-      result.hidden = false; feedback.textContent = products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
+      result.hidden = false; feedback.textContent = failures.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} — spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
     } catch (error) { feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
   }
   form.addEventListener('submit', async event => {

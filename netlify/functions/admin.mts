@@ -14,6 +14,22 @@ const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (item: T) => Promise<R>) {
+  const results = new Array<R>(items.length); let next = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) { const index = next++; results[index] = await mapper(items[index]); }
+  });
+  await Promise.all(workers); return results;
+}
+async function listBlobEntries(prefix: string): Promise<Array<{ key: string }>> {
+  const listing = blobs.list({ prefix, paginate: true }) as unknown as AsyncIterable<{ blobs: Array<{ key: string }> }> | Promise<{ blobs: Array<{ key: string }> }>;
+  if (Symbol.asyncIterator in Object(listing)) {
+    const entries: Array<{ key: string }> = [];
+    for await (const page of listing as AsyncIterable<{ blobs: Array<{ key: string }> }>) entries.push(...page.blobs);
+    return entries;
+  }
+  return (await listing as { blobs: Array<{ key: string }> }).blobs;
+}
 const validUrl = (value: unknown) => { if (typeof value !== 'string') throw new Error('Adres sklepu jest wymagany.'); const url = new URL(value); if (url.protocol !== 'https:') throw new Error('Adres sklepu musi używać HTTPS.'); return url.href.replace(/\/$/, ''); };
 const find = async (id: string) => (await blobs.get(`store:${id}`, { type: 'json' })) as Connection | null;
 async function currentUser(request: Request) {
@@ -446,17 +462,25 @@ export default async (request: Request) => {
     const current = await findOwned(productsMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') ?? 0) || 0));
-    const keys = (await blobs.list({ prefix: `product:${productsMatch[1]}:` })).blobs;
-    keys.sort((left, right) => left.key.localeCompare(right.key));
-    const products = (await Promise.all(keys.slice(offset, offset + limit).map(async entry => {
-      const product = await blobs.get(entry.key, { type: 'json' }) as Record<string, unknown> | null;
-      if (!product) return null;
-      const productId = String(product.id ?? entry.key.slice(`product:${productsMatch[1]}:`.length));
-      const overrides = await blobs.get(`product-override:${productsMatch[1]}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
-      return overrides ? { ...product, ...overrides } : product;
-    }))).filter((product): product is Record<string, unknown> => product !== null);
-    products.sort((left: Record<string, unknown>, right: Record<string, unknown>) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
-    return json({ products, total: keys.length, store: current.metadata.name });
+    try {
+      const storeId = productsMatch[1], productPrefix = `product:${storeId}:`, overridePrefix = `product-override:${storeId}:`;
+      const [productEntries, overrideEntries] = await Promise.all([listBlobEntries(productPrefix), listBlobEntries(overridePrefix)]);
+      const keys = productEntries.sort((left, right) => left.key.localeCompare(right.key));
+      const overrideIds = new Set(overrideEntries.map(entry => entry.key.slice(overridePrefix.length)));
+      const products = (await mapConcurrent(keys.slice(offset, offset + limit), 10, async entry => {
+        const product = await blobs.get(entry.key, { type: 'json' }) as Record<string, unknown> | null;
+        if (!product) return null;
+        const productId = String(product.id ?? entry.key.slice(productPrefix.length));
+        if (!overrideIds.has(productId)) return product;
+        const overrides = await blobs.get(`${overridePrefix}${productId}`, { type: 'json' }) as Record<string, unknown> | null;
+        return overrides ? { ...product, ...overrides } : product;
+      })).filter((product): product is Record<string, unknown> => product !== null);
+      products.sort((left, right) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
+      return json({ products, total: keys.length, store: current.metadata.name });
+    } catch (error) {
+      console.error('Catalog storage read failed', { storeId: productsMatch[1], error: error instanceof Error ? error.message : 'unknown' });
+      return json({ error: 'Magazyn katalogu jest chwilowo niedostępny. Spróbuj ponownie za moment.' }, 503);
+    }
   }
   const ordersMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/orders$/);
   if (request.method === 'GET' && ordersMatch) {
