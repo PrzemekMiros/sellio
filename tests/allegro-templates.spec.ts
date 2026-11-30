@@ -11,8 +11,15 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.locator('.at-section-card').first().getByLabel('Nagłówek sekcji').fill('Charakterystyka produktu');
   await page.locator('.at-section-card').first().getByLabel('Treść').fill('Opis dopasowany do konkretnego produktu i jego parametrów.');
   await page.getByRole('button', { name: '+ Tekst' }).click();
-  await expect(page.locator('.at-section-card')).toHaveCount(4);
+  await page.getByRole('button', { name: '+ Układ 2 kolumny' }).click();
+  await expect(page.locator('.at-section-card')).toHaveCount(6);
+  await expect(page.locator('.at-section-card').nth(4).getByLabel('Szerokość sekcji')).toHaveValue('half');
+  await expect(page.locator('.at-section-card').nth(5).getByLabel('Szerokość sekcji')).toHaveValue('half');
+  await page.getByRole('button', { name: 'Podgląd' }).click();
+  await expect(page.locator('[data-preview-dialog]')).toBeVisible();
   await expect(page.locator('[data-template-preview]')).toContainText('Charakterystyka produktu');
+  await expect(page.locator('[data-template-preview] section[data-width="half"]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
   await page.getByRole('button', { name: 'Zapisz szablon' }).click();
   await expect(page.locator('[data-template-feedback]')).toContainText('został zapisany');
   await page.reload();
@@ -26,5 +33,8 @@ test('template creator has no horizontal overflow on mobile', async ({ page }) =
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/admin/allegro/szablony-ofert');
   await page.getByRole('button', { name: 'Nowy szablon' }).click();
+  await page.getByRole('button', { name: '+ Układ 2 kolumny' }).click();
+  await page.getByRole('button', { name: 'Podgląd' }).click();
+  await expect(page.locator('[data-preview-dialog]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

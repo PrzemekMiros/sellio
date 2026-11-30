@@ -1,6 +1,7 @@
 export type AllegroTemplateSection = {
   id: string;
   type: 'text' | 'image' | 'product';
+  width: 'full' | 'half';
   heading: string;
   content: string;
   imageSource: 'main' | 'gallery' | 'url';
@@ -37,6 +38,7 @@ export function normalizeAllegroTemplate(input: unknown): AllegroTemplate {
     const type = ['text', 'image', 'product'].includes(String(section.type)) ? section.type as AllegroTemplateSection['type'] : 'text';
     const sectionId = text(section.id, 80) || `section-${index + 1}`;
     const imageSource = ['main', 'gallery', 'url'].includes(String(section.imageSource)) ? section.imageSource as AllegroTemplateSection['imageSource'] : 'main';
+    const width = section.width === 'half' ? 'half' : 'full';
     const imageUrl = text(section.imageUrl, 2000);
     if (type === 'image' && imageSource === 'url' && imageUrl) {
       let url: URL;
@@ -46,6 +48,7 @@ export function normalizeAllegroTemplate(input: unknown): AllegroTemplate {
     return {
       id: sectionId,
       type,
+      width,
       heading: text(section.heading, 160),
       content: text(section.content, 12_000),
       imageSource,

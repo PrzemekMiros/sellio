@@ -21,21 +21,22 @@ import '../styles/allegro-templates.css';
     <main class="at-builder">
       <div class="at-empty-editor" data-empty-editor><Icon name="layout" size={34} /><h2>Wybierz lub utwórz szablon</h2><p>Po lewej znajdziesz zapisane szablony. Możesz też rozpocząć od pustego układu.</p><button class="at-button at-primary" type="button" data-new-template>Utwórz szablon</button></div>
       <form data-template-form hidden>
-        <header class="at-builder-heading"><div><span class="at-status" data-template-status>Szkic</span><h2 data-editor-title>Nowy szablon</h2><p data-editor-updated>Niezapisane zmiany</p></div><div class="at-heading-actions"><button class="at-button at-danger" type="button" data-delete-template><Icon name="trash" size={15} />Usuń</button><button class="at-button at-primary" type="submit"><Icon name="check" size={15} />Zapisz szablon</button></div></header>
+        <header class="at-builder-heading"><div><span class="at-status" data-template-status>Szkic</span><h2 data-editor-title>Nowy szablon</h2><p data-editor-updated>Niezapisane zmiany</p></div><div class="at-heading-actions"><button class="at-button" type="button" data-open-preview><Icon name="layout" size={15} />Podgląd</button><button class="at-button at-danger" type="button" data-delete-template><Icon name="trash" size={15} />Usuń</button><button class="at-button at-primary" type="submit"><Icon name="check" size={15} />Zapisz szablon</button></div></header>
         <section class="at-settings" aria-labelledby="at-settings-title"><h3 id="at-settings-title">Ustawienia szablonu</h3><div class="at-settings-grid"><label>Nazwa szablonu<input name="name" required maxlength="100" placeholder="np. Akcesoria off-road" /></label><label>Kategoria lub zastosowanie<input name="category" maxlength="120" placeholder="np. Motoryzacja / Części samochodowe" /></label><label>Status<select name="status"><option value="draft">Szkic</option><option value="active">Aktywny</option></select></label></div></section>
         <section class="at-sections" aria-labelledby="at-sections-title">
-          <div class="at-section-heading"><div><h3 id="at-sections-title">Układ opisu</h3><p>Dodawaj sekcje i ustawiaj ich kolejność. Podgląd aktualizuje się automatycznie.</p></div><div class="at-add-buttons"><button type="button" data-add-section="text">+ Tekst</button><button type="button" data-add-section="image">+ Zdjęcie</button><button type="button" data-add-section="product">+ Dane produktu</button></div></div>
+          <div class="at-section-heading"><div><h3 id="at-sections-title">Układ opisu</h3><p>Dodawaj sekcje, ustawiaj ich kolejność i szerokość.</p></div><div class="at-add-buttons"><button type="button" data-add-section="text">+ Tekst</button><button type="button" data-add-section="image">+ Zdjęcie</button><button type="button" data-add-section="product">+ Dane produktu</button><button type="button" data-add-two-columns>+ Układ 2 kolumny</button></div></div>
           <div class="at-section-list" data-section-list></div>
         </section>
       </form>
     </main>
 
-    <aside class="at-preview-panel" aria-label="Podgląd szablonu">
-      <header><div><strong>Podgląd oferty</strong><small>Przykładowe dane produktu</small></div><span>ALLEGRO</span></header>
-      <div class="at-preview" data-template-preview><div class="at-preview-placeholder"><Icon name="layout" size={30} /><p>Podgląd pojawi się po otwarciu szablonu.</p></div></div>
-      <footer><Icon name="info" size={15} /><span>Rzeczywiste dane i zdjęcia zostaną podstawione podczas tworzenia oferty.</span></footer>
-    </aside>
   </div>
+
+  <dialog class="at-preview-dialog" data-preview-dialog aria-labelledby="at-preview-title">
+    <header><div><strong id="at-preview-title">Podgląd oferty</strong><small>Przykładowe dane produktu</small></div><div class="at-preview-brand">ALLEGRO</div><button type="button" data-close-preview aria-label="Zamknij podgląd">×</button></header>
+    <div class="at-preview-dialog-body"><div class="at-preview" data-template-preview><div class="at-preview-placeholder"><Icon name="layout" size={30} /><p>Podgląd pojawi się po otwarciu szablonu.</p></div></div></div>
+    <footer><span><Icon name="info" size={15} /> Rzeczywiste dane i zdjęcia zostaną podstawione podczas tworzenia oferty.</span><button class="at-button" type="button" data-close-preview>Zamknij</button></footer>
+  </dialog>
 </div>
 
 <script>
@@ -49,6 +50,7 @@ import '../styles/allegro-templates.css';
   const emptyEditor = root.querySelector<HTMLElement>('[data-empty-editor]')!;
   const sectionList = root.querySelector<HTMLElement>('[data-section-list]')!;
   const preview = root.querySelector<HTMLElement>('[data-template-preview]')!;
+  const previewDialog = root.querySelector<HTMLDialogElement>('[data-preview-dialog]')!;
   const feedback = root.querySelector<HTMLElement>('[data-template-feedback]')!;
   const search = root.querySelector<HTMLInputElement>('[data-template-search]')!;
   const count = root.querySelector<HTMLElement>('[data-template-count]')!;
@@ -60,7 +62,7 @@ import '../styles/allegro-templates.css';
   let dirty = false;
 
   const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
-  const blankSection = (type: AllegroTemplateSection['type']): AllegroTemplateSection => ({ id: uid('sec'), type, heading: type === 'text' ? 'Poznaj produkt' : '', content: type === 'text' ? 'Wpisz treść tej sekcji. Podczas tworzenia oferty możesz ją uzupełnić danymi konkretnego produktu.' : '', imageSource: 'main', imageUrl: '', imageAlt: '', fields: type === 'product' ? ['name', 'price', 'sku', 'parameters'] : [] });
+  const blankSection = (type: AllegroTemplateSection['type'], width: AllegroTemplateSection['width'] = 'full'): AllegroTemplateSection => ({ id: uid('sec'), type, width, heading: type === 'text' ? 'Poznaj produkt' : '', content: type === 'text' ? 'Wpisz treść tej sekcji. Podczas tworzenia oferty możesz ją uzupełnić danymi konkretnego produktu.' : '', imageSource: 'main', imageUrl: '', imageAlt: '', fields: type === 'product' ? ['name', 'price', 'sku', 'parameters'] : [] });
   const blankTemplate = (): AllegroTemplate => ({ id: uid('tpl'), name: 'Nowy szablon Allegro', category: '', status: 'draft', sections: [blankSection('text'), blankSection('image'), blankSection('product')] });
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const element = document.createElement(tag); element.className = className; element.textContent = text; return element; };
   const request = async (path = '', init?: RequestInit) => { const response = await authenticatedFetch(`/v1/admin/allegro/templates${path}`, init); const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`); return data; };
@@ -76,6 +78,7 @@ import '../styles/allegro-templates.css';
     for (const [action, label, aria] of [['up', '↑', 'Przesuń sekcję wyżej'], ['down', '↓', 'Przesuń sekcję niżej'], ['delete', '×', 'Usuń sekcję']] as const) { const button = node('button', action === 'delete' ? 'is-delete' : '', label); button.type = 'button'; button.dataset.sectionAction = action; button.setAttribute('aria-label', aria); button.disabled = action === 'up' ? index === 0 : action === 'down' ? index === current!.sections.length - 1 : false; actions.append(button); }
     header.append(identity, actions); article.append(header);
     const body = node('div', 'at-section-body');
+    const width = document.createElement('select'); width.dataset.sectionField = 'width'; [['full', 'Pełna szerokość'], ['half', '1/2 szerokości (kolumna)']].forEach(([value, label]) => width.add(new Option(label, value, false, section.width === value))); body.append(field('Szerokość sekcji', width));
     if (section.type === 'text') {
       body.append(field('Nagłówek sekcji', input(section.heading, 'heading', 'np. Charakterystyka produktu')));
       const content = document.createElement('textarea'); content.value = section.content; content.rows = 7; content.placeholder = 'Treść sekcji…'; content.dataset.sectionField = 'content'; body.append(field('Treść', content));
@@ -98,6 +101,7 @@ import '../styles/allegro-templates.css';
     if (!current) { const placeholder = node('div', 'at-preview-placeholder'); placeholder.append(node('p', '', 'Podgląd pojawi się po otwarciu szablonu.')); preview.append(placeholder); return; }
     for (const section of current.sections) {
       const block = node('section', `at-preview-${section.type}`);
+      block.dataset.width = section.width;
       if (section.type === 'text') { if (section.heading) block.append(node('h2', '', section.heading)); previewText(block, section.content); }
       if (section.type === 'image') { const image = node('div', 'at-image-placeholder'); image.append(node('span', '', 'ZDJĘCIE PRODUKTU'), node('small', '', section.imageSource === 'main' ? 'Główne zdjęcie' : section.imageSource === 'gallery' ? 'Zdjęcie z galerii' : section.imageUrl || 'Stały obraz')); block.append(image); }
       if (section.type === 'product') {
@@ -122,6 +126,9 @@ import '../styles/allegro-templates.css';
   search.addEventListener('input', renderList);
   list.addEventListener('click', event => { const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-template-id]'); const template = templates.find(item => item.id === button?.dataset.templateId); if (template) openTemplate(template); });
   root.querySelectorAll<HTMLButtonElement>('[data-add-section]').forEach(button => button.addEventListener('click', () => { if (!current) return; current.sections.push(blankSection(button.dataset.addSection as AllegroTemplateSection['type'])); markDirty(); renderSections(); }));
+  root.querySelector<HTMLButtonElement>('[data-add-two-columns]')!.addEventListener('click', () => { if (!current) return; current.sections.push(blankSection('text', 'half'), blankSection('text', 'half')); markDirty(); renderSections(); });
+  root.querySelector<HTMLButtonElement>('[data-open-preview]')!.addEventListener('click', () => { renderPreview(); if (!previewDialog.open) previewDialog.showModal(); });
+  root.querySelectorAll<HTMLButtonElement>('[data-close-preview]').forEach(button => button.addEventListener('click', () => previewDialog.close()));
   sectionList.addEventListener('input', event => { if (!current) return; const target = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement; const card = target.closest<HTMLElement>('[data-section-id]'); const section = current.sections.find(item => item.id === card?.dataset.sectionId); if (!section) return; if (target.dataset.sectionField) (section as unknown as Record<string, unknown>)[target.dataset.sectionField] = target.value; if (target.dataset.productField) section.fields = Array.from(card!.querySelectorAll<HTMLInputElement>('[data-product-field]:checked')).map(item => item.value); markDirty(); if (target.dataset.sectionField === 'imageSource') renderSections(); });
   sectionList.addEventListener('click', event => { if (!current) return; const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section-action]'); const card = button?.closest<HTMLElement>('[data-section-id]'); const index = current.sections.findIndex(item => item.id === card?.dataset.sectionId); if (!button || index < 0) return; if (button.dataset.sectionAction === 'delete') current.sections.splice(index, 1); if (button.dataset.sectionAction === 'up' && index > 0) [current.sections[index - 1], current.sections[index]] = [current.sections[index], current.sections[index - 1]]; if (button.dataset.sectionAction === 'down' && index < current.sections.length - 1) [current.sections[index + 1], current.sections[index]] = [current.sections[index], current.sections[index + 1]]; markDirty(); renderSections(); });
   form.addEventListener('input', event => { if (!current || (event.target as HTMLElement).closest('[data-section-list]')) return; current.name = (form.elements.namedItem('name') as HTMLInputElement).value; current.category = (form.elements.namedItem('category') as HTMLInputElement).value; current.status = (form.elements.namedItem('status') as HTMLSelectElement).value as AllegroTemplate['status']; markDirty(); syncHeader(); });
