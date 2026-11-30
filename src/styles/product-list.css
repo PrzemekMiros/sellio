@@ -150,6 +150,28 @@
 .product-row-menu .product-menu-delete:hover,
 .product-row-menu .product-menu-delete:focus-visible { color: #e0493f; background: #e0493f12; }
 .product-row-menu svg { flex-shrink: 0; }
+:root[data-theme="light"] .product-row-menu {
+  color-scheme: light;
+  color: #20242a;
+  border-color: #cbd2da;
+  background-color: #fff;
+  box-shadow: 0 16px 40px #1c273326, 0 3px 10px #1c273314;
+}
+:root[data-theme="light"] .product-row-menu button { color: #303a45; }
+:root[data-theme="light"] .product-row-menu button:hover,
+:root[data-theme="light"] .product-row-menu button:focus-visible {
+  color: #b84910;
+  background-color: #ff681f12;
+}
+:root[data-theme="light"] .product-row-menu .product-menu-delete {
+  margin-top: 5px;
+  padding-top: 12px;
+  border-top: 1px solid #e1e5ea;
+  border-radius: 0 0 6px 6px;
+  color: #b4232d;
+}
+:root[data-theme="light"] .product-row-menu .product-menu-delete:hover,
+:root[data-theme="light"] .product-row-menu .product-menu-delete:focus-visible { color: #9f1f28; background-color: #b4232d0d; }
 .products-pagination { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 58px; border-top: 1px solid var(--border); }
 .products-pagination button,
 .products-pagination span { display: grid; min-width: 44px; height: 44px; place-items: center; border-radius: 6px; }
