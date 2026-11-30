@@ -81,6 +81,14 @@ test('AI settings encrypt the API key and never return it to the browser', async
   assert.equal(statusBody.configured, true); assert.equal(statusBody.model, 'gpt-test-model'); assert.equal('apiKey' in statusBody, false);
 });
 
+test('AI settings accept prompts longer than the previous 5000 character limit', async () => {
+  const prompt = 'Rozbudowany prompt. '.repeat(350);
+  assert.ok(prompt.length > 5000);
+  const response = await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).prompt, prompt.trim());
+});
+
 test('AI description generation validates structured output and does not save the product', async () => {
   await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt: 'Napisz opis.' }));
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {

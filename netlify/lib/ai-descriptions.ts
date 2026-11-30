@@ -5,6 +5,7 @@ type AIRecord = { apiKey: string; model: string; prompt: string; updatedAt: stri
 type ProductContext = { name: string; sku: string; categories: string[]; attributes: string[]; currentShortDescription: string; currentDescription: string };
 const storage = getStore({ name: 'sellio-ai', consistency: 'strong' });
 const defaultModel = 'gpt-6.2-luna';
+const maxPromptLength = 20_000;
 const defaultPrompt = 'Napisz konkretny, wiarygodny opis sprzedażowy po polsku. Nie wymyślaj parametrów, których nie ma w danych produktu. Użyj krótkich akapitów, nagłówków i list tam, gdzie poprawiają czytelność.';
 
 export class AIError extends Error {
@@ -54,7 +55,7 @@ export async function saveAISettings(scope: string, input: Record<string, unknow
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   if (!apiKey || apiKey.length < 20 || apiKey.length > 300 || /\s/.test(apiKey)) throw new AIError('Podaj prawidłowy klucz API.', 422);
   if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(model)) throw new AIError('Podaj prawidłową nazwę modelu.', 422);
-  if (!prompt || prompt.length > 5000) throw new AIError('Prompt jest wymagany i może mieć maksymalnie 5000 znaków.', 422);
+  if (!prompt || prompt.length > maxPromptLength) throw new AIError(`Prompt jest wymagany i może mieć maksymalnie ${maxPromptLength} znaków.`, 422);
   const record = { apiKey, model, prompt, updatedAt: new Date().toISOString() };
   await storage.setJSON(`settings:${scope}`, seal(scope, record));
   return { configured: true, model, prompt, keyHint: `••••${apiKey.slice(-4)}`, updatedAt: record.updatedAt };
@@ -82,7 +83,7 @@ export async function generateDescriptions(scope: string, input: Record<string, 
   const product = input.product as ProductContext | undefined;
   const prompt = typeof input.prompt === 'string' && input.prompt.trim() ? input.prompt.trim() : record.prompt;
   if (!product || typeof product.name !== 'string' || !product.name.trim()) throw new AIError('Produkt musi mieć nazwę.', 422);
-  if (prompt.length > 5000) throw new AIError('Prompt może mieć maksymalnie 5000 znaków.', 422);
+  if (prompt.length > maxPromptLength) throw new AIError(`Prompt może mieć maksymalnie ${maxPromptLength} znaków.`, 422);
   const context = {
     name: product.name.slice(0, 300), sku: String(product.sku || '').slice(0, 100),
     categories: Array.isArray(product.categories) ? product.categories.map(String).slice(0, 20) : [],

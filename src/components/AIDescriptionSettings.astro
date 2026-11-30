@@ -11,7 +11,7 @@ import Icon from './Icon.astro';
     <div class="settings-fields">
       <label>Klucz API OpenAI<input name="apiKey" type="password" autocomplete="off" placeholder="Wklej klucz API" /></label>
       <label>Model<input name="model" required maxlength="100" placeholder="np. gpt-5-mini" /></label>
-      <label class="prompt-field">Domyślny prompt<textarea name="prompt" required maxlength="5000" rows="10" aria-describedby="prompt-help"></textarea><span id="prompt-help">Ten prompt będzie automatycznie wstawiany w generatorze. Możesz go zmienić dla pojedynczego produktu.</span></label>
+      <label class="prompt-field">Domyślny prompt<textarea name="prompt" required maxlength="20000" rows="16" aria-describedby="prompt-help prompt-count"></textarea><span id="prompt-help">Ten prompt będzie automatycznie wstawiany w generatorze. Możesz go zmienić dla pojedynczego produktu.</span><span id="prompt-count" data-prompt-count aria-live="polite">0 / 20 000 znaków</span></label>
     </div>
     <div class="security-note"><Icon name="shield" size={18} /><p><strong>Klucz jest chroniony.</strong> Jest wysyłany wyłącznie do Sellio, szyfrowany po stronie serwera i nie będzie ponownie wyświetlany.</p></div>
     <footer><p role="status" data-ai-feedback></p><button type="submit">Zapisz konfigurację</button></footer>
@@ -32,13 +32,15 @@ import Icon from './Icon.astro';
   const apiKey = form.elements.namedItem('apiKey') as HTMLInputElement;
   const model = form.elements.namedItem('model') as HTMLInputElement;
   const prompt = form.elements.namedItem('prompt') as HTMLTextAreaElement;
+  const promptCount = form.querySelector<HTMLElement>('[data-prompt-count]')!;
+  function updatePromptCount() { promptCount.textContent = `${prompt.value.length.toLocaleString('pl-PL')} / 20 000 znaków`; }
   async function request(init?: RequestInit) {
     const response = await authenticatedFetch('/v1/admin/ai/settings', init); const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error || 'Nie udało się obsłużyć konfiguracji modelu.'); return data;
   }
   function display(settings: any) {
     apiKey.value = ''; apiKey.placeholder = settings.keyHint ? `Zapisano ${settings.keyHint} — wpisz, aby zmienić` : 'Wklej klucz API';
-    model.value = settings.model || ''; prompt.value = settings.prompt || '';
+    model.value = settings.model || ''; prompt.value = settings.prompt || ''; updatePromptCount();
     const ready = settings.serverReady && settings.configured; status.dataset.state = ready ? 'ready' : 'error';
     statusText.textContent = !settings.serverReady ? 'Brak szyfrowania na serwerze' : ready ? `Aktywny · ${settings.model}` : 'Wymaga konfiguracji';
   }
@@ -53,5 +55,6 @@ import Icon from './Icon.astro';
     catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać konfiguracji.'; }
     finally { button.disabled = false; form.setAttribute('aria-busy','false'); }
   });
+  prompt.addEventListener('input', updatePromptCount);
   void load();
 </script>
