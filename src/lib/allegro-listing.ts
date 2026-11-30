@@ -25,10 +25,18 @@ export function initAllegroListing() {
   const base = () => `/v1/admin/allegro/stores/${encodeURIComponent(store!.external_id)}/drafts`;
   const endpoint = (path: string) => `${store!.credentials.backend_url.replace(/\/$/, '')}${path}`;
   async function api(path: string, init?: RequestInit) {
-    const response = await authenticatedFetch(endpoint(path), init);
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result) throw new Error(result?.error || `Nie udało się pobrać danych (HTTP ${response.status}).`);
-    return result;
+    const method = String(init?.method || 'GET').toUpperCase();
+    const retryDelays = method === 'GET' ? [0, 300, 900] : [0];
+    let lastStatus = 0, lastResult: any = null;
+    for (const delay of retryDelays) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      const response = await authenticatedFetch(endpoint(path), init);
+      const result = await response.json().catch(() => null);
+      if (response.ok && result) return result;
+      lastStatus = response.status; lastResult = result;
+      if (![502, 503, 504].includes(response.status)) break;
+    }
+    throw new Error(lastResult?.error || `Nie udało się pobrać danych (HTTP ${lastStatus}).`);
   }
   function markDirty() { dirty = true; get('save-state').textContent = 'Niezapisane zmiany'; }
   function renderSettingSelects() {

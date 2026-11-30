@@ -90,7 +90,7 @@ button {
   cursor: pointer;
 }
 .sidebar-collapse-toggle:hover { color: var(--accent); border-color: var(--accent); }
-.sidebar-collapse-toggle svg { transition: transform .18s ease; }
+.sidebar-collapse-toggle svg { transform: rotate(180deg); transition: transform .18s ease; }
 .brand-symbol {
   background: var(--accent);
   border-radius: 10px;
@@ -238,7 +238,7 @@ button {
   html[data-sidebar="collapsed"] .nav-children,
   html[data-sidebar="collapsed"] .sidebar-users-link > div,
   html[data-sidebar="collapsed"] .sidebar-users-link > span:last-child { display: none; }
-  html[data-sidebar="collapsed"] .sidebar-collapse-toggle svg { transform: rotate(180deg); }
+  html[data-sidebar="collapsed"] .sidebar-collapse-toggle svg { transform: none; }
   html[data-sidebar="collapsed"] .workspace { justify-content: center; margin-inline: 10px; padding-inline: 0; }
   html[data-sidebar="collapsed"] .sidebar nav { padding-inline: 10px; }
   html[data-sidebar="collapsed"] .nav-link { justify-content: center; min-height: 48px; padding-inline: 0; }

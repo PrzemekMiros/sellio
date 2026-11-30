@@ -305,6 +305,21 @@ test('Allegro does not offer new edits when existing drafts failed to load', asy
   await expect(page.getByRole('button', { name: 'Odśwież', exact: true })).toBeEnabled();
 });
 
+test('Allegro retries a transient catalog gateway error without requiring a page reload', async ({ page }) => {
+  await setup(page);
+  let catalogRequests = 0;
+  await page.route('**/v1/admin/wordpress/stores/wp_test/products?**', route => {
+    catalogRequests++;
+    if (catalogRequests === 1) return route.fulfill({ status: 502, body: 'Bad Gateway' });
+    return route.fulfill({ json: { products: [{ id: '1', name: 'Produkt po ponowieniu', stock_quantity: 2 }], total: 1 } });
+  });
+  await page.route('**/v1/admin/allegro/stores/wp_test/drafts', route => route.fulfill({ json: { drafts: [] } }));
+  await page.goto('/admin/allegro/wystawianie');
+  await expect(page.locator('[data-products]')).toContainText('Produkt po ponowieniu');
+  await expect(page.locator('[data-feedback]')).toHaveText('');
+  expect(catalogRequests).toBe(2);
+});
+
 test('Allegro collapses duplicate records for the same WooCommerce catalog and uses the Products connection', async ({ page }) => {
   await setup(page);
   const current = { ...store, name: 'Sklep WooCommerce', created_at: '2026-11-24T20:47:51Z' };
