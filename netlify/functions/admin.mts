@@ -444,9 +444,19 @@ export default async (request: Request) => {
     const storeId = storeDeleteMatch[2];
     const current = await find(storeId);
     if (!current) return json({ error: 'Store not found' }, 404);
-    if (current.owner_id !== user.id) return json({ error: 'Tylko właściciel połączenia może je usunąć.' }, 403);
     const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
     const headers = { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '', Prefer: 'return=minimal' };
+    if (current.owner_id !== user.id) {
+      const storeResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&select=organization_id`, { headers, signal: AbortSignal.timeout(10_000) });
+      if (!storeResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
+      const storeRows = await storeResponse.json() as Array<{ organization_id?: string }>;
+      if (storeRows.length !== 1 || !storeRows[0].organization_id) return json({ error: 'Brak dostępu do połączenia.' }, 403);
+      const organizationId = storeRows[0].organization_id;
+      const membershipResponse = await fetch(`${base}/rest/v1/organization_members?organization_id=eq.${encodeURIComponent(organizationId)}&user_id=eq.${encodeURIComponent(user.id)}&role=eq.owner&select=organization_id,user_id,role`, { headers, signal: AbortSignal.timeout(10_000) });
+      if (!membershipResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
+      const memberships = await membershipResponse.json() as Array<{ organization_id: string; user_id: string; role: string }>;
+      if (!memberships.some(row => row.organization_id === organizationId && row.user_id === user.id && row.role === 'owner')) return json({ error: 'Tylko właściciel połączenia lub jego organizacji może je usunąć.' }, 403);
+    }
     const databaseResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10_000) });
     if (!databaseResponse.ok) return json({ error: 'Nie udało się usunąć połączenia z bazy danych.' }, 503);
     const prefixes = [`product:${storeId}:`, `product-override:${storeId}:`, `allegro-draft:${storeId}:`];

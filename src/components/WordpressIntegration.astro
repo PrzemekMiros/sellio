@@ -63,24 +63,38 @@ import Icon from './Icon.astro';
     await navigator.clipboard.writeText(`API Sellio: ${api}\nID sklepu: ${id}\nToken API: ${token}`); feedback.textContent = 'Dane skopiowane do schowka.';
   });
   loadWordpressStore().then(store => {
-    if (!store) return;
+    if (!store || configurationSelected) return;
     currentStoreId = store.external_id; deleteButton.hidden = false;
     for (const [name, value] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials.backend_url })) {
       (form.elements.namedItem(name) as HTMLInputElement).value = value || '';
     }
     state.textContent = `Skonfigurowano: ${store.name}`;
   }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odczytać integracji.'; });
-  window.addEventListener('sellio:configure-store', async event => {
+  let configurationSelected = false;
+  let configurationRequest = 0;
+  dialog.addEventListener('sellio:configure-store', async event => {
     const detail = (event as CustomEvent<{ provider?: string; externalId?: string }>).detail;
     if (detail?.provider !== 'woocommerce' || !detail.externalId) return;
+    configurationSelected = true;
+    const requestId = ++configurationRequest;
+    currentStoreId = ''; deleteButton.hidden = true; credentials.hidden = true;
+    form.reset(); state.textContent = 'Wczytywanie połączenia…';
+    try {
     const response = await databaseFetch(`stores?provider=eq.woocommerce&external_id=eq.${encodeURIComponent(detail.externalId)}&select=id,external_id,name,site_url,credentials&limit=1`);
-    if (!response.ok) return;
+    if (!response.ok) throw new Error('Nie udało się odczytać wybranego połączenia.');
     const stores = await response.json() as Array<{ external_id: string; name: string; site_url: string; credentials: { backend_url?: string } }>;
-    const store = stores[0]; if (!store) return;
+    if (requestId !== configurationRequest) return;
+    const store = stores[0]; if (!store || store.external_id !== detail.externalId) throw new Error('Nie znaleziono wybranego połączenia.');
     currentStoreId = store.external_id; deleteButton.hidden = false; deleteButton.disabled = false;
     for (const [name, fieldValue] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials?.backend_url })) {
       const input = form.elements.namedItem(name) as HTMLInputElement | null; if (input && fieldValue) input.value = fieldValue;
     }
     state.textContent = `Skonfigurowano: ${store.name}`;
+    feedback.textContent = '';
+    } catch (error) {
+      if (requestId !== configurationRequest) return;
+      state.textContent = 'Błąd odczytu połączenia';
+      feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odczytać połączenia.';
+    }
   });
 </script>

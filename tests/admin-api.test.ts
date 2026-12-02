@@ -63,6 +63,35 @@ const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
 
+for (const scenario of ['owner', 'member', 'other-organization', 'unavailable'] as const) {
+  test(`connection deletion checks organization ownership: ${scenario}`, async () => {
+    records.set('store:wp_team', connection('creator-2'));
+    records.set('store:wp_other', connection('creator-3'));
+    const originalFetch = globalThis.fetch;
+    let deletes = 0;
+    mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+      const url = new URL(input);
+      if (url.pathname === '/rest/v1/stores') {
+        if (init.method === 'DELETE') { deletes++; return new Response(null, { status: 204 }); }
+        assert.equal(url.searchParams.get('external_id'), 'eq.wp_team');
+        return Response.json([{ organization_id: 'organization-1' }]);
+      }
+      if (url.pathname === '/rest/v1/organization_members') {
+        assert.equal(url.searchParams.get('user_id'), 'eq.owner-1');
+        assert.equal(url.searchParams.get('organization_id'), 'eq.organization-1');
+        if (scenario === 'unavailable') return Response.json({}, { status: 503 });
+        return Response.json([{ organization_id: scenario === 'other-organization' ? 'organization-2' : 'organization-1', user_id: 'owner-1', role: scenario === 'member' ? 'member' : 'owner' }]);
+      }
+      return originalFetch(input, init);
+    });
+    const response = await handler(request('/wp_team', 'DELETE'));
+    assert.equal(response.status, scenario === 'owner' ? 200 : scenario === 'unavailable' ? 503 : 403);
+    assert.equal(deletes, scenario === 'owner' ? 1 : 0);
+    assert.equal(records.has('store:wp_team'), scenario !== 'owner');
+    assert.equal(records.has('store:wp_other'), true);
+  });
+}
+
 const draftRequest = (store = 'wp_own', method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/allegro/stores/${store}/drafts${['PUT', 'DELETE'].includes(method) ? '/product-1' : ''}`, {
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
