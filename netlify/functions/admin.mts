@@ -438,6 +438,22 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(prestaImportMatch[1], input, user.id, getMembers);
   }
+  const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)$/);
+  if (request.method === 'DELETE' && storeDeleteMatch) {
+    const provider = storeDeleteMatch[1] === 'prestashop' ? 'prestashop' : 'woocommerce';
+    const storeId = storeDeleteMatch[2];
+    const current = await find(storeId);
+    if (!current) return json({ error: 'Store not found' }, 404);
+    if (current.owner_id !== user.id) return json({ error: 'Tylko właściciel połączenia może je usunąć.' }, 403);
+    const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+    const headers = { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '', Prefer: 'return=minimal' };
+    const databaseResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10_000) });
+    if (!databaseResponse.ok) return json({ error: 'Nie udało się usunąć połączenia z bazy danych.' }, 503);
+    const prefixes = [`product:${storeId}:`, `product-override:${storeId}:`, `allegro-draft:${storeId}:`];
+    const entries = (await Promise.all(prefixes.map(prefix => listBlobEntries(prefix)))).flat();
+    await Promise.all([...entries.map(entry => blobs.delete(entry.key)), blobs.delete(`store:${storeId}`)]);
+    return json({ deleted: true, store_id: storeId });
+  }
   const match = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/check$/);
   if (request.method === 'POST' && match) {
     const current = await findOwned(match[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);

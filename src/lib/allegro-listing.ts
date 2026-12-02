@@ -150,7 +150,7 @@ export function initAllegroListing() {
       const collected: Product[] = []; let offset = 0, total = 0;
       do {
         const route = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-        const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(store.external_id)}/products?limit=100&offset=${offset}`);
+        const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(store.external_id)}/products?limit=2000&offset=${offset}`);
         if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
         total = Number(result.total) || 0;
         if (!result.products.length && offset < total) throw new Error('Nie udało się wczytać całego katalogu. Odśwież listę.');

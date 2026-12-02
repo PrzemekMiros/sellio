@@ -17,6 +17,7 @@ import Icon from './Icon.astro';
     <button class="button" type="button" data-copy>Skopiuj dane</button>
   </div>
   <p class="integration-feedback" role="status" data-feedback></p>
+  <button class="button integration-delete-button" type="button" data-delete-connection hidden>Usuń połączenie</button>
 </dialog>
 <script>
   import { authenticatedFetch } from "../lib/auth";
@@ -25,15 +26,27 @@ import Icon from './Icon.astro';
   const feedback = document.querySelector<HTMLElement>('[data-feedback]')!;
   const credentials = document.querySelector<HTMLElement>('[data-credentials]')!;
   const state = document.querySelector<HTMLElement>('[data-state]')!;
+  const deleteButton = document.querySelector<HTMLButtonElement>('[data-delete-connection]')!;
+  let currentStoreId = '';
   const value = (name: string) => (new FormData(form).get(name) as string).trim();
   const backend = () => value('backend_url').replace(/\/$/, '');
   const dialog = document.querySelector<HTMLDialogElement>('#wordpress-setup')!;
   const closeButton = document.createElement('button'); closeButton.type = 'button'; closeButton.className = 'integration-dialog-close'; closeButton.setAttribute('aria-label', 'Zamknij konfigurację'); closeButton.textContent = '×'; closeButton.addEventListener('click', () => dialog.close()); dialog.prepend(closeButton);
+  deleteButton.addEventListener('click', async () => {
+    if (!currentStoreId || !window.confirm('Usunąć to połączenie oraz zapisany katalog produktów? Tej operacji nie można cofnąć.')) return;
+    deleteButton.disabled = true; feedback.textContent = 'Usuwam połączenie…';
+    try {
+      const response = await authenticatedFetch(`${backend()}/v1/admin/wordpress/stores/${encodeURIComponent(currentStoreId)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się usunąć połączenia.');
+      currentStoreId = ''; deleteButton.hidden = true; form.reset(); state.textContent = 'Nie skonfigurowano'; credentials.hidden = true; feedback.textContent = 'Połączenie zostało usunięte.'; window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć połączenia.'; deleteButton.disabled = false; }
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault(); credentials.hidden = true; feedback.textContent = 'Tworzę połączenie…';
     try {
       const response = await authenticatedFetch(`${backend()}/v1/admin/wordpress/stores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: value('name'), site_url: value('site_url'), catalog_url: value('site_url'), catalog_token: value('catalog_token') }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się utworzyć połączenia.');
+      currentStoreId = data.store_id; deleteButton.hidden = false; deleteButton.disabled = false;
       document.querySelector<HTMLElement>('[data-api-url]')!.textContent = backend();
       document.querySelector<HTMLElement>('[data-store-id]')!.textContent = data.store_id;
       document.querySelector<HTMLElement>('[data-api-token]')!.textContent = data.api_token;
@@ -51,6 +64,7 @@ import Icon from './Icon.astro';
   });
   loadWordpressStore().then(store => {
     if (!store) return;
+    currentStoreId = store.external_id; deleteButton.hidden = false;
     for (const [name, value] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials.backend_url })) {
       (form.elements.namedItem(name) as HTMLInputElement).value = value || '';
     }

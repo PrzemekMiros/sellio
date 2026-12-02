@@ -19,23 +19,46 @@ import Icon from './Icon.astro';
     <button class="button" type="button" data-prestashop-copy>Skopiuj dane</button>
   </div>
   <p class="integration-feedback" role="status" data-prestashop-feedback></p>
+  <button class="button integration-delete-button" type="button" data-prestashop-delete hidden>Usuń połączenie</button>
 </dialog>
 <script>
-  import { authenticatedFetch } from '../lib/auth';
+  import { authenticatedFetch, databaseFetch } from '../lib/auth';
   const dialog = document.querySelector<HTMLDialogElement>('#prestashop-setup')!;
   const form = dialog.querySelector<HTMLFormElement>('[data-prestashop-form]')!;
   const feedback = dialog.querySelector<HTMLElement>('[data-prestashop-feedback]')!;
   const credentials = dialog.querySelector<HTMLElement>('[data-prestashop-credentials]')!;
   const state = dialog.querySelector<HTMLElement>('[data-prestashop-state]')!;
+  const deleteButton = dialog.querySelector<HTMLButtonElement>('[data-prestashop-delete]')!;
+  let currentStoreId = '';
   const value = (name: string) => (new FormData(form).get(name) as string).trim();
   const backend = () => value('backend_url').replace(/\/$/, '');
+  databaseFetch('stores?provider=eq.prestashop&select=external_id,name,site_url,credentials&order=updated_at.desc&limit=1').then(async response => {
+    if (!response.ok) return;
+    const stores = await response.json() as Array<{ external_id: string; name: string; site_url: string; credentials?: { backend_url?: string; catalog_url?: string } }>;
+    const store = stores[0]; if (!store) return;
+    currentStoreId = store.external_id; deleteButton.hidden = false;
+    for (const [name, fieldValue] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials?.backend_url, catalog_url: store.credentials?.catalog_url })) {
+      const input = form.elements.namedItem(name) as HTMLInputElement | null; if (input && fieldValue) input.value = fieldValue;
+    }
+    state.textContent = `Skonfigurowano: ${store.name}`;
+  }).catch(() => {});
   dialog.querySelector('[data-prestashop-close]')?.addEventListener('click', () => dialog.close());
+  deleteButton.addEventListener('click', async () => {
+    if (!currentStoreId || !window.confirm('Usunąć to połączenie oraz zapisany katalog produktów? Tej operacji nie można cofnąć.')) return;
+    deleteButton.disabled = true; feedback.textContent = 'Usuwam połączenie…';
+    try {
+      const response = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${encodeURIComponent(currentStoreId)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się usunąć połączenia.');
+      currentStoreId = ''; deleteButton.hidden = true; form.reset(); state.textContent = 'Nie skonfigurowano'; credentials.hidden = true; feedback.textContent = 'Połączenie zostało usunięte.'; window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć połączenia.'; deleteButton.disabled = false; }
+  });
   form.addEventListener('submit', async event => {
     event.preventDefault(); credentials.hidden = true; feedback.textContent = 'Sprawdzam moduł PrestaShop i tworzę połączenie…'; state.textContent = 'Łączenie…';
     try {
       const payload = { name: value('name'), site_url: value('site_url').replace(/\/$/, ''), catalog_url: value('catalog_url'), catalog_token: value('catalog_token') };
       const response = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się utworzyć połączenia PrestaShop.');
+      currentStoreId = data.store_id; deleteButton.hidden = false; deleteButton.disabled = false;
       dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent = backend(); dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent = data.store_id; dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent = data.api_token;
       credentials.hidden = false; state.textContent = 'Połączono'; state.classList.add('pending');
       const importedResponse = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'full' }) });
