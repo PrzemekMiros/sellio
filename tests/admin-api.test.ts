@@ -63,17 +63,22 @@ const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
 
-for (const scenario of ['owner', 'member', 'other-organization', 'unavailable'] as const) {
-  test(`connection deletion checks organization ownership: ${scenario}`, async () => {
-    records.set('store:wp_team', connection('creator-2'));
+for (const missingConnection of [false, true]) {
+for (const scenario of ['owner', 'member', 'other-organization', 'unavailable', 'missing-row', 'database-failure'] as const) {
+  test(`connection deletion checks organization ownership: ${scenario}, orphan=${missingConnection}`, async () => {
+    if (!missingConnection) records.set('store:wp_team', connection('creator-2'));
     records.set('store:wp_other', connection('creator-3'));
+    records.set('product:wp_team:1', { id: '1' });
+    records.set('product:wp_other:1', { id: '1' });
     const originalFetch = globalThis.fetch;
     let deletes = 0;
     mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
       const url = new URL(input);
       if (url.pathname === '/rest/v1/stores') {
-        if (init.method === 'DELETE') { deletes++; return new Response(null, { status: 204 }); }
         assert.equal(url.searchParams.get('external_id'), 'eq.wp_team');
+        assert.equal(url.searchParams.get('provider'), missingConnection ? 'eq.prestashop' : 'eq.woocommerce');
+        if (init.method === 'DELETE') { deletes++; return new Response(null, { status: scenario === 'database-failure' ? 503 : 204 }); }
+        if (scenario === 'missing-row') return Response.json([]);
         return Response.json([{ organization_id: 'organization-1' }]);
       }
       if (url.pathname === '/rest/v1/organization_members') {
@@ -84,12 +89,15 @@ for (const scenario of ['owner', 'member', 'other-organization', 'unavailable'] 
       }
       return originalFetch(input, init);
     });
-    const response = await handler(request('/wp_team', 'DELETE'));
-    assert.equal(response.status, scenario === 'owner' ? 200 : scenario === 'unavailable' ? 503 : 403);
-    assert.equal(deletes, scenario === 'owner' ? 1 : 0);
-    assert.equal(records.has('store:wp_team'), scenario !== 'owner');
+    const response = await handler((missingConnection ? prestaRequest : request)('/wp_team', 'DELETE'));
+    assert.equal(response.status, scenario === 'owner' ? 200 : ['unavailable', 'database-failure'].includes(scenario) ? 503 : 403);
+    assert.equal(deletes, ['owner', 'database-failure'].includes(scenario) ? 1 : 0);
+    assert.equal(records.has('store:wp_team'), !missingConnection && scenario !== 'owner');
     assert.equal(records.has('store:wp_other'), true);
+    assert.equal(records.has('product:wp_team:1'), scenario !== 'owner');
+    assert.equal(records.has('product:wp_other:1'), true);
   });
+}
 }
 
 const draftRequest = (store = 'wp_own', method = 'GET', body?: unknown) => new Request(`https://panel.example.com/v1/admin/allegro/stores/${store}/drafts${['PUT', 'DELETE'].includes(method) ? '/product-1' : ''}`, {

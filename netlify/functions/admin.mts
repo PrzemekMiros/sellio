@@ -443,10 +443,11 @@ export default async (request: Request) => {
     const provider = storeDeleteMatch[1] === 'prestashop' ? 'prestashop' : 'woocommerce';
     const storeId = storeDeleteMatch[2];
     const current = await find(storeId);
-    if (!current) return json({ error: 'Store not found' }, 404);
     const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
     const headers = { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '', Prefer: 'return=minimal' };
-    if (current.owner_id !== user.id) {
+    // An orphaned registry row still belongs to its organization. Missing Blob
+    // data must not prevent its owner from disconnecting it, or bypass ownership.
+    if (current?.owner_id !== user.id) {
       const storeResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&select=organization_id`, { headers, signal: AbortSignal.timeout(10_000) });
       if (!storeResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
       const storeRows = await storeResponse.json() as Array<{ organization_id?: string }>;
