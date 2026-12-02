@@ -76,10 +76,11 @@ const integrations = [
       return true;
     });
   };
-  function configureLink(kind: 'allegro' | 'ebay' | 'woocommerce' | 'prestashop' | 'fakturownia') {
+  function configureLink(kind: 'allegro' | 'ebay' | 'woocommerce' | 'prestashop' | 'fakturownia', externalId = '') {
     const link = text('a', '⚙ Konfiguruj', 'integration-configure') as HTMLAnchorElement;
     link.href = kind === 'allegro' ? '#allegro-connection' : kind === 'ebay' ? '#ebay-connection' : kind === 'prestashop' ? '#prestashop-setup' : kind === 'fakturownia' ? '#fakturownia-setup' : '#wordpress-setup';
     link.dataset.integrationConfigure = kind;
+    if (externalId) link.dataset.integrationStoreId = externalId;
     return link;
   }
   function renderCurrentIntegrations() {
@@ -104,7 +105,7 @@ const integrations = [
       const meta = provider(store), node = document.createElement('article'); node.className = `integration-node ${meta.node}`;
       node.append(text('strong', meta.mark), text('span', meta.label), text('small', store.name)); nodes.append(node);
       const row = document.createElement('tr'), typeCell = document.createElement('td'), nameCell = document.createElement('td'), actionCell = document.createElement('td');
-      typeCell.append(text('span', `▱ ${meta.label}`, `integration-type ${meta.type}`)); nameCell.append(text('strong', store.name)); actionCell.append(configureLink(meta.setup));
+      typeCell.append(text('span', `▱ ${meta.label}`, `integration-type ${meta.type}`)); nameCell.append(text('strong', store.name)); actionCell.append(configureLink(meta.setup, store.external_id));
       row.append(typeCell, nameCell, pills(store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany']), pills(store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy']), actionCell); rows.append(row);
     });
     if (!connected) {
@@ -145,7 +146,7 @@ const integrations = [
   }));
   document.querySelector('.integration-settings')?.addEventListener('click', event => {
     const trigger = (event.target as HTMLElement).closest<HTMLElement>('[data-integration-configure]'); if (!trigger) return; event.preventDefault();
-    if (trigger.dataset.integrationConfigure === 'woocommerce') showSetup();
+    if (trigger.dataset.integrationConfigure === 'woocommerce') { setup?.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { provider: 'woocommerce', externalId: trigger.dataset.integrationStoreId || '' } })); showSetup(); }
     if (trigger.dataset.integrationConfigure === 'prestashop' && prestashopSetup && !prestashopSetup.open) prestashopSetup.showModal();
     if (trigger.dataset.integrationConfigure === 'allegro' && allegroSetup && !allegroSetup.open) allegroSetup.showModal();
     if (trigger.dataset.integrationConfigure === 'ebay' && ebaySetup && !ebaySetup.open) ebaySetup.showModal();
