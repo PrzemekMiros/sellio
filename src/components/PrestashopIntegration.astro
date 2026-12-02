@@ -32,22 +32,41 @@ import Icon from './Icon.astro';
   let currentStoreId = '';
   const value = (name: string) => (new FormData(form).get(name) as string).trim();
   const backend = () => value('backend_url').replace(/\/$/, '');
-  databaseFetch('stores?provider=eq.prestashop&select=external_id,name,site_url,credentials&order=updated_at.desc&limit=1').then(async response => {
-    if (!response.ok) return;
+  let configurationRequest = 0;
+  let selectedBackend = '';
+  let selectedName = '';
+  dialog.addEventListener('sellio:configure-store', async event => {
+    const detail = (event as CustomEvent<{ provider: string; externalId: string }>).detail;
+    if (detail?.provider !== 'prestashop') return;
+    const requestId = ++configurationRequest;
+    currentStoreId = ''; selectedBackend = ''; selectedName = '';
+    deleteButton.hidden = true; credentials.hidden = true; form.reset();
+    state.textContent = 'Wczytywanie połączenia…'; feedback.textContent = '';
+    try {
+    if (!detail.externalId) throw new Error('Nie wskazano połączenia. Otwórz konfigurację z listy integracji.');
+    const response = await databaseFetch(`stores?provider=eq.prestashop&external_id=eq.${encodeURIComponent(detail.externalId)}&select=external_id,name,site_url,credentials`);
+    if (!response.ok) throw new Error('Nie udało się odczytać wybranego połączenia.');
     const stores = await response.json() as Array<{ external_id: string; name: string; site_url: string; credentials?: { backend_url?: string; catalog_url?: string } }>;
-    const store = stores[0]; if (!store) return;
-    currentStoreId = store.external_id; deleteButton.hidden = false;
+    if (requestId !== configurationRequest) return;
+    const store = stores[0]; if (!store || store.external_id !== detail.externalId) throw new Error('Nie znaleziono wybranego połączenia.');
+    currentStoreId = store.external_id; deleteButton.hidden = false; deleteButton.disabled = false;
+    selectedBackend = (store.credentials?.backend_url || location.origin).replace(/\/$/, ''); selectedName = store.name;
     for (const [name, fieldValue] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials?.backend_url, catalog_url: store.credentials?.catalog_url })) {
       const input = form.elements.namedItem(name) as HTMLInputElement | null; if (input && fieldValue) input.value = fieldValue;
     }
     state.textContent = `Skonfigurowano: ${store.name}`;
-  }).catch(() => {});
+    } catch (error) {
+      if (requestId !== configurationRequest) return;
+      state.textContent = 'Błąd odczytu połączenia';
+      feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odczytać połączenia.';
+    }
+  });
   dialog.querySelector('[data-prestashop-close]')?.addEventListener('click', () => dialog.close());
   deleteButton.addEventListener('click', async () => {
-    if (!currentStoreId || !window.confirm('Usunąć to połączenie oraz zapisany katalog produktów? Tej operacji nie można cofnąć.')) return;
+    if (!currentStoreId || deleteButton.disabled || !window.confirm(`Usunąć połączenie „${selectedName}” oraz jego zapisany katalog produktów w Sellnexo? Produkty w sklepie PrestaShop pozostaną bez zmian. Tej operacji nie można cofnąć.`)) return;
     deleteButton.disabled = true; feedback.textContent = 'Usuwam połączenie…';
     try {
-      const response = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${encodeURIComponent(currentStoreId)}`, { method: 'DELETE' });
+      const response = await authenticatedFetch(`${selectedBackend}/v1/admin/prestashop/stores/${encodeURIComponent(currentStoreId)}`, { method: 'DELETE' });
       const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się usunąć połączenia.');
       currentStoreId = ''; deleteButton.hidden = true; form.reset(); state.textContent = 'Nie skonfigurowano'; credentials.hidden = true; feedback.textContent = 'Połączenie zostało usunięte.'; window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć połączenia.'; deleteButton.disabled = false; }
@@ -59,6 +78,7 @@ import Icon from './Icon.astro';
       const response = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się utworzyć połączenia PrestaShop.');
       currentStoreId = data.store_id; deleteButton.hidden = false; deleteButton.disabled = false;
+      selectedBackend = backend(); selectedName = value('name');
       dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent = backend(); dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent = data.store_id; dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent = data.api_token;
       credentials.hidden = false; state.textContent = 'Połączono'; state.classList.add('pending');
       const importedResponse = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'full' }) });

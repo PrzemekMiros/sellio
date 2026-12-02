@@ -147,7 +147,10 @@ const integrations = [
   document.querySelector('.integration-settings')?.addEventListener('click', event => {
     const trigger = (event.target as HTMLElement).closest<HTMLElement>('[data-integration-configure]'); if (!trigger) return; event.preventDefault();
     if (trigger.dataset.integrationConfigure === 'woocommerce') { setup?.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { provider: 'woocommerce', externalId: trigger.dataset.integrationStoreId || '' } })); showSetup(); }
-    if (trigger.dataset.integrationConfigure === 'prestashop' && prestashopSetup && !prestashopSetup.open) prestashopSetup.showModal();
+    if (trigger.dataset.integrationConfigure === 'prestashop' && prestashopSetup) {
+      prestashopSetup.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { provider: 'prestashop', externalId: trigger.dataset.integrationStoreId || '' } }));
+      if (!prestashopSetup.open) prestashopSetup.showModal();
+    }
     if (trigger.dataset.integrationConfigure === 'allegro' && allegroSetup && !allegroSetup.open) allegroSetup.showModal();
     if (trigger.dataset.integrationConfigure === 'ebay' && ebaySetup && !ebaySetup.open) ebaySetup.showModal();
     if (trigger.dataset.integrationConfigure === 'fakturownia' && fakturowniaSetup && !fakturowniaSetup.open) fakturowniaSetup.showModal();

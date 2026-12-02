@@ -7,6 +7,42 @@ function session(expired = false) {
   return { access_token: token, refresh_token: expired ? 'old-refresh' : 'new-refresh', expires_at: exp, expires_in: 3600, token_type: 'bearer', user };
 }
 const store = { id: 'store-row', external_id: 'wp_test', name: 'Test store', site_url: 'https://shop.example.com', credentials: { backend_url: 'http://localhost:4323' } };
+test('PrestaShop deletes the selected connection and preserves the other store', async ({ page }) => {
+  await setup(page);
+  let entries = [
+    { ...store, id: 'ps-row-a', external_id: 'ps_a', provider: 'prestashop', name: 'Pierwszy sklep', site_url: 'https://first.example.com' },
+    { ...store, id: 'ps-row-b', external_id: 'ps_b', provider: 'prestashop', name: 'Sklep Presta Shop', site_url: 'https://second.example.com' },
+  ];
+  await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => {
+    const url = new URL(route.request().url());
+    const id = url.searchParams.get('external_id');
+    return route.fulfill({ json: id ? entries.filter(entry => `eq.${entry.external_id}` === id) : url.searchParams.get('provider') === 'eq.woocommerce' ? [] : entries });
+  });
+  await page.route('**/v1/admin/wordpress/stores', route => route.fulfill({ json: { restored: 0 } }));
+  await page.route('**/v1/admin/allegro/status', route => route.fulfill({ json: { configured: false, connected: false } }));
+  await page.route('**/v1/admin/ebay/status', route => route.fulfill({ json: { configured: false, connected: false } }));
+  const deleted: string[] = [];
+  await page.route('**/v1/admin/prestashop/stores/*', route => {
+    expect(route.request().method()).toBe('DELETE');
+    const id = new URL(route.request().url()).pathname.split('/').pop()!;
+    deleted.push(id); entries = entries.filter(entry => entry.external_id !== id);
+    return route.fulfill({ json: { deleted: true } });
+  });
+  await page.goto('/admin/integracje');
+  const rows = page.locator('[data-current-integrations]');
+  await rows.locator('tr').filter({ hasText: 'Sklep Presta Shop' }).getByRole('link', { name: /Konfiguruj/ }).click();
+  const dialog = page.locator('#prestashop-setup');
+  await expect(dialog.locator('[name="name"]')).toHaveValue('Sklep Presta Shop');
+  page.once('dialog', async confirmation => {
+    expect(confirmation.message()).toContain('Sklep Presta Shop');
+    await confirmation.accept();
+  });
+  await dialog.getByRole('button', { name: 'Usuń połączenie' }).click();
+  await expect(dialog.locator('[data-prestashop-feedback]')).toHaveText('Połączenie zostało usunięte.');
+  expect(deleted).toEqual(['ps_b']);
+  await expect(rows).toContainText('Pierwszy sklep');
+  await expect(rows).not.toContainText('Sklep Presta Shop');
+});
 async function setup(page: Page, expired = false, legacy = false) {
   const saved: Record<string, unknown> = session(expired);
   if (legacy) delete saved.expires_at;
