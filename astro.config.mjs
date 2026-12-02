@@ -1,2 +1,24 @@
 import { defineConfig } from 'astro/config';
-export default defineConfig({ output: 'static', trailingSlash: 'never', devToolbar: { enabled: false } });
+import { loadEnv } from 'vite';
+
+export default defineConfig({
+  output: 'static', trailingSlash: 'never', devToolbar: { enabled: false },
+  integrations: [{
+    name: 'validate-public-supabase-config',
+    hooks: {
+      'astro:build:start': () => {
+        const env = loadEnv('production', process.cwd(), 'PUBLIC_');
+        const url = env.PUBLIC_SUPABASE_URL;
+        const key = env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+        // Netlify may redact secret values when building outside its servers.
+        // Never ship those placeholders as browser configuration.
+        if (url) {
+          let valid = false;
+          try { valid = ['http:', 'https:'].includes(new URL(url).protocol) && !url.includes('*'); } catch {}
+          if (!valid) throw new Error('PUBLIC_SUPABASE_URL musi być pełnym adresem HTTP/HTTPS, a nie zamaskowaną wartością. Zbuduj aplikację z prawidłową konfiguracją.');
+        }
+        if (key?.includes('*')) throw new Error('PUBLIC_SUPABASE_PUBLISHABLE_KEY jest zamaskowany. Kompilacja przerwana; użyj prawidłowego klucza publicznego.');
+      },
+    },
+  }],
+});
