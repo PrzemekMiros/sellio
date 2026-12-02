@@ -74,6 +74,10 @@ button {
   display: flex;
   align-items: center;
 }
+.brand-word {
+  font-size:28px;
+  margin-bottom: 5px
+}
 .brand-dot {
   color: var(--accent);
 }
