@@ -88,6 +88,20 @@ test('product list retries a transient catalog gateway error', async ({ page }) 
   expect(requests).toBe(2);
 });
 
+test('orders list retries a transient gateway error', async ({ page }) => {
+  await setup(page);
+  await page.unroute('**/v1/admin/wordpress/stores/wp_test/orders');
+  let requests = 0;
+  await page.route('**/v1/admin/wordpress/stores/wp_test/orders', route => {
+    requests++;
+    if (requests === 1) return route.fulfill({ status: 502, body: 'Bad Gateway' });
+    return route.fulfill({ json: { orders: [{ id: '301', number: '301', status: 'processing', total: '10.00', currency: 'PLN', items: [] }], total: 1 } });
+  });
+  await page.goto('/admin/zamowienia/lista');
+  await expect(page.getByRole('button', { name: 'Otwórz zamówienie 301', exact: true })).toBeVisible();
+  expect(requests).toBe(2);
+});
+
 test('dashboard retries a transient store error before reporting a synchronization failure', async ({ page }) => {
   await setup(page);
   let requests = 0;

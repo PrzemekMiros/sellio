@@ -144,6 +144,16 @@ import '../styles/product-editor.css';
     const statuses: [string, string][] = data.statuses.map((item: { value: unknown; label: unknown }) => [String(item.value), String(item.label)]);
     statusCache.set(config.storeId, statuses); return statuses;
   }
+  async function getWithTransientRetry(url: string) {
+    let response: Response | undefined;
+    for (const delay of [0, 300, 900]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      response = await authenticatedFetch(url, {});
+      if (response.ok || ![502, 503, 504].includes(response.status)) break;
+    }
+    if (!response) throw new Error('Nie udało się połączyć z modułem zamówień.');
+    return response;
+  }
   function statusOptions(select: HTMLSelectElement, status: string, statuses: [string, string][]) {
     select.replaceChildren();
     for (const [value, label] of statuses) { const option = new Option(label, value); select.append(option); }
@@ -224,7 +234,7 @@ import '../styles/product-editor.css';
       const loaded = await Promise.all(configs.map(async config => {
         const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
         const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-        const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`, {});
+        const response = await getWithTransientRetry(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`);
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Nie udało się pobrać zamówień (HTTP ${response.status}).`);
         return { config, statuses, orders: Array.isArray(data.orders) ? data.orders : [], total: Number(data.total || 0) };
       }));
