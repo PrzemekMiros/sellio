@@ -1,4 +1,4 @@
-import { authenticatedFetch, databaseFetch } from './auth';
+import { databaseFetch } from './auth';
 
 export type WordpressStore = {
   id: string;
@@ -40,14 +40,9 @@ export async function loadWordpressStore(): Promise<WordpressStore | null> {
     const stores = await response.json();
     return (stores[0] as WordpressStore | undefined) ?? null;
   };
-  let store = await read();
-  if (!store) {
-    // Recover existing server connections if the old browser-side save was interrupted.
-    const response = await authenticatedFetch('/v1/admin/wordpress/stores');
-    if (!response.ok) throw new Error('Nie udało się przywrócić zapisanej integracji. Spróbuj ponownie.');
-    store = await read();
-  }
-  return store;
+  // An empty registry is valid after disconnecting stores. Reading it must not
+  // recreate connections from historical connector records.
+  return read();
 }
 
 export async function saveInventorySettings(store: WordpressStore, settings: Record<string, unknown>) {

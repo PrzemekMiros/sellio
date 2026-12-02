@@ -237,14 +237,22 @@ test('does not loop when the backend keeps rejecting the session', async ({ page
   expect(requests).toBe(2);
 });
 
-test('restores a connection missing from the old database save', async ({ page }) => {
+test('does not restore historical stores when only Allegro remains connected', async ({ page }) => {
   await setup(page);
   let restored = false;
   await page.route('https://sellio-test.supabase.co/rest/v1/stores?**', route => route.fulfill({ json: restored ? [store] : [] }));
   await page.route('**/v1/admin/wordpress/stores', route => { restored = true; return route.fulfill({ json: { restored: 1 } }); });
-  await page.goto('/admin/produkty/lista');
-  await expect(page.getByRole('button', { name: 'Persisted product' })).toBeVisible();
-  expect(restored).toBe(true);
+  await page.route('**/v1/admin/allegro/status', route => route.fulfill({ json: { configured: true, connected: true, account: { login: 'seller' } } }));
+  await page.route('**/v1/admin/ebay/status', route => route.fulfill({ json: { configured: false, connected: false } }));
+  await page.goto('/admin/integracje');
+  await expect(page.locator('[data-current-integrations]')).toContainText('seller');
+  await page.goto('/admin/produkty/import-eksport');
+  await expect(page.locator('[data-catalog-count]')).toHaveText('0 połączonych sklepów');
+  await expect(page.locator('[data-catalog-accordions]')).toContainText('Brak połączonych sklepów');
+  await expect(page.locator('.inventory-sync')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('[data-catalog-count]')).toHaveText('0 połączonych sklepów');
+  expect(restored).toBe(false);
 });
 
 test('saves synchronization preferences in the database and restores after reload', async ({ page }) => {

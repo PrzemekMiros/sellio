@@ -47,6 +47,7 @@ import Icon from './Icon.astro';
   };
   function renderStores() {
     accordions.replaceChildren(); source.replaceChildren();
+    document.querySelector<HTMLElement>('.inventory-sync')!.hidden = stores.length === 0;
     count.textContent = stores.length === 1 ? '1 połączony sklep' : `${stores.length} ${stores.length >= 2 && stores.length <= 4 ? 'połączone sklepy' : 'połączonych sklepów'}`;
     if (!stores.length) {
       const empty = element('div', 'catalog-empty'); empty.append(element('strong', '', 'Brak połączonych sklepów'), element('p', '', 'Dodaj WooCommerce lub PrestaShop w zakładce Integracje, a następnie wróć do importu.'));
@@ -95,6 +96,8 @@ import Icon from './Icon.astro';
     } catch (error) { syncFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać zasad.'; }
     finally { button.disabled = false; }
   });
+  window.addEventListener('sellio:integrations-changed', () => void loadStores());
+  window.addEventListener('pageshow', event => { if (event.persisted) void loadStores(); });
   void loadStores();
 </script>
 
