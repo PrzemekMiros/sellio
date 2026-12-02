@@ -460,7 +460,7 @@ export default async (request: Request) => {
   const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
     const current = await findOwned(productsMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
-    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
+    const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') ?? 0) || 0));
     try {
       const storeId = productsMatch[1], productPrefix = `product:${storeId}:`, overridePrefix = `product-override:${storeId}:`;

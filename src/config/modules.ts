@@ -13,7 +13,7 @@ const legacyModules = [
   { name: 'Raporty', slug: 'raporty', icon: 'chart', group: 'Zarządzanie', description: 'Sprzedaż, zamówienia i wyniki według kanału.' },
   { name: 'Dziennik zdarzeń', slug: 'dziennik-zdarzen', icon: 'activity', group: 'Zarządzanie', description: 'Historia synchronizacji, błędy i zdarzenia systemowe.' },
   { name: 'Ustawienia', slug: 'ustawienia', icon: 'settings', group: 'Zarządzanie', description: 'Dane konta, hasło i konfiguracja aplikacji.' },
-  { name: 'Użytkownicy i konta', slug: 'uzytkownicy', icon: 'users', group: 'Zarządzanie', description: 'Zapraszaj współpracowników, zarządzaj rolami i dostępem do przestrzeni Sellio.' },
+  { name: 'Użytkownicy i konta', slug: 'uzytkownicy', icon: 'users', group: 'Zarządzanie', description: 'Zapraszaj współpracowników, zarządzaj rolami i dostępem do przestrzeni Sellnexo.' },
 ].map(module => ({ ...module, href: `/admin${module.slug ? `/${module.slug}` : ''}` }));
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
