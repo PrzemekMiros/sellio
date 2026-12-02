@@ -479,7 +479,14 @@ const editorTabs = [
   document.addEventListener('scroll', () => closeRowMenu(), true);
   window.addEventListener('resize', () => closeRowMenu());
   async function fetchCatalog(connection: CatalogConnection) {
-    const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products?limit=2000`, {});
+    const url = `${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products?limit=2000`;
+    let response: Response | undefined;
+    for (const delay of [0, 300, 900]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      response = await authenticatedFetch(url, {});
+      if (response.ok || ![502, 503, 504].includes(response.status)) break;
+    }
+    if (!response) throw new Error('Nie udało się połączyć z katalogiem.');
     const raw = await response.text(); let data: Record<string, any> = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error(`Backend zwrócił nieprawidłową odpowiedź (HTTP ${response.status}). Sprawdź adres backendu w Integracjach.`); }
     if (!response.ok) {
