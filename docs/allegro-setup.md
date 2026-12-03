@@ -5,7 +5,7 @@ Konto sprzedawcy i aplikacja API to osobne elementy. Właściciel Sellio rejestr
 ## Konfiguracja aplikacji przez właściciela Sellio
 
 1. Zarejestruj aplikację webową Sellio korzystającą z Authorization Code flow.
-2. Ustaw dokładny Redirect URI: `https://allsellio.netlify.app/api/allegro/callback` (bez końcowego ukośnika).
+2. Ustaw dokładny Redirect URI: `https://sellnexo.pl/api/allegro/callback` (bez końcowego ukośnika).
 3. Włącz zakresy `allegro:api:profile:read`, `allegro:api:sale:offers:read`, `allegro:api:sale:offers:write` oraz `allegro:api:sale:settings:read`. Istniejące połączenia trzeba autoryzować ponownie, aby publikowanie ofert otrzymało nowe uprawnienia. Po błędzie `invalid_scope` sprawdź, czy wszystkie zakresy zapisano w produkcyjnej aplikacji AlSellio, której Client ID jest ustawiony w Netlify.
 4. W Netlify → allsellio → Environment variables dodaj `ALLEGRO_CLIENT_ID` i `ALLEGRO_CLIENT_SECRET`. Ustaw kontekst Production i oznacz sekret jako secret. Jeśli plan pozwala, ogranicz zakres do Functions; w planie bez wyboru zakresów pozostaw domyślne zakresy dla sekretów. Nie wklejaj sekretu do czatu ani plików repozytorium.
 5. `ALLEGRO_TOKEN_ENCRYPTION_KEY` musi zawierać 32 losowe bajty w Base64. Sprawdź, czy został już skonfigurowany, zanim wygenerujesz nowy. Nie zastępuj istniejącego klucza: służy do odszyfrowania zapisanych połączeń.
@@ -17,7 +17,7 @@ Konto sprzedawcy i aplikacja API to osobne elementy. Właściciel Sellio rejestr
 
 ### Wymagany User-Agent
 
-Przed połączeniem konta uzupełnij `PUBLIC_ALLEGRO_CONTACT_EMAIL` prawdziwym adresem kontaktowym właściciela i opublikuj stronę `https://allsellio.netlify.app/integracja-allegro/`. Zawiera ona opis funkcji, uprawnień, bezpieczeństwa i scenariusz weryfikacji; bez kontaktu wyświetla informację o nieukończonej dokumentacji.
+Przed połączeniem konta uzupełnij `PUBLIC_ALLEGRO_CONTACT_EMAIL` prawdziwym adresem kontaktowym właściciela i opublikuj stronę `https://sellnexo.pl/integracja-allegro/`. Zawiera ona opis funkcji, uprawnień, bezpieczeństwa i scenariusz weryfikacji; bez kontaktu wyświetla informację o nieukończonej dokumentacji.
 
 Właściciel zarejestrował aplikację `AlSellio` i wygenerował identyfikator `AlSellio/1.0 (+https://github.com/PrzemekMiros/sellio/blob/main/README.md)`. Zapisz go dokładnie w zmiennej serwerowej Netlify `ALLEGRO_USER_AGENT` (Production, dostępnej dla Functions). Nie dopisuj prefiksu `User-Agent:` ani nie zmieniaj adresu dokumentacji. README pod podanym adresem musi zawierać aktualny opis integracji i kontakt; publiczna strona Sellio jest dodatkową kopią dokumentacji. Następnie wdróż funkcje ponownie. Brak nagłówka blokuje rozpoczęcie OAuth. Nagłówek trafia do każdego zapytania REST API Allegro, obecnie `GET /me`.
 

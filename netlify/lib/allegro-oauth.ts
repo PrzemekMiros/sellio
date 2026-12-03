@@ -22,7 +22,7 @@ export function allegroConfiguration() {
   // Keep the generated identifier verbatim; reject values unsafe for HTTP headers.
   const validUserAgent = Boolean(userAgent && userAgent.length <= 1024 && /^[\x20-\x7e]+$/.test(userAgent) && !userAgent.includes('*'));
   const key = Buffer.from(process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
-  const origin = 'https://allsellio.netlify.app';
+  const origin = 'https://sellnexo.pl';
   const ready = Boolean(clientId && clientSecret && !clientId.includes('*') && !clientSecret.includes('*') && key.length === 32 && validUserAgent);
   return { clientId, clientSecret, userAgent, key, ready, origin, redirectUri: `${origin}/api/allegro/callback` };
 }

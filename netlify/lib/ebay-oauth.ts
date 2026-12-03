@@ -24,7 +24,7 @@ export function ebayConfiguration() {
   const clientSecret = process.env.EBAY_CLIENT_SECRET?.trim() || '';
   const runame = process.env.EBAY_RUNAME?.trim() || '';
   const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY || process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
-  const origin = 'https://allsellio.netlify.app';
+  const origin = 'https://sellnexo.pl';
   return { clientId, clientSecret, runame, key, origin, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
 }
 

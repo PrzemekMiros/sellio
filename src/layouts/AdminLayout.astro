@@ -19,7 +19,11 @@ const { module } = Astro.props;
       try { if (localStorage.getItem('sellio-sidebar-collapsed') === 'true') document.documentElement.dataset.sidebar = 'collapsed'; } catch {}
     </script>
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head>
-  <body>
+  <style is:inline>
+    body.auth-pending > * { visibility: hidden; }
+    body.auth-pending::before { content: 'Ładowanie panelu…'; position: fixed; inset: 0; display: grid; place-items: center; color: #687079; font: 500 14px/1.4 system-ui, sans-serif; background: #f7f8f9; }
+  </style>
+  <body class="auth-pending">
     <LoadingIndicator />
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
@@ -90,6 +94,7 @@ const { module } = Astro.props;
           if (avatar) { avatar.textContent = 'DEV'; avatar.setAttribute('aria-label', 'Podgląd lokalny'); }
           const badge = document.querySelector<HTMLElement>('.prototype-badge');
           if (badge) { badge.textContent = 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
+          document.body.classList.remove('auth-pending');
           return;
         }
         if (!supabaseUrl || !supabaseKey) { location.replace('/logowanie'); return; }
@@ -105,6 +110,7 @@ const { module } = Astro.props;
         nameTarget.textContent = name; avatar.setAttribute('aria-label', name);
         avatar.textContent = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M';
         if (metadata.avatar_url || metadata.picture) { const image = document.createElement('img'); image.src = metadata.avatar_url || metadata.picture; image.alt = ''; image.referrerPolicy = 'no-referrer'; avatar.replaceChildren(image); }
+        document.body.classList.remove('auth-pending');
       }
       loadAccount().catch(() => { if (nameTarget) nameTarget.textContent = 'Nie udało się odnowić sesji. Odśwież stronę.'; });
     </script>

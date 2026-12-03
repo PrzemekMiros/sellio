@@ -5,7 +5,7 @@ import { allegroErrorCode } from '../../src/lib/allegro-errors.ts';
 
 export default async (request: Request) => {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
-  const destination = new URL('https://allsellio.netlify.app/admin/integracje');
+  const destination = new URL('https://sellnexo.pl/admin/integracje');
   destination.hash = 'allegro-connection';
   try {
     await new AllegroOAuth().callback(request);

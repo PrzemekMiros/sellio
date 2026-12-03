@@ -6,7 +6,7 @@ import Icon from './Icon.astro';
   <header><div><span class="eyebrow">MARKETPLACE · EBAY</span><h2 id="ebay-connection-title">Połączenie z eBay</h2></div><span class="ebay-state" data-ebay-state>Sprawdzanie…</span></header>
   <p>Połącz produkcyjne konto sprzedawcy eBay. Sellio zapisze zaszyfrowany token odnowienia i będzie automatycznie odnawiać dostęp.</p>
   <div class="ebay-account" data-ebay-account hidden><strong data-ebay-username></strong><span data-ebay-marketplace></span></div>
-  <div class="ebay-setup" data-ebay-setup hidden><strong>Wymagana konfiguracja aplikacji eBay</strong><p>Dodaj w Netlify zmienne <code>EBAY_CLIENT_ID</code>, <code>EBAY_CLIENT_SECRET</code> i <code>EBAY_RUNAME</code>. W panelu eBay Developer ustaw Accepted URL na:</p><code>https://allsellio.netlify.app/api/ebay/callback</code></div>
+  <div class="ebay-setup" data-ebay-setup hidden><strong>Wymagana konfiguracja aplikacji eBay</strong><p>Dodaj w Netlify zmienne <code>EBAY_CLIENT_ID</code>, <code>EBAY_CLIENT_SECRET</code> i <code>EBAY_RUNAME</code>. W panelu eBay Developer ustaw Accepted URL na:</p><code>https://sellnexo.pl/api/ebay/callback</code></div>
   <div class="ebay-actions"><button type="button" class="button button-primary" data-ebay-connect disabled><Icon name="plug" size={16} />Połącz konto eBay</button><button type="button" class="button" data-ebay-check hidden>Sprawdź połączenie</button><button type="button" class="button" data-ebay-refresh>Odśwież status</button><button type="button" class="button" data-ebay-disconnect hidden>Odłącz od Sellio</button></div>
   <p class="ebay-feedback" data-ebay-feedback role="status" aria-live="polite"></p>
 </dialog>
