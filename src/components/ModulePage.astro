@@ -1,16 +1,14 @@
 ---
 import Icon from './Icon.astro';
 import IntegrationOverview from './IntegrationOverview.astro';
-import WordpressIntegration from './WordpressIntegration.astro';
-import PrestashopIntegration from './PrestashopIntegration.astro';
-import WordpressProductImport from './WordpressProductImport.astro';
-import WordpressProducts from './WordpressProducts.astro';
-import WordpressOrders from './WordpressOrders.astro';
 import AllegroListing from './AllegroListing.astro';
 import AllegroIntegration from './AllegroIntegration.astro';
 import EbayIntegration from './EbayIntegration.astro';
 import HelpOverview from './HelpOverview.astro';
 import FakturowniaIntegration from './FakturowniaIntegration.astro';
+import WordpressProductImport from './WordpressProductImport.astro';
+import WordpressProducts from './WordpressProducts.astro';
+import WordpressOrders from './WordpressOrders.astro';
 import AccountSettings from './AccountSettings.astro';
 import TeamManagement from './TeamManagement.astro';
 import AIDescriptionSettings from './AIDescriptionSettings.astro';
@@ -24,8 +22,6 @@ const { module } = Astro.props;
 {module.slug === 'integracje' && <IntegrationOverview />}
 {module.slug === 'integracje' && <AllegroIntegration />}
 {module.slug === 'integracje' && <EbayIntegration />}
-{module.slug === 'integracje' && <WordpressIntegration />}
-{module.slug === 'integracje' && <PrestashopIntegration />}
 {module.slug === 'integracje' && <FakturowniaIntegration />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
