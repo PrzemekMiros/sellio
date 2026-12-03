@@ -4,7 +4,7 @@ import Icon from './Icon.astro';
 <dialog id="prestashop-setup" class="wordpress-setup" aria-labelledby="prestashop-setup-title">
   <button type="button" class="integration-dialog-close" data-prestashop-close aria-label="Zamknij konfigurację">×</button>
   <div class="section-heading"><div><span class="eyebrow">AKTYWNA INTEGRACJA</span><h2 id="prestashop-setup-title">Połącz PrestaShop</h2></div><span class="integration-state" data-prestashop-state>Nie skonfigurowano</span></div>
-  <p class="setup-intro">W module Allsellio Connector wygeneruj token katalogu i skopiuj adres endpointu. Sellio sprawdzi moduł, utworzy połączenie i zaimportuje produkty.</p>
+  <p class="setup-intro">W module Allsellio Connector wygeneruj token katalogu i skopiuj adres endpointu. Sellnexo sprawdzi moduł i zapisze połączenie. Produkty zaimportujesz osobno w zakładce Import/Eksport.</p>
   <form class="integration-form" data-prestashop-form>
     <label>Adres backendu Sellio<input name="backend_url" type="url" value="https://sellnexo.pl" required /></label>
     <label>Nazwa sklepu<input name="name" placeholder="Mój sklep PrestaShop" required /></label>
@@ -71,7 +71,17 @@ import Icon from './Icon.astro';
       currentStoreId = ''; deleteButton.hidden = true; form.reset(); state.textContent = 'Nie skonfigurowano'; credentials.hidden = true; feedback.textContent = 'Połączenie zostało usunięte.'; window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć połączenia.'; deleteButton.disabled = false; }
   });
+  const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  dialog.addEventListener('sellio:new-store', () => {
+    ++configurationRequest;
+    currentStoreId = ''; form.reset(); credentials.hidden = true; deleteButton.hidden = true;
+    state.textContent = 'Nie skonfigurowano'; state.classList.remove('pending', 'error'); feedback.textContent = '';
+    (form.elements.namedItem('backend_url') as HTMLInputElement).value = location.origin;
+  });
   form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
     event.preventDefault(); credentials.hidden = true; feedback.textContent = 'Sprawdzam moduł PrestaShop i tworzę połączenie…'; state.textContent = 'Łączenie…';
     try {
       const payload = { name: value('name'), site_url: value('site_url').replace(/\/$/, ''), catalog_url: value('catalog_url'), catalog_token: value('catalog_token') };
@@ -81,11 +91,10 @@ import Icon from './Icon.astro';
       selectedBackend = backend(); selectedName = value('name');
       dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent = backend(); dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent = data.store_id; dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent = data.api_token;
       credentials.hidden = false; state.textContent = 'Połączono'; state.classList.add('pending');
-      const importedResponse = await authenticatedFetch(`${backend()}/v1/admin/prestashop/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'full' }) });
-      const imported = await importedResponse.json(); if (!importedResponse.ok) throw new Error(imported.error || 'Połączenie utworzono, ale import produktów nie powiódł się.');
-      feedback.textContent = `Połączono PrestaShop i zaimportowano ${imported.imported} produktów. Skopiuj dane do modułu — token API jest widoczny tylko teraz.`;
+      feedback.textContent = 'Połączenie utworzone. Skopiuj token API do modułu. Import produktów uruchom osobno w zakładce Import/Eksport.';
       window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { state.textContent = 'Błąd konfiguracji'; state.classList.add('error'); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się połączyć PrestaShop.'; }
+    finally { submitButton.disabled = false; (form.elements.namedItem('catalog_token') as HTMLInputElement).value = ''; }
   });
   dialog.querySelector('[data-prestashop-copy]')?.addEventListener('click', async () => {
     const api = dialog.querySelector<HTMLElement>('[data-prestashop-api]')!.textContent; const id = dialog.querySelector<HTMLElement>('[data-prestashop-store-id]')!.textContent; const token = dialog.querySelector<HTMLElement>('[data-prestashop-api-token]')!.textContent;

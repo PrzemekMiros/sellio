@@ -21,7 +21,6 @@ import Icon from './Icon.astro';
 </dialog>
 <script>
   import { authenticatedFetch, databaseFetch } from "../lib/auth";
-  import { loadWordpressStore } from "../lib/wordpress";
   const form = document.querySelector<HTMLFormElement>('[data-connect-form]')!;
   const feedback = document.querySelector<HTMLElement>('[data-feedback]')!;
   const credentials = document.querySelector<HTMLElement>('[data-credentials]')!;
@@ -41,7 +40,17 @@ import Icon from './Icon.astro';
       currentStoreId = ''; deleteButton.hidden = true; form.reset(); state.textContent = 'Nie skonfigurowano'; credentials.hidden = true; feedback.textContent = 'Połączenie zostało usunięte.'; window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć połączenia.'; deleteButton.disabled = false; }
   });
+  const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  dialog.addEventListener('sellio:new-store', () => {
+    ++configurationRequest;
+    currentStoreId = ''; form.reset(); credentials.hidden = true; deleteButton.hidden = true;
+    state.textContent = 'Nie skonfigurowano'; state.classList.remove('pending', 'error'); feedback.textContent = '';
+    (form.elements.namedItem('backend_url') as HTMLInputElement).value = location.origin;
+  });
   form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
     event.preventDefault(); credentials.hidden = true; feedback.textContent = 'Tworzę połączenie…';
     try {
       const response = await authenticatedFetch(`${backend()}/v1/admin/wordpress/stores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: value('name'), site_url: value('site_url'), catalog_url: value('site_url'), catalog_token: value('catalog_token') }) });
@@ -51,31 +60,19 @@ import Icon from './Icon.astro';
       document.querySelector<HTMLElement>('[data-store-id]')!.textContent = data.store_id;
       document.querySelector<HTMLElement>('[data-api-token]')!.textContent = data.api_token;
       credentials.hidden = false; state.textContent = 'Oczekuje na weryfikację w WordPress'; state.classList.add('pending');
-      const catalogToken = value('catalog_token');
-      const importResponse = await authenticatedFetch(`${backend()}/v1/admin/wordpress/stores/${data.store_id}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ catalog_url: value('site_url'), catalog_token: catalogToken, mode: 'full' }) });
-      const imported = await importResponse.json(); if (!importResponse.ok) throw new Error(imported.error || 'Nie udało się zaimportować katalogu WordPress.');
-      feedback.textContent = `Dane dostępowe utworzone i zaimportowano ${imported.imported} produktów. Token API jest widoczny tylko teraz — skopiuj go przed zamknięciem strony.`;
+      feedback.textContent = 'Połączenie utworzone. Skopiuj token API do wtyczki. Import produktów uruchom osobno w zakładce Import/Eksport.';
       window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; state.textContent = 'Błąd konfiguracji'; state.classList.add('error'); }
+    finally { submitButton.disabled = false; (form.elements.namedItem('catalog_token') as HTMLInputElement).value = ''; }
   });
   document.querySelector<HTMLButtonElement>('[data-copy]')!.addEventListener('click', async () => {
     const api = document.querySelector<HTMLElement>('[data-api-url]')!.textContent; const id = document.querySelector<HTMLElement>('[data-store-id]')!.textContent; const token = document.querySelector<HTMLElement>('[data-api-token]')!.textContent;
     await navigator.clipboard.writeText(`API Sellio: ${api}\nID sklepu: ${id}\nToken API: ${token}`); feedback.textContent = 'Dane skopiowane do schowka.';
   });
-  loadWordpressStore().then(store => {
-    if (!store || configurationSelected) return;
-    currentStoreId = store.external_id; deleteButton.hidden = false;
-    for (const [name, value] of Object.entries({ name: store.name, site_url: store.site_url, backend_url: store.credentials.backend_url })) {
-      (form.elements.namedItem(name) as HTMLInputElement).value = value || '';
-    }
-    state.textContent = `Skonfigurowano: ${store.name}`;
-  }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odczytać integracji.'; });
-  let configurationSelected = false;
   let configurationRequest = 0;
   dialog.addEventListener('sellio:configure-store', async event => {
     const detail = (event as CustomEvent<{ provider?: string; externalId?: string }>).detail;
     if (detail?.provider !== 'woocommerce' || !detail.externalId) return;
-    configurationSelected = true;
     const requestId = ++configurationRequest;
     currentStoreId = ''; deleteButton.hidden = true; credentials.hidden = true;
     form.reset(); state.textContent = 'Wczytywanie połączenia…';

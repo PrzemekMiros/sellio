@@ -1,7 +1,8 @@
 ---
 import Icon from './Icon.astro';
 ---
-<section class="catalog-center" aria-labelledby="catalog-center-title">
+<div class="catalog-empty" data-catalog-state role="status">Pobieranie zapisanych integracji…</div>
+<section class="catalog-center" aria-labelledby="catalog-center-title" hidden>
   <header class="catalog-center-header">
     <div><span class="eyebrow">KATALOG PRODUKTÓW</span><h2 id="catalog-center-title">Importuj produkty ze sklepów</h2><p>Wybierz zapisane połączenie. Sellio użyje bezpiecznie przechowywanego tokenu i pobierze katalog bez ponownego wpisywania danych dostępowych.</p></div>
     <span class="catalog-count" data-catalog-count>Ładowanie…</span>
@@ -14,7 +15,7 @@ import Icon from './Icon.astro';
   <div class="catalog-accordions" data-catalog-accordions aria-live="polite"><div class="catalog-loading">Pobieranie połączonych sklepów…</div></div>
 </section>
 
-<details class="inventory-sync sync-accordion" open>
+<details class="inventory-sync sync-accordion" open hidden>
   <summary><span><span class="eyebrow">STANY I CENY</span><strong>Synchronizacja magazynu → Allegro</strong><small>Wybierz sklep będący źródłem danych dla ofert.</small></span><span class="accordion-chevron" aria-hidden="true">⌄</span></summary>
   <div class="sync-accordion-body">
     <form class="integration-form" data-sync-form>
@@ -33,6 +34,10 @@ import Icon from './Icon.astro';
   type Store = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop'; name: string; site_url: string; credentials: { backend_url?: string; inventory_sync?: Record<string, unknown> } };
   const accordions = document.querySelector<HTMLElement>('[data-catalog-accordions]')!;
   const count = document.querySelector<HTMLElement>('[data-catalog-count]')!;
+  const center = document.querySelector<HTMLElement>('.catalog-center')!;
+  const state = document.querySelector<HTMLElement>('[data-catalog-state]')!;
+  const sync = document.querySelector<HTMLElement>('.inventory-sync')!;
+  let loadVersion = 0;
   const syncForm = document.querySelector<HTMLFormElement>('[data-sync-form]')!;
   const source = document.querySelector<HTMLSelectElement>('[data-inventory-source]')!;
   const syncFeedback = document.querySelector<HTMLElement>('[data-sync-feedback]')!;
@@ -47,16 +52,18 @@ import Icon from './Icon.astro';
   };
   function renderStores() {
     accordions.replaceChildren(); source.replaceChildren();
-    document.querySelector<HTMLElement>('.inventory-sync')!.hidden = stores.length === 0;
+    center.hidden = sync.hidden = stores.length === 0;
+    state.hidden = stores.length > 0;
     count.textContent = stores.length === 1 ? '1 połączony sklep' : `${stores.length} ${stores.length >= 2 && stores.length <= 4 ? 'połączone sklepy' : 'połączonych sklepów'}`;
     if (!stores.length) {
-      const empty = element('div', 'catalog-empty'); empty.append(element('strong', '', 'Brak połączonych sklepów'), element('p', '', 'Dodaj WooCommerce lub PrestaShop w zakładce Integracje, a następnie wróć do importu.'));
-      const link = element('a', 'button button-primary', 'Przejdź do integracji'); link.href = '/admin/integracje'; empty.append(link); accordions.append(empty);
+      state.replaceChildren(element('strong', '', 'Brak integracji obsługujących import produktów'), element('p', '', 'Import pojawi się po dodaniu obsługiwanej integracji. Każde połączenie będzie miało osobny formularz importu.'));
+      const link = element('a', 'button button-primary', 'Przejdź do integracji'); link.href = '/admin/integracje'; state.append(link);
       source.append(new Option('Brak połączonych sklepów', '')); source.disabled = true; return;
     }
     source.disabled = false;
     stores.forEach((store, index) => {
       const meta = platform(store), details = element('details', 'catalog-accordion'); details.open = index === 0;
+      details.dataset.storeId = store.id;
       const summary = element('summary'), identity = element('span', 'catalog-identity'), badge = element('span', `catalog-provider catalog-provider-${meta.path}`, meta.mark), copy = element('span');
       copy.append(element('strong', '', store.name), element('small', '', `${meta.name} · ${store.site_url}`)); identity.append(badge, copy); summary.append(identity, element('span', 'accordion-chevron', '⌄')); details.append(summary);
       const body = element('div', 'catalog-accordion-body'), facts = element('dl', 'catalog-facts');
@@ -78,12 +85,29 @@ import Icon from './Icon.astro';
     finally { button.disabled = false; }
   }
   async function loadStores() {
+    const version = ++loadVersion;
+    center.hidden = sync.hidden = true;
+    state.hidden = false;
+    state.textContent = 'Pobieranie zapisanych integracji…';
+    stores = [];
+    accordions.replaceChildren();
     try {
       const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
-      if (!response.ok) throw new Error('Nie udało się pobrać zapisanych integracji.'); stores = await response.json();
-      const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
-      const seen = new Set<string>(); stores = stores.filter(store => { const key = `${store.provider}:${String(store.site_url || store.name).trim().replace(/\/$/, '').toLowerCase()}`; if (hiddenIds.has(store.id) || seen.has(key)) return false; seen.add(key); return true; }); renderStores();
-    } catch (error) { count.textContent = 'Błąd odczytu'; accordions.replaceChildren(element('div', 'catalog-empty', error instanceof Error ? error.message : 'Nie udało się pobrać integracji.')); }
+      if (!response.ok) throw new Error('Nie udało się pobrać zapisanych integracji.');
+      const records: Store[] = await response.json();
+      if (version !== loadVersion) return;
+      if (!Array.isArray(records)) throw new Error('Nieprawidłowa odpowiedź listy integracji.');
+      const seen = new Set<string>();
+      stores = records.filter(store => {
+        if (!store?.id || !store.external_id || !['woocommerce', 'prestashop'].includes(store.provider || '') || seen.has(store.id)) return false;
+        seen.add(store.id); return true;
+      });
+      renderStores();
+    } catch (error) {
+      if (version !== loadVersion) return;
+      state.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.';
+      const retry = element('button', 'button', 'Spróbuj ponownie'); retry.type = 'button'; retry.addEventListener('click', () => void loadStores()); state.append(retry);
+    }
   }
   source.addEventListener('change', () => { const store = stores.find(item => item.id === source.value); if (store?.credentials?.inventory_sync) applySettings(store.credentials.inventory_sync); });
   syncForm.addEventListener('submit', async event => {
