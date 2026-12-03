@@ -188,8 +188,7 @@ const editorTabs = [
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
-  import { authenticatedFetch, databaseFetch } from "../lib/auth";
-  import { loadWordpressStore } from "../lib/wordpress";
+  import { authenticatedFetch } from "../lib/auth";
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop'; name: string; site_url: string; credentials: { backend_url?: string } };
   const form = document.querySelector<HTMLFormElement>('[data-products-form]')!;
   const feedback = document.querySelector<HTMLElement>('[data-products-feedback]')!;
@@ -372,18 +371,23 @@ const editorTabs = [
   let editorConnection: CatalogConnection | null = null;
   const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
   async function loadStores() {
-    const preferredWooStore = await loadWordpressStore().catch(() => null);
-    const read = () => databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
-    const response = await read();
-    if (!response.ok) throw new Error('Nie udało się odczytać magazynów z bazy. Spróbuj ponownie.');
-    stores = await response.json();
-    const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
-    stores.sort((a, b) => Number(b.id === preferredWooStore?.id) - Number(a.id === preferredWooStore?.id));
-    const seen = new Set<string>(); stores = stores.filter(store => { const key = `${store.provider}:${String(store.site_url || store.name).trim().replace(/\/$/, '').toLowerCase()}`; if (hiddenIds.has(store.id) || seen.has(key)) return false; seen.add(key); return true; });
+    stores = []; currentConnection = null; storeSelect.disabled = true;
+    storeSelect.replaceChildren(new Option('Pobieranie aktywnych magazynów…', ''));
+    const response = await authenticatedFetch('/v1/admin/integrations/stores');
+    if (!response.ok) {
+      storeSelect.replaceChildren(new Option('Nie udało się odczytać magazynów', ''));
+      throw new Error('Nie udało się potwierdzić aktywnych magazynów. Spróbuj ponownie.');
+    }
+    const active: CatalogStore[] = await response.json();
+    const seen = new Set<string>();
+    stores = active.filter(store => {
+      if (!['woocommerce', 'prestashop'].includes(store.provider || '') || seen.has(store.id)) return false;
+      seen.add(store.id); return true;
+    });
     storeSelect.replaceChildren();
     storeSelect.append(new Option('Wszystkie sklepy', '', true, true));
     for (const store of stores) storeSelect.append(new Option(`${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
-    if (!stores.length) { storeSelect.append(new Option('Brak połączonych magazynów', '')); storeSelect.disabled = true; currentConnection = null; return null; }
+    if (!stores.length) { storeSelect.replaceChildren(new Option('Brak połączonych magazynów', '')); storeSelect.disabled = true; currentConnection = null; return null; }
     storeSelect.disabled = false; storeSelect.value = ''; currentConnection = null; return null;
   }
   let products: Record<string, any>[] = [];

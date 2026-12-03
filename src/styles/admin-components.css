@@ -71,7 +71,15 @@
   --accent: var(--admin-dialog-accent);
 }
 :root dialog::backdrop { background: var(--admin-dialog-backdrop); backdrop-filter: blur(3px); }
-:root :is(.product-editor, .ai-description-dialog)::backdrop { backdrop-filter: none; }
+:root :is(.product-editor, .ai-description-dialog, .wordpress-setup)::backdrop { backdrop-filter: none; }
+/* Stable scrollport for long shop forms, including the credentials panel. */
+:root .wordpress-setup[open] {
+  max-height: calc(100svh - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
 :root dialog :is(input, select, textarea) {
   color: var(--admin-dialog-text);
   background: var(--admin-dialog-surface-deep);

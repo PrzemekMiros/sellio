@@ -49,6 +49,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   const base = '/v1/admin/wordpress/stores/wp_local';
+  if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: false, connected: false, account: null });
   if (method === 'GET' && url.pathname === `${base}/products`) {
     const offset = Number(url.searchParams.get('offset') || 0), limit = Number(url.searchParams.get('limit') || 100);
