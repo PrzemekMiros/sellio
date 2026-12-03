@@ -1,5 +1,5 @@
-import { authenticatedFetch, databaseFetch, isLocalPreview } from './auth';
-import { loadWordpressStore, type WordpressStore } from './wordpress';
+import { authenticatedFetch, isLocalPreview } from './auth';
+import { loadOrderStores, type WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
 
 type Product = Record<string, any>;
@@ -432,10 +432,8 @@ export function initAllegroListing() {
   async function initialize() {
     try {
       // Use the same connection as Products and Import/Export, not the first name match.
-      const productStore = await loadWordpressStore();
-      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials,created_at&order=updated_at.desc');
-      if (!response.ok) throw new Error('Nie udało się odczytać magazynów. Odśwież, aby spróbować ponownie.');
-      const savedStores = await response.json() as AllegroStore[];
+      const savedStores = await loadOrderStores() as AllegroStore[];
+      const productStore = savedStores.find(entry => entry.provider === 'woocommerce');
       const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
       const catalogs = new Map<string, AllegroStore>();
       for (const entry of savedStores) {

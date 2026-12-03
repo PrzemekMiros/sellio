@@ -1,4 +1,4 @@
-import { databaseFetch } from './auth';
+import { authenticatedFetch, databaseFetch } from './auth';
 
 export type WordpressStore = {
   id: string;
@@ -19,12 +19,18 @@ const HIDDEN_DUPLICATE_ORDER_STORE_IDS = new Set([
 ]);
 
 export async function loadOrderStores(): Promise<OrderStore[]> {
+  const activeResponse = await authenticatedFetch('/v1/admin/integrations/stores');
+  if (!activeResponse.ok) throw new Error('Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.');
+  const active: Array<{ id: string }> = await activeResponse.json();
+  if (!Array.isArray(active)) throw new Error('Nieprawidłowa odpowiedź aktywnych integracji.');
+  const activeIds = new Set(active.map(store => store.id));
+  if (!activeIds.size) return [];
   const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
   if (!response.ok) throw new Error('Nie udało się odczytać integracji sklepów z bazy. Spróbuj ponownie.');
   const stores = await response.json() as OrderStore[];
   const seen = new Set<string>();
   return stores.filter(store => {
-    if (HIDDEN_DUPLICATE_ORDER_STORE_IDS.has(store.id)) return false;
+    if (!activeIds.has(store.id) || HIDDEN_DUPLICATE_ORDER_STORE_IDS.has(store.id)) return false;
     const site = String(store.site_url || '').trim().replace(/\/$/, '').toLowerCase();
     const key = `${store.provider}:${site || String(store.name || '').trim().toLowerCase()}`;
     if (seen.has(key)) return false;
@@ -34,15 +40,9 @@ export async function loadOrderStores(): Promise<OrderStore[]> {
 }
 
 export async function loadWordpressStore(): Promise<WordpressStore | null> {
-  const read = async () => {
-    const response = await databaseFetch('stores?provider=eq.woocommerce&select=id,external_id,name,site_url,credentials&order=updated_at.desc&limit=1');
-    if (!response.ok) throw new Error('Nie udało się odczytać integracji z bazy. Spróbuj ponownie.');
-    const stores = await response.json();
-    return (stores[0] as WordpressStore | undefined) ?? null;
-  };
   // An empty registry is valid after disconnecting stores. Reading it must not
   // recreate connections from historical connector records.
-  return read();
+  return (await loadOrderStores()).find(store => store.provider === 'woocommerce') ?? null;
 }
 
 export async function saveInventorySettings(store: WordpressStore, settings: Record<string, unknown>) {
