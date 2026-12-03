@@ -6,7 +6,7 @@ const stores: any[] = [];
 let failDatabase = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
-mock.module('@netlify/blobs', { namedExports: { getStore: () => ({
+mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => records.get(key) ?? null,
   setJSON: async (key: string, value: unknown) => { records.set(key, value); },
   delete: async (key: string) => { records.delete(key); },
@@ -254,14 +254,12 @@ test('failed database persistence does not report success or leave an inaccessib
   assert.equal(records.size, 0);
 });
 
-test('recovery only registers connections owned by the current user and preserves preferences', async () => {
+test('legacy recovery never recreates deleted connections from stored records', async () => {
   records.set('store:wp_own', connection()); records.set('store:wp_other', connection('other-user'));
   assert.equal((await handler(request())).status, 200);
-  assert.deepEqual(stores.map(store => store.external_id), ['wp_own']);
-  stores[0].credentials.inventory_sync = { sync_prices: false };
+  assert.deepEqual(stores, []);
   await handler(request());
-  assert.equal(stores.length, 1);
-  assert.equal(stores[0].credentials.inventory_sync.sync_prices, false);
+  assert.equal(stores.length, 0);
 });
 
 test('import reuses the stored catalog token and persists products', async () => {

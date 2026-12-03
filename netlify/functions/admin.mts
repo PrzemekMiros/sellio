@@ -379,20 +379,8 @@ export default async (request: Request) => {
     return json({ error: 'Niedozwolona metoda.' }, 405);
   }
   if (request.method === 'GET' && url.pathname === '/v1/admin/wordpress/stores') {
-    try {
-      const memberIds = await getMembers();
-      const entries = await blobs.list({ prefix: 'store:' });
-      let restored = 0;
-      for (const entry of entries.blobs) {
-        const connection = await find(entry.key.slice('store:'.length));
-        if (!connection?.owner_id || !memberIds.includes(connection.owner_id)) continue;
-        const platform = connection.metadata.platform;
-        if (platform === 'fakturownia') continue;
-        await registerConnection(request, connection.owner_id, entry.key.slice('store:'.length), connection, platform === 'prestashop' ? 'prestashop' : 'woocommerce');
-        restored++;
-      }
-      return json({ restored });
-    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się przywrócić integracji.' }, 503); }
+    // The registry is authoritative. Reads must never recreate deleted stores.
+    return json({ restored: 0 });
   }
   if (request.method === 'POST' && url.pathname === '/v1/admin/wordpress/stores') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }

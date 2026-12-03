@@ -58,6 +58,11 @@ async function renewedToken(rejectedToken: string) {
 export async function authenticatedFetch(url: string, init: RequestInit = {}) {
   return withLoading(async () => {
   if (import.meta.env.DEV && isLocalPreview()) return (await import('./local-preview')).previewRequest(url, init);
+  // Saved connections may still reference the former hosting domain.
+  const target = new URL(url, location.origin);
+  if (target.origin === 'https://allsellio.netlify.app' && /^\/(?:v1|api)\//.test(target.pathname)) {
+    url = `${location.origin}${target.pathname}${target.search}`;
+  }
   const send = (token: string) => {
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);

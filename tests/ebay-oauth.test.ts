@@ -2,7 +2,7 @@ import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, unknown>();
-mock.module('@netlify/blobs', { namedExports: { getStore: () => ({
+mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key) ?? null),
   setJSON: async (key: string, data: unknown) => { records.set(key, structuredClone(data)); },
   delete: async (key: string) => { records.delete(key); },

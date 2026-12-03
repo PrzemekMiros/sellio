@@ -374,13 +374,9 @@ const editorTabs = [
   async function loadStores() {
     const preferredWooStore = await loadWordpressStore().catch(() => null);
     const read = () => databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
-    let response = await read();
+    const response = await read();
     if (!response.ok) throw new Error('Nie udało się odczytać magazynów z bazy. Spróbuj ponownie.');
     stores = await response.json();
-    if (!stores.length) {
-      const recovery = await authenticatedFetch('/v1/admin/wordpress/stores');
-      if (recovery.ok) { response = await read(); if (response.ok) stores = await response.json(); }
-    }
     const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
     stores.sort((a, b) => Number(b.id === preferredWooStore?.id) - Number(a.id === preferredWooStore?.id));
     const seen = new Set<string>(); stores = stores.filter(store => { const key = `${store.provider}:${String(store.site_url || store.name).trim().replace(/\/$/, '').toLowerCase()}`; if (hiddenIds.has(store.id) || seen.has(key)) return false; seen.add(key); return true; });

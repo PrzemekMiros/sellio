@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 const records = new Map<string, { data: any; etag: string }>();
 let revision = 0;
-mock.module('@netlify/blobs', { namedExports: { getStore: () => ({
+mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key)?.data ?? null),
   getWithMetadata: async (key: string) => structuredClone(records.get(key) ?? null),
   setJSON: async (key: string, data: any, options: { onlyIfNew?: boolean; onlyIfMatch?: string } = {}) => {
