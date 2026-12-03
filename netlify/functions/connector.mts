@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { getStore } from '../lib/app-store.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, timingSafeEqual } from 'node:crypto';
 

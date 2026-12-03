@@ -64,7 +64,7 @@ test('OAuth uses secure browser binding and PKCE; success persists encrypted tok
   const client = service(), flow = await begin(client);
   assert.match(flow.start.cookie, /HttpOnly; Secure; SameSite=Lax/);
   assert.equal(flow.url.searchParams.get('code_challenge_method'), 'S256');
-  assert.equal(flow.url.searchParams.get('redirect_uri'), 'https://allsellio.netlify.app/api/allegro/callback');
+  assert.equal(flow.url.searchParams.get('redirect_uri'), 'https://sellnexo.pl/api/allegro/callback');
   assert.equal(flow.url.searchParams.get('scope'), 'allegro:api:profile:read allegro:api:sale:offers:read allegro:api:sale:offers:write allegro:api:sale:settings:read');
   await client.callback(flow.request);
   const params = new URLSearchParams(String(requests[0].init?.body));

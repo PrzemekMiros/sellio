@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { getStore } from './app-store.ts';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 type AIRecord = { apiKey: string; model: string; prompt: string; updatedAt: string };
