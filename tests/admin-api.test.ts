@@ -63,6 +63,18 @@ const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
 
+test('active integrations exclude orphaned, unverified and foreign connections without exposing secrets', async () => {
+  for (const id of ['active', 'orphan', 'unverified', 'foreign']) stores.push({ id, external_id: id, provider: 'woocommerce', name: id, site_url: 'https://shop.example.com' });
+  records.set('store:active', { ...connection(), metadata: { ...connection().metadata, catalog_status: 'connected' } });
+  records.set('store:unverified', connection());
+  records.set('store:foreign', { ...connection('other-owner'), metadata: { ...connection().metadata, catalog_status: 'connected' } });
+  const response = await handler(new Request('https://panel.example.com/v1/admin/integrations/stores', { headers: { Authorization: 'Bearer test-session' } }));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.map((item: any) => item.id), ['active']);
+  assert.equal(JSON.stringify(body).includes('stored-secret'), false);
+});
+
 for (const missingConnection of [false, true]) {
 for (const scenario of ['owner', 'member', 'other-organization', 'unavailable', 'missing-row', 'database-failure'] as const) {
   test(`connection deletion checks organization ownership: ${scenario}, orphan=${missingConnection}`, async () => {

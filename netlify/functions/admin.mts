@@ -382,6 +382,29 @@ export default async (request: Request) => {
     // The registry is authoritative. Reads must never recreate deleted stores.
     return json({ restored: 0 });
   }
+  if (request.method === 'GET' && url.pathname === '/v1/admin/integrations/stores') {
+    try {
+      const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
+        headers: { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error('Nie udało się odczytać rejestru integracji.');
+      const registry = await response.json() as Array<{ id: string; external_id: string; provider: string; name: string; site_url: string }>;
+      const active = await mapConcurrent(registry, 4, async store => {
+        const connection = await findOwned(store.external_id, user.id, getMembers);
+        if (!connection) return null;
+        const meta = connection.metadata;
+        const platform = meta.platform || 'woocommerce';
+        if (platform !== store.provider) return null;
+        const ready = store.provider === 'fakturownia'
+          ? Boolean(meta.api_token && meta.checked_at)
+          : Boolean(meta.catalog_token && ['connected', 'imported'].includes(String(meta.catalog_status)));
+        return ready ? store : null;
+      });
+      return json(active.filter(Boolean));
+    } catch { return json({ error: 'Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.' }, 503); }
+  }
   if (request.method === 'POST' && url.pathname === '/v1/admin/wordpress/stores') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     try {

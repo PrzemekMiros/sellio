@@ -26,7 +26,7 @@ import Icon from './Icon.astro';
     get('username').textContent = status?.account?.username ? `Konto: ${status.account.username}` : '';
     get('marketplace').textContent = [status?.account?.accountType, status?.account?.marketplace].filter(Boolean).join(' · ');
     get('state').textContent = !status ? 'Nie odczytano' : !status.configured ? 'Wymaga konfiguracji' : status.reconnect ? 'Połącz ponownie' : status.connected ? 'Połączono' : 'Niepołączone';
-    window.dispatchEvent(new CustomEvent('sellio:ebay-status', { detail: status || { connected: false } }));
+    if (status) window.dispatchEvent(new CustomEvent('sellio:ebay-status', { detail: status }));
   };
   const request = async (path: string, method = 'GET') => { const response = await authenticatedFetch(`/v1/admin/ebay/${path}`, { method }); const data = await response.json().catch(() => null); if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z eBay.'); return data; };
   const run = async (action: () => Promise<void>) => { if (busy) return; busy = true; render(); try { await action(); } catch (error) { get('feedback').textContent = (error as Error).message; } finally { busy = false; render(); } };

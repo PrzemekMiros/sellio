@@ -59,7 +59,7 @@ import Icon from './Icon.astro';
     get('state').textContent = label;
     document.querySelectorAll<HTMLElement>('[data-allegro-overview-state]').forEach(element => element.textContent = label);
     document.querySelectorAll<HTMLElement>('[data-allegro-overview-name]').forEach(element => element.textContent = state?.account?.login || 'Połącz konto Allegro');
-    window.dispatchEvent(new CustomEvent('sellio:allegro-status', { detail: { connected: Boolean(state?.connected), account: state?.account } }));
+    if (state) window.dispatchEvent(new CustomEvent('sellio:allegro-status', { detail: state }));
   }
   async function request(path: string, method = 'GET') {
     const response = await authenticatedFetch(`/v1/admin/allegro/${path}`, { method });

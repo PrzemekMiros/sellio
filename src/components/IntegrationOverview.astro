@@ -42,10 +42,10 @@ const integrations = [
   <div class="integration-table-wrap"><table><thead><tr><th>Typ</th><th>Nazwa</th><th>Pobierane dane</th><th>Wysyłane dane</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-current-integrations><tr><td colspan="5" class="integration-empty">Pobieranie aktualnych integracji…</td></tr></tbody></table></div>
 </section>
 <script>
-  import { databaseFetch } from '../lib/auth';
+  import { authenticatedFetch } from '../lib/auth';
   type Store = { id: string; external_id: string; provider: 'fakturownia' | 'woocommerce' | 'prestashop'; name: string; site_url: string; credentials?: Record<string, unknown> };
-  type AllegroState = { connected: boolean; account?: { login?: string } | null };
-  type EbayState = { connected: boolean; account?: { username?: string; marketplace?: string } | null };
+  type AllegroState = { connected: boolean; reconnect?: boolean; account?: { login?: string } | null };
+  type EbayState = { connected: boolean; reconnect?: boolean; account?: { username?: string; marketplace?: string } | null };
   const allegroSetup = document.querySelector<HTMLDialogElement>('#allegro-connection');
   const ebaySetup = document.querySelector<HTMLDialogElement>('#ebay-connection');
   const fakturowniaSetup = document.querySelector<HTMLDialogElement>('#fakturownia-setup');
@@ -57,6 +57,9 @@ const integrations = [
   const rows = document.querySelector<HTMLTableSectionElement>('[data-current-integrations]')!;
   const wires = document.querySelector<HTMLElement>('[data-integration-wires]')!;
   let currentStores: Store[] = [], allegroState: AllegroState = { connected: false }, ebayState: EbayState = { connected: false };
+  let loading = true;
+  let loadErrors: string[] = [];
+  let loadVersion = 0;
   const text = (tag: string, value: string, className?: string) => { const element = document.createElement(tag); element.textContent = value; if (className) element.className = className; return element; };
   const pills = (values: string[]) => { const cell = document.createElement('td'); values.forEach(value => cell.append(text('span', value, 'sync-pill'))); return cell; };
   const provider = (store: Store) => store.provider === 'fakturownia'
@@ -106,21 +109,43 @@ const integrations = [
       row.append(typeCell, nameCell, pills(store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany']), pills(store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy']), actionCell); rows.append(row);
     });
     if (!connected) {
-      nodes.append(text('p', 'Nie masz jeszcze aktywnych integracji.', 'integration-empty-state'));
-      const row = document.createElement('tr'), cell = text('td', 'Brak aktywnych integracji. Kliknij „Dodaj integrację”, aby połączyć pierwszy system.', 'integration-empty') as HTMLTableCellElement;
+      const message = loading ? 'Sprawdzanie aktywnych integracji…' : loadErrors.length ? 'Nie udało się potwierdzić wszystkich połączeń.' : 'Brak aktywnych integracji. Kliknij „Dodaj integrację”, aby połączyć pierwszy system.';
+      nodes.append(text('p', message, 'integration-empty-state'));
+      const row = document.createElement('tr'), cell = text('td', message, 'integration-empty') as HTMLTableCellElement;
       cell.colSpan = 5; row.append(cell); rows.append(row);
     }
     nodes.style.setProperty('--integration-count', String(Math.max(1, connected)));
+    if (loadErrors.length) {
+      const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 5;
+      cell.append(text('p', loadErrors.join(' ')));
+      const retry = text('button', 'Odśwież status integracji', 'button') as HTMLButtonElement;
+      retry.type = 'button'; retry.addEventListener('click', () => void loadCurrentIntegrations()); cell.append(retry); row.append(cell); rows.append(row);
+    }
   }
   async function loadCurrentIntegrations() {
-    try {
-      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop,fakturownia)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
-      if (!response.ok) throw new Error('Nie udało się pobrać integracji.');
-      currentStores = uniqueStores(await response.json()); renderCurrentIntegrations();
-    } catch (error) {
-      rows.replaceChildren(); const row = document.createElement('tr'), cell = text('td', (error as Error).message, 'integration-empty') as HTMLTableCellElement; cell.colSpan = 5; row.append(cell); rows.append(row);
-      nodes.replaceChildren(text('p', 'Nie udało się pobrać integracji.', 'integration-empty-state'));
-    }
+    const version = ++loadVersion;
+    loading = true; loadErrors = []; renderCurrentIntegrations();
+    const read = async (path: string) => {
+      const response = await authenticatedFetch(path);
+      if (!response.ok) throw new Error('Status unavailable');
+      return response.json();
+    };
+    const results = await Promise.allSettled([
+      read('/v1/admin/integrations/stores'),
+      read('/v1/admin/allegro/status'),
+      read('/v1/admin/ebay/status'),
+    ]);
+    if (version !== loadVersion) return;
+    loading = false;
+    const [stores, allegro, ebay] = results;
+    currentStores = stores.status === 'fulfilled' && Array.isArray(stores.value) ? uniqueStores(stores.value) : [];
+    if (stores.status === 'rejected' || !Array.isArray(stores.value)) loadErrors.push('Nie udało się sprawdzić sklepów.');
+    if (allegro.status === 'fulfilled') allegroState = { ...allegro.value, connected: allegro.value.connected === true && !allegro.value.reconnect };
+    else loadErrors.push('Nie udało się odczytać statusu Allegro. Otwórz jego konfigurację lub odśwież status.');
+    if (ebay.status === 'fulfilled') ebayState = { ...ebay.value, connected: ebay.value.connected === true && !ebay.value.reconnect };
+    else loadErrors.push('Nie udało się odczytać statusu eBay.');
+    if (allegro.status === 'fulfilled' && allegro.value.reconnect) loadErrors.push('Allegro wymaga ponownego połączenia. Wybierz Dodaj integrację → Allegro.');
+    renderCurrentIntegrations();
   }
   const showPicker = () => { if (!picker?.open) picker?.showModal(); search?.focus(); };
   pickerTrigger?.addEventListener('click', showPicker);
@@ -154,8 +179,8 @@ const integrations = [
     if (trigger.dataset.integrationConfigure === 'ebay' && ebaySetup && !ebaySetup.open) ebaySetup.showModal();
     if (trigger.dataset.integrationConfigure === 'fakturownia' && fakturowniaSetup && !fakturowniaSetup.open) fakturowniaSetup.showModal();
   });
-  window.addEventListener('sellio:allegro-status', event => { allegroState = (event as CustomEvent<AllegroState>).detail; renderCurrentIntegrations(); });
-  window.addEventListener('sellio:ebay-status', event => { ebayState = (event as CustomEvent<EbayState>).detail; renderCurrentIntegrations(); });
+  window.addEventListener('sellio:allegro-status', event => { const status = (event as CustomEvent<AllegroState>).detail; allegroState = { ...status, connected: status.connected && !status.reconnect }; renderCurrentIntegrations(); });
+  window.addEventListener('sellio:ebay-status', event => { const status = (event as CustomEvent<EbayState>).detail; ebayState = { ...status, connected: status.connected && !status.reconnect }; renderCurrentIntegrations(); });
   window.addEventListener('sellio:integrations-changed', () => void loadCurrentIntegrations());
   renderCurrentIntegrations(); void loadCurrentIntegrations();
 </script>
