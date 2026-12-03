@@ -80,6 +80,15 @@
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
+.wordpress-setup .integration-form :is(label, input, select, .catalog-details) { min-width: 0; }
+.wordpress-setup .integration-form :is(input, select) { width: 100%; }
+.wordpress-setup :is(.setup-intro, .credentials-box, .integration-feedback) { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  :root .wordpress-setup { padding: var(--space-4); }
+  .wordpress-setup .section-heading { flex-wrap: wrap; }
+  .wordpress-setup .integration-form { grid-template-columns: minmax(0, 1fr); }
+  .wordpress-setup .integration-form button { max-width: 100%; }
+}
 :root dialog :is(input, select, textarea) {
   color: var(--admin-dialog-text);
   background: var(--admin-dialog-surface-deep);

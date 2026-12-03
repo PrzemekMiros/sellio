@@ -92,6 +92,11 @@ import Icon from './Icon.astro';
     stores = [];
     accordions.replaceChildren();
     try {
+      const activeResponse = await authenticatedFetch('/v1/admin/integrations/stores');
+      if (!activeResponse.ok) throw new Error('Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.');
+      const activeStores: Array<{ id: string }> = await activeResponse.json();
+      if (!Array.isArray(activeStores)) throw new Error('Nieprawidłowa odpowiedź aktywnych integracji.');
+      const activeIds = new Set(activeStores.map(store => store.id));
       const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
       if (!response.ok) throw new Error('Nie udało się pobrać zapisanych integracji.');
       const records: Store[] = await response.json();
@@ -99,7 +104,7 @@ import Icon from './Icon.astro';
       if (!Array.isArray(records)) throw new Error('Nieprawidłowa odpowiedź listy integracji.');
       const seen = new Set<string>();
       stores = records.filter(store => {
-        if (!store?.id || !store.external_id || !['woocommerce', 'prestashop'].includes(store.provider || '') || seen.has(store.id)) return false;
+        if (!store?.id || !activeIds.has(store.id) || !store.external_id || !['woocommerce', 'prestashop'].includes(store.provider || '') || seen.has(store.id)) return false;
         seen.add(store.id); return true;
       });
       renderStores();
