@@ -1,3 +1,5 @@
+import { normalizeParameters, type AllegroParameter } from './allegro-parameters.ts';
+import { normalizeAllegroTemplate, type AllegroTemplate } from './allegro-templates.ts';
 /** Preparation data, never a claim that Allegro has accepted an offer. */
 export type AllegroDraft = {
   productId: string; title: string; price: string; quantity: number | null;
@@ -5,6 +7,10 @@ export type AllegroDraft = {
   condition: string; shippingRatesId: string; returnPolicyId: string;
   warrantyId: string; handlingTime: string; updatedAt?: string;
   allegroProductId?: string;
+  parameters?: AllegroParameter[];
+  parameterCategoryId?: string;
+  sku?: string;
+  offerTemplate?: AllegroTemplate | null;
 };
 export function normalizeDraft(value: unknown): AllegroDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Nieprawidłowy szkic.');
@@ -22,11 +28,16 @@ export function normalizeDraft(value: unknown): AllegroDraft {
   if (!Array.isArray(input.images) || input.images.length > 16 || input.images.some(item => typeof item !== 'string' || item.length > 2000 || !/^https:\/\//i.test(item))) throw new Error('Podaj maksymalnie 16 adresów zdjęć HTTPS.');
   const categoryId = text('categoryId', 30);
   if (categoryId && !/^\d+$/.test(categoryId)) throw new Error('ID kategorii powinno zawierać tylko cyfry.');
+  const parameters = normalizeParameters(input.parameters);
+  const parameterCategoryId = input.parameterCategoryId === undefined ? '' : text('parameterCategoryId', 30);
+  if (parameters.length && parameterCategoryId !== categoryId) throw new Error('Pobierz parametry dla aktualnej kategorii Allegro.');
   const condition = text('condition', 30);
   const allegroProductId = input.allegroProductId === undefined ? '' : text('allegroProductId', 100);
   if (allegroProductId && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(allegroProductId)) throw new Error('Nieprawidłowy identyfikator produktu Allegro.');
   if (!['', 'new', 'used', 'refurbished'].includes(condition)) throw new Error('Nieprawidłowy stan produktu.');
-  return { productId, allegroProductId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
+  const sku = input.sku === undefined ? '' : text('sku', 100);
+  const offerTemplate = input.offerTemplate == null ? null : normalizeAllegroTemplate(input.offerTemplate);
+  return { productId, sku, offerTemplate, allegroProductId, parameters, parameterCategoryId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
     ean: text('ean', 50), description: text('description', 50000), images: input.images as string[], condition,
     shippingRatesId: text('shippingRatesId', 100), returnPolicyId: text('returnPolicyId', 100), warrantyId: text('warrantyId', 100), handlingTime: text('handlingTime', 30) };
 }
@@ -37,7 +48,7 @@ export function draftIssues(draft: AllegroDraft): string[] {
   if (!(draft.quantity !== null && draft.quantity > 0)) issues.push('ilość');
   if (!draft.categoryId) issues.push('kategoria');
   if (!draft.images.length) issues.push('zdjęcia');
-  if (!draft.description.trim()) issues.push('opis');
+  if (!draft.description.trim() && !draft.offerTemplate) issues.push('opis');
   return issues;
 }
 export function publicationIssues(draft: AllegroDraft): string[] {

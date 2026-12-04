@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { publicationIssues, type AllegroDraft } from '../../src/lib/allegro-drafts.ts';
 import { AllegroError, AllegroOAuth } from './allegro-oauth.ts';
+import { parameterPayload } from '../../src/lib/allegro-parameters.ts';
 
 type AllegroApiError = { code?: string; message?: string; userMessage?: string; path?: string };
 
@@ -15,24 +16,62 @@ function html(value: string) {
 }
 function condition(value: string) { return value === 'used' ? 'Używany' : value === 'refurbished' ? 'Odnowiony' : 'Nowy'; }
 
+function offerContent(draft: AllegroDraft) {
+  if (!draft.offerTemplate) return { images: draft.images, description: { sections: [{ items: [{ type: 'TEXT', content: html(draft.description) }] }] } };
+  const sections: Array<{ items: Array<{ type: string; content?: string; url?: string }> }> = [];
+  const images = [...draft.images];
+  let half = false;
+  const parameters = (draft.parameters || []).filter(item => item.values?.length);
+  const values: Record<string, string> = {
+    name: draft.title, price: `${Number(draft.price).toFixed(2)} PLN`, sku: draft.sku || '',
+    manufacturer: parameters.find(item => /^(Producent|Marka)$/i.test(item.name))?.values?.join(', ') || '',
+    parameters: parameters.map(item => `${item.name}: ${item.values!.join(', ')}`).join('\n'),
+  };
+  for (const section of draft.offerTemplate.sections) {
+    const items: Array<{ type: string; content?: string; url?: string }> = [];
+    if (section.type === 'image') {
+      const urls = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? draft.images : draft.images.slice(0, 1);
+      for (const url of urls.filter(Boolean)) {
+        if (!images.includes(url)) images.push(url);
+        items.push({ type: 'IMAGE', url });
+      }
+    } else {
+      const labels: Record<string, string> = { name: 'Produkt', price: 'Cena', sku: 'SKU', manufacturer: 'Producent', parameters: 'Parametry' };
+      const content = section.type === 'product' ? section.fields.filter(field => values[field]).map(field => `${labels[field]}: ${values[field]}`).join('\n') : section.content;
+      const rendered = html([section.heading, content].filter(Boolean).join('\n'));
+      if (rendered) items.push({ type: 'TEXT', content: rendered });
+    }
+    for (const item of items) {
+      if (section.width === 'half' && half) { sections[sections.length - 1].items.push(item); half = false; }
+      else { sections.push({ items: [item] }); half = section.width === 'half'; }
+    }
+  }
+  if (!sections.length) throw new AllegroError('Wybrany szablon nie zawiera treści dla tej oferty. Uzupełnij szablon lub wybierz inny.', 400);
+  if (images.length > 16) throw new AllegroError('Zdjęcia produktu i szablonu przekraczają limit 16 zdjęć.', 400);
+  return { images, description: { sections } };
+}
+
 export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: string) {
   const missing = publicationIssues(draft);
   if (missing.length) throw new AllegroError(`Uzupełnij przed publikacją: ${missing.join(', ')}.`, 400);
   const product: Record<string, unknown> = draft.allegroProductId ? { id: draft.allegroProductId } : draft.ean
     ? { id: draft.ean, idType: 'GTIN', category: { id: draft.categoryId } }
     : { name: draft.title, category: { id: draft.categoryId }, images: draft.images };
+  const parameters = draft.parameters || [];
+  const productParameters = parameters.filter(item => item.product).map(parameterPayload);
+  if (productParameters.length) product.parameters = productParameters;
+  const offerParameters = parameters.filter(item => !item.product);
   return {
     name: draft.title,
-    parameters: [{ name: 'Stan', values: [condition(draft.condition)] }],
+    parameters: [...offerParameters.map(parameterPayload), ...(offerParameters.some(item => item.id === '11323' || item.name === 'Stan') ? [] : [{ name: 'Stan', values: [condition(draft.condition)] }])],
     productSet: [{ product, quantity: { value: 1 } }],
-    images: draft.images,
-    description: { sections: [{ items: [{ type: 'TEXT', content: html(draft.description) }] }] },
+    ...offerContent(draft),
     sellingMode: { format: 'BUY_NOW', price: { amount: Number(draft.price).toFixed(2), currency: 'PLN' } },
     stock: { available: draft.quantity, unit: 'UNIT' },
     delivery: { handlingTime: draft.handlingTime, shippingRates: { id: draft.shippingRatesId } },
     afterSalesServices: { returnPolicy: { id: draft.returnPolicyId }, impliedWarranty: { id: draft.warrantyId } },
     publication: { status: 'ACTIVE' },
-    external: { id: createHash('sha256').update(`${ownerId}:${storeId}:${draft.productId}`).digest('hex').slice(0, 32) }
+    external: { id: draft.sku || createHash('sha256').update(`${ownerId}:${storeId}:${draft.productId}`).digest('hex').slice(0, 32) }
   };
 }
 

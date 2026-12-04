@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { offerPayload } from '../netlify/lib/allegro-offers.ts';
-import { searchAllegroProducts } from '../netlify/lib/allegro-catalog.ts';
+import { searchAllegroProducts, loadAllegroParameters } from '../netlify/lib/allegro-catalog.ts';
+import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
+import { normalizeAllegroTemplate } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
 
 const draft = {
@@ -10,6 +12,55 @@ const draft = {
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
   returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H'
 };
+
+test('selected template renders product data and images while SKU becomes the seller reference', () => {
+  const offerTemplate = normalizeAllegroTemplate({ id: 'template-1', name: 'Test', status: 'active', sections: [
+    { type: 'text', heading: 'Opis', content: 'Treść szablonu', width: 'half' },
+    { type: 'image', imageSource: 'main', width: 'half' },
+    { type: 'product', fields: ['name', 'sku'], width: 'full' },
+  ] });
+  const saved = normalizeDraft({ ...draft, sku: 'LED-001', offerTemplate });
+  const payload = offerPayload(normalizeDraft(JSON.parse(JSON.stringify(saved))), 'owner', 'store');
+  assert.equal(payload.external.id, 'LED-001');
+  assert.equal(payload.description.sections[0].items.length, 2);
+  assert.equal(payload.description.sections[0].items[1].type, 'IMAGE');
+  assert.match(JSON.stringify(payload.description), /Treść szablonu/);
+  assert.match(JSON.stringify(payload.description), /LED-001/);
+  assert.deepEqual(payload.images, draft.images);
+  assert.equal(saved.description, draft.description);
+  assert.throws(() => offerPayload({ ...saved, offerTemplate: { ...offerTemplate, sections: [] } }, 'owner', 'store'), /nie zawiera treści/);
+});
+
+test('manufacturer parameters survive draft persistence and go to the product, not the offer', () => {
+  const saved = normalizeDraft({ ...draft, parameterCategoryId: draft.categoryId, parameters: [
+    { id: '248811', name: 'Producent', product: true, valuesIds: ['248811_1'] },
+    { id: '224017', name: 'Kod producenta', product: true, values: ['  LED-001  '] },
+    { id: '123', name: 'Parametr oferty', product: false, values: ['wartość'] },
+  ] });
+  const restored = normalizeDraft(JSON.parse(JSON.stringify(saved)));
+  for (const ean of [draft.ean, '']) {
+    const payload = offerPayload({ ...restored, ean }, 'owner', 'store');
+    assert.deepEqual(payload.productSet[0].product.parameters, [
+      { id: '248811', valuesIds: ['248811_1'] }, { id: '224017', values: ['LED-001'] },
+    ]);
+    assert.deepEqual(payload.parameters[0], { id: '123', values: ['wartość'] });
+  }
+  assert.throws(() => normalizeDraft({ ...saved, categoryId: '999' }), /aktualnej kategorii/);
+  assert.throws(() => normalizeDraft({ ...saved, parameters: [{ ...saved.parameters![0], values: [123] }] }), /Nieprawidłowa wartość/);
+  assert.deepEqual(normalizeDraft(draft).parameters, []);
+});
+
+test('category parameters are fetched with the resolved account and invalid categories never reach Allegro', async () => {
+  const parameters = [{ id: '224017', name: 'Kod producenta', type: 'string', requiredForProduct: true, options: { describesProduct: true } }];
+  let calls = 0;
+  const service = { api: async (owner: string, path: string) => {
+    calls++; assert.equal(owner, 'owner'); assert.equal(path, '/sale/categories/12345/parameters');
+    return Response.json({ parameters });
+  } } as unknown as AllegroOAuth;
+  assert.deepEqual(await loadAllegroParameters(service, 'owner', '12345'), { parameters });
+  await assert.rejects(() => loadAllegroParameters(service, 'owner', '../me'), /kategori/);
+  assert.equal(calls, 1);
+});
 
 test('builds an active Allegro product offer without leaking local identifiers', () => {
   const payload: any = offerPayload(draft, 'owner-secret', 'store-secret');

@@ -1,6 +1,8 @@
 import { authenticatedFetch, isLocalPreview } from './auth';
 import { loadOrderStores, type WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
+import type { AllegroParameter, AllegroParameterDefinition } from './allegro-parameters';
+import type { AllegroTemplate } from './allegro-templates';
 
 type Product = Record<string, any>;
 type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' };
@@ -19,6 +21,38 @@ export function initAllegroListing() {
   let allegroSettings: AllegroSettings | null = null, settingsBusy = false;
   let page = 1, view = 'all', busy = false, dirty = false, loadFailed = false, allegroConnected = false;
   let retryBatch: { action: string; ids: string[] } | null = null;
+  const parameterRequests = new Map<string, Promise<AllegroParameterDefinition[]>>();
+  let offerTemplates: AllegroTemplate[] = [], templateLoadError = '';
+  async function loadOfferTemplates() {
+    try {
+      const response = await authenticatedFetch('/v1/admin/allegro/templates');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data?.templates)) throw new Error('Nie udało się pobrać szablonów oferty.');
+      offerTemplates = data.templates.filter((item: AllegroTemplate) => item.status === 'active'); templateLoadError = '';
+    } catch (error) { templateLoadError = (error as Error).message; }
+    root!.querySelectorAll<HTMLSelectElement>('[data-offer-template]').forEach(select => {
+      const draft = editing.find(item => item.productId === select.dataset.offerTemplate);
+      if (draft) fillTemplateSelect(select, draft);
+    });
+  }
+  function fillTemplateSelect(select: HTMLSelectElement, draft: AllegroDraft) {
+    select.replaceChildren(new Option('Bez szablonu — opis z produktu', ''));
+    for (const template of offerTemplates) select.add(new Option(template.name, template.id));
+    if (draft.offerTemplate && !offerTemplates.some(item => item.id === draft.offerTemplate!.id)) select.add(new Option(`${draft.offerTemplate.name} (zapisany w szkicu)`, draft.offerTemplate.id));
+    select.value = draft.offerTemplate?.id || '';
+    select.parentElement?.querySelector('small')?.remove();
+    select.parentElement?.append(text('small', templateLoadError || (!offerTemplates.length ? 'Brak aktywnych szablonów. Dodaj je w zakładce Szablony ofert.' : '')));
+  }
+  function templateField(draft: AllegroDraft) {
+    const wrapper = text('label', 'Szablon oferty'); const select = document.createElement('select');
+    select.dataset.offerTemplate = draft.productId; select.dataset.field = 'offerTemplate';
+    select.setAttribute('aria-label', 'Szablon oferty'); wrapper.append(select); fillTemplateSelect(select, draft);
+    select.addEventListener('change', () => {
+      draft.offerTemplate = structuredClone(offerTemplates.find(item => item.id === select.value) || (select.value ? draft.offerTemplate : null));
+      markDirty();
+    });
+    return wrapper;
+  }
   const feedback = (message: string, error = false) => { get('feedback').textContent = message; get('feedback').dataset.error = String(error); };
   const text = (tag: string, value: string, className = '') => { const element = document.createElement(tag); element.textContent = value; element.className = className; return element; };
   const button = (label: string, action: () => void, className = 'al-button') => { const element = document.createElement('button'); element.type = 'button'; element.className = className; element.textContent = label; element.addEventListener('click', action); return element; };
@@ -168,7 +202,7 @@ export function initAllegroListing() {
     finally { busy = false; get<HTMLButtonElement>('refresh').disabled = false; get<HTMLSelectElement>('store').disabled = !stores.length; render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
-    return { productId: String(product.id), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
+    return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
       categoryId: '', ean: String(product.ean || product.global_unique_id || ''), description: String(product.description || product.short_description || ''),
       images: (product.images || []).map((image: Product) => image.url).filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 16),
       condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '' };
@@ -226,6 +260,7 @@ export function initAllegroListing() {
   function openEditor(ids: string[]) {
     if (busy || !ids.length) return;
     editing = ids.map(id => structuredClone(drafts.get(id) || fromProduct(products.find(item => String(item.id) === id)!)));
+    for (const draft of editing) if (draft.sku === undefined) draft.sku = String(products.find(item => String(item.id) === draft.productId)?.sku || '');
     dirty = editing.some(draft => !drafts.has(draft.productId));
     get('save-state').textContent = dirty ? 'Niezapisane zmiany' : 'Wczytano zapisane szkice';
     get('catalog').hidden = true; get('editor').hidden = false;
@@ -251,9 +286,16 @@ export function initAllegroListing() {
     input.addEventListener('input', () => {
       if (key === 'images') draft.images = input.value.split('\n').map(value => value.trim()).filter(Boolean);
       else if (key === 'quantity') draft.quantity = input.value === '' ? null : Number(input.value);
+      else if (key === 'categoryId') { draft.categoryId = input.value; draft.parameters = []; draft.parameterCategoryId = ''; draft.allegroProductId = ''; }
       else (draft as any)[key] = input.value;
       markDirty();
-    }); wrapper.append(input); return wrapper;
+    });
+    if (key === 'categoryId') input.addEventListener('change', () => {
+      const card = input.closest('[data-product-id]');
+      const panel = card?.querySelector('[data-category-parameters]');
+      panel?.replaceWith(categoryParameters(draft));
+    });
+    wrapper.append(input); return wrapper;
   }
   function settingField(draft: AllegroDraft, key: 'shippingRatesId' | 'returnPolicyId' | 'warrantyId', label: string, setting: keyof AllegroSettings) {
     const wrapper = text('label', label), select = document.createElement('select');
@@ -291,6 +333,7 @@ export function initAllegroListing() {
         status.textContent = data.products.length ? `Wyniki: ${data.products.length}. Wybierz właściwy produkt.` : 'Brak wyników. Spróbuj wyszukać po nazwie lub innym EAN.';
         for (const product of data.products) results.append(button(`${product.name} · kategoria ${product.categoryId}`, () => {
           if (busy) return;
+          if (draft.categoryId !== product.categoryId) { draft.parameters = []; draft.parameterCategoryId = ''; }
           draft.allegroProductId = product.id; draft.categoryId = product.categoryId;
           markDirty(); renderEditor();
         }));
@@ -302,6 +345,80 @@ export function initAllegroListing() {
       if (busy) return;
       draft.allegroProductId = ''; markDirty(); renderEditor();
     }));
+    return wrapper;
+  }
+  function parameterField(draft: AllegroDraft, definition: AllegroParameterDefinition) {
+    const saved = draft.parameters?.find(item => item.id === definition.id);
+    const label = text('label', `${definition.name}${definition.required || definition.requiredForProduct ? ' *' : ''}${definition.unit ? ` (${definition.unit})` : ''}`);
+    const update = (value: Partial<AllegroParameter>) => {
+      if (busy) return;
+      draft.parameterCategoryId = draft.categoryId;
+      draft.parameters = [...(draft.parameters || []).filter(item => item.id !== definition.id),
+        { id: definition.id, name: definition.name, product: definition.options?.describesProduct === true, ...value }];
+      markDirty();
+    };
+    if (definition.type === 'dictionary') {
+      const select = document.createElement('select'); select.dataset.parameterId = definition.id;
+      select.setAttribute('aria-label', label.textContent!);
+      select.multiple = definition.restrictions?.multipleChoices === true;
+      if (!select.multiple) select.add(new Option('Wybierz wartość', ''));
+      for (const item of definition.dictionary || []) {
+        const option = new Option(item.value, item.id);
+        option.selected = Boolean(saved?.valuesIds?.includes(item.id)); select.add(option);
+      }
+      if (!saved?.valuesIds?.length && !select.multiple) select.value = '';
+      const custom = document.createElement('input'); custom.placeholder = 'Własna wartość'; custom.setAttribute('aria-label', `${definition.name} — własna wartość`);
+      custom.value = saved?.values?.[0] || '';
+      const change = () => {
+        const valuesIds = Array.from(select.selectedOptions).map(option => option.value).filter(Boolean);
+        custom.hidden = !(definition.options?.customValuesEnabled && valuesIds.includes(definition.options.ambiguousValueId || ''));
+        update({ valuesIds, ...(!custom.hidden && custom.value.trim() ? { values: [custom.value.trim()] } : {}) });
+      };
+      custom.hidden = !(definition.options?.customValuesEnabled && saved?.valuesIds?.includes(definition.options.ambiguousValueId || ''));
+      select.addEventListener('change', change); custom.addEventListener('input', change); label.append(select);
+      const wrapper = document.createElement('div'); wrapper.append(label, custom); return wrapper;
+    } else if (definition.restrictions?.range) {
+      const from = document.createElement('input'), to = document.createElement('input');
+      from.setAttribute('aria-label', `${definition.name} — od`); to.setAttribute('aria-label', `${definition.name} — do`);
+      from.placeholder = 'Od'; to.placeholder = 'Do'; from.value = saved?.rangeValue?.from || ''; to.value = saved?.rangeValue?.to || '';
+      const change = () => update({ rangeValue: { from: from.value.replace(',', '.'), to: to.value.replace(',', '.') } });
+      from.addEventListener('input', change); to.addEventListener('input', change); label.append(from, to);
+    } else {
+      const multiple = (definition.restrictions?.allowedNumberOfValues || 1) > 1;
+      const input = document.createElement(multiple ? 'textarea' : 'input'); input.dataset.parameterId = definition.id;
+      input.value = saved?.values?.join('\n') || ''; if (multiple) input.placeholder = 'Każda wartość w osobnym wierszu';
+      if (!multiple && definition.restrictions?.maxLength) input.maxLength = definition.restrictions.maxLength;
+      input.addEventListener('input', () => update({ values: input.value.split('\n').map(value => ['integer', 'float'].includes(definition.type) ? value.trim().replace(',', '.') : value.trim()).filter(Boolean) }));
+      label.append(input);
+    }
+    return label;
+  }
+  function categoryParameters(draft: AllegroDraft) {
+    const wrapper = text('section', '', 'al-full al-category-parameters'); wrapper.dataset.categoryParameters = '';
+    const status = text('p', 'Podaj ID kategorii Allegro, aby pobrać pola takie jak Producent i Kod producenta.'); status.setAttribute('role', 'status');
+    const fields = text('div', '', 'al-form-grid');
+    const load = async () => {
+      const categoryId = draft.categoryId;
+      if (!/^\d+$/.test(categoryId) || busy) return;
+      reload.disabled = true; status.textContent = 'Pobieranie parametrów kategorii…';
+      try {
+        if (!parameterRequests.has(categoryId)) parameterRequests.set(categoryId, (async () => {
+          const response = await authenticatedFetch(`/v1/admin/allegro/categories/${categoryId}/parameters`);
+          const data = await response.json().catch(() => null);
+          if (!response.ok || !Array.isArray(data?.parameters)) throw new Error(data?.error || 'Nie udało się pobrać parametrów.');
+          return data.parameters as AllegroParameterDefinition[];
+        })().catch(error => { parameterRequests.delete(categoryId); throw error; }));
+        const definitions = await parameterRequests.get(categoryId)!;
+        if (!wrapper.isConnected || categoryId !== draft.categoryId) return;
+        if (busy) { status.textContent = 'Kliknij „Pobierz parametry” po zakończeniu bieżącej operacji.'; return; }
+        fields.replaceChildren(...definitions.filter(item => item.id !== '11323').map(item => parameterField(draft, item)));
+        status.textContent = definitions.length ? '* Wymagane dla oferty lub nowego produktu. Uzupełnij brakujące dane; Allegro sprawdzi też wymagania zależne od wybranych wartości.' : 'Ta kategoria nie udostępnia dodatkowych parametrów.';
+      } catch (error) { status.textContent = (error as Error).message; }
+      finally { reload.disabled = false; }
+    };
+    const reload = button('Pobierz parametry', () => void load());
+    wrapper.append(text('h3', 'Parametry kategorii Allegro'), status, reload, fields);
+    if (draft.categoryId) void load();
     return wrapper;
   }
   function renderEditor() {
@@ -330,11 +447,12 @@ export function initAllegroListing() {
       summary.append(summaryText, text('span', '⌄', 'al-offer-chevron')); details.append(summary);
       details.addEventListener('toggle', () => { editButton.textContent = details.open ? 'Zwiń ofertę' : 'Edytuj ofertę'; editButton.setAttribute('aria-expanded', String(details.open)); });
       const extra = text('div', '', 'al-form-grid');
+      extra.append(categoryParameters(draft));
       extra.append(productMatching(draft));
-      extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'));
-      extra.append(editorField(draft, 'images', 'Zdjęcia — adresy HTTPS, każdy w osobnym wierszu', 'textarea', 'al-full'));
+      extra.append(editorField(draft, 'sku', 'SKU'));
       extra.append(
         settingField(draft, 'shippingRatesId', 'Cennik wysyłki', 'shippingRates'),
+        templateField(draft),
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
         handlingTimeField(draft)
@@ -415,7 +533,7 @@ export function initAllegroListing() {
     try {
       const updated = editing.map(draft => {
         const next = structuredClone(draft);
-        if (category) next.categoryId = category;
+        if (category && category !== next.categoryId) { next.categoryId = category; next.parameters = []; next.parameterCategoryId = ''; next.allegroProductId = ''; }
         if (quantity) next.quantity = Number(quantity);
         if (condition) next.condition = condition;
         if (price) next.price = Number(price).toFixed(2);
@@ -497,6 +615,7 @@ export function initAllegroListing() {
     } catch (error) { loadFailed = true; feedback((error as Error).message, true); get<HTMLSelectElement>('store').replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
   }
   void initialize();
+  void loadOfferTemplates();
   void authenticatedFetch('/v1/admin/allegro/status').then(async response => {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();

@@ -113,3 +113,67 @@ test('catalog matching persists the chosen product and category in a draft', asy
   await expect(page.locator('[data-field=categoryId]')).toHaveValue('9876');
   await expect(page.getByText('Wybrany produkt Allegro: 12345678-1234-1234-1234-123456789012')).toBeVisible();
 });
+
+test('manufacturer and manufacturer code are editable, persist and reset on category change', async ({ page }) => {
+  await catalog(page);
+  await page.evaluate(() => {
+    const key = 'sellio-local-preview-v1', data = JSON.parse(localStorage.getItem(key)!);
+    data.allegroCategoryParameters = { '12345': [
+      { id: '248811', name: 'Producent', type: 'dictionary', requiredForProduct: true, options: { describesProduct: true }, dictionary: [{ id: '248811_1', value: 'Producent testowy' }] },
+      { id: '224017', name: 'Kod producenta', type: 'string', requiredForProduct: true, options: { describesProduct: true } },
+    ] };
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await page.locator('[data-field=categoryId]').fill('12345');
+  await page.locator('[data-field=categoryId]').press('Tab');
+  await page.getByLabel('Producent *', { exact: true }).selectOption('248811_1');
+  await page.getByLabel('Kod producenta *', { exact: true }).fill('LED-001');
+  await page.screenshot({ path: 'test-results/allegro-category-parameters.png', fullPage: true });
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  await page.reload();
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await expect(page.getByLabel('Producent *', { exact: true })).toHaveValue('248811_1');
+  await expect(page.getByLabel('Kod producenta *', { exact: true })).toHaveValue('LED-001');
+  await page.getByLabel('Kod producenta *', { exact: true }).fill('LED-002');
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).allegroDrafts[0].parameters[1].values)).toEqual(['LED-002']);
+  await page.locator('[data-field=categoryId]').fill('999');
+  await page.locator('[data-field=categoryId]').press('Tab');
+  await expect(page.getByLabel('Kod producenta *', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).allegroDrafts[0].parameters)).toEqual([]);
+});
+
+test('SKU and offer template persist without description or image textareas', async ({ page }) => {
+  await catalog(page);
+  await page.evaluate(() => {
+    const key = 'sellio-local-preview-v1', data = JSON.parse(localStorage.getItem(key)!);
+    data.allegroTemplates = [{ id: 'template-1', name: 'Szablon testowy', category: '', status: 'active', sections: [
+      { id: 'section-1', type: 'text', width: 'full', heading: '', content: 'Opis z szablonu', imageSource: 'main', imageUrl: '', imageAlt: '', fields: [] },
+    ] }];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await expect(page.locator('[data-field=description], [data-field=images]')).toHaveCount(0);
+  await expect(page.locator('[data-field=shippingRatesId]')).toHaveCount(1);
+  await expect(page.getByLabel('SKU', { exact: true })).toHaveValue('LED-001');
+  await page.getByLabel('SKU', { exact: true }).fill('LED-NEW');
+  await page.getByLabel('Szablon oferty', { exact: true }).selectOption('template-1');
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  await page.reload();
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await expect(page.getByLabel('SKU', { exact: true })).toHaveValue('LED-NEW');
+  await expect(page.getByLabel('Szablon oferty', { exact: true })).toHaveValue('template-1');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).allegroDrafts[0].description)).toBe('Lampa robocza');
+  await page.screenshot({ path: 'test-results/allegro-sku-template.png' });
+});

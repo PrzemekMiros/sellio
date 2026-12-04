@@ -1,4 +1,14 @@
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
+import type { AllegroParameterDefinition } from '../../src/lib/allegro-parameters.ts';
+
+export async function loadAllegroParameters(service: AllegroOAuth, userId: string, categoryId: string): Promise<{ parameters: AllegroParameterDefinition[] }> {
+  if (!/^\d{1,30}$/.test(categoryId)) throw new AllegroError('Podaj poprawne ID kategorii Allegro.', 400);
+  const response = await service.api(userId, `/sale/categories/${categoryId}/parameters`);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new AllegroError('Nie udało się pobrać parametrów. Sprawdź kategorię i połączenie z Allegro.', response.status === 404 ? 400 : response.status === 403 ? 403 : 502);
+  if (!Array.isArray(data?.parameters) || data.parameters.some((p: any) => typeof p?.id !== 'string' || typeof p?.name !== 'string' || typeof p?.type !== 'string')) throw new AllegroError('Allegro zwróciło nieprawidłowe parametry kategorii.', 502);
+  return { parameters: data.parameters };
+}
 
 export async function searchAllegroProducts(service: AllegroOAuth, userId: string, phrase: string, mode: string) {
   if (!phrase.trim() || phrase.length > 200 || !['', 'GTIN'].includes(mode)) throw new AllegroError('Podaj nazwę lub EAN / GTIN produktu.', 400);

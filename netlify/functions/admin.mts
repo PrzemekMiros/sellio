@@ -5,9 +5,9 @@ import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.
 import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
-import { publishOffer } from '../lib/allegro-offers.ts';
+import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
-import { searchAllegroProducts } from '../lib/allegro-catalog.ts';
+import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
@@ -227,6 +227,15 @@ export default async (request: Request) => {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);
     }
   }
+  const parametersMatch = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d{1,30})\/parameters$/);
+  if (parametersMatch) {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await loadAllegroParameters(service, accountId, parametersMatch[1]));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać parametrów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
+  }
   if (url.pathname === '/v1/admin/allegro/catalog/products') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {
@@ -347,6 +356,7 @@ export default async (request: Request) => {
         checkedDraft = normalizeDraft(draft);
         const issues = publicationIssues(checkedDraft);
         if (issues.length) return json({ error: `Uzupełnij przed publikacją: ${issues.join(', ')}.` }, 400);
+        offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szkic.' }, 400); }
       const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString() }, { onlyIfNew: true });
       if (!claimed.modified) return json({ error: 'Publikacja tego szkicu już trwa.' }, 409);
