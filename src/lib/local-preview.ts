@@ -11,6 +11,7 @@ const initial = () => ({
     images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
   }] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
+  allegroCategoryErrors: {} as Record<string, string>,
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
@@ -54,7 +55,10 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: false, connected: false, account: null });
   const categoryParameters = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d+)\/parameters$/);
-  if (method === 'GET' && categoryParameters) return Response.json({ parameters: data.allegroCategoryParameters?.[categoryParameters[1]] || [] });
+  if (method === 'GET' && categoryParameters) {
+    const error = data.allegroCategoryErrors?.[categoryParameters[1]];
+    return error ? Response.json({ error }, { status: 502 }) : Response.json({ parameters: data.allegroCategoryParameters?.[categoryParameters[1]] || [] });
+  }
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/catalog/products') {
     const phrase = (url.searchParams.get('phrase') || '').toLocaleLowerCase('pl');
     return Response.json({ products: (data.allegroProducts || []).filter(product => url.searchParams.get('mode') === 'GTIN' ? product.ean === phrase : product.name.toLocaleLowerCase('pl').includes(phrase)) });

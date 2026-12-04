@@ -10,6 +10,8 @@ export type AllegroDraft = {
   parameters?: AllegroParameter[];
   parameterCategoryId?: string;
   sku?: string;
+  manufacturer?: string;
+  manufacturerCode?: string;
   offerTemplate?: AllegroTemplate | null;
 };
 export function normalizeDraft(value: unknown): AllegroDraft {
@@ -36,8 +38,10 @@ export function normalizeDraft(value: unknown): AllegroDraft {
   if (allegroProductId && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(allegroProductId)) throw new Error('Nieprawidłowy identyfikator produktu Allegro.');
   if (!['', 'new', 'used', 'refurbished'].includes(condition)) throw new Error('Nieprawidłowy stan produktu.');
   const sku = input.sku === undefined ? '' : text('sku', 100);
+  const manufacturer = input.manufacturer === undefined ? '' : text('manufacturer', 200);
+  const manufacturerCode = input.manufacturerCode === undefined ? '' : text('manufacturerCode', 200);
   const offerTemplate = input.offerTemplate == null ? null : normalizeAllegroTemplate(input.offerTemplate);
-  return { productId, sku, offerTemplate, allegroProductId, parameters, parameterCategoryId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
+  return { productId, sku, manufacturer, manufacturerCode, offerTemplate, allegroProductId, parameters, parameterCategoryId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
     ean: text('ean', 50), description: text('description', 50000), images: input.images as string[], condition,
     shippingRatesId: text('shippingRatesId', 100), returnPolicyId: text('returnPolicyId', 100), warrantyId: text('warrantyId', 100), handlingTime: text('handlingTime', 30) };
 }

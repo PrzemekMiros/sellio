@@ -24,7 +24,7 @@ function offerContent(draft: AllegroDraft) {
   const parameters = (draft.parameters || []).filter(item => item.values?.length);
   const values: Record<string, string> = {
     name: draft.title, price: `${Number(draft.price).toFixed(2)} PLN`, sku: draft.sku || '',
-    manufacturer: parameters.find(item => /^(Producent|Marka)$/i.test(item.name))?.values?.join(', ') || '',
+    manufacturer: draft.manufacturer || parameters.find(item => /^(Producent|Marka)$/i.test(item.name))?.values?.join(', ') || '',
     parameters: parameters.map(item => `${item.name}: ${item.values!.join(', ')}`).join('\n'),
   };
   for (const section of draft.offerTemplate.sections) {
@@ -58,7 +58,11 @@ export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: stri
     ? { id: draft.ean, idType: 'GTIN', category: { id: draft.categoryId } }
     : { name: draft.title, category: { id: draft.categoryId }, images: draft.images };
   const parameters = draft.parameters || [];
-  const productParameters = parameters.filter(item => item.product).map(parameterPayload);
+  const productParameters: Array<ReturnType<typeof parameterPayload> | { name: string; values: string[] }> = parameters.filter(item => item.product
+    && !(draft.manufacturer && item.name.trim().toLocaleLowerCase('pl') === 'producent')
+    && !(draft.manufacturerCode && (item.id === '224017' || item.name.trim().toLocaleLowerCase('pl') === 'kod producenta'))).map(parameterPayload);
+  if (draft.manufacturer) productParameters.push({ name: 'Producent', values: [draft.manufacturer] });
+  if (draft.manufacturerCode) productParameters.push({ name: 'Kod producenta', values: [draft.manufacturerCode] });
   if (productParameters.length) product.parameters = productParameters;
   const offerParameters = parameters.filter(item => !item.product);
   return {

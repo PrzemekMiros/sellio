@@ -5,7 +5,14 @@ export async function loadAllegroParameters(service: AllegroOAuth, userId: strin
   if (!/^\d{1,30}$/.test(categoryId)) throw new AllegroError('Podaj poprawne ID kategorii Allegro.', 400);
   const response = await service.api(userId, `/sale/categories/${categoryId}/parameters`);
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new AllegroError('Nie udało się pobrać parametrów. Sprawdź kategorię i połączenie z Allegro.', response.status === 404 ? 400 : response.status === 403 ? 403 : 502);
+  if (!response.ok) {
+    const reason = response.status === 404 ? 'Kategoria nie istnieje w Allegro. Podaj ID kategorii Allegro, nie kategorii sklepu.'
+      : response.status === 401 ? 'Allegro odrzuciło autoryzację. Odnów połączenie w Integracjach.'
+      : response.status === 403 ? 'Allegro odmówiło dostępu do parametrów dla tego połączenia.'
+      : response.status === 429 ? 'Allegro ograniczyło liczbę zapytań. Spróbuj ponownie za chwilę.' : 'Nie udało się pobrać parametrów z Allegro.';
+    const details = Array.isArray(data?.errors) ? data.errors.map((error: any) => typeof error?.userMessage === 'string' ? error.userMessage : typeof error?.code === 'string' ? error.code : '').filter(Boolean).slice(0, 3).join(' ').slice(0, 600) : '';
+    throw new AllegroError(`${reason} (kategoria ${categoryId}, HTTP ${response.status})${details ? ` ${details}` : ''}`, response.status === 404 ? 400 : response.status === 403 ? 403 : 502, 'profile_rejected', response.status);
+  }
   if (!Array.isArray(data?.parameters) || data.parameters.some((p: any) => typeof p?.id !== 'string' || typeof p?.name !== 'string' || typeof p?.type !== 'string')) throw new AllegroError('Allegro zwróciło nieprawidłowe parametry kategorii.', 502);
   return { parameters: data.parameters };
 }

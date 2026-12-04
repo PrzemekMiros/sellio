@@ -395,7 +395,7 @@ export function initAllegroListing() {
   }
   function categoryParameters(draft: AllegroDraft) {
     const wrapper = text('section', '', 'al-full al-category-parameters'); wrapper.dataset.categoryParameters = '';
-    const status = text('p', 'Podaj ID kategorii Allegro, aby pobrać pola takie jak Producent i Kod producenta.'); status.setAttribute('role', 'status');
+    const status = text('p', 'Producenta i kod producenta wpisz powyżej. Podaj ID kategorii Allegro, aby pobrać pozostałe parametry.'); status.setAttribute('role', 'status');
     const fields = text('div', '', 'al-form-grid');
     const load = async () => {
       const categoryId = draft.categoryId;
@@ -411,14 +411,39 @@ export function initAllegroListing() {
         const definitions = await parameterRequests.get(categoryId)!;
         if (!wrapper.isConnected || categoryId !== draft.categoryId) return;
         if (busy) { status.textContent = 'Kliknij „Pobierz parametry” po zakończeniu bieżącej operacji.'; return; }
-        fields.replaceChildren(...definitions.filter(item => item.id !== '11323').map(item => parameterField(draft, item)));
+        for (const [key, name] of [['manufacturer', 'Producent'], ['manufacturerCode', 'Kod producenta']] as const) {
+          const definition = definitions.find(item => item.name.trim().toLocaleLowerCase('pl') === name.toLocaleLowerCase('pl'));
+          const input = wrapper.closest('[data-product-id]')?.querySelector<HTMLInputElement>(`[data-field="${key}"]`);
+          if (!input || !definition) continue;
+          const saved = draft.parameters?.find(item => item.id === definition.id);
+          if (!draft[key] && saved?.valuesIds?.length) input.value = saved.valuesIds.map(id => definition.dictionary?.find(item => item.id === id)?.value || '').filter(Boolean).join(', ');
+          if (definition.dictionary?.length) {
+            input.parentElement?.querySelector('datalist')?.remove();
+            const list = document.createElement('datalist'); list.id = `al-${key}-${draft.productId}`;
+            for (const item of definition.dictionary) list.append(new Option(item.value));
+            input.setAttribute('list', list.id); input.parentElement?.append(list);
+          }
+        }
+        fields.replaceChildren(...definitions.filter(item => item.id !== '11323' && !['producent', 'kod producenta'].includes(item.name.trim().toLocaleLowerCase('pl'))).map(item => parameterField(draft, item)));
         status.textContent = definitions.length ? '* Wymagane dla oferty lub nowego produktu. Uzupełnij brakujące dane; Allegro sprawdzi też wymagania zależne od wybranych wartości.' : 'Ta kategoria nie udostępnia dodatkowych parametrów.';
-      } catch (error) { status.textContent = (error as Error).message; }
+      } catch (error) { status.textContent = `${(error as Error).message} Pola Producent i Kod producenta powyżej nadal możesz uzupełnić i zapisać.`; }
       finally { reload.disabled = false; }
     };
     const reload = button('Pobierz parametry', () => void load());
     wrapper.append(text('h3', 'Parametry kategorii Allegro'), status, reload, fields);
     if (draft.categoryId) void load();
+    return wrapper;
+  }
+  function manufacturerField(draft: AllegroDraft, key: 'manufacturer' | 'manufacturerCode', name: string) {
+    const wrapper = editorField(draft, key, name);
+    const input = wrapper.querySelector('input')!;
+    input.setAttribute('aria-label', name);
+    const matches = (item: AllegroParameter) => item.name.trim().toLocaleLowerCase('pl') === name.toLocaleLowerCase('pl') || (key === 'manufacturerCode' && item.id === '224017');
+    const saved = draft.parameters?.find(matches);
+    if (!draft[key]) input.value = saved?.values?.join(', ') || '';
+    input.maxLength = 200;
+    input.placeholder = saved?.valuesIds?.length ? 'Zapisana wartość Allegro — pobierz jej nazwę lub wpisz nową' : key === 'manufacturer' ? 'Nazwa producenta' : 'Kod nadany przez producenta';
+    input.addEventListener('input', () => { draft.parameters = (draft.parameters || []).filter(item => !matches(item)); });
     return wrapper;
   }
   function renderEditor() {
@@ -441,6 +466,8 @@ export function initAllegroListing() {
       const condition = text('label', 'Stan produktu'), select = document.createElement('select'); select.dataset.field = 'condition';
       for (const [value, label] of [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']]) select.add(new Option(label, value));
       select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; markDirty(); }); condition.append(select); grid.append(condition);
+      const manufacturerFields = text('div', '', 'al-form-grid al-manufacturer-fields');
+      manufacturerFields.append(manufacturerField(draft, 'manufacturer', 'Producent'), manufacturerField(draft, 'manufacturerCode', 'Kod producenta'));
       const details = document.createElement('details');
       const summary = document.createElement('summary'); const summaryText = text('span', '', 'al-offer-summary-text');
       summaryText.append(text('strong', 'Parametry i dane oferty'), text('small', 'Tytuł, kategoria, EAN, opis i warunki sprzedaży'));
@@ -459,7 +486,7 @@ export function initAllegroListing() {
       );
       details.append(grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
-      card.append(heading, details, status); cards.append(card);
+      card.append(heading, manufacturerFields, details, status); cards.append(card);
     }
     renderSettingSelects();
   }

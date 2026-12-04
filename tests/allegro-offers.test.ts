@@ -103,3 +103,28 @@ test('catalog search encodes the phrase and uses only the authorized account', a
   });
   await assert.rejects(() => searchAllegroProducts(service, 'authorized-owner', '', 'GTIN'), /Podaj/);
 });
+
+test('manual manufacturer fields persist and publish by name without category metadata or duplicates', () => {
+  const saved = normalizeDraft({ ...draft, manufacturer: ' ACME ', manufacturerCode: ' AC-001 ' });
+  const payload = offerPayload(normalizeDraft(JSON.parse(JSON.stringify(saved))), 'owner', 'store');
+  assert.deepEqual(payload.productSet[0].product.parameters, [
+    { name: 'Producent', values: ['ACME'] }, { name: 'Kod producenta', values: ['AC-001'] },
+  ]);
+  const withOldParameters = offerPayload({ ...saved, parameters: [
+    { id: '248811', name: 'Producent', product: true, valuesIds: ['248811_1'] },
+    { id: '224017', name: 'Kod producenta', product: true, values: ['OLD'] },
+  ] }, 'owner', 'store');
+  assert.deepEqual(withOldParameters.productSet[0].product.parameters, payload.productSet[0].product.parameters);
+});
+
+for (const status of [403, 404, 429, 503]) {
+  test(`category failure preserves the upstream status ${status} and category for diagnosis`, async () => {
+    const service = { api: async () => Response.json({ errors: [{ code: 'CATEGORY_ERROR' }] }, { status }) } as unknown as AllegroOAuth;
+    await assert.rejects(() => loadAllegroParameters(service, 'owner', '12345'), (error: any) => {
+      assert.equal(error.upstreamStatus, status);
+      assert.match(error.message, new RegExp(`HTTP ${status}`));
+      assert.match(error.message, /12345/);
+      return true;
+    });
+  });
+}
