@@ -282,6 +282,8 @@ export function initAllegroListing() {
     const input = document.createElement(type === 'textarea' ? 'textarea' : 'input');
     if (input instanceof HTMLInputElement) { input.type = type; if (type === 'number') { input.min = '0'; input.step = '1'; } }
     else input.rows = key === 'description' ? 6 : 3;
+    if (key === 'safetyInformation') input.maxLength = 5000;
+    if (key === 'responsibleProducerName') input.maxLength = 100;
     input.dataset.field = key; input.value = key === 'images' ? draft.images.join('\n') : String(draft[key] ?? '');
     input.addEventListener('input', () => {
       if (key === 'images') draft.images = input.value.split('\n').map(value => value.trim()).filter(Boolean);
@@ -482,7 +484,9 @@ export function initAllegroListing() {
         templateField(draft),
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
-        handlingTimeField(draft)
+        handlingTimeField(draft),
+        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) — nazwa danych na koncie Allegro'),
+        editorField(draft, 'safetyInformation', 'Informacje o bezpieczeństwie produktu', 'textarea', 'al-full')
       );
       details.append(grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
@@ -574,6 +578,14 @@ export function initAllegroListing() {
     } catch (error) { feedback((error as Error).message, true); return; }
     markDirty(); renderEditor(); feedback('Zastosowano zmiany w formularzu. Zapisz szkice, aby je zachować.');
   });
+  for (const key of ['safetyInformation', 'responsibleProducerName'] as const) {
+    const input = root!.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-common="${key}"]`)!;
+    input.addEventListener('input', () => {
+      for (const draft of editing) draft[key] = input.value;
+      get('offer-cards').querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${key}"]`).forEach(field => { field.value = input.value; });
+      markDirty();
+    });
+  }
   get('apply-common').addEventListener('click', () => {
     root!.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-common]').forEach(input => { if (input.value.trim()) for (const draft of editing) (draft as any)[input.dataset.common!] = input.value.trim(); });
     markDirty(); renderEditor(); feedback('Wspólne ustawienia zastosowane. Zapisz szkice, aby je zachować.');

@@ -202,3 +202,31 @@ test('manufacturer fields remain visible and save after category API failure', a
   await expect(page.getByLabel('Kod producenta', { exact: true })).toHaveValue('AC-001');
   await page.screenshot({ path: 'test-results/allegro-manufacturer-api-failure.png' });
 });
+
+test('GPSR common inputs save without applying settings and allow individual overrides', async ({ page }) => {
+  await catalog(page);
+  await page.getByLabel('Zaznacz produkty na tej stronie').check();
+  await page.getByRole('button', { name: 'Wystaw zaznaczone (formularz)' }).click();
+  await page.getByRole('button', { name: 'Przejdź do formularza wystawiania' }).click();
+  await page.locator('[data-common=safetyInformation]').fill('Odłącz zasilanie przed czyszczeniem.\nPrzechowuj w suchym miejscu.');
+  await page.locator('[data-common=responsibleProducerName]').fill('ACME Polska');
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).allegroDrafts);
+  expect(saved).toHaveLength(2);
+  for (const draft of saved) {
+    expect(draft.safetyInformation).toContain('Odłącz zasilanie');
+    expect(draft.responsibleProducerName).toBe('ACME Polska');
+  }
+  await page.reload();
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).first().click();
+  await expect(page.locator('[data-field=safetyInformation]')).toHaveValue('Odłącz zasilanie przed czyszczeniem.\nPrzechowuj w suchym miejscu.');
+  await expect(page.locator('[data-field=responsibleProducerName]')).toHaveValue('ACME Polska');
+  await page.locator('[data-field=safetyInformation]').fill('Ostrzeżenie dla pojedynczej oferty');
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  await page.locator('[data-common=safetyInformation]').fill('Tekst wspólny');
+  await page.locator('[data-common=safetyInformation]').fill('');
+  await expect(page.locator('[data-field=safetyInformation]')).toHaveValue('');
+});

@@ -128,3 +128,15 @@ for (const status of [403, 404, 429, 503]) {
     });
   });
 }
+
+test('GPSR text and responsible producer survive saving and reach each product', () => {
+  const saved = normalizeDraft({ ...draft, safetyInformation: '  Uwaga: odłącz zasilanie.\nPrzechowuj w suchym miejscu.  ', responsibleProducerName: ' ACME Polska ' });
+  const restored = normalizeDraft(JSON.parse(JSON.stringify(saved)));
+  const item = offerPayload(restored, 'owner', 'store').productSet[0];
+  assert.deepEqual(item.safetyInformation, { type: 'TEXT', description: 'Uwaga: odłącz zasilanie.\nPrzechowuj w suchym miejscu.' });
+  assert.deepEqual(item.responsibleProducer, { type: 'NAME', name: 'ACME Polska' });
+  assert.equal(offerPayload(draft, 'owner', 'store').productSet[0].safetyInformation, undefined);
+  assert.throws(() => normalizeDraft({ ...draft, safetyInformation: 'x'.repeat(5001) }), /safetyInformation/);
+  assert.throws(() => normalizeDraft({ ...draft, responsibleProducerName: 123 }), /responsibleProducerName/);
+  assert.equal(normalizeDraft({ ...draft, safetyInformation: 'x'.repeat(5000) }).safetyInformation?.length, 5000);
+});

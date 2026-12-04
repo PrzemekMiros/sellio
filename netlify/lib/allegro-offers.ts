@@ -68,7 +68,10 @@ export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: stri
   return {
     name: draft.title,
     parameters: [...offerParameters.map(parameterPayload), ...(offerParameters.some(item => item.id === '11323' || item.name === 'Stan') ? [] : [{ name: 'Stan', values: [condition(draft.condition)] }])],
-    productSet: [{ product, quantity: { value: 1 } }],
+    productSet: [{ product, quantity: { value: 1 },
+      ...(draft.safetyInformation?.trim() ? { safetyInformation: { type: 'TEXT', description: draft.safetyInformation.trim() } } : {}),
+      ...(draft.responsibleProducerName?.trim() ? { responsibleProducer: { type: 'NAME', name: draft.responsibleProducerName.trim() } } : {}),
+    }],
     ...offerContent(draft),
     sellingMode: { format: 'BUY_NOW', price: { amount: Number(draft.price).toFixed(2), currency: 'PLN' } },
     stock: { available: draft.quantity, unit: 'UNIT' },
