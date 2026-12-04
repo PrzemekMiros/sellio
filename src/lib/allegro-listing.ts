@@ -266,6 +266,10 @@ export function initAllegroListing() {
     get('catalog').hidden = true; get('editor').hidden = false;
     root!.querySelector('[data-step="catalog"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="editor"]')!.setAttribute('aria-current', 'step');
     get<HTMLFormElement>('bulk').reset(); root!.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-common]').forEach(input => input.value = '');
+    const safety = root!.querySelector<HTMLTextAreaElement>('[data-common="safetyInformation"]')!;
+    const sameSafety = editing.every(draft => (draft.safetyInformation || '') === (editing[0].safetyInformation || ''));
+    safety.value = sameSafety ? editing[0].safetyInformation || '' : '';
+    safety.placeholder = sameSafety ? 'Dodaj informacje wymagane dla produktu' : 'Oferty mają różne informacje. Wpisanie tekstu zastąpi je we wszystkich ofertach.';
     feedback(''); renderEditor(); renderSettingSelects(); document.getElementById('al-editor-title')!.focus();
   }
   function closeListingSettings() {
@@ -485,8 +489,7 @@ export function initAllegroListing() {
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
         handlingTimeField(draft),
-        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) — nazwa danych na koncie Allegro'),
-        editorField(draft, 'safetyInformation', 'Informacje o bezpieczeństwie produktu', 'textarea', 'al-full')
+        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) — nazwa danych na koncie Allegro')
       );
       details.append(manufacturerFields, grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
