@@ -93,3 +93,23 @@ test('pagination retains selection across pages and dark mode renders', async ({
   await page.reload();
   await page.screenshot({ path: 'test-results/allegro-desktop.png', fullPage: true });
 });
+
+test('catalog matching persists the chosen product and category in a draft', async ({ page }) => {
+  await catalog(page);
+  await page.evaluate(() => {
+    const key = 'sellio-local-preview-v1', data = JSON.parse(localStorage.getItem(key)!);
+    data.allegroProducts = [{ id: '12345678-1234-1234-1234-123456789012', name: 'Lampa LED katalogowa', categoryId: '9876' }];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await page.getByRole('button', { name: 'Szukaj w Allegro' }).click();
+  await page.getByRole('button', { name: 'Lampa LED katalogowa · kategoria 9876' }).click();
+  await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
+  await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
+  await page.reload();
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  await expect(page.locator('[data-field=categoryId]')).toHaveValue('9876');
+  await expect(page.getByText('Wybrany produkt Allegro: 12345678-1234-1234-1234-123456789012')).toBeVisible();
+});

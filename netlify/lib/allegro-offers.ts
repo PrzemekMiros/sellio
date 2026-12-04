@@ -18,11 +18,12 @@ function condition(value: string) { return value === 'used' ? 'Używany' : value
 export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: string) {
   const missing = publicationIssues(draft);
   if (missing.length) throw new AllegroError(`Uzupełnij przed publikacją: ${missing.join(', ')}.`, 400);
-  const product: Record<string, unknown> = draft.ean
-    ? { id: draft.ean, idType: 'GTIN', category: { id: draft.categoryId }, parameters: [{ name: 'Stan', values: [condition(draft.condition)] }] }
-    : { name: draft.title.slice(0, 75), category: { id: draft.categoryId }, images: draft.images, parameters: [{ name: 'Stan', values: [condition(draft.condition)] }] };
+  const product: Record<string, unknown> = draft.allegroProductId ? { id: draft.allegroProductId } : draft.ean
+    ? { id: draft.ean, idType: 'GTIN', category: { id: draft.categoryId } }
+    : { name: draft.title, category: { id: draft.categoryId }, images: draft.images };
   return {
-    name: draft.title.slice(0, 75),
+    name: draft.title,
+    parameters: [{ name: 'Stan', values: [condition(draft.condition)] }],
     productSet: [{ product, quantity: { value: 1 } }],
     images: draft.images,
     description: { sections: [{ items: [{ type: 'TEXT', content: html(draft.description) }] }] },

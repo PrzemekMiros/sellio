@@ -268,18 +268,55 @@ export function initAllegroListing() {
     select.value = draft.handlingTime; select.addEventListener('change', () => { draft.handlingTime = select.value; markDirty(); });
     wrapper.append(select); return wrapper;
   }
+  function productMatching(draft: AllegroDraft) {
+    const wrapper = text('div', '', 'al-full');
+    const label = text('label', 'Wyszukaj produkt w katalogu Allegro');
+    const query = document.createElement('input'); query.value = draft.ean || draft.title;
+    label.append(query);
+    const mode = document.createElement('select'); mode.setAttribute('aria-label', 'Szukaj według');
+    mode.add(new Option('EAN / GTIN', 'GTIN')); mode.add(new Option('Nazwa produktu', ''));
+    mode.value = draft.ean ? 'GTIN' : '';
+    const status = text('p', draft.allegroProductId ? `Wybrany produkt Allegro: ${draft.allegroProductId}` : 'Wybierz właściwy produkt po porównaniu nazwy i kategorii.');
+    status.setAttribute('role', 'status');
+    const results = document.createElement('div');
+    const search = button('Szukaj w Allegro', () => void (async () => {
+      if (busy) return;
+      search.disabled = true; results.replaceChildren(); status.textContent = 'Wyszukiwanie…';
+      try {
+        const params = new URLSearchParams({ phrase: query.value.trim(), mode: mode.value });
+        const response = await authenticatedFetch(`/v1/admin/allegro/catalog/products?${params}`);
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data?.products)) throw new Error(data?.error || 'Nie udało się wyszukać produktów.');
+        if (!wrapper.isConnected) return;
+        status.textContent = data.products.length ? `Wyniki: ${data.products.length}. Wybierz właściwy produkt.` : 'Brak wyników. Spróbuj wyszukać po nazwie lub innym EAN.';
+        for (const product of data.products) results.append(button(`${product.name} · kategoria ${product.categoryId}`, () => {
+          if (busy) return;
+          draft.allegroProductId = product.id; draft.categoryId = product.categoryId;
+          markDirty(); renderEditor();
+        }));
+      } catch (error) { status.textContent = (error as Error).message; }
+      finally { search.disabled = false; }
+    })());
+    wrapper.append(label, mode, search, status, results);
+    if (draft.allegroProductId) wrapper.append(button('Usuń dopasowanie', () => {
+      if (busy) return;
+      draft.allegroProductId = ''; markDirty(); renderEditor();
+    }));
+    return wrapper;
+  }
   function renderEditor() {
     const cards = get('offer-cards'); cards.replaceChildren(); get('editing-count').textContent = `Oferty: ${editing.length}`; get('editing-count-footer').textContent = `Postęp: 0% (0/${editing.length})`;
     for (const draft of editing) {
       const product = products.find(item => String(item.id) === draft.productId)!;
       const card = text('article', '', 'al-card al-offer'); card.dataset.productId = draft.productId; card.setAttribute('role', 'listitem');
       const heading = text('div', '', 'al-offer-heading');
-      const selectedBox = document.createElement('input'); selectedBox.type = 'checkbox'; selectedBox.checked = true; selectedBox.setAttribute('aria-label', `Uwzględnij ${product.name}`);
-      const match = text('span', '⌕ DOPASUJ: 1', 'al-match-badge');
+      const match = text('span', draft.allegroProductId ? 'Wybrano produkt Allegro' : draft.ean ? 'Powiązanie przez EAN / GTIN' : 'Brak EAN / GTIN', 'al-match-badge');
+      const pricing = text('div', '', 'al-form-grid');
+      pricing.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', 'Cena (PLN)'));
       const options = text('div', '', 'al-strip-options');
       const editButton = button('Edytuj ofertę', () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option');
       editButton.setAttribute('aria-expanded', 'false'); options.append(editButton);
-      heading.append(selectedBox, identity(product), match, options, button('Usuń', () => {
+      heading.append(identity(product), pricing, match, options, button('Usuń', () => {
         if (dirty && !window.confirm('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.')) return;
         editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
       }, 'al-link'));
@@ -293,7 +330,9 @@ export function initAllegroListing() {
       summary.append(summaryText, text('span', '⌄', 'al-offer-chevron')); details.append(summary);
       details.addEventListener('toggle', () => { editButton.textContent = details.open ? 'Zwiń ofertę' : 'Edytuj ofertę'; editButton.setAttribute('aria-expanded', String(details.open)); });
       const extra = text('div', '', 'al-form-grid');
+      extra.append(productMatching(draft));
       extra.append(editorField(draft, 'description', 'Opis produktu (tekst / HTML źródłowy)', 'textarea', 'al-full'));
+      extra.append(editorField(draft, 'images', 'Zdjęcia — adresy HTTPS, każdy w osobnym wierszu', 'textarea', 'al-full'));
       extra.append(
         settingField(draft, 'shippingRatesId', 'Cennik wysyłki', 'shippingRates'),
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),

@@ -4,6 +4,7 @@ export type AllegroDraft = {
   categoryId: string; ean: string; description: string; images: string[];
   condition: string; shippingRatesId: string; returnPolicyId: string;
   warrantyId: string; handlingTime: string; updatedAt?: string;
+  allegroProductId?: string;
 };
 export function normalizeDraft(value: unknown): AllegroDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Nieprawidłowy szkic.');
@@ -22,8 +23,10 @@ export function normalizeDraft(value: unknown): AllegroDraft {
   const categoryId = text('categoryId', 30);
   if (categoryId && !/^\d+$/.test(categoryId)) throw new Error('ID kategorii powinno zawierać tylko cyfry.');
   const condition = text('condition', 30);
+  const allegroProductId = input.allegroProductId === undefined ? '' : text('allegroProductId', 100);
+  if (allegroProductId && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(allegroProductId)) throw new Error('Nieprawidłowy identyfikator produktu Allegro.');
   if (!['', 'new', 'used', 'refurbished'].includes(condition)) throw new Error('Nieprawidłowy stan produktu.');
-  return { productId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
+  return { productId, allegroProductId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
     ean: text('ean', 50), description: text('description', 50000), images: input.images as string[], condition,
     shippingRatesId: text('shippingRatesId', 100), returnPolicyId: text('returnPolicyId', 100), warrantyId: text('warrantyId', 100), handlingTime: text('handlingTime', 30) };
 }
@@ -39,6 +42,7 @@ export function draftIssues(draft: AllegroDraft): string[] {
 }
 export function publicationIssues(draft: AllegroDraft): string[] {
   const issues = draftIssues(draft);
+  if (draft.title.trim().length < 12 || draft.title.trim().length > 75) issues.push('tytuł (12–75 znaków)');
   if (!draft.condition) issues.push('stan produktu');
   if (!draft.shippingRatesId) issues.push('cennik wysyłki');
   if (!draft.returnPolicyId) issues.push('warunki zwrotów');

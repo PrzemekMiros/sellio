@@ -8,7 +8,10 @@ let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => records.get(key) ?? null,
-  setJSON: async (key: string, value: unknown) => { records.set(key, value); },
+  setJSON: async (key: string, value: unknown, options?: { onlyIfNew?: boolean }) => {
+    if (options?.onlyIfNew && records.has(key)) return { modified: false };
+    records.set(key, value); return { modified: true };
+  },
   delete: async (key: string) => { records.delete(key); },
   list: async ({ prefix }: { prefix: string }) => ({ blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }),
 }) } });
@@ -353,4 +356,17 @@ test('organization teammates can access stores and drafts created by another mem
   const drafts = await handler(draftRequest('wp_team'));
   assert.equal(drafts.status, 200);
   assert.equal((await drafts.json()).drafts[0].title, 'Shared draft');
+});
+
+test('invalid Allegro publication does not leave a lock and repeated requests remain correctable', async () => {
+  records.set('store:wp_own', connection());
+  records.set('allegro-draft:owner-1:wp_own:product-1', sampleDraft());
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/stores/wp_own/drafts/product-1?action=publish', {
+      method: 'POST', headers: { Authorization: 'Bearer test-session' },
+    }));
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, /Uzupełnij/);
+    assert.equal(records.has('allegro-publication:owner-1:wp_own:product-1'), false);
+  }
 });

@@ -11,6 +11,7 @@ const initial = () => ({
     images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
   }] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
+  allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
   orders: [101, 102].map(id => ({
     id: String(id), number: `TEST-${id}`, status: id === 101 ? 'processing' : 'pending',
@@ -51,6 +52,10 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const base = '/v1/admin/wordpress/stores/wp_local';
   if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: false, connected: false, account: null });
+  if (method === 'GET' && url.pathname === '/v1/admin/allegro/catalog/products') {
+    const phrase = (url.searchParams.get('phrase') || '').toLocaleLowerCase('pl');
+    return Response.json({ products: (data.allegroProducts || []).filter(product => url.searchParams.get('mode') === 'GTIN' ? product.ean === phrase : product.name.toLocaleLowerCase('pl').includes(phrase)) });
+  }
   if (method === 'GET' && url.pathname === `${base}/products`) {
     const offset = Number(url.searchParams.get('offset') || 0), limit = Number(url.searchParams.get('limit') || 100);
     return Response.json({ products: data.products.slice(offset, offset + limit), total: data.products.length });
