@@ -207,8 +207,9 @@
   .products-select-all span { display: none; }
 }
 
-.products-actions-trigger { display: inline-flex; align-items: center; gap: 18px; padding: 8px 13px; border: 1px solid var(--border, #414650); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.products-actions-trigger { display: inline-flex; min-width: 178px; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 13px; border: 1px solid var(--border, #414650); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .products-actions-trigger:hover { background: #ff6b1515; border-color: var(--accent, #ff6b15); }
+.products-actions-trigger span { margin-bottom: 5px }
 .products-actions-menu { position: fixed; inset: auto; margin: 0; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid #414650; border-radius: 8px; background: #24272f; color: #eef0f4; box-shadow: 0 12px 32px #0005; }
 .products-actions-menu button { display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
 .products-actions-menu button:hover, .products-actions-menu button:focus-visible { background: #ff6b151a; outline: 2px solid transparent; }

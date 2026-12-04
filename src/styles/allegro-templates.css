@@ -123,11 +123,11 @@
 .at-section-card[data-width=half] { grid-column: auto; }
 .at-section-card header { min-height: 48px; background: color-mix(in srgb, var(--surface) 88%, var(--text)); padding: 8px; flex-wrap: wrap; gap: 8px; }
 .at-layout-tools { display: flex; gap: 3px; }
-.at-layout-tools button { border: 0; border-radius: 4px; background: transparent; color: var(--muted); padding: 7px; cursor: pointer; }
+.at-layout-tools button { border: 0; border-radius: 4px; font-size: 13px; background: transparent; color: var(--muted); padding: 7px; cursor: pointer; }
 .at-layout-tools .is-selected { color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .at-section-body { display: flex; flex-direction: column; padding: 14px; gap: 12px; }
 .at-section-body textarea { min-height: 170px; resize: vertical; font-size: 14px; line-height: 1.6; }
-.at-section-body input[data-section-field=heading] { font-size: 19px; font-weight: 700; }
+.at-section-body input[data-section-field=heading] { font-weight: 700; }
 .at-editor-image { display: flex; min-height: 160px; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: var(--muted); }
 .at-editor-image > span { font-size: 72px; line-height: 1; }
 .at-editor-image small { font-size: 12px; }
