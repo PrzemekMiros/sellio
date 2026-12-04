@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Sellio Connector
  * Description: Bezpieczny konektor WooCommerce z panelem Sellio.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -11,7 +11,7 @@
  * Text Domain: sellio-connector
  */
 defined( 'ABSPATH' ) || exit;
-define( 'SELLIO_CONNECTOR_VERSION', '1.0.0' );
+define( 'SELLIO_CONNECTOR_VERSION', '1.0.1' );
 define( 'SELLIO_CONNECTOR_FILE', __FILE__ );
 define( 'SELLIO_CONNECTOR_DIR', plugin_dir_path( __FILE__ ) );
 
