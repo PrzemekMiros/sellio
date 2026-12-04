@@ -283,7 +283,7 @@ export function initAllegroListing() {
     if (input instanceof HTMLInputElement) { input.type = type; if (type === 'number') { input.min = '0'; input.step = '1'; } }
     else input.rows = key === 'description' ? 6 : 3;
     if (key === 'safetyInformation') input.maxLength = 5000;
-    if (key === 'responsibleProducerName') input.maxLength = 100;
+    if (key === 'responsibleProducerName') input.maxLength = 50;
     input.dataset.field = key; input.value = key === 'images' ? draft.images.join('\n') : String(draft[key] ?? '');
     input.addEventListener('input', () => {
       if (key === 'images') draft.images = input.value.split('\n').map(value => value.trim()).filter(Boolean);
@@ -488,9 +488,9 @@ export function initAllegroListing() {
         editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) — nazwa danych na koncie Allegro'),
         editorField(draft, 'safetyInformation', 'Informacje o bezpieczeństwie produktu', 'textarea', 'al-full')
       );
-      details.append(grid, extra);
+      details.append(manufacturerFields, grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
-      card.append(heading, manufacturerFields, details, status); cards.append(card);
+      card.append(heading, details, status); cards.append(card);
     }
     renderSettingSelects();
   }

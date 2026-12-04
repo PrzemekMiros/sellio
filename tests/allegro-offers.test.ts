@@ -10,7 +10,7 @@ const draft = {
   productId: 'wc-42', title: 'Lampa robocza LED 12V', price: '149.9', quantity: 3,
   categoryId: '12345', ean: '5901234567890', description: '<p>Mocna & trwała</p>\nDruga linia',
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
-  returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H'
+  returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H', responsibleProducerName: 'ACME Polska'
 };
 
 test('selected template renders product data and images while SKU becomes the seller reference', () => {
@@ -82,6 +82,20 @@ test('rejects invalid title lengths instead of silently truncating the offer', (
 
 test('requires delivery and after-sales settings before publication', () => {
   assert.throws(() => offerPayload({ ...draft, shippingRatesId: '', warrantyId: '' }, 'owner', 'store'), /cennik wysyłki, warunki reklamacji/);
+});
+
+test('missing GPSR producer is caught before publication even when the manufacturer parameter is filled', () => {
+  for (const responsibleProducerName of [undefined, '', '   ']) {
+    assert.throws(() => offerPayload({ ...draft, manufacturer: 'ACME', responsibleProducerName }, 'owner', 'store'), /Producent odpowiedzialny \(GPSR\)/);
+  }
+});
+
+test('GPSR producer accepts 50 characters and rejects longer saved names without truncation', () => {
+  const responsibleProducerName = 'ą'.repeat(50);
+  assert.equal(normalizeDraft({ ...draft, responsibleProducerName }).responsibleProducerName, responsibleProducerName);
+  assert.equal(offerPayload({ ...draft, responsibleProducerName }, 'owner', 'store').productSet[0].responsibleProducer?.name, responsibleProducerName);
+  assert.throws(() => normalizeDraft({ ...draft, responsibleProducerName: responsibleProducerName + 'a' }), /50 znaków/);
+  assert.throws(() => offerPayload({ ...draft, responsibleProducerName: responsibleProducerName + 'a' }, 'owner', 'store'), /50 znaków/);
 });
 
 test('explicit catalog selection takes precedence over an ambiguous GTIN', () => {

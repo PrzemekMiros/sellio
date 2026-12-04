@@ -6,7 +6,7 @@ export async function loadAllegroParameters(service: AllegroOAuth, userId: strin
   const response = await service.api(userId, `/sale/categories/${categoryId}/parameters`);
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const reason = response.status === 404 ? 'Kategoria nie istnieje w Allegro. Podaj ID kategorii Allegro, nie kategorii sklepu.'
+    const reason = response.status === 404 ? 'Allegro nie udostępnia parametrów dla tego ID kategorii. W sekcji „Wyszukaj produkt w katalogu Allegro” wyszukaj produkt po EAN lub nazwie i wybierz właściwy wynik — jego kategoria zostanie wpisana automatycznie. ID ze strony Allegro może nie być aktualną kategorią do wystawiania.'
       : response.status === 401 ? 'Allegro odrzuciło autoryzację. Odnów połączenie w Integracjach.'
       : response.status === 403 ? 'Allegro odmówiło dostępu do parametrów dla tego połączenia.'
       : response.status === 429 ? 'Allegro ograniczyło liczbę zapytań. Spróbuj ponownie za chwilę.' : 'Nie udało się pobrać parametrów z Allegro.';

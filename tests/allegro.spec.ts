@@ -186,9 +186,10 @@ test('manufacturer fields remain visible and save after category API failure', a
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await expect(page.getByLabel('Producent', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.getByLabel('Producent', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Kod producenta', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await page.locator('[data-field=categoryId]').fill('12345');
   await page.locator('[data-field=categoryId]').press('Tab');
   await expect(page.locator('[data-category-parameters]')).toContainText('HTTP 403');
