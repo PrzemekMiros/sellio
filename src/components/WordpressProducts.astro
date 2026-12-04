@@ -159,6 +159,16 @@ const editorTabs = [
     </div>
   </form>
 </dialog>
+<dialog class="ai-description-dialog" data-bulk-ai-dialog aria-labelledby="bulk-ai-title">
+  <div class="ai-description-header"><div><h2 id="bulk-ai-title">Generuj opisy z AI</h2><p data-bulk-ai-summary></p></div><button class="icon-button" type="button" data-bulk-ai-close aria-label="Zamknij generowanie zbiorcze">×</button></div>
+  <div style="padding: 20px; overflow: auto;">
+    <p>Wygenerowane opisy zastąpią krótki i pełny opis zaznaczonych produktów w katalogu Sellnexo. Generowanie korzysta z Twojej konfiguracji AI i może zużywać płatne tokeny.</p>
+    <p role="status" aria-live="polite" data-bulk-ai-status></p>
+    <progress data-bulk-ai-progress value="0" max="1" style="width: 100%; accent-color: var(--accent);"></progress>
+    <ul data-bulk-ai-results style="padding-left: 20px; line-height: 1.8;"></ul>
+  </div>
+  <div class="ai-description-footer"><button class="button" type="button" data-bulk-ai-stop disabled>Zatrzymaj po bieżącym produkcie</button><button class="button button-primary" type="button" data-bulk-ai-start>Generuj i zapisz opisy</button></div>
+</dialog>
 <dialog class="ai-description-dialog" data-ai-description-dialog aria-labelledby="ai-description-title">
   <form method="dialog" class="ai-description-header"><div><h2 id="ai-description-title">Generator opisów AI</h2><p data-ai-configuration-label>Sprawdzam konfigurację…</p></div><button class="icon-button" value="cancel" aria-label="Zamknij generator">×</button></form>
   <div class="ai-description-content">
@@ -400,6 +410,10 @@ const editorTabs = [
   let catalogTotal = 0;
   let currentPage = 1;
   const selectedProducts = new Set<string>();
+  function selectionKey(product: Record<string, any>) {
+    const connection = product.__sellioConnection || currentConnection;
+    return JSON.stringify([connection?.provider, connection?.store_id, String(product.id)]);
+  }
   const bulkActionsMenu = document.querySelector<HTMLElement>('#products-actions-menu')!;
   const bulkActionsTrigger = document.querySelector<HTMLButtonElement>('.products-actions-trigger')!;
   bulkActionsMenu.addEventListener('beforetoggle', (event) => {
@@ -413,9 +427,69 @@ const editorTabs = [
     if (!item) return;
     bulkActionsMenu.hidePopover();
     bulkActionsTrigger.focus();
+    if (item.dataset.productsBulkAction === 'Generuj opisy z AI' && selectedProducts.size) { void openBulkAI(); return; }
     feedback.textContent = selectedProducts.size
       ? `„${item.dataset.productsBulkAction}” — obsługa zbiorcza tej akcji nie jest jeszcze dostępna.`
       : 'Najpierw zaznacz produkty, dla których chcesz wykonać akcję.';
+  });
+  const bulkAI = document.querySelector<HTMLDialogElement>('[data-bulk-ai-dialog]')!;
+  const bulkStart = bulkAI.querySelector<HTMLButtonElement>('[data-bulk-ai-start]')!;
+  const bulkStop = bulkAI.querySelector<HTMLButtonElement>('[data-bulk-ai-stop]')!;
+  const bulkStatus = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-status]')!;
+  const bulkProgress = bulkAI.querySelector<HTMLProgressElement>('[data-bulk-ai-progress]')!;
+  const bulkResults = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-results]')!;
+  let bulkRunning = false, bulkStopRequested = false;
+  let bulkQueue: Array<{ product: Record<string, any>; connection: CatalogConnection | null }> = [];
+  async function openBulkAI() {
+    if (bulkRunning) return;
+    bulkQueue = products.filter(product => selectedProducts.has(selectionKey(product))).map(product => ({ product: structuredClone(product), connection: product.__sellioConnection || currentConnection }));
+    bulkAI.querySelector<HTMLElement>('[data-bulk-ai-summary]')!.textContent = `Zaznaczone produkty: ${bulkQueue.length}`;
+    bulkResults.replaceChildren(); bulkProgress.max = bulkQueue.length || 1; bulkProgress.value = 0;
+    bulkStart.disabled = true; bulkStop.disabled = true; bulkStatus.textContent = 'Sprawdzam konfigurację AI…'; bulkAI.showModal();
+    try {
+      const settings = await aiRequest('/v1/admin/ai/settings');
+      if (!settings.configured || !settings.serverReady) throw new Error('Najpierw skonfiguruj model i klucz w zakładce Model opisów AI.');
+      bulkStatus.textContent = `Model: ${settings.model}. Gotowe do rozpoczęcia.`; bulkStart.disabled = !bulkQueue.length;
+    } catch (error) { bulkStatus.textContent = (error as Error).message; }
+  }
+  function closeBulkAI() { if (bulkRunning) { bulkStopRequested = true; bulkStop.disabled = true; bulkStatus.textContent = 'Zatrzymuję po zakończeniu bieżącego produktu…'; } else bulkAI.close(); }
+  bulkAI.querySelector('[data-bulk-ai-close]')!.addEventListener('click', closeBulkAI);
+  bulkAI.addEventListener('cancel', event => { if (bulkRunning) { event.preventDefault(); closeBulkAI(); } });
+  bulkStop.addEventListener('click', closeBulkAI);
+  window.addEventListener('beforeunload', event => { if (bulkRunning) { event.preventDefault(); event.returnValue = ''; } });
+  bulkStart.addEventListener('click', async () => {
+    if (bulkRunning) return;
+    bulkRunning = true; bulkStopRequested = false; bulkStart.disabled = true; bulkStop.disabled = false;
+    let completed = 0, failed = 0;
+    try {
+      for (const { product, connection } of bulkQueue) {
+        if (bulkStopRequested) break;
+        const row = document.createElement('li'); row.textContent = `${product.name || product.id}: generowanie…`; bulkResults.append(row);
+        bulkStatus.textContent = `Przetwarzanie ${completed + failed + 1} z ${bulkQueue.length}`;
+        try {
+          if (!connection?.backend_url || !connection.store_id) throw new Error('Brakuje połączenia z katalogiem.');
+          const generated = await aiRequest('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: {
+            name: product.name, sku: product.sku || '',
+            categories: (product.categories || []).map((item: any) => String(item.name || item)),
+            attributes: (product.attributes || []).map((item: any) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`),
+            currentShortDescription: product.short_description || '', currentDescription: product.description || '',
+          } }) });
+          if (typeof generated.description !== 'string' || typeof generated.shortDescription !== 'string' || !generated.description.trim()) throw new Error('AI zwróciło nieprawidłowy opis. Dotychczasowy opis zachowano.');
+          const payload = { description: sanitizeEditorHtml(generated.description), short_description: sanitizeEditorHtml(generated.shortDescription) };
+          const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(product.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          const data = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(data?.error || 'Nie udało się zapisać wygenerowanego opisu.');
+          const target = products.find(item => String(item.id) === String(product.id) && (item.__sellioConnection || currentConnection)?.store_id === connection.store_id && (item.__sellioConnection || currentConnection)?.provider === connection.provider);
+          if (target) Object.assign(target, payload);
+          completed++; row.textContent = `${product.name || product.id}: zapisano opisy.`;
+        } catch (error) { failed++; row.textContent = `${product.name || product.id}: ${(error as Error).message}`; }
+        bulkProgress.value = completed + failed;
+      }
+    } finally {
+      bulkRunning = false; bulkStop.disabled = true; renderProducts();
+      bulkStatus.textContent = `${bulkStopRequested ? 'Zatrzymano' : 'Zakończono'}. Zapisano: ${completed}, błędy: ${failed}, pominięto: ${bulkQueue.length - completed - failed}.`;
+      feedback.textContent = bulkStatus.textContent;
+    }
   });
   let menuProduct: Record<string, any> | null = null;
   let menuTrigger: HTMLButtonElement | null = null;
@@ -456,7 +530,7 @@ const editorTabs = [
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(String(product.id))}`, { method: 'DELETE' });
       const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Nie udało się usunąć produktu.');
-      products = products.filter(item => String(item.id) !== String(product.id)); selectedProducts.delete(String(product.id)); catalogTotal = Math.max(0, catalogTotal - 1); renderProducts();
+      products = products.filter(item => String(item.id) !== String(product.id)); selectedProducts.delete(selectionKey(product)); catalogTotal = Math.max(0, catalogTotal - 1); renderProducts();
       feedback.textContent = `Usunięto „${name}” z katalogu Sellio. Produkt w ${saved.label} nie został zmieniony.`;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć produktu.'; }
   }
@@ -543,7 +617,7 @@ const editorTabs = [
   nextPage.addEventListener('click', () => { currentPage++; renderProducts(); });
   selectAll.addEventListener('change', () => {
     for (const product of visibleProducts()) {
-      const id = String(product.id);
+      const id = selectionKey(product);
       if (selectAll.checked) selectedProducts.add(id); else selectedProducts.delete(id);
     }
     renderProducts();
@@ -565,7 +639,7 @@ const editorTabs = [
     const filtered = filteredProducts(); const size = Number(perPage.value); const pageCount = Math.max(1, Math.ceil(filtered.length / size));
     currentPage = Math.min(currentPage, pageCount); const visible = visibleProducts();
     for (const product of visible) {
-      const row = document.createElement('tr'); const productId = String(product.id);
+      const row = document.createElement('tr'); const productId = selectionKey(product);
       const checkCell = document.createElement('td'); checkCell.className = 'products-check-column';
       const check = document.createElement('input'); check.type = 'checkbox'; check.checked = selectedProducts.has(productId); check.setAttribute('aria-label', `Zaznacz ${product.name || 'produkt'}`);
       check.addEventListener('change', () => { if (check.checked) selectedProducts.add(productId); else selectedProducts.delete(productId); renderProducts(); }); checkCell.append(check);
@@ -581,7 +655,7 @@ const editorTabs = [
       editButton.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); openRowMenu(editButton, product); rowMenuItems[0]?.focus(); } }); actionCell.append(editButton);
       row.append(checkCell, imageCell, productCell, stockCell, priceCell, integrationsCell, actionCell); body.append(row);
     }
-    const visibleIds = visible.map(product => String(product.id)); const selectedVisible = visibleIds.filter(id => selectedProducts.has(id)).length;
+    const visibleIds = visible.map(selectionKey); const selectedVisible = visibleIds.filter(id => selectedProducts.has(id)).length;
     selectAll.checked = visibleIds.length > 0 && selectedVisible === visibleIds.length; selectAll.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
     selectedLabel.textContent = `${selectedProducts.size} zaznaczonych`; count.textContent = search.value ? `${filtered.length} wyników` : `${catalogTotal} produktów`;
     pageLabel.textContent = `${currentPage} / ${pageCount}`; previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;

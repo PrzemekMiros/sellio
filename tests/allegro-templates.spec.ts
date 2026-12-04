@@ -11,7 +11,7 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.getByLabel('Kategoria lub zastosowanie').fill('Motoryzacja / Off-road');
   await page.getByLabel('Status').selectOption('active');
   await page.locator('.at-section-card').first().getByLabel('Treść').focus();
-  await page.getByRole('button', { name: '[sku]', exact: true }).click();
+  await page.locator('.at-section-card').first().getByLabel('Wstaw tag Sellnexo').selectOption('[sku]');
   await expect(page.locator('.at-section-card').first().getByLabel('Treść')).toHaveValue(/\[sku\]/);
   await page.screenshot({ path: 'test-results/template-builder-desktop.png', fullPage: true });
   await page.locator('.at-section-card').first().getByLabel('Nagłówek sekcji').fill('Charakterystyka produktu');
@@ -19,8 +19,12 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.getByRole('button', { name: '+ Tekst' }).click();
   await page.getByRole('button', { name: '+ Układ 2 kolumny' }).click();
   await expect(page.locator('.at-section-card')).toHaveCount(6);
-  await expect(page.locator('.at-section-card').nth(4).getByLabel('Szerokość sekcji')).toHaveValue('half');
-  await expect(page.locator('.at-section-card').nth(5).getByLabel('Szerokość sekcji')).toHaveValue('half');
+  await expect(page.locator('.at-section-card').nth(4).getByRole('button', { name: '1/2 szerokości (kolumna)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const last = page.locator('.at-section-card').nth(5);
+  await last.getByRole('button', { name: 'Pełna szerokość', exact: true }).click();
+  await expect(last).toHaveAttribute('data-width', 'full');
+  await last.getByRole('button', { name: '1/2 szerokości (kolumna)', exact: true }).click();
+  await expect(last).toHaveAttribute('data-width', 'half');
   await page.getByRole('button', { name: 'Podgląd' }).click();
   await expect(page.locator('[data-preview-dialog]')).toBeVisible();
   await expect(page.locator('[data-template-preview]')).toContainText('Charakterystyka produktu');
