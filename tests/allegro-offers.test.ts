@@ -84,6 +84,16 @@ test('requires delivery and after-sales settings before publication', () => {
   assert.throws(() => offerPayload({ ...draft, shippingRatesId: '', warrantyId: '' }, 'owner', 'store'), /cennik wysyłki, warunki reklamacji/);
 });
 
+test('template tags resolve to product data without treating product text as HTML', () => {
+  const offerTemplate = normalizeAllegroTemplate({ id: 'template-tags', name: 'Tagi', sections: [{ type: 'text', heading: '[nazwa_oferty]', content: '[opis]\n[sku]\n[ean]', width: 'full' }] });
+  const payload = offerPayload({ ...draft, sku: 'LED-42', offerTemplate }, 'owner', 'store');
+  const content = JSON.stringify(payload.description);
+  assert.match(content, /Lampa robocza/);
+  assert.match(content, /LED-42/);
+  assert.match(content, /5901234567890/);
+  assert.doesNotMatch(content, /\[opis\]|\[nazwa_oferty\]/);
+});
+
 test('missing GPSR producer is caught before publication even when the manufacturer parameter is filled', () => {
   for (const responsibleProducerName of [undefined, '', '   ']) {
     assert.throws(() => offerPayload({ ...draft, manufacturer: 'ACME', responsibleProducerName }, 'owner', 'store'), /Producent odpowiedzialny \(GPSR\)/);

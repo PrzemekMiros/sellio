@@ -8,6 +8,8 @@ import '../styles/allegro-templates.css';
 
   <div class="at-workspace">
     <aside class="at-library" aria-label="Biblioteka szablonów">
+      <button class="at-button" type="button" data-new-template>+ Nowy szablon</button>
+      <div class="at-tags"><strong>Tagi Sellnexo</strong><p>Kliknij tag, aby wstawić go w wybrane pole tekstowe.</p>{['nazwa', 'nazwa_oferty', 'opis', 'cena', 'producent', 'cechy_lista', 'ean', 'sku'].map(tag => <button type="button" data-insert-tag={`[${tag}]`}>[{tag}]</button>)}</div>
       <div class="at-library-heading"><div><strong>Twoje szablony</strong><small data-template-count>Ładowanie…</small></div><button type="button" data-refresh-templates aria-label="Odśwież szablony">↻</button></div>
       <label class="at-search"><span class="sr-only">Szukaj szablonu</span><input type="search" placeholder="Szukaj po nazwie lub kategorii" data-template-search /></label>
       <div class="at-template-list" data-template-list aria-busy="true"></div>
@@ -59,7 +61,7 @@ import '../styles/allegro-templates.css';
 
   const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
   const blankSection = (type: AllegroTemplateSection['type'], width: AllegroTemplateSection['width'] = 'full'): AllegroTemplateSection => ({ id: uid('sec'), type, width, heading: type === 'text' ? 'Poznaj produkt' : '', content: type === 'text' ? 'Wpisz treść tej sekcji. Podczas tworzenia oferty możesz ją uzupełnić danymi konkretnego produktu.' : '', imageSource: 'main', imageUrl: '', imageAlt: '', fields: type === 'product' ? ['name', 'price', 'sku', 'parameters'] : [] });
-  const blankTemplate = (): AllegroTemplate => ({ id: uid('tpl'), name: 'Nowy szablon Allegro', category: '', status: 'draft', sections: [blankSection('text'), blankSection('image'), blankSection('product')] });
+  const blankTemplate = (): AllegroTemplate => ({ id: uid('tpl'), name: 'Nowy szablon Allegro', category: '', status: 'draft', sections: [{ ...blankSection('text', 'half'), heading: '[nazwa_oferty]', content: '[opis]' }, blankSection('image', 'half'), blankSection('product')] });
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const element = document.createElement(tag); element.className = className; element.textContent = text; return element; };
   const request = async (path = '', init?: RequestInit) => { const response = await authenticatedFetch(`/v1/admin/allegro/templates${path}`, init); const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`); return data; };
   const formatDate = (value?: string) => value ? new Date(value).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }) : 'Niezapisane zmiany';
@@ -68,17 +70,24 @@ import '../styles/allegro-templates.css';
   function input(value: string, key: keyof AllegroTemplateSection, placeholder = '') { const control = document.createElement('input'); control.value = value; control.placeholder = placeholder; control.dataset.sectionField = String(key); return control; }
   function sectionCard(section: AllegroTemplateSection, index: number) {
     const article = node('article', 'at-section-card'); article.dataset.sectionId = section.id;
+    article.dataset.width = section.width;
     const header = node('header');
     const identity = node('div', 'at-section-identity'); identity.append(node('span', 'at-section-number', String(index + 1)), node('strong', '', section.type === 'text' ? 'Sekcja tekstowa' : section.type === 'image' ? 'Sekcja zdjęcia' : 'Dane produktu'));
     const actions = node('div', 'at-section-actions');
     for (const [action, label, aria] of [['up', '↑', 'Przesuń sekcję wyżej'], ['down', '↓', 'Przesuń sekcję niżej'], ['delete', '×', 'Usuń sekcję']] as const) { const button = node('button', action === 'delete' ? 'is-delete' : '', label); button.type = 'button'; button.dataset.sectionAction = action; button.setAttribute('aria-label', aria); button.disabled = action === 'up' ? index === 0 : action === 'down' ? index === current!.sections.length - 1 : false; actions.append(button); }
-    header.append(identity, actions); article.append(header);
+    const types = node('div', 'at-layout-tools');
+    for (const [type, label] of [['text', 'Tekst'], ['image', 'Zdjęcie'], ['product', 'Dane']] as const) {
+      const button = node('button', section.type === type ? 'is-selected' : '', label); button.type = 'button'; button.dataset.sectionAction = type; button.setAttribute('aria-pressed', String(section.type === type)); types.append(button);
+    }
+    const duplicate = node('button', '', '⧉'); duplicate.type = 'button'; duplicate.dataset.sectionAction = 'duplicate'; duplicate.setAttribute('aria-label', 'Duplikuj sekcję'); actions.prepend(duplicate);
+    header.append(types, actions); article.append(header);
     const body = node('div', 'at-section-body');
     const width = document.createElement('select'); width.dataset.sectionField = 'width'; [['full', 'Pełna szerokość'], ['half', '1/2 szerokości (kolumna)']].forEach(([value, label]) => width.add(new Option(label, value, false, section.width === value))); body.append(field('Szerokość sekcji', width));
     if (section.type === 'text') {
       body.append(field('Nagłówek sekcji', input(section.heading, 'heading', 'np. Charakterystyka produktu')));
       const content = document.createElement('textarea'); content.value = section.content; content.rows = 7; content.placeholder = 'Treść sekcji…'; content.dataset.sectionField = 'content'; body.append(field('Treść', content));
     } else if (section.type === 'image') {
+      const placeholder = node('div', 'at-editor-image'); placeholder.append(node('span', '', '▧'), node('small', '', 'Zdjęcie zostanie pobrane z produktu')); body.append(placeholder);
       const source = document.createElement('select'); source.dataset.sectionField = 'imageSource'; [['main', 'Główne zdjęcie produktu'], ['gallery', 'Pierwsze zdjęcie z galerii'], ['url', 'Stały adres obrazu']].forEach(([value, label]) => { const option = new Option(label, value, false, section.imageSource === value); source.add(option); });
       body.append(field('Źródło zdjęcia', source), field('Tekst alternatywny', input(section.imageAlt, 'imageAlt', 'Opis zawartości zdjęcia')));
       if (section.imageSource === 'url') body.append(field('Adres obrazu HTTPS', input(section.imageUrl, 'imageUrl', 'https://…')));
@@ -91,6 +100,25 @@ import '../styles/allegro-templates.css';
   }
 
   function renderSections() { sectionList.replaceChildren(...(current?.sections || []).map(sectionCard)); }
+  sectionList.addEventListener('change', event => { const target = event.target as HTMLSelectElement; if (target.dataset.sectionField === 'width') target.closest<HTMLElement>('[data-section-id]')!.dataset.width = target.value; });
+  let activeText: HTMLInputElement | HTMLTextAreaElement | null = null;
+  sectionList.addEventListener('focusin', event => { const target = event.target as HTMLInputElement | HTMLTextAreaElement; if (['heading', 'content'].includes(target.dataset.sectionField || '')) activeText = target; });
+  root.querySelectorAll<HTMLButtonElement>('[data-insert-tag]').forEach(button => button.addEventListener('click', () => {
+    const target = activeText?.isConnected ? activeText : sectionList.querySelector<HTMLTextAreaElement>('textarea');
+    if (!target) { feedback.textContent = 'Dodaj sekcję tekstową, aby wstawić tag.'; return; }
+    target.setRangeText(button.dataset.insertTag!, target.selectionStart ?? target.value.length, target.selectionEnd ?? target.value.length, 'end'); target.dispatchEvent(new Event('input', { bubbles: true })); target.focus();
+  }));
+  sectionList.addEventListener('click', event => {
+    if (!current) return;
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-section-action]');
+    const index = current.sections.findIndex(section => section.id === button?.closest<HTMLElement>('[data-section-id]')?.dataset.sectionId);
+    if (index < 0 || !button) return;
+    const action = button.dataset.sectionAction!;
+    if (action === 'duplicate') current.sections.splice(index + 1, 0, { ...structuredClone(current.sections[index]), id: uid('sec') });
+    else if (['text', 'image', 'product'].includes(action)) current.sections[index].type = action as AllegroTemplateSection['type'];
+    else return;
+    markDirty(); renderSections();
+  });
   function previewText(parent: HTMLElement, value: string) { for (const paragraph of value.split(/\n{2,}/).map(item => item.trim()).filter(Boolean)) parent.append(node('p', '', paragraph)); }
   function renderPreview() {
     preview.replaceChildren();

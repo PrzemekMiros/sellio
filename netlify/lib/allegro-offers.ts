@@ -27,6 +27,8 @@ function offerContent(draft: AllegroDraft) {
     manufacturer: draft.manufacturer || parameters.find(item => /^(Producent|Marka)$/i.test(item.name))?.values?.join(', ') || '',
     parameters: parameters.map(item => `${item.name}: ${item.values!.join(', ')}`).join('\n'),
   };
+  const tags: Record<string, string> = { nazwa: draft.title, nazwa_oferty: draft.title, opis: plainText(draft.description), cena: values.price, producent: values.manufacturer, cechy_lista: values.parameters, ean: draft.ean, sku: draft.sku || '' };
+  const substitute = (value: string) => value.replace(/\[([a-z_]+)\]/g, (match, key) => tags[key] ?? match);
   for (const section of draft.offerTemplate.sections) {
     const items: Array<{ type: string; content?: string; url?: string }> = [];
     if (section.type === 'image') {
@@ -38,7 +40,7 @@ function offerContent(draft: AllegroDraft) {
     } else {
       const labels: Record<string, string> = { name: 'Produkt', price: 'Cena', sku: 'SKU', manufacturer: 'Producent', parameters: 'Parametry' };
       const content = section.type === 'product' ? section.fields.filter(field => values[field]).map(field => `${labels[field]}: ${values[field]}`).join('\n') : section.content;
-      const rendered = html([section.heading, content].filter(Boolean).join('\n'));
+      const rendered = html([substitute(section.heading), substitute(content)].filter(Boolean).join('\n'));
       if (rendered) items.push({ type: 'TEXT', content: rendered });
     }
     for (const item of items) {
