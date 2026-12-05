@@ -14,9 +14,14 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
     <title>{title} · Sellnexo</title><meta name="description" content={description} />
-    <link rel="canonical" href={canonical} /><link rel="icon" href="/landing-favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={canonical} /><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" href="/landing-favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta property="og:title" content={`${title} · Sellnexo`} /><meta property="og:description" content={description} />
     <meta property="og:type" content={article ? 'article' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:locale" content="pl_PL" />
+      <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://sellnexo.pl/og-sellnexo.png" />
   </head>
   <body class="guide-site"><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><slot /></main><LandingFooter /></body>
 </html>
