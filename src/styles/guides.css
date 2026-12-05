@@ -1,4 +1,5 @@
 .guide-site { background:var(--ink); color:var(--text); }
+.guide-site .container { width:min(1280px, calc(100% - 64px)); }
 .guide-archive,.guide-article { padding-block:64px 96px; }
 .guide-intro { max-width:860px; padding-bottom:64px; }
 .guide-kicker,.guide-category { color:var(--accent); font-size:12px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; }

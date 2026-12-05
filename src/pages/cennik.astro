@@ -1,0 +1,58 @@
+---
+import GuideLayout from '../layouts/GuideLayout.astro';
+const plans = [
+  { name: 'Start', price: '49', description: 'Na pierwsze kroki w uporządkowanej sprzedaży.', features: ['Do 100 zamówień miesięcznie', '1 kanał sprzedaży', 'Do 1 000 produktów', '1 użytkownik', 'Obsługa zamówień i katalog produktów'] },
+  { name: 'Rozwój', price: '149', description: 'Więcej kanałów, więcej możliwości dla zespołu.', featured: true, features: ['Do 1 000 zamówień miesięcznie', '5 kanałów sprzedaży', 'Do 10 000 produktów', '5 użytkowników', 'Wszystko z pakietu Start', 'Szablony ofert i reguły automatyzacji'] },
+  { name: 'Skala', price: '349', description: 'Dla rozbudowanej sprzedaży wielokanałowej.', features: ['Do 5 000 zamówień miesięcznie', '15 kanałów sprzedaży', 'Do 50 000 produktów', '15 użytkowników', 'Wszystko z pakietu Rozwój', 'Pomoc przy konfiguracji integracji'] },
+];
+---
+<GuideLayout title="Cennik" description="Poznaj przykładowe pakiety Sellnexo: Start, Rozwój i Skala. Porównaj ceny i proponowane limity dla swojej sprzedaży online.">
+  <div class="container pricing-page">
+    <header class="guide-intro">
+      <span class="guide-kicker">CENNIK SELLNEXO</span>
+      <h1>Twój biznes rośnie.<br /><span>Wybierz swoją przestrzeń.</span></h1>
+      <p>Od pierwszych zamówień po sprzedaż w wielu kanałach. Porównaj przykładowe pakiety i znajdź wariant pasujący do skali Twojego sklepu.</p>
+    </header>
+    <aside class="pricing-notice"><strong>Przykładowy cennik</strong><p>Ceny, limity i zakres pakietów są poglądowe. Ostateczna oferta i dostępność funkcji zostaną potwierdzone przed uruchomieniem płatnych planów. Poniższe przyciski prowadzą do demonstracji panelu, bez zakupu abonamentu.</p></aside>
+    <section class="pricing-grid" aria-label="Porównanie przykładowych pakietów">
+      {plans.map(plan => <article class:list={['pricing-card', { 'is-featured': plan.featured }]}>
+        <div class="plan-label">{plan.featured ? 'DLA ROZWIJAJĄCEGO SIĘ ZESPOŁU' : 'PRZYKŁADOWY PAKIET'}</div>
+        <h2>{plan.name}</h2><p class="plan-description">{plan.description}</p>
+        <p class="plan-price"><strong>{plan.price}</strong><span>zł netto / mies.</span></p>
+        <p class="plan-tax">Do ceny zostanie doliczony VAT.</p>
+        <a class="plan-button" href="/admin/">Zobacz demo <span aria-hidden="true">↗</span></a>
+        <ul>{plan.features.map(feature => <li><span aria-hidden="true">✓</span>{feature}</li>)}</ul>
+      </article>)}
+    </section>
+    <section class="pricing-help"><div><h2>Najpierw poznaj możliwości.</h2><p>Sprawdź, jak Sellnexo pomaga organizować zamówienia, produkty i integracje.</p></div><a href="/#funkcje">Poznaj funkcje <span aria-hidden="true">→</span></a></section>
+  </div>
+</GuideLayout>
+<style>
+  .pricing-page { padding-block:64px 96px; }
+  .guide-intro { max-width:1000px; padding-bottom:32px; }
+  .pricing-notice { padding:20px 24px; border:1px solid var(--border); border-radius:14px; background:var(--surface); margin-bottom:40px; }
+  .pricing-notice strong { color:var(--accent); font-size:14px; }
+  .pricing-notice p { margin:8px 0 0; color:var(--muted); line-height:1.7; font-size:13px; max-width:960px; }
+  .pricing-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }
+  .pricing-card { padding:32px; border:1px solid var(--border); border-radius:20px; background:var(--surface); }
+  .pricing-card.is-featured { border-color:var(--accent); background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent 65%),var(--surface); }
+  .plan-label { min-height:32px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:1px; }
+  .is-featured .plan-label { color:var(--accent); }
+  h2 { font-size:28px; letter-spacing:-.7px; margin:12px 0; }
+  .plan-description { color:var(--muted); line-height:1.7; min-height:54px; font-size:14px; }
+  .plan-price { display:flex; flex-wrap:wrap; align-items:baseline; gap:10px; margin:28px 0 6px; }
+  .plan-price strong { font-size:56px; line-height:1.1; font-weight:600; letter-spacing:-2px; }
+  .plan-price span,.plan-tax { color:var(--muted); font-size:12px; }
+  .plan-tax { margin:0 0 28px; }
+  .plan-button { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border:1px solid var(--border); border-radius:999px; font-size:14px; font-weight:700; }
+  .is-featured .plan-button { background:var(--accent); color:var(--ink); border-color:var(--accent); }
+  .plan-button:hover { border-color:var(--accent); }
+  ul { list-style:none; margin:28px 0 0; padding:24px 0 0; border-top:1px solid var(--border); }
+  li { display:flex; gap:12px; margin-bottom:16px; font-size:13px; line-height:1.6; color:var(--muted); }
+  li span { color:var(--accent); }
+  .pricing-help { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:56px; padding-top:32px; border-top:1px solid var(--border); }
+  .pricing-help h2 { font-size:24px; }.pricing-help p { color:var(--muted); line-height:1.7; font-size:14px; }.pricing-help a { color:var(--accent); white-space:nowrap; }
+  a:focus-visible { outline:2px solid var(--accent); outline-offset:5px; }
+  @media(max-width:1050px) { .pricing-grid { gap:16px; }.pricing-card { padding:24px; }.plan-price strong { font-size:44px; } }
+  @media(max-width:800px) { .pricing-grid { grid-template-columns:1fr; }.pricing-page { padding-block:40px 64px; }.plan-description { min-height:0; }.pricing-help { flex-direction:column; align-items:flex-start; } }
+</style>
