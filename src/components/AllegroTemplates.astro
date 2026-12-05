@@ -100,13 +100,21 @@ import '../styles/allegro-templates.css';
       ]) tags.add(new Option(label, `[${tag}]`));
       tags.addEventListener('change', () => {
         if (!tags.value) return;
-        content.setRangeText(tags.value, content.selectionStart, content.selectionEnd, 'end');
+        const start = content.selectionStart;
+        const end = content.selectionEnd;
+        const before = content.value.slice(0, start);
+        const after = content.value.slice(end);
+        const prefix = before && !before.endsWith('\n') ? '\n' : '';
+        const suffix = after && !after.startsWith('\n') ? '\n' : '';
+        content.setRangeText(`${prefix}${tags.value}${suffix}`, start, end, 'end');
+        const cursor = start + prefix.length + tags.value.length;
+        content.setSelectionRange(cursor, cursor);
         content.dispatchEvent(new Event('input', { bubbles: true })); tags.value = ''; content.focus();
       });
       body.append(field('Wstaw tag Sellnexo', tags), field('Treść', content));
     } else if (section.type === 'image') {
       const placeholder = node('div', 'at-editor-image'); placeholder.append(node('span', '', '▧'), node('small', '', 'Zdjęcie zostanie pobrane z produktu')); body.append(placeholder);
-      const source = document.createElement('select'); source.dataset.sectionField = 'imageSource'; [['main', 'Główne zdjęcie produktu'], ['gallery', 'Pierwsze zdjęcie z galerii'], ['url', 'Stały adres obrazu']].forEach(([value, label]) => { const option = new Option(label, value, false, section.imageSource === value); source.add(option); });
+      const source = document.createElement('select'); source.dataset.sectionField = 'imageSource'; [['main', 'Zdjęcie główne produktu'], ...Array.from({ length: 7 }, (_, index) => [`image_${index + 1}`, `Zdjęcie produktu ${index + 1}`])].forEach(([value, label]) => { const option = new Option(label, value, false, section.imageSource === value); source.add(option); });
       body.append(field('Źródło zdjęcia', source), field('Tekst alternatywny', input(section.imageAlt, 'imageAlt', 'Opis zawartości zdjęcia')));
       if (section.imageSource === 'url') body.append(field('Adres obrazu HTTPS', input(section.imageUrl, 'imageUrl', 'https://…')));
     } else {
@@ -146,7 +154,7 @@ import '../styles/allegro-templates.css';
       const block = node('section', `at-preview-${section.type}`);
       block.dataset.width = section.width;
       if (section.type === 'text') { if (section.heading) block.append(node('h2', '', section.heading)); previewText(block, section.content); }
-      if (section.type === 'image') { const image = node('div', 'at-image-placeholder'); image.append(node('span', '', 'ZDJĘCIE PRODUKTU'), node('small', '', section.imageSource === 'main' ? 'Główne zdjęcie' : section.imageSource === 'gallery' ? 'Zdjęcie z galerii' : section.imageUrl || 'Stały obraz')); block.append(image); }
+      if (section.type === 'image') { const image = node('div', 'at-image-placeholder'); image.append(node('span', '', 'ZDJĘCIE PRODUKTU'), node('small', '', section.imageSource === 'main' ? 'Zdjęcie główne produktu' : section.imageSource.startsWith('image_') ? `Zdjęcie produktu ${section.imageSource.slice(6)}` : section.imageSource === 'gallery' ? 'Zdjęcie z galerii' : section.imageUrl || 'Stały obraz')); block.append(image); }
       if (section.type === 'product') {
         const values: Record<string, string> = { name: 'Lampa robocza LED 120 W', price: '249,00 zł', sku: 'LED-120-PRO', manufacturer: 'Przykładowy producent', parameters: 'Moc: 120 W · Napięcie: 12–24 V' };
         section.fields.forEach(field => { const row = node('div'); row.append(node('span', '', field === 'name' ? 'Produkt' : field === 'price' ? 'Cena' : field === 'sku' ? 'SKU' : field === 'manufacturer' ? 'Producent' : 'Parametry'), node('strong', '', values[field] || '')); block.append(row); });

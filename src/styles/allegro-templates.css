@@ -78,16 +78,16 @@
 .at-field-options input { width: 16px; height: 16px; accent-color: var(--accent); }
 .at-preview-dialog { width: min(940px, calc(100vw - 40px)); max-width: none; height: min(780px, calc(100dvh - 40px)); max-height: none; box-sizing: border-box; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--surface); box-shadow: 0 24px 80px color-mix(in srgb, var(--black) 28%, transparent); }
 .at-preview-dialog[open] { display: flex; flex-direction: column; }
-.at-preview-dialog::backdrop { background: color-mix(in srgb, color-mix(in srgb, var(--paper) 5%, var(--ink)) 58%, transparent); }
+:root .at-preview-dialog::backdrop { background: color-mix(in srgb, color-mix(in srgb, var(--paper) 5%, var(--ink)) 58%, transparent); backdrop-filter: none; }
 .at-preview-dialog > header { display: grid; min-height: 68px; flex: 0 0 auto; grid-template-columns: 1fr auto 38px; align-items: center; gap: 16px; padding: 0 18px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .at-preview-dialog > header strong, .at-preview-dialog > header small { display: block; }
 .at-preview-dialog > header strong { font-size: .88rem; }
 .at-preview-dialog > header small { margin-top: 3px; color: var(--muted); font-size: .66rem; }
 .at-preview-brand { color: var(--accent); font-size: .68rem; font-weight: 900; letter-spacing: .08em; }
 .at-preview-dialog > header button { width: 36px; height: 36px; border: 0; border-radius: 7px; color: var(--muted); background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 1.35rem; cursor: pointer; }
-.at-preview-dialog-body { min-height: 0; flex: 1 1 auto; padding: 20px; overflow: auto; background: color-mix(in srgb, var(--surface) 94%, var(--text)); }
+.at-preview-dialog-body { min-height: 0; min-width: 0; flex: 1 1 0; padding: 20px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-behavior: auto; contain: layout paint; background: color-mix(in srgb, var(--surface) 94%, var(--text)); }
 .at-preview { display: grid; max-width: 860px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px; margin: 0 auto; }
-.at-preview > section { padding: 16px; border: 1px solid var(--border); background: var(--surface); }
+.at-preview > section { min-width: 0; overflow-wrap: anywhere; padding: 16px; border: 1px solid var(--border); background: var(--surface); }
 .at-preview > section[data-width="full"], .at-preview-placeholder { grid-column: 1 / -1; }
 .at-preview h2 { margin: 0 0 10px; font-size: 1rem; line-height: 1.25; }
 .at-preview p { margin: 0 0 9px; color: color-mix(in srgb, var(--text) 80%, var(--muted)); font-size: .74rem; line-height: 1.58; }
