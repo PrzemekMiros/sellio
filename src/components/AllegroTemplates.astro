@@ -59,7 +59,7 @@ import '../styles/allegro-templates.css';
   let dirty = false;
 
   const uid = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
-  const blankSection = (type: AllegroTemplateSection['type'], width: AllegroTemplateSection['width'] = 'full'): AllegroTemplateSection => ({ id: uid('sec'), type, width, heading: type === 'text' ? 'Poznaj produkt' : '', content: type === 'text' ? 'Wpisz treść tej sekcji. Podczas tworzenia oferty możesz ją uzupełnić danymi konkretnego produktu.' : '', imageSource: 'main', imageUrl: '', imageAlt: '', fields: type === 'product' ? ['name', 'price', 'sku', 'parameters'] : [] });
+  const blankSection = (type: AllegroTemplateSection['type'], width: AllegroTemplateSection['width'] = 'full'): AllegroTemplateSection => ({ id: uid('sec'), type, width, heading: type === 'text' ? 'Poznaj produkt' : '', content: '', imageSource: 'main', imageUrl: '', imageAlt: '', fields: type === 'product' ? ['name', 'price', 'sku', 'parameters'] : [] });
   const blankTemplate = (): AllegroTemplate => ({ id: uid('tpl'), name: 'Nowy szablon Allegro', category: '', status: 'draft', sections: [{ ...blankSection('text', 'half'), heading: '[nazwa_oferty]', content: '[opis]' }, blankSection('image', 'half'), blankSection('product')] });
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => { const element = document.createElement(tag); element.className = className; element.textContent = text; return element; };
   const request = async (path = '', init?: RequestInit) => { const response = await authenticatedFetch(`/v1/admin/allegro/templates${path}`, init); const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`); return data; };
@@ -89,7 +89,7 @@ import '../styles/allegro-templates.css';
     const body = node('div', 'at-section-body');
     if (section.type === 'text') {
       body.append(field('Nagłówek sekcji', input(section.heading, 'heading', 'np. Charakterystyka produktu')));
-      const content = document.createElement('textarea'); content.value = section.content; content.rows = 7; content.placeholder = 'Treść sekcji…'; content.dataset.sectionField = 'content';
+      const content = document.createElement('textarea'); content.value = section.content; content.rows = 7; content.placeholder = 'Wpisz treść tej sekcji. Podczas tworzenia oferty możesz ją uzupełnić danymi konkretnego produktu.'; content.dataset.sectionField = 'content';
       const tags = document.createElement('select'); tags.dataset.insertTag = ''; tags.add(new Option('Wybierz tag do wstawienia…', ''));
       for (const [label, tag] of [
         ['Opis', 'opis'],
