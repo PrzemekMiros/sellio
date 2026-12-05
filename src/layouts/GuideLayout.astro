@@ -1,0 +1,22 @@
+---
+import '../styles/palette.css';
+import '../styles/landing.css';
+import '../styles/navigation.css';
+import '../styles/guides.css';
+import LandingNav from '../components/landing/LandingNav.astro';
+import LandingFooter from '../components/landing/LandingFooter.astro';
+interface Props { title: string; description: string; article?: boolean; }
+const { title, description, article = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, 'https://sellnexo.pl').href;
+---
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
+    <title>{title} · Sellnexo</title><meta name="description" content={description} />
+    <link rel="canonical" href={canonical} /><link rel="icon" href="/landing-favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={`${title} · Sellnexo`} /><meta property="og:description" content={description} />
+    <meta property="og:type" content={article ? 'article' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:locale" content="pl_PL" />
+  </head>
+  <body class="guide-site"><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><slot /></main><LandingFooter /></body>
+</html>

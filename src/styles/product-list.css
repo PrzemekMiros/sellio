@@ -68,7 +68,7 @@
 .products-check-column { width: 38px; padding-left: 14px !important; text-align: center !important; }
 .products-image-column { width: 70px; }
 .products-actions-column { width: 62px; text-align: center !important; }
-.product-thumbnail { width: 54px; height: 44px; object-fit: contain; background: #fff; }
+.product-thumbnail { width: 54px; height: 44px; object-fit: contain; background: var(--paper); }
 .product-thumbnail-empty { display: grid; place-items: center; color: var(--muted); font-size: 24px; }
 .product-main-cell { white-space: normal !important; }
 .product-name-button { display: block; max-width: 100%; overflow: hidden; color: inherit; font-size: .8rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
@@ -78,15 +78,15 @@
 .product-price { width: 120px; font-weight: 700; text-align: right !important; }
 .product-integrations { width: 250px; white-space: normal !important; }
 .integration-pill { display: inline-flex; align-items: center; margin: 2px 5px 2px 0; padding: 5px 7px; border-radius: 4px; font-size: .7rem; font-weight: 700; line-height: 1; }
-.integration-pill-woo { color: #fff; background: #7d52be; }
-.integration-pill-presta { color: #fff; background: #272532; }
+.integration-pill-woo { color: var(--paper); background: var(--purple); }
+.integration-pill-presta { color: var(--paper); background: color-mix(in srgb, var(--ink) 90%, var(--paper)); }
 @media (max-width: 720px) {
   .products-heading { align-items: stretch; flex-direction: column; }
   .products-store-picker { width: 100%; min-width: 0; }
 }
-.integration-pill-status { color: #68300f; background: #ffdbc1; }
-.integration-pill-status.status-publish { color: #50300d; background: #f6bd75; }
-.integration-pill-status.status-draft { color: #545b65; background: #e1e5e9; }
+.integration-pill-status { color: color-mix(in srgb, var(--accent) 35%, var(--ink)); background: color-mix(in srgb, var(--accent) 25%, var(--paper)); }
+.integration-pill-status.status-publish { color: color-mix(in srgb, var(--warning) 25%, var(--ink)); background: color-mix(in srgb, var(--warning) 55%, var(--paper)); }
+.integration-pill-status.status-draft { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); background: color-mix(in srgb, var(--black) 10%, var(--paper)); }
 .product-more-button {
   width: 38px;
   height: 38px;
@@ -110,7 +110,7 @@
   border-radius: 9px;
   color: var(--text);
   background: var(--surface);
-  box-shadow: 0 18px 45px #11182735;
+  box-shadow: 0 18px 45px color-mix(in srgb, color-mix(in srgb, var(--paper) 5%, var(--ink)) 21%, transparent);
 }
 .product-row-menu[hidden] { display: none; }
 .product-row-menu button {
@@ -130,32 +130,32 @@
 }
 .product-row-menu button:hover,
 .product-row-menu button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 0; }
-.product-row-menu .product-menu-delete { color: #c83b32; }
+.product-row-menu .product-menu-delete { color: color-mix(in srgb, var(--danger) 85%, var(--ink)); }
 .product-row-menu .product-menu-delete:hover,
-.product-row-menu .product-menu-delete:focus-visible { color: #e0493f; background: #e0493f12; }
+.product-row-menu .product-menu-delete:focus-visible { color: color-mix(in srgb, var(--danger) 95%, var(--paper)); background: color-mix(in srgb, color-mix(in srgb, var(--danger) 95%, var(--paper)) 7%, transparent); }
 .product-row-menu svg { flex-shrink: 0; }
 :root[data-theme="light"] .product-row-menu {
   color-scheme: light;
-  color: #20242a;
-  border-color: #cbd2da;
-  background-color: #fff;
-  box-shadow: 0 16px 40px #1c273326, 0 3px 10px #1c273314;
+  color: color-mix(in srgb, var(--paper) 15%, var(--black));
+  border-color: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  background-color: var(--paper);
+  box-shadow: 0 16px 40px color-mix(in srgb, color-mix(in srgb, var(--ink) 95%, var(--paper)) 15%, transparent), 0 3px 10px color-mix(in srgb, color-mix(in srgb, var(--ink) 95%, var(--paper)) 8%, transparent);
 }
-:root[data-theme="light"] .product-row-menu button { color: #303a45; }
+:root[data-theme="light"] .product-row-menu button { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
 :root[data-theme="light"] .product-row-menu button:hover,
 :root[data-theme="light"] .product-row-menu button:focus-visible {
-  color: #b84910;
-  background-color: #ff681f12;
+  color: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 :root[data-theme="light"] .product-row-menu .product-menu-delete {
   margin-top: 5px;
   padding-top: 12px;
-  border-top: 1px solid #e1e5ea;
+  border-top: 1px solid color-mix(in srgb, var(--black) 10%, var(--paper));
   border-radius: 0 0 6px 6px;
-  color: #b4232d;
+  color: color-mix(in srgb, var(--danger) 75%, var(--ink));
 }
 :root[data-theme="light"] .product-row-menu .product-menu-delete:hover,
-:root[data-theme="light"] .product-row-menu .product-menu-delete:focus-visible { color: #9f1f28; background-color: #b4232d0d; }
+:root[data-theme="light"] .product-row-menu .product-menu-delete:focus-visible { color: color-mix(in srgb, var(--danger) 65%, var(--ink)); background-color: color-mix(in srgb, color-mix(in srgb, var(--danger) 75%, var(--ink)) 5%, transparent); }
 .products-pagination { display: flex; justify-content: center; align-items: center; gap: var(--space-2); min-height: 58px; border-top: 1px solid var(--border); }
 .products-pagination button,
 .products-pagination span { display: grid; min-width: 44px; height: 44px; place-items: center; border-radius: var(--radius-control); }
@@ -165,11 +165,11 @@
 
 :root[data-theme="dark"] .products-search input,
 :root[data-theme="dark"] .products-sort select,
-:root[data-theme="dark"] .products-per-page select { border-color: #4a5058; background: #1a222f; }
-:root[data-theme="dark"] .integration-pill-status { color: #ffd6ba; background: #674025; }
-:root[data-theme="dark"] .integration-pill-status.status-publish { color: #ffe3c2; background: #70491f; }
-:root[data-theme="dark"] .integration-pill-status.status-draft { color: #d2d7dd; background: #424852; }
-:root[data-theme="dark"] .product-row-menu { border-color: #555c66; background: #30353c; box-shadow: 0 18px 45px #0009; }
+:root[data-theme="dark"] .products-per-page select { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
+:root[data-theme="dark"] .integration-pill-status { color: color-mix(in srgb, var(--accent) 30%, var(--paper)); background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
+:root[data-theme="dark"] .integration-pill-status.status-publish { color: color-mix(in srgb, var(--accent) 25%, var(--paper)); background: color-mix(in srgb, var(--accent) 40%, var(--ink)); }
+:root[data-theme="dark"] .integration-pill-status.status-draft { color: color-mix(in srgb, var(--black) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="dark"] .product-row-menu { border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--ink)); box-shadow: 0 18px 45px color-mix(in srgb, var(--black) 60%, transparent); }
 
 @media (max-width: 760px) {
   .products-heading { align-items: flex-start; flex-direction: column; padding: var(--space-5); }
@@ -207,12 +207,12 @@
   .products-select-all span { display: none; }
 }
 
-.products-actions-trigger { display: inline-flex; min-width: 178px; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 13px; border: 1px solid var(--border, #414650); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.products-actions-trigger:hover { background: #ff6b1515; border-color: var(--accent, #ff6b15); }
+.products-actions-trigger { display: inline-flex; min-width: 178px; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 13px; border: 1px solid var(--border, color-mix(in srgb, var(--ink) 75%, var(--paper))); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.products-actions-trigger:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--accent, var(--accent)); }
 .products-actions-trigger span { margin-bottom: 5px }
-.products-actions-menu { position: fixed; inset: auto; margin: 0; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid #414650; border-radius: 8px; background: #24272f; color: #eef0f4; box-shadow: 0 12px 32px #0005; }
+.products-actions-menu { position: fixed; inset: auto; margin: 0; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid color-mix(in srgb, var(--ink) 75%, var(--paper)); border-radius: 8px; background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); box-shadow: 0 12px 32px color-mix(in srgb, var(--black) 33%, transparent); }
 .products-actions-menu button { display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
-.products-actions-menu button:hover, .products-actions-menu button:focus-visible { background: #ff6b151a; outline: 2px solid transparent; }
-.products-actions-menu .products-action-delete { color: #ff7979; border-top: 1px solid #ffffff18; border-radius: 0 0 4px 4px; margin-top: 4px; }
-html[data-theme=light] .products-actions-menu { background: #fff; color: #252b35; border-color: #d7dce2; }
-html[data-theme=light] .products-actions-menu .products-action-delete { color: #bd2424; border-color: #e4e7ec; }
+.products-actions-menu button:hover, .products-actions-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px solid transparent; }
+.products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 70%, var(--paper)); border-top: 1px solid color-mix(in srgb, var(--paper) 9%, transparent); border-radius: 0 0 4px 4px; margin-top: 4px; }
+html[data-theme=light] .products-actions-menu { background: var(--paper); color: color-mix(in srgb, var(--paper) 10%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+html[data-theme=light] .products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 75%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 10%, var(--paper)); }

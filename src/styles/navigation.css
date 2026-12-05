@@ -1,8 +1,8 @@
 .landing-header {
   position: relative;
   z-index: 6;
-  background-color: #090a0f;
-  background-image: linear-gradient(#a7a9bd0b 1px, transparent 1px), linear-gradient(90deg, #a7a9bd0b 1px, transparent 1px), radial-gradient(ellipse at 90% 100%, #81351214, transparent 55%);
+  background-color: var(--ink);
+  background-image: linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px), radial-gradient(ellipse at 90% 100%, color-mix(in srgb, color-mix(in srgb, var(--accent) 45%, var(--ink)) 8%, transparent), transparent 55%);
   background-size: 76px 76px, 76px 76px, 100% 100%;
   background-position: center bottom;
 }
@@ -12,20 +12,21 @@
   gap: 54px;
 }
 .landing-header .wordmark { flex-shrink: 0; font-size: 28px; }
-.landing-header .desktop-nav { align-items: center; gap: 32px; font-size: 16px; font-weight: 600; color: #f0eef3; white-space: nowrap; }
+.landing-header .desktop-nav { align-items: center; gap: 32px; font-size: 16px; font-weight: 600; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); white-space: nowrap; }
 .landing-header .desktop-nav a { position: relative; padding-block: 15px; }
-.landing-header .desktop-nav a::after { content: ''; position: absolute; bottom: 6px; height: 2px; left: 0; right: 0; background: #ff6b20; transform: scaleX(0); transform-origin: left; transition: transform .18s ease; }
-.landing-header .desktop-nav a:hover::after, .landing-header .desktop-nav a:focus-visible::after { transform: scaleX(1); }
+.landing-header .desktop-nav a::after { content: ''; position: absolute; bottom: 6px; height: 2px; left: 0; right: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .18s ease; }
+.landing-header .desktop-nav a:hover::after, .landing-header .desktop-nav a:focus-visible::after, .landing-header .desktop-nav a.active::after { transform: scaleX(1); }
+.landing-header .desktop-nav a.active, .landing-header .mobile-nav a.active { color: var(--accent); }
 .landing-header .nav-actions { margin-left: auto; gap: 22px; }
-.nav-language { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 16px; color: #f1eff3; background: #ffffff03; border: 1px solid #444149; border-radius: 25px; font-size: 13px; font-weight: 600; }
-.polish-flag { width: 18px; height: 12px; display: block; background: linear-gradient(#f6f6f6 50%, #d53949 50%); border-radius: 1px; box-shadow: 0 0 0 1px #ffffff13; }
-.nav-panel-link { color: #e9e5ed; font-size: 14px; font-weight: 600; white-space: nowrap; }
-.nav-panel-link:hover { color: #ff975c; }
-.landing-header .button.compact { min-height: 50px; padding: 14px 24px; border-radius: 30px; background: #ff5f08; border-color: #ff681b; font-size: 14px; font-weight: 600; color: #fff; box-shadow: 0 8px 30px #f85c0810; white-space: nowrap; }
-.landing-header .button.compact:hover { background: #ff7b31; transform: none; }
-.landing-header .mobile-nav { top: calc(100% - 5px); background: #14151b; border: 1px solid #37353f; border-radius: 14px; padding: 10px; }
-.landing-header .mobile-nav a { border-radius: 8px; font-size: 15px; font-weight: 600; color: #e9e5ed; }
-.landing-header .mobile-nav a:hover { background: #ff681f12; color: #ff9c68; }
+.nav-language { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 16px; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, var(--paper) 1%, transparent); border: 1px solid color-mix(in srgb, var(--paper) 20%, var(--ink)); border-radius: 25px; font-size: 13px; font-weight: 600; }
+.polish-flag { width: 18px; height: 12px; display: block; background: linear-gradient(color-mix(in srgb, var(--ink) 5%, var(--paper)) 50%, color-mix(in srgb, var(--danger) 90%, var(--ink)) 50%); border-radius: 1px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 7%, transparent); }
+.nav-panel-link { color: color-mix(in srgb, var(--black) 10%, var(--paper)); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.nav-panel-link:hover { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
+.landing-header .button.compact { min-height: 50px; padding: 14px 24px; border-radius: 30px; background: var(--accent); border-color: var(--accent); font-size: 14px; font-weight: 600; color: var(--paper); box-shadow: 0 8px 30px color-mix(in srgb, color-mix(in srgb, var(--accent) 95%, var(--ink)) 6%, transparent); white-space: nowrap; }
+.landing-header .button.compact:hover { background: color-mix(in srgb, var(--accent) 90%, var(--paper)); transform: none; }
+.landing-header .mobile-nav { top: calc(100% - 5px); background: color-mix(in srgb, var(--black) 90%, var(--paper)); border: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); border-radius: 14px; padding: 10px; }
+.landing-header .mobile-nav a { border-radius: 8px; font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+.landing-header .mobile-nav a:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); color: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
 @media (max-width: 1200px) {
   .landing-header .landing-nav { gap: 35px; }
   .landing-header .desktop-nav { gap: 24px; font-size: 15px; }
@@ -44,10 +45,11 @@
   .landing-header .wordmark { font-size: 27px; }
   .landing-header .nav-actions { gap: 10px; }
   .landing-header .button.compact { min-height: 42px; padding: 11px 17px; font-size: 12px; }
-  .landing-header .mobile-toggle { height: 39px; width: 39px; border-radius: 50%; border-color: #46424b; background: #ffffff04; }
+  .landing-header .mobile-toggle { height: 39px; width: 39px; border-radius: 50%; border-color: color-mix(in srgb, var(--paper) 20%, var(--ink)); background: color-mix(in srgb, var(--paper) 2%, transparent); }
 }
 @media (max-width: 370px) {
-  .landing-header .wordmark { font-size: 24px; }
+  .landing-header .wordmark { font-size: 21px; gap: 5px; }
+  .landing-header .landing-nav { gap: 8px; }
   .landing-header .nav-actions { gap: 7px; }
-  .landing-header .button.compact { padding-inline: 13px; font-size: 11px; }
+  .landing-header .button.compact { padding-inline: 9px; font-size: 10px; }
 }

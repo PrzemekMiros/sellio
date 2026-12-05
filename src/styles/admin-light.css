@@ -1,75 +1,75 @@
 /* Light workspace adjustments; shared palette lives in admin-tokens.css. */
 
 :root[data-theme="light"] dialog { color-scheme: light; }
-:root[data-theme="light"] .sidebar { color: #edf0f4; --border: #48515b; }
-:root[data-theme="light"] .nav-link { color: #edf0f4; }
-:root[data-theme="light"] .nav-link.active { color: #ff9b51; background: #1b232b; }
-:root[data-theme="light"] .nav-link:hover { background: #222b33; color: #ffad70; }
-:root[data-theme="light"] .nav-label { color: #b2bcc8; }
-:root[data-theme="light"] .sidebar-bottom { border-color: #48515b; }
-:root[data-theme="light"] .sidebar-bottom div > span { color: #b8c2ce; }
-:root[data-theme="light"] .topbar { border-bottom: 1px solid #e8ebef; }
-:root[data-theme="light"] .topbar-user-name { color: #303a45; }
-:root[data-theme="light"] :is(.breadcrumb-parent, .overview-label, .page-footer) { color: #47515f; }
-:root[data-theme="light"] .breadcrumb-separator { color: #66717f; }
-:root[data-theme="light"] .prototype-badge { color: #414b59; background: #f8f9fb; border-color: #e0e5eb; }
-:root[data-theme="light"] .topbar-divider { background: #e0e5eb; }
-:root[data-theme="light"] .icon-button { background: #fff; color: #414b59; border-color: #dce1e8; }
-:root[data-theme="light"] .integration-form { color: #20242a; }
-:root[data-theme="light"] .integration-form label { color: #303a45; }
+:root[data-theme="light"] .sidebar { color: color-mix(in srgb, var(--black) 5%, var(--paper)); --border: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .nav-link { color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
+:root[data-theme="light"] .nav-link.active { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
+:root[data-theme="light"] .nav-link:hover { background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
+:root[data-theme="light"] .nav-label { color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
+:root[data-theme="light"] .sidebar-bottom { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .sidebar-bottom div > span { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); }
+:root[data-theme="light"] .topbar { border-bottom: 1px solid color-mix(in srgb, var(--black) 5%, var(--paper)); }
+:root[data-theme="light"] .topbar-user-name { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
+:root[data-theme="light"] :is(.breadcrumb-parent, .overview-label, .page-footer) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .breadcrumb-separator { color: color-mix(in srgb, var(--ink) 60%, var(--paper)); }
+:root[data-theme="light"] .prototype-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .topbar-divider { background: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .icon-button { background: var(--paper); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-form { color: color-mix(in srgb, var(--paper) 15%, var(--black)); }
+:root[data-theme="light"] .integration-form label { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
 :root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select) {
   color-scheme: light;
-  color: #20242a;
-  border-color: #c7ced7;
-  background-color: #fff;
+  color: color-mix(in srgb, var(--paper) 15%, var(--black));
+  border-color: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  background-color: var(--paper);
 }
-:root[data-theme="light"] :is(.integration-form select, .products-store-picker select) option { color: #20242a; background-color: #fff; }
-:root[data-theme="light"] .integration-form :is(input, textarea)::placeholder { color: #7b8692; }
-:root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):hover { border-color: #aeb8c3; }
+:root[data-theme="light"] :is(.integration-form select, .products-store-picker select) option { color: color-mix(in srgb, var(--paper) 15%, var(--black)); background-color: var(--paper); }
+:root[data-theme="light"] .integration-form :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--ink) 50%, var(--paper)); }
+:root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):hover { border-color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
 :root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):focus-visible {
   border-color: var(--accent);
   outline: 0;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
-:root[data-theme="light"] .integration-form small { color: #596572; }
-:root[data-theme="light"] .integration-form .sync-toggle { color: #303a45; border-color: #d5dbe2; background: #f8f9fb; }
-:root[data-theme="light"] .integration-form .sync-toggle:hover { border-color: #b7c0ca; background: #f3f5f7; }
+:root[data-theme="light"] .integration-form small { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .integration-form .sync-toggle { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .integration-form .sync-toggle:hover { border-color: color-mix(in srgb, var(--black) 25%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 :root[data-theme="light"] .integration-form .sync-toggle:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 :root[data-theme="light"] .integration-form input[type="checkbox"] { accent-color: var(--accent); }
-:root[data-theme="light"] #menu-close { color: #eef1f5; background: #252e37; border-color: #56616c; }
-:root[data-theme="light"] :is(.welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card) { background: #fff; box-shadow: 0 2px 5px #202a391c, 0 6px 20px #202a390d; border: 1px solid #d4d9e1; }
-:root[data-theme="light"] :is(h1, h2, h3, .welcome-content h2, .metric-top h2, .empty-orders h3, .start-step h3) { color: #191b23; }
-:root[data-theme="light"] :is(.page-heading > div > p:last-child, .welcome-content > p, .metric-detail, .panel-heading p, .empty-orders p, .getting-started > p, .start-step p, .preview-note p, .module-placeholder > p, .integration-card p) { color: #47515f; }
-:root[data-theme="light"] :is(.eyebrow, .banner-note, .metric-bottom) { color: #535e6b; }
-:root[data-theme="light"] :is(.banner-kicker, .section-kicker, .ready-label, .text-link) { color: #a63d08; }
-:root[data-theme="light"] .metric-value { color: #b8470b; }
-:root[data-theme="light"] .metric-icon { color: #ad4b12; }
-:root[data-theme="light"] :is(.metric-bottom, .panel-heading, .preview-note) { border-color: #dce1e8; }
-:root[data-theme="light"] .count-badge { color: #47515f; background: #f6f7f9; border-color: #e1e5eb; }
-:root[data-theme="light"] .empty-illustration { background: #fff4e9; color: #ba713e; }
-:root[data-theme="light"] .empty-illustration > span { background: #fce6d5; border-color: #fff; }
-:root[data-theme="light"] .panel-footer { border-color: #dce1e8; background: #fafbfc; color: #535e6b; }
-:root[data-theme="light"] .step-icon { background: #fff0e2; color: #ad4b12; }
-:root[data-theme="light"] .step-icon.muted { background: #f2f4f7; color: #586575; }
-:root[data-theme="light"] .soon-label { background: #f1f3f6; color: #47515f; }
-:root[data-theme="light"] .preview-note { color: #586575; }
-:root[data-theme="light"] .neutral-badge { color: #47515f; background: #f4f6f8; border-color: #dfe4eb; }
-:root[data-theme="light"] :is(.large-icon, .integration-logo) { background: #fff0e2; color: #cd6b24; border-color: #f1dac8; }
-:root[data-theme="light"] .art-mini { background: #fff; color: #ca7131; border-color: #eadccf; }
-:root[data-theme="light"] .art-orbit { border-color: #e6c6af; }
-:root[data-theme="light"] .art-tile { color: #c67943; background: #fff; border-color: #eee0d5; box-shadow: 0 5px 15px #b1784410; }
-:root[data-theme="light"] .tile-center { background: #ff681f; border-color: #ffe1c9; color: #26313b; box-shadow: 0 0 0 9px #fff6ed; }
-:root[data-theme="light"] .connection-line { border-color: #dfb798; }
-:root[data-theme="light"] .art-ring { border-color: #d1a180; }
-:root[data-theme="light"] .art-spark { color: #c9926c; }
+:root[data-theme="light"] #menu-close { color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] :is(.welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card) { background: var(--paper); box-shadow: 0 2px 5px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 11%, transparent), 0 6px 20px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+:root[data-theme="light"] :is(h1, h2, h3, .welcome-content h2, .metric-top h2, .empty-orders h3, .start-step h3) { color: color-mix(in srgb, var(--paper) 5%, var(--ink)); }
+:root[data-theme="light"] :is(.page-heading > div > p:last-child, .welcome-content > p, .metric-detail, .panel-heading p, .empty-orders p, .getting-started > p, .start-step p, .preview-note p, .module-placeholder > p, .integration-card p) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] :is(.eyebrow, .banner-note, .metric-bottom) { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+:root[data-theme="light"] :is(.banner-kicker, .section-kicker, .ready-label, .text-link) { color: color-mix(in srgb, var(--accent) 60%, var(--ink)); }
+:root[data-theme="light"] .metric-value { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
+:root[data-theme="light"] .metric-icon { color: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
+:root[data-theme="light"] :is(.metric-bottom, .panel-heading, .preview-note) { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .count-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .empty-illustration { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+:root[data-theme="light"] .empty-illustration > span { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); border-color: var(--paper); }
+:root[data-theme="light"] .panel-footer { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+:root[data-theme="light"] .step-icon { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
+:root[data-theme="light"] .step-icon.muted { background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .soon-label { background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .preview-note { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .neutral-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] :is(.large-icon, .integration-logo) { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: color-mix(in srgb, var(--danger) 25%, var(--paper)); }
+:root[data-theme="light"] .art-mini { background: var(--paper); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: color-mix(in srgb, var(--black) 15%, var(--paper)); }
+:root[data-theme="light"] .art-orbit { border-color: color-mix(in srgb, var(--danger) 35%, var(--paper)); }
+:root[data-theme="light"] .art-tile { color: color-mix(in srgb, var(--danger) 85%, var(--paper)); background: var(--paper); border-color: color-mix(in srgb, var(--danger) 20%, var(--paper)); box-shadow: 0 5px 15px color-mix(in srgb, color-mix(in srgb, var(--accent) 75%, var(--ink)) 6%, transparent); }
+:root[data-theme="light"] .tile-center { background: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, var(--paper)); color: color-mix(in srgb, var(--paper) 15%, var(--ink)); box-shadow: 0 0 0 9px color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .connection-line { border-color: color-mix(in srgb, var(--danger) 45%, var(--paper)); }
+:root[data-theme="light"] .art-ring { border-color: color-mix(in srgb, var(--danger) 60%, var(--paper)); }
+:root[data-theme="light"] .art-spark { color: color-mix(in srgb, var(--danger) 70%, var(--paper)); }
 @media (max-width: 620px) { .topbar-right .prototype-badge { display: none; } .topbar-right { gap: 10px; } }
 
-:root[data-theme="light"] .integration-overview { border-color: #d8dde4; background: #f8f9fb; box-shadow: 0 3px 10px #202a3912; }
-:root[data-theme="light"] .integration-map { background: #fff; }
-:root[data-theme="light"] .integration-actions { border-color: #e0e4e9; }
-:root[data-theme="light"] .integration-settings { border-color: #d3d9e0; background: #fff; }
-:root[data-theme="light"] .integration-table-wrap table { color: #20252d; }
-:root[data-theme="light"] .integration-table-wrap th { color: #586371; border-color: #dce1e7; background: #f8f9fb; }
-:root[data-theme="light"] .integration-table-wrap td { border-color: #e1e5e9; }
-:root[data-theme="light"] .integration-status-label { color: #697584; }
-:root[data-theme="light"] .integration-configure { border-color: #b9c1ca; color: #3f4a57; }
+:root[data-theme="light"] .integration-overview { border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); box-shadow: 0 3px 10px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 7%, transparent); }
+:root[data-theme="light"] .integration-map { background: var(--paper); }
+:root[data-theme="light"] .integration-actions { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-settings { border-color: color-mix(in srgb, var(--black) 15%, var(--paper)); background: var(--paper); }
+:root[data-theme="light"] .integration-table-wrap table { color: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
+:root[data-theme="light"] .integration-table-wrap th { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .integration-table-wrap td { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-status-label { color: color-mix(in srgb, var(--ink) 55%, var(--paper)); }
+:root[data-theme="light"] .integration-configure { border-color: color-mix(in srgb, var(--black) 25%, var(--paper)); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }

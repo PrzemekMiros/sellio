@@ -32,14 +32,14 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
   .recent-order-source { display: flex; min-width: 0; align-items: center; gap: 7px; }
   .recent-order-channel { padding: 3px 7px; flex: 0 0 auto; border: 1px solid var(--border); border-radius: 999px; color: var(--text); background: color-mix(in srgb, var(--surface) 90%, var(--text)); font-size: .65rem; font-weight: 700; }
   .recent-order-store { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .recent-order-status { padding: 4px 8px; border-radius: 999px; color: #276749; background: #dff5e8; font-size: .67rem; font-weight: 750; white-space: nowrap; }
-  .recent-order-status[data-tone="info"] { color: #245d86; background: #e1f0fb; }
-  .recent-order-status[data-tone="warning"] { color: #855315; background: #fff0cf; }
-  .recent-order-status[data-tone="danger"] { color: #963f42; background: #fde7e7; }
-  :root[data-theme="dark"] .recent-order-status { color: #9de2b9; background: #183a2a; }
-  :root[data-theme="dark"] .recent-order-status[data-tone="info"] { color: #9ed1f5; background: #183248; }
-  :root[data-theme="dark"] .recent-order-status[data-tone="warning"] { color: #f1c66e; background: #44351b; }
-  :root[data-theme="dark"] .recent-order-status[data-tone="danger"] { color: #f0a5a8; background: #482326; }
+  .recent-order-status { padding: 4px 8px; border-radius: 999px; color: color-mix(in srgb, var(--success) 60%, var(--ink)); background: color-mix(in srgb, var(--ink) 10%, var(--paper)); font-size: .67rem; font-weight: 750; white-space: nowrap; }
+  .recent-order-status[data-tone="info"] { color: color-mix(in srgb, var(--info) 55%, var(--ink)); background: color-mix(in srgb, var(--black) 5%, var(--paper)); }
+  .recent-order-status[data-tone="warning"] { color: color-mix(in srgb, var(--warning) 45%, var(--ink)); background: color-mix(in srgb, var(--warning) 20%, var(--paper)); }
+  .recent-order-status[data-tone="danger"] { color: color-mix(in srgb, var(--danger) 65%, var(--ink)); background: color-mix(in srgb, var(--black) 5%, var(--paper)); }
+  :root[data-theme="dark"] .recent-order-status { color: color-mix(in srgb, var(--success) 45%, var(--paper)); background: color-mix(in srgb, var(--success) 25%, var(--ink)); }
+  :root[data-theme="dark"] .recent-order-status[data-tone="info"] { color: color-mix(in srgb, var(--info) 45%, var(--paper)); background: color-mix(in srgb, var(--info) 25%, var(--ink)); }
+  :root[data-theme="dark"] .recent-order-status[data-tone="warning"] { color: color-mix(in srgb, var(--warning) 60%, var(--paper)); background: color-mix(in srgb, var(--warning) 20%, var(--ink)); }
+  :root[data-theme="dark"] .recent-order-status[data-tone="danger"] { color: color-mix(in srgb, var(--danger) 45%, var(--paper)); background: color-mix(in srgb, var(--danger) 25%, var(--ink)); }
   .recent-order-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
   @media (max-width: 620px) { .panel-heading { align-items: flex-start; } .orders-heading-actions { align-items: flex-end; flex-direction: column-reverse; gap: 7px; } .orders-view-all { font-size: .7rem; } .recent-order { padding: 15px 18px 14px 21px; } .recent-order-main { align-items: flex-start; flex-direction: column; gap: 4px; } .recent-order-meta { grid-template-columns: 1fr auto; } .recent-order-source { grid-column: 1 / -1; } }
 </style>

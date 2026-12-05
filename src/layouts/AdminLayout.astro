@@ -1,4 +1,5 @@
 ---
+import '../styles/palette.css';
 import '../styles/global.css';
 import '../styles/admin-tokens.css';
 import '../styles/admin-theme.css';
@@ -23,7 +24,7 @@ const { module } = Astro.props;
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head>
   <style is:inline>
     body.auth-pending > * { visibility: hidden; }
-    body.auth-pending::before { content: 'Ładowanie panelu…'; position: fixed; inset: 0; display: grid; place-items: center; color: #687079; font: 500 14px/1.4 system-ui, sans-serif; background: #f7f8f9; }
+    body.auth-pending::before { content: 'Ładowanie panelu…'; position: fixed; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, var(--ink) 60%, var(--paper)); font: 500 14px/1.4 system-ui, sans-serif; background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
   </style>
   <body class="auth-pending">
     <LoadingIndicator />

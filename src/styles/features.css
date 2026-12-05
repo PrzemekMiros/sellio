@@ -1,6 +1,5 @@
 /* Product stories share a large, quiet canvas with the hero. */
 .features-section {
-  --feature-accent: #a6ff4d;
   padding-bottom: 90px;
 }
 .features-section .section-intro {
@@ -16,10 +15,10 @@
   min-height: 625px;
   margin-top: 25px;
   padding: 52px 40px;
-  border: 1px solid #46444a;
+  border: 1px solid color-mix(in srgb, var(--paper) 20%, var(--ink));
   border-radius: 40px;
-  background: #0a0a0c;
-  box-shadow: inset 0 1px 0 #ffffff0a;
+  background: var(--ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper) 4%, transparent);
 }
 .feature-section::before {
   content: "";
@@ -28,10 +27,10 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(#ffffff03 1px, transparent 1px),
-    linear-gradient(90deg, #ffffff03 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--paper) 1%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 1%, transparent) 1px, transparent 1px);
   background-size: 58px 58px;
-  mask-image: linear-gradient(90deg, #000, #0005);
+  mask-image: linear-gradient(90deg, var(--black), color-mix(in srgb, var(--black) 33%, transparent));
 }
 .feature-section.reversed {
   grid-template-columns: 1fr 1.2fr;
@@ -43,14 +42,14 @@
   font-size: 11px;
   letter-spacing: 1.65px;
   margin-bottom: 29px;
-  color: #ff9462;
+  color: color-mix(in srgb, var(--accent) 70%, var(--paper));
 }
 .feature-copy .eyebrow::before {
   content: "";
   flex-shrink: 0;
   width: 25px;
   height: 1px;
-  background: #ff762b;
+  background: color-mix(in srgb, var(--accent) 95%, var(--paper));
 }
 .feature-copy h2 {
   max-width: 540px;
@@ -58,15 +57,15 @@
   font-weight: 600;
   letter-spacing: -2.1px;
   line-height: 1.09;
-  color: #d5d4d9;
-  background: linear-gradient(180deg, #eeeef0 10%, #b8b7bd 50%, #77757f 100%);
+  color: color-mix(in srgb, var(--black) 15%, var(--paper));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--black) 5%, var(--paper)) 10%, color-mix(in srgb, var(--ink) 30%, var(--paper)) 50%, color-mix(in srgb, var(--paper) 45%, var(--black)) 100%);
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 .feature-copy > p {
   margin: 27px 0 24px;
-  color: #aaa8b1;
+  color: color-mix(in srgb, var(--ink) 35%, var(--paper));
   font-size: 15px;
   line-height: 1.8;
 }
@@ -78,7 +77,7 @@
   gap: 10px;
   font-size: 12px;
   line-height: 1.5;
-  color: #d8d6dc;
+  color: color-mix(in srgb, var(--ink) 15%, var(--paper));
 }
 .benefit-icon {
   display: flex;
@@ -88,49 +87,49 @@
   height: 28px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 1px solid #a6ff4d30;
-  background: #a6ff4d0a;
+  border: 1px solid color-mix(in srgb, var(--lime) 19%, transparent);
+  background: color-mix(in srgb, var(--lime) 4%, transparent);
 }
 .feature-copy li svg {
-  color: var(--feature-accent);
+  color: var(--lime);
 }
 .feature-link-row {
   margin-top: 34px;
   gap: 14px;
 }
 .feature-link-row > a {
-  border: 1px solid #37353c;
-  background: #17171c;
+  border: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink));
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
   padding: 6px 6px 6px 20px;
   gap: 18px;
   min-height: 49px;
   border-radius: 30px;
-  color: #f3f1f4;
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
   font-size: 12px;
-  box-shadow: inset 0 1px 0 #ffffff05;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper) 2%, transparent);
 }
 .feature-link-row > a:hover {
-  border-color: #a95b35;
-  background: #211b18;
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--ink));
+  background: color-mix(in srgb, var(--paper) 10%, var(--black));
 }
 .feature-link-row .link-icon {
   width: 35px;
   height: 35px;
-  background: #ff610a;
-  color: #fff;
+  background: var(--accent);
+  color: var(--paper);
 }
 .feature-link-row .planned-label {
   font-size: 10px;
-  color: var(--feature-accent);
+  color: var(--lime);
 }
 .feature-visual .product-preview {
   border-radius: 22px;
-  border-color: #302d33;
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
   background:
-    radial-gradient(ellipse at 100% 0, #662c171c, transparent 55%), #111115;
+    radial-gradient(ellipse at 100% 0, color-mix(in srgb, color-mix(in srgb, var(--accent) 35%, var(--ink)) 11%, transparent), transparent 55%), var(--ink);
   box-shadow:
-    0 20px 45px #0003,
-    inset 0 1px 0 #ffffff04;
+    0 20px 45px color-mix(in srgb, var(--black) 20%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--paper) 2%, transparent);
 }
 .feature-visual .preview-bar {
   background: transparent;
@@ -140,14 +139,14 @@
   font-size: 9px;
   letter-spacing: 1.3px;
   text-transform: uppercase;
-  color: #96929f;
+  color: color-mix(in srgb, var(--black) 40%, var(--paper));
 }
 .feature-visual .window-dots {
   display: none;
 }
 .feature-visual .demo-tag {
-  background: #3c2116;
-  color: #ff9a65;
+  background: color-mix(in srgb, var(--accent) 20%, var(--ink));
+  color: color-mix(in srgb, var(--accent) 70%, var(--paper));
   border: 0;
   border-radius: 20px;
   padding: 6px 8px;
@@ -165,14 +164,14 @@
   font-weight: 600;
 }
 .feature-visual .demo-status {
-  background: #1d1b20;
-  color: #b4a5b3;
-  border-color: #383039;
+  background: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  color: color-mix(in srgb, var(--ink) 35%, var(--paper));
+  border-color: color-mix(in srgb, var(--paper) 15%, var(--ink));
   font-size: 8px;
 }
 .feature-visual .fragment-footer {
-  border: 1px solid #2d2931;
-  background: #19181d;
+  border: 1px solid color-mix(in srgb, var(--paper) 10%, var(--ink));
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
   border-radius: 10px;
   padding: 16px 13px;
   margin-top: 21px;
@@ -180,14 +179,14 @@
 }
 .feature-visual .fake-tabs {
   font-size: 11px;
-  border-color: #2c2830;
+  border-color: color-mix(in srgb, var(--paper) 10%, var(--ink));
   padding: 14px 0;
   gap: 19px;
 }
 .feature-visual .table-row {
   padding: 19px 0;
   font-size: 11px;
-  border-color: #27242c;
+  border-color: color-mix(in srgb, var(--paper) 15%, var(--black));
 }
 .feature-visual .table-head {
   padding: 13px 0;
@@ -206,12 +205,12 @@
   font-size: 9px;
   padding: 6px 8px;
   border-radius: 20px;
-  background: #36291c;
+  background: color-mix(in srgb, var(--warning) 15%, var(--ink));
   border: 0;
-  color: #e7b27b;
+  color: color-mix(in srgb, var(--danger) 55%, var(--paper));
 }
 .feature-visual .payment {
-  color: #c1b5bc;
+  color: color-mix(in srgb, var(--black) 25%, var(--paper));
 }
 .feature-overview {
   display: grid;
@@ -226,21 +225,21 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #19181e;
-  border: 1px solid #2b2831;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--paper) 10%, var(--ink));
   border-radius: 10px;
 }
 .feature-overview strong {
   font-size: 29px;
-  color: #e6a66d;
+  color: color-mix(in srgb, var(--danger) 60%, var(--paper));
   font-weight: 500;
 }
 .feature-overview > div:last-child strong {
-  color: #bcb8c7;
+  color: color-mix(in srgb, var(--ink) 30%, var(--paper));
 }
 .feature-overview small {
   font-size: 9px;
-  color: #a399a8;
+  color: color-mix(in srgb, var(--ink) 40%, var(--paper));
   margin-top: 10px;
 }
 .feature-overview .overview-ring {
@@ -251,9 +250,9 @@
   height: 62px;
   width: 62px;
   border-radius: 50%;
-  background: conic-gradient(#f69a45 0 240deg, #373039 240deg);
+  background: conic-gradient(color-mix(in srgb, var(--accent) 80%, var(--paper)) 0 240deg, color-mix(in srgb, var(--paper) 15%, var(--ink)) 240deg);
   font-size: 24px;
-  color: #f4edf1;
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
   isolation: isolate;
 }
 .overview-ring::before {
@@ -261,7 +260,7 @@
   position: absolute;
   inset: 5px;
   border-radius: 50%;
-  background: #19181e;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
   z-index: -1;
 }
 .feature-visual .product-identity {
@@ -279,8 +278,8 @@
 }
 .feature-visual .sync-connection > div {
   padding: 23px 12px;
-  background: #19181e;
-  border-color: #302a33;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
   border-radius: 12px;
 }
 .feature-visual .sync-connection strong {
@@ -293,12 +292,12 @@
   width: 40px;
   height: 40px;
   margin-bottom: 12px;
-  background: #37251d;
+  background: color-mix(in srgb, var(--paper) 15%, var(--black));
 }
 .feature-visual .inventory-values > div {
   padding: 20px 16px;
-  background: #19181e;
-  border-color: #302a33;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
   border-radius: 10px;
 }
 .feature-visual .inventory-values span {
@@ -309,30 +308,30 @@
 }
 .feature-visual .template-category {
   padding: 12px;
-  background: #19181e;
-  border-color: #302a33;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
   font-size: 10px;
   margin-bottom: 20px;
 }
 .feature-visual .template-editor {
-  border-color: #332d37;
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
   border-radius: 12px;
 }
 .feature-visual .template-tools {
   padding: 15px;
   font-size: 10px;
-  background: #1d1a22;
-  border-color: #332d37;
+  background: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  border-color: color-mix(in srgb, var(--black) 80%, var(--paper));
 }
 .feature-visual .template-canvas {
   min-height: 244px;
-  background: #151319;
+  background: var(--ink);
   padding: 18px;
   gap: 20px;
 }
 .feature-visual .template-image {
   border-radius: 8px;
-  background: radial-gradient(ellipse at 50% 20%, #614130, #251d23);
+  background: radial-gradient(ellipse at 50% 20%, color-mix(in srgb, var(--accent) 35%, var(--ink)), color-mix(in srgb, var(--paper) 15%, var(--black)));
 }
 .feature-visual .template-image span {
   font-size: 10px;
@@ -362,7 +361,7 @@
 .feature-visual .shipping-label {
   padding: 25px 19px;
   border-radius: 12px;
-  border-color: #47352f;
+  border-color: color-mix(in srgb, var(--black) 75%, var(--paper));
 }
 .feature-visual .shipping-label strong {
   font-size: 19px;

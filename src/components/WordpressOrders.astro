@@ -33,50 +33,49 @@ import '../styles/product-editor.css';
 </dialog>
 <style>
   .wordpress-orders {
-    --orders-accent: var(--accent); --orders-border: var(--border); --orders-muted: var(--muted); --orders-surface: var(--surface); --orders-text: var(--text); --orders-on-accent: #211109;
-    margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--orders-border); border-radius: 10px; color: var(--orders-text); background: var(--orders-surface);
+    margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
   }
-  .orders-page-header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--orders-border); }
+  .orders-page-header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--border); }
   .orders-page-header h2 { margin: 0; font-size: 1rem; }
-  .orders-filter-button, .orders-command-group button, .orders-refresh-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--orders-border); border-radius: 6px; color: var(--orders-text); background: transparent; font: inherit; cursor: pointer; }
+  .orders-filter-button, .orders-command-group button, .orders-refresh-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
   .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
-  .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--orders-border); background: color-mix(in srgb, var(--orders-surface) 96%, var(--orders-text)); }
+  .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 96%, var(--text)); }
   .orders-command-group { display: flex; gap: 4px; }
   .orders-command-group button { min-width: 42px; padding: 0 10px; font-size: .85rem; }
-  .orders-command-group button.is-primary { border-color: var(--orders-accent); color: var(--orders-on-accent); background: var(--orders-accent); }
+  .orders-command-group button.is-primary { border-color: var(--accent); color: var(--ink); background: var(--accent); }
   .orders-store-picker { margin-left: auto; }
-  .orders-store-picker select { min-width: 220px; min-height: 38px; padding: 0 32px 0 11px; border: 1px solid var(--orders-border); border-radius: 6px; color: var(--orders-text); background: var(--orders-surface); }
+  .orders-store-picker select { min-width: 220px; min-height: 38px; padding: 0 32px 0 11px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--surface); }
   .orders-refresh-button { padding: 0 13px; font-size: .75rem; font-weight: 700; }
-  .orders-settings-link { color: var(--orders-accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
+  .orders-settings-link { color: var(--accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 18px; }
-  .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--orders-border); }
+  .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
   .orders-result { margin: 0; }
   .orders-result-meta { display: flex; min-height: 48px; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 16px; }
-  .orders-result-meta p { margin: 0; color: var(--orders-muted); font-size: .75rem; }
+  .orders-result-meta p { margin: 0; color: var(--muted); font-size: .75rem; }
   .orders-pagination { display: flex; }
   .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
   .orders-pagination button:last-child { border-left: 0; border-radius: 0 999px 999px 0; }
   .orders-table-wrap { overflow: auto; border: 0; border-radius: 0; }
   .orders-table-wrap .orders-operations-table { width: 100%; min-width: 1050px; border-collapse: collapse; table-layout: fixed; font-size: .72rem; }
-  .orders-operations-table th, .orders-operations-table td { padding: 9px 8px; overflow: hidden; border-bottom: 1px solid var(--orders-border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
-  .orders-operations-table th { color: var(--orders-muted); background: color-mix(in srgb, var(--orders-surface) 94%, var(--orders-text)); font-size: .65rem; font-weight: 750; text-transform: uppercase; }
-  .orders-operations-table th small { display: block; margin-top: 4px; color: var(--orders-accent); font-size: .61rem; font-weight: 500; text-transform: none; }
+  .orders-operations-table th, .orders-operations-table td { padding: 9px 8px; overflow: hidden; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+  .orders-operations-table th { color: var(--muted); background: color-mix(in srgb, var(--surface) 94%, var(--text)); font-size: .65rem; font-weight: 750; text-transform: uppercase; }
+  .orders-operations-table th small { display: block; margin-top: 4px; color: var(--accent); font-size: .61rem; font-weight: 500; text-transform: none; }
   .orders-operations-table th:nth-child(1) { width: 34px; } .orders-operations-table th:nth-child(2) { width: 105px; } .orders-operations-table th:nth-child(3) { width: 430px; } .orders-operations-table th:nth-child(4) { width: 110px; } .orders-operations-table th:nth-child(5) { width: 220px; } .orders-operations-table th:nth-child(6) { width: 145px; } .orders-operations-table th:nth-child(7) { width: 58px; }
-  .orders-operations-table tbody tr:hover { background: color-mix(in srgb, var(--orders-accent) 5%, transparent); }
-  .order-select { width: 16px; height: 16px; accent-color: var(--orders-accent); }
+  .orders-operations-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  .order-select { width: 16px; height: 16px; accent-color: var(--accent); }
   .order-number-cell { display: flex; align-items: center; gap: 5px; }
-  .order-number-cell::before { color: var(--orders-muted); content: '☆'; }
-  .orders-operations-table .product-name-button { color: var(--orders-accent); font-size: .73rem; }
-  .order-items strong { display: block; margin-bottom: 4px; color: var(--orders-text); font-weight: 600; }
-  .order-items small, .order-dates small { display: block; color: var(--orders-muted); line-height: 1.45; }
-  .order-shipping { color: var(--orders-accent); }
+  .order-number-cell::before { color: var(--muted); content: '☆'; }
+  .orders-operations-table .product-name-button { color: var(--accent); font-size: .73rem; }
+  .order-items strong { display: block; margin-bottom: 4px; color: var(--text); font-weight: 600; }
+  .order-items small, .order-dates small { display: block; color: var(--muted); line-height: 1.45; }
+  .order-shipping { color: var(--accent); }
   .order-amount { text-align: right !important; font-weight: 650; text-decoration: underline dotted; }
   .order-status-cell .order-status-select { width: 100%; padding: 5px 24px 5px 7px; font-size: .67rem; }
   .order-shipping { display: block; margin-top: 5px; line-height: 1.35; }
   .order-dates { white-space: nowrap !important; overflow-wrap: normal !important; }
-  .order-dates small { margin-top: 4px; color: var(--orders-accent); }
-  .order-save-button { padding: 4px 7px; border: 1px solid var(--orders-accent); border-radius: 5px; color: var(--orders-on-accent); background: var(--orders-accent); font-size: .62rem; font-weight: 750; }
+  .order-dates small { margin-top: 4px; color: var(--accent); }
+  .order-save-button { padding: 4px 7px; border: 1px solid var(--accent); border-radius: 5px; color: var(--ink); background: var(--accent); font-size: .62rem; font-weight: 750; }
   .order-addresses { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
   .product-editor.order-details {
     inset: 16px auto auto calc(var(--editor-shell-offset) + 16px);
@@ -91,7 +90,7 @@ import '../styles/product-editor.css';
   .order-status-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
   .order-status-form label { display: grid; gap: 8px; font-size: .875rem; }
   .order-status-form select { min-width: 200px; min-height: 42px; }
-  .order-status-form .button { padding: 12px 18px; border: 0; border-radius: 7px; background: var(--accent); color: #211109; font-weight: 600; }
+  .order-status-form .button { padding: 12px 18px; border: 0; border-radius: 7px; background: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); font-weight: 600; }
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }

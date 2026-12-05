@@ -20,7 +20,7 @@ import Icon from './Icon.astro';
   .account-menu { position: relative; flex-shrink: 0; }
   .account-trigger { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 50%; background: transparent; }
   .account-trigger:hover, .account-trigger[aria-expanded="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  .account-dropdown { position: absolute; z-index: 50; top: calc(100% + 8px); right: 0; width: min(236px, calc(100vw - 32px)); padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px #0003; }
+  .account-dropdown { position: absolute; z-index: 50; top: calc(100% + 8px); right: 0; width: min(236px, calc(100vw - 32px)); padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px color-mix(in srgb, var(--black) 20%, transparent); }
   .account-dropdown[hidden], .account-feedback[hidden] { display: none; }
   .account-dropdown nav { padding: 0; }
   .account-dropdown a, .account-logout { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 7px; background: transparent; font-size: .875rem; font-weight: 500; text-align: left; }

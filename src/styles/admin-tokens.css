@@ -1,32 +1,15 @@
-/* Shared admin design tokens. Public pages use their own stylesheet. */
+/* Admin layout tokens. All color roles are defined in palette.css. */
 :root {
   color-scheme: dark;
-  color: #f5f5f7;
+  color: var(--text);
   background: var(--page-background);
-  --page-background: #1a222f;
   --sidebar-width: 280px;
-  --accent: #ff681f;
-  --surface: #1f2733;
-  --surface-deep: #181a23;
-  --muted: #c5c7d0;
-  --border: #454651;
-  --text: #f5f5f7;
   font-family: Arial, "Segoe UI", sans-serif;
-}
-:root {
-  --admin-dialog-text: #f5f5f7;
-  --admin-dialog-surface: #202333;
-  --admin-dialog-surface-deep: #181a23;
-  --admin-dialog-muted: #c5c7d0;
-  --admin-dialog-border: #454651;
-  --admin-dialog-accent: #ff681f;
-  --admin-dialog-backdrop: #0d0e11d9;
 }
 :root {
   --space-1: 4px;
   --button-padding: 10px 14px;
   --control-padding: 10px 11px;
-  --button-primary-text: #211109;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
@@ -36,7 +19,7 @@
   --space-8: 32px;
   --radius-control: 6px;
   --control-height: 42px;
-  --shadow-card: 0 3px 9px #00000040;
+  --shadow-card: 0 3px 9px color-mix(in srgb, var(--black) 25%, transparent);
   --radius-compact: 7px;
   --radius-card: 10px;
   --radius-dialog: 12px;
@@ -46,18 +29,5 @@
 :root[data-theme="light"] {
   color-scheme: light;
   color: var(--text);
-  --text: #191b23;
   background: var(--page-background);
-  --page-background: #eceef2;
-  --admin-dialog-text: #191b23;
-  --admin-dialog-surface: #fff;
-  --admin-dialog-surface-deep: #f6f7f9;
-  --admin-dialog-muted: #47515f;
-  --admin-dialog-border: #cfd5dd;
-  --admin-dialog-accent: #ff681f;
-  --admin-dialog-backdrop: #18203280;
-  --surface: #fff;
-  --surface-deep: #181a23;
-  --muted: #47515f;
-  --border: #cfd5dd;
 }

@@ -1,10 +1,10 @@
 /* Hero composition: a broad canvas, orbital details and a framed action bar. */
 .hero-actions .hero-name-field { min-width: 0; cursor: text; }
 .hero-name-content { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 4px; }
-.hero-name-field .action-detail { margin-top: 0; color: #665d63; }
-.hero-name-field input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; color: #27232b; font: inherit; font-size: 16px; line-height: 1.3; color-scheme: light; }
-.hero-name-field input::placeholder { color: #77707a; opacity: 1; }
-.hero-actions .hero-name-field:focus-within { outline: 3px solid #ff9c68; outline-offset: 2px; }
+.hero-name-field .action-detail { margin-top: 0; color: color-mix(in srgb, var(--black) 60%, var(--paper)); }
+.hero-name-field input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; color: color-mix(in srgb, var(--paper) 15%, var(--black)); font: inherit; font-size: 16px; line-height: 1.3; color-scheme: light; }
+.hero-name-field input::placeholder { color: color-mix(in srgb, var(--paper) 45%, var(--black)); opacity: 1; }
+.hero-actions .hero-name-field:focus-within { outline: 3px solid color-mix(in srgb, var(--accent) 65%, var(--paper)); outline-offset: 2px; }
 .hero-actions button { cursor: pointer; }
 .landing-nav {
   width: min(1280px, calc(100% - 64px));
@@ -14,14 +14,14 @@
 .hero-section {
   padding-top: 68px;
   background:
-    radial-gradient(ellipse at 35% 52%, #18223e50, transparent 62%), #090a0f;
+    radial-gradient(ellipse at 35% 52%, color-mix(in srgb, color-mix(in srgb, var(--info) 15%, var(--ink)) 31%, transparent), transparent 62%), var(--ink);
 }
 .hero-section::before {
   height: 1150px;
   background-image:
-    linear-gradient(#a7a9bd0b 1px, transparent 1px),
-    linear-gradient(90deg, #a7a9bd0b 1px, transparent 1px),
-    radial-gradient(circle, #dfc3b542 1px, transparent 1.7px);
+    linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px),
+    radial-gradient(circle, color-mix(in srgb, color-mix(in srgb, var(--black) 20%, var(--paper)) 26%, transparent) 1px, transparent 1.7px);
   background-size:
     76px 76px,
     76px 76px,
@@ -30,14 +30,14 @@
     center top,
     center top,
     22px 19px;
-  mask-image: linear-gradient(#000 60%, transparent);
+  mask-image: linear-gradient(var(--black) 60%, transparent);
 }
 .hero-glow {
   width: 1100px;
   height: 1100px;
   right: -480px;
   top: -180px;
-  background: radial-gradient(circle, #9e3c1724, transparent 65%);
+  background: radial-gradient(circle, color-mix(in srgb, color-mix(in srgb, var(--accent) 60%, var(--ink)) 14%, transparent), transparent 65%);
 }
 .hero-glow::before,
 .hero-glow::after {
@@ -54,7 +54,7 @@
   gap: 19px;
   font-size: 12px;
   letter-spacing: 0;
-  color: #d0cfd6;
+  color: color-mix(in srgb, var(--ink) 20%, var(--paper));
   font-weight: 500;
 }
 .hero-channel-icons {
@@ -77,15 +77,15 @@
   height: 36px;
   width: 35px;
   margin-left: -6px;
-  border: 1px solid #45434a;
+  border: 1px solid color-mix(in srgb, var(--paper) 20%, var(--ink));
   border-radius: 10px;
-  background: linear-gradient(135deg, #ffffff, #eff0f1);
-  color: #c4c2cc;
-  box-shadow: 0 3px 10px #0003;
+  background: linear-gradient(135deg, var(--paper), color-mix(in srgb, var(--ink) 5%, var(--paper)));
+  color: color-mix(in srgb, var(--ink) 25%, var(--paper));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--black) 20%, transparent);
   transform: rotate(-7deg);
 }
 .hero-channel-icons > span:first-child {
-  color: #ff7c39;
+  color: color-mix(in srgb, var(--accent) 90%, var(--paper));
   font-size: 28px;
   font-weight: 650;
   z-index: 3;
@@ -95,7 +95,7 @@
   z-index: 2;
 }
 .hero-channel-icons > span:nth-child(3) {
-  color: #e4a680;
+  color: color-mix(in srgb, var(--danger) 55%, var(--paper));
   transform: rotate(-4deg);
   z-index: 1;
 }
@@ -111,8 +111,8 @@
   max-width: 1100px;
 }
 .hero-content h1 > span {
-  color: #ff702b;
-  background: linear-gradient(100deg, #ff8b4d, #ff570c 70%, #ff8b49);
+  color: color-mix(in srgb, var(--accent) 95%, var(--paper));
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 80%, var(--paper)), var(--accent) 70%, color-mix(in srgb, var(--accent) 80%, var(--paper)));
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -120,7 +120,7 @@
 .hero-description {
   max-width: 930px;
   font-size: 18px;
-  color: #b7b6c2;
+  color: color-mix(in srgb, var(--ink) 30%, var(--paper));
   line-height: 1.75;
 }
 .hero-actions {
@@ -131,34 +131,34 @@
   margin: 30px auto 0;
   padding: 10px;
   border-radius: 60px;
-  background: #ffffff0c;
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
   box-shadow:
-    inset 0 1px 0 #ffffff16,
-    0 10px 45px #090a1733;
+    inset 0 1px 0 color-mix(in srgb, var(--paper) 9%, transparent),
+    0 10px 45px color-mix(in srgb, color-mix(in srgb, var(--ink) 20%, var(--ink)) 20%, transparent);
 }
 .hero-actions .secondary-button {
   flex: 1;
   gap: 15px;
   justify-content: flex-start;
   padding: 12px 22px;
-  background: #faf9fa;
-  border-color: #fff;
+  background: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  border-color: var(--paper);
   border-radius: 40px;
-  color: #4e4d56;
+  color: color-mix(in srgb, var(--ink) 75%, var(--paper));
   min-height: 61px;
   font-size: 16px;
   text-align: left;
 }
 .hero-actions .secondary-button > svg {
-  color: #88858d;
+  color: color-mix(in srgb, var(--ink) 50%, var(--paper));
 }
 .hero-actions .secondary-button:hover {
-  background: #fff0e6;
-  border-color: #ffa270;
+  background: color-mix(in srgb, var(--black) 5%, var(--paper));
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--paper));
 }
 .action-detail {
   display: block;
-  color: #91878a;
+  color: color-mix(in srgb, var(--black) 45%, var(--paper));
   font-size: 10px;
   font-weight: 400;
   margin-top: 4px;
@@ -167,40 +167,40 @@
 .hero-actions .button {
   min-width: 177px;
   border-radius: 40px;
-  background: #ff5e0b;
-  color: #fff;
-  border-color: #ff762e;
+  background: var(--accent);
+  color: var(--paper);
+  border-color: color-mix(in srgb, var(--accent) 90%, var(--paper));
   font-size: 16px;
   font-weight: 650;
-  box-shadow: 0 6px 30px #fa4f1018;
+  box-shadow: 0 6px 30px color-mix(in srgb, color-mix(in srgb, var(--accent) 95%, var(--ink)) 9%, transparent);
 }
 .hero-actions .button:hover {
-  background: #ff7834;
+  background: color-mix(in srgb, var(--accent) 90%, var(--paper));
   transform: none;
 }
 .hero-note {
   margin-top: 17px;
   font-size: 11px;
-  color: #a29ba9;
+  color: color-mix(in srgb, var(--ink) 40%, var(--paper));
 }
 .hero-preview {
   max-width: 1280px;
   margin-top: 57px;
-  box-shadow: 0 50px 90px #0006;
+  box-shadow: 0 50px 90px color-mix(in srgb, var(--black) 40%, transparent);
 }
 .hero-preview .product-preview {
   border-radius: 19px;
-  border-color: #555158;
-  box-shadow: 0 0 0 2px #ffffff06;
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--paper) 2%, transparent);
 }
 .hero-preview .preview-bar {
   height: 37px;
-  background: #18191e;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
 }
 .hero-preview .demo-sidebar {
   width: 210px;
   padding: 25px 15px 18px;
-  background: #17181d;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
 }
 .hero-preview .demo-brand {
   font-size: 29px;
@@ -213,16 +213,16 @@
 }
 .hero-preview .demo-workspace {
   padding: 28px 32px;
-  background: #111217;
+  background: var(--ink);
 }
 .hero-preview .demo-heading h3 {
   font-size: 27px;
 }
 .hero-preview .demo-welcome {
-  background: linear-gradient(100deg, #2e211c, #1c1a1e);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--paper) 15%, var(--black)), color-mix(in srgb, var(--black) 90%, var(--paper)));
 }
 .hero-preview .demo-kpis > div {
-  background: #1a1b21;
+  background: color-mix(in srgb, var(--paper) 5%, var(--ink));
   padding: 20px;
 }
 .hero-preview .demo-kpis > div > span {
@@ -235,7 +235,7 @@
   font-size: 10px;
 }
 .hero-preview .demo-orders-block {
-  background: #191a20;
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
 }
 .hero-preview .demo-section-title {
   font-size: 12px;
@@ -250,7 +250,7 @@
   font-size: 11px;
 }
 .preview-caption {
-  color: #b8afb8;
+  color: color-mix(in srgb, var(--ink) 30%, var(--paper));
   font-size: 11px;
   padding-inline: 4px;
 }
@@ -264,17 +264,17 @@
 }
 .hero-orbit {
   position: absolute;
-  border: 1px solid #c868382e;
+  border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--accent) 80%, var(--ink)) 18%, transparent);
   border-radius: 50%;
   inset: 0;
 }
 .hero-orbit.middle {
   inset: 90px;
-  border-color: #dc6a312d;
+  border-color: color-mix(in srgb, color-mix(in srgb, var(--accent) 85%, var(--ink)) 18%, transparent);
 }
 .hero-orbit.inner {
   inset: 190px;
-  border-color: #a59a9d2e;
+  border-color: color-mix(in srgb, color-mix(in srgb, var(--ink) 40%, var(--paper)) 18%, transparent);
 }
 .hero-orbit > i {
   display: flex;
@@ -284,9 +284,9 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1px solid #a159342f;
-  background: #171215bb;
-  color: #a88b7e;
+  border: 1px solid color-mix(in srgb, color-mix(in srgb, var(--accent) 60%, var(--ink)) 18%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, var(--black) 90%, var(--paper)) 73%, transparent);
+  color: color-mix(in srgb, var(--black) 40%, var(--paper));
   top: -21px;
   left: calc(50% - 21px);
 }
@@ -294,13 +294,13 @@
   top: 64%;
   left: auto;
   right: -7px;
-  color: #af9085;
+  color: color-mix(in srgb, var(--black) 40%, var(--paper));
 }
 .hero-orbit.inner > i {
   top: auto;
   bottom: 14px;
   left: 13%;
-  color: #9f999f;
+  color: color-mix(in srgb, var(--black) 40%, var(--paper));
 }
 .hero-stars {
   position: absolute;
@@ -313,17 +313,17 @@
   height: 14px;
   background: radial-gradient(
     circle,
-    #fff8e9 0,
-    #dbd0c17a 18%,
+    color-mix(in srgb, var(--black) 5%, var(--paper)) 0,
+    color-mix(in srgb, color-mix(in srgb, var(--ink) 20%, var(--paper)) 48%, transparent) 18%,
     transparent 65%
   );
-  filter: drop-shadow(0 0 5px #fff2dd44);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, color-mix(in srgb, var(--warning) 15%, var(--paper)) 27%, transparent));
 }
 .hero-stars i::before,
 .hero-stars i::after {
   content: "";
   position: absolute;
-  background: linear-gradient(transparent, #d8c8b9cc, transparent);
+  background: linear-gradient(transparent, color-mix(in srgb, color-mix(in srgb, var(--black) 20%, var(--paper)) 80%, transparent), transparent);
   width: 1px;
   height: 16px;
   top: -1px;
@@ -457,7 +457,7 @@
     padding: 7px;
     gap: 7px;
     margin-top: 24px;
-    border-color: #696570;
+    border-color: color-mix(in srgb, var(--ink) 60%, var(--paper));
   }
   .hero-actions .secondary-button {
     padding: 12px 14px;

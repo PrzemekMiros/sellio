@@ -13,7 +13,7 @@
   cursor: pointer;
 }
 .button:hover:not(:disabled) { border-color: var(--accent); }
-.button-primary { color: var(--button-primary-text); background: var(--accent); border-color: var(--accent); }
+.button-primary { color: var(--ink); background: var(--accent); border-color: var(--accent); }
 .button:disabled { opacity: .5; cursor: not-allowed; }
 .integration-form input,
 .import-mode select,
@@ -37,7 +37,7 @@
   padding: 10px 17px;
   border: 1px solid var(--accent);
   border-radius: 8px;
-  color: #211109;
+  color: color-mix(in srgb, var(--black) 90%, var(--paper));
   background: var(--accent);
   box-shadow: none;
   font: inherit;
@@ -48,8 +48,8 @@
   transition: background .16s ease, border-color .16s ease, transform .16s ease;
 }
 :is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button:hover {
-  border-color: #ff8848;
-  background: #ff8848;
+  border-color: color-mix(in srgb, var(--accent) 80%, var(--paper));
+  background: color-mix(in srgb, var(--accent) 80%, var(--paper));
   transform: translateY(-1px);
 }
 :is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button:focus-visible {
@@ -60,17 +60,12 @@
 /* Administration popups inherit the palette selected with .theme-toggle. */
 :root dialog {
   color-scheme: dark;
-  color: var(--admin-dialog-text);
-  background: var(--admin-dialog-surface);
-  border-color: var(--admin-dialog-border);
-  --text: var(--admin-dialog-text);
-  --surface: var(--admin-dialog-surface);
-  --surface-deep: var(--admin-dialog-surface-deep);
-  --muted: var(--admin-dialog-muted);
-  --border: var(--admin-dialog-border);
-  --accent: var(--admin-dialog-accent);
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  --surface-deep: color-mix(in srgb, var(--surface) 96%, var(--text));
 }
-:root dialog::backdrop { background: var(--admin-dialog-backdrop); backdrop-filter: blur(3px); }
+:root dialog::backdrop { background: color-mix(in srgb, var(--black) 80%, transparent); backdrop-filter: blur(3px); }
 :root :is(.product-editor, .ai-description-dialog, .wordpress-setup)::backdrop { backdrop-filter: none; }
 /* Stable scrollport for long shop forms, including the credentials panel. */
 :root .wordpress-setup[open] {
@@ -90,42 +85,42 @@
   .wordpress-setup .integration-form button { max-width: 100%; }
 }
 :root dialog :is(input, select, textarea) {
-  color: var(--admin-dialog-text);
-  background: var(--admin-dialog-surface-deep);
-  border-color: var(--admin-dialog-border);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
 }
-:root dialog :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--admin-dialog-muted) 72%, transparent); }
+:root dialog :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--muted) 72%, transparent); }
 :root dialog :is(input, select, textarea):focus {
-  border-color: var(--admin-dialog-accent);
+  border-color: var(--accent);
   outline: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-dialog-accent) 20%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 :root dialog :is(.product-editor-header, .product-editor-footer, .ai-description-header, .ai-description-footer, .associations-header, .associations-footer, .integration-picker header, .al-listing-settings header, .al-listing-settings footer) {
-  color: var(--admin-dialog-text);
-  background: var(--admin-dialog-surface-deep);
-  border-color: var(--admin-dialog-border);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
 }
-:root dialog :is(.ai-description-content, .associations-content, .product-editor-content, .al-dialog-body, .integration-picker-grid) { background: var(--admin-dialog-surface); }
+:root dialog :is(.ai-description-content, .associations-content, .product-editor-content, .al-dialog-body, .integration-picker-grid) { background: var(--surface); }
 :root dialog :is(.ai-settings, .ai-generation, .ai-preview section, .information-card, .associations-card, .associations-notice, .ebay-account, .ebay-setup, .al-settings-section) {
-  color: var(--admin-dialog-text);
-  background: var(--admin-dialog-surface-deep);
-  border-color: var(--admin-dialog-border);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
 }
-:root dialog :is(p, small, .ai-security-note, .information-card-note, .integration-picker header p, .ebay-account span) { color: var(--admin-dialog-muted); }
+:root dialog :is(p, small, .ai-security-note, .information-card-note, .integration-picker header p, .ebay-account span) { color: var(--muted); }
 :root dialog :is(.button-primary, .al-primary) {
-  color: #211109;
-  background: var(--admin-dialog-accent);
-  border-color: var(--admin-dialog-accent);
+  color: color-mix(in srgb, var(--black) 90%, var(--paper));
+  background: var(--accent);
+  border-color: var(--accent);
 }
-:root dialog :is(.button, button):not(.button-primary, .al-primary) { border-color: var(--admin-dialog-border); }
+:root dialog :is(.button, button):not(.button-primary, .al-primary) { border-color: var(--border); }
 :root dialog :is(.integration-dialog-close, .allegro-dialog-close, .ebay-dialog-close, .integration-picker-close, .al-dialog-close, .icon-button) {
-  color: var(--admin-dialog-text);
-  background: var(--admin-dialog-surface-deep);
-  border-color: var(--admin-dialog-border);
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
 }
 :root dialog :is(.integration-dialog-close, .allegro-dialog-close, .ebay-dialog-close, .integration-picker-close, .al-dialog-close, .icon-button):hover {
-  color: var(--admin-dialog-accent);
-  border-color: var(--admin-dialog-accent);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 /* Tables share borders and alignment; feature sheets retain column widths and density. */

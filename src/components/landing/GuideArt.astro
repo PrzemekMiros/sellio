@@ -1,0 +1,6 @@
+---
+import Icon from '../Icon.astro';
+interface Props { icon: string; }
+const { icon } = Astro.props;
+---
+<div class="guide-art" aria-hidden="true"><div class="guide-art-orbit"></div><span class="guide-art-node node-one"><Icon name="bag" size={25} /></span><span class="guide-art-node node-two"><Icon name="box" size={25} /></span><span class="guide-art-node node-three"><Icon name="truck" size={25} /></span><div class="guide-art-center"><Icon name={icon} size={52} /></div><span class="guide-art-caption">SELLNEXO / WIEDZA W PRAKTYCE</span></div>

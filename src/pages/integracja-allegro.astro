@@ -1,4 +1,5 @@
 ---
+import '../styles/palette.css';
 const contactEmail = import.meta.env.PUBLIC_ALLEGRO_CONTACT_EMAIL?.trim() || '';
 const permissions = [
   ['allegro:api:profile:read', 'Weryfikacja połączenia', 'Odczyt identyfikatora i loginu konta przez GET /me. Funkcja dostępna po autoryzacji.'],
@@ -55,16 +56,16 @@ const permissions = [
   </body>
 </html>
 <style>
-  :global(body) { margin: 0; background: #f5f6f8; color: #20252e; font: 16px/1.65 system-ui, sans-serif; }
+  :global(body) { margin: 0; background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 95%, var(--paper)); font: 16px/1.65 system-ui, sans-serif; }
   main { max-width: 1000px; margin: 0 auto; padding: 48px 24px 80px; }
-  .brand { color: #20252e; font-size: 24px; font-weight: 800; text-decoration: none; }
+  .brand { color: color-mix(in srgb, var(--ink) 95%, var(--paper)); font-size: 24px; font-weight: 800; text-decoration: none; }
   .top-links { display: flex; justify-content: space-between; align-items: center; gap: 20px; }.top-links > a:last-child { font-size: 14px; }
-  .label { color: #6c5260; font-size: 12px; letter-spacing: .1em; margin-top: 40px; }
+  .label { color: color-mix(in srgb, var(--black) 65%, var(--paper)); font-size: 12px; letter-spacing: .1em; margin-top: 40px; }
   h1 { font-size: clamp(32px, 6vw, 48px); line-height: 1.15; margin: 12px 0 24px; }
   h2 { font-size: 23px; margin-top: 36px; line-height: 1.3; }.lead { font-size: 19px; }
-  a { color: #9c360c; text-underline-offset: 3px; } li { margin-bottom: 10px; }
-  aside { padding: 16px; background: #fff0d3; border: 1px solid #e6cc99; border-radius: 8px; }
-  .table-wrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; background: white; font-size: 14px; }
-  th,td { padding: 14px; border: 1px solid #dce0e6; text-align: left; vertical-align: top; } th { background: #e9edf2; }
+  a { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); text-underline-offset: 3px; } li { margin-bottom: 10px; }
+  aside { padding: 16px; background: color-mix(in srgb, var(--warning) 20%, var(--paper)); border: 1px solid color-mix(in srgb, var(--warning) 40%, var(--paper)); border-radius: 8px; }
+  .table-wrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; background: var(--paper); font-size: 14px; }
+  th,td { padding: 14px; border: 1px solid color-mix(in srgb, var(--black) 10%, var(--paper)); text-align: left; vertical-align: top; } th { background: color-mix(in srgb, var(--black) 5%, var(--paper)); }
   code { overflow-wrap: anywhere; } td:first-child { min-width: 180px; }
 </style>

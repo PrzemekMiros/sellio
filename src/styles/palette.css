@@ -1,0 +1,30 @@
+/* The only literal UI colors. Derive shades with color-mix; do not add per-component aliases. */
+:root {
+  --black: #000000;
+  --ink: #101218;
+  --paper: #ffffff;
+  --accent: #ff681f;
+  --success: #34a853;
+  --danger: #ea4335;
+  --warning: #fbbc05;
+  --info: #4285f4;
+  --purple: #8050b8;
+  --cyan: #16b9c9;
+  --lime: #a6ff4d;
+
+  /* Six shared roles; components inherit these instead of creating aliases. */
+  --page-background: color-mix(in srgb, var(--ink) 95%, var(--paper));
+  --surface: color-mix(in srgb, var(--ink) 90%, var(--paper));
+  --surface-deep: var(--ink);
+  --text: color-mix(in srgb, var(--paper) 96%, var(--ink));
+  --muted: color-mix(in srgb, var(--paper) 76%, var(--ink));
+  --border: color-mix(in srgb, var(--paper) 23%, var(--ink));
+}
+
+:root[data-theme="light"] {
+  --page-background: color-mix(in srgb, var(--paper) 94%, var(--ink));
+  --surface: var(--paper);
+  --text: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  --border: color-mix(in srgb, var(--paper) 82%, var(--ink));
+}

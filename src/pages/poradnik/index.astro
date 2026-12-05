@@ -1,0 +1,14 @@
+---
+import GuideLayout from '../../layouts/GuideLayout.astro';
+import GuideArt from '../../components/landing/GuideArt.astro';
+import { guides, formatGuideDate } from '../../lib/guides';
+const featured = guides.find(guide => guide.frontmatter.featured) ?? guides[0];
+const remaining = guides.filter(guide => guide.slug !== featured.slug);
+---
+<GuideLayout title="Poradnik sprzedawcy" description="Praktyczne poradniki o sprzedaży online, produktach, magazynie i obsłudze zamówień. Uporządkuj codzienną pracę z Sellnexo.">
+  <div class="container guide-archive">
+    <header class="guide-intro"><span class="guide-kicker">PORADNIK SELLNEXO</span><h1>Wiedza, która porządkuje<br /><span>Twoją sprzedaż.</span></h1><p>Produkty, zamówienia i codzienna praca w e-commerce. Konkretne wskazówki, do których możesz wrócić wtedy, gdy ich potrzebujesz.</p></header>
+    <section aria-labelledby="featured-title"><h2 class="guide-section-label" id="featured-title">Zacznij tutaj</h2><a href={featured.href} class="guide-featured"><GuideArt icon={featured.frontmatter.icon} /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
+    <section class="guide-latest" aria-labelledby="latest-title"><div class="guide-section-heading"><h2 id="latest-title">Więcej praktycznej wiedzy</h2><span>Liczba artykułów: {guides.length}</span></div><div class="guide-grid">{remaining.map(guide => <a href={guide.href} class="guide-card"><GuideArt icon={guide.frontmatter.icon} /><div class="guide-card-copy"><span class="guide-category">{guide.frontmatter.category}</span><h3>{guide.frontmatter.title}</h3><p>{guide.frontmatter.description}</p><div class="guide-meta"><time datetime={guide.frontmatter.date}>{formatGuideDate(guide.frontmatter.date)}</time><span>{guide.frontmatter.minutes} min czytania</span></div><span class="guide-read">Czytaj dalej <span aria-hidden="true">↗</span></span></div></a>)}</div></section>
+  </div>
+</GuideLayout>

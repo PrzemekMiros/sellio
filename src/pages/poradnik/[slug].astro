@@ -1,0 +1,21 @@
+---
+import GuideLayout from '../../layouts/GuideLayout.astro';
+import GuideArt from '../../components/landing/GuideArt.astro';
+import { guides, formatGuideDate } from '../../lib/guides';
+export function getStaticPaths() { return guides.map(guide => ({ params: { slug: guide.slug }, props: { guide } })); }
+const { guide } = Astro.props;
+const { Content, frontmatter: meta } = guide;
+const headings = guide.getHeadings().filter(heading => heading.depth === 2);
+const related = guides.filter(item => item.slug !== guide.slug).slice(0, 2);
+---
+<GuideLayout title={meta.title} description={meta.description} article>
+  <div class="container guide-article">
+    <nav class="guide-breadcrumb" aria-label="Ścieżka nawigacji"><a href="/">Strona główna</a><span aria-hidden="true">/</span><a href="/poradnik">Poradnik</a><span aria-hidden="true">/</span><span aria-current="page">{meta.category}</span></nav>
+    <article>
+      <header class="guide-article-header"><span class="guide-kicker">{meta.category}</span><h1>{meta.title}</h1><p>{meta.description}</p><div class="guide-meta"><span>Zespół Sellnexo</span><time datetime={meta.date}>{formatGuideDate(meta.date)}</time><span>{meta.minutes} min czytania</span></div></header>
+      <div class="guide-article-cover"><GuideArt icon={meta.icon} /></div>
+      <div class="guide-reading-layout"><aside class="guide-toc"><nav aria-label="Spis treści artykułu"><h2>W tym poradniku</h2><ol>{headings.map(heading => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav><a class="guide-back" href="/poradnik">← Wszystkie poradniki</a></aside><div class="guide-prose"><Content /><div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div></div></div>
+    </article>
+    <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Czytaj również</h2><div class="guide-grid">{related.map(item => <a class="guide-related-card" href={item.href}><span class="guide-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><span class="guide-read">Przeczytaj <span aria-hidden="true">↗</span></span></a>)}</div></section>
+  </div>
+</GuideLayout>
