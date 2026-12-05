@@ -1,0 +1,61 @@
+User-agent: *
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+# AI search crawlers: public content remains crawlable.
+User-agent: OAI-SearchBot
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+User-agent: Claude-SearchBot
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+User-agent: PerplexityBot
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+# Training crawlers: preserve the existing wildcard access policy.
+User-agent: GPTBot
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+User-agent: ClaudeBot
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+# Google usage-control token: training and grounding in Gemini products.
+# This is not a separate HTTP crawler User-Agent.
+User-agent: Google-Extended
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /
+Disallow: /admin
+Disallow: /logowanie
+Disallow: /api/
+Disallow: /.netlify/
+
+Sitemap: https://sellnexo.pl/sitemap.xml

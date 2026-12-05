@@ -2,7 +2,9 @@ import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
 
 export default defineConfig({
-  output: 'static', trailingSlash: 'never', devToolbar: { enabled: false },
+  site: 'https://sellnexo.pl',
+  // Accept both URL forms locally; canonical links and sitemap retain trailing slashes.
+  output: 'static', trailingSlash: 'ignore', devToolbar: { enabled: false },
   integrations: [{
     name: 'validate-public-supabase-config',
     hooks: {

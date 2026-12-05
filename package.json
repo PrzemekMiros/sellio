@@ -6,7 +6,12 @@
   "scripts": {
     "dev": "astro dev --host 0.0.0.0",
     "backend": "node --experimental-strip-types backend/server.ts",
-    "build": "astro build",
+    "build": "astro build && node scripts/verify-seo.mjs && node scripts/verify-discovery.mjs && node scripts/verify-auth-doc.mjs && node scripts/verify-poppy.mjs && node scripts/build-markdown.mjs && node --test tests/markdown.test.mjs tests/robots-policy.test.mjs",
+    "verify:poppy": "node scripts/verify-poppy.mjs",
+    "verify:auth-doc": "node scripts/verify-auth-doc.mjs",
+    "verify:markdown": "node scripts/verify-markdown.mjs",
+    "verify:discovery": "node scripts/verify-discovery.mjs",
+    "verify:seo": "node scripts/verify-seo.mjs",
     "preview": "astro preview --host 0.0.0.0",
     "check": "astro check",
     "check:colors": "node scripts/check-colors.mjs",
@@ -26,6 +31,9 @@
     "@astrojs/check": "^0.9.5",
     "@playwright/test": "^1.56.1",
     "@types/node": "^26.6.6",
+    "linkedom": "^0.18.15",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
     "typescript": "^5.9.3"
   }
 }
