@@ -3,10 +3,10 @@
   color-scheme: dark;
   color: #f5f5f7;
   background: var(--page-background);
-  --page-background: #1c1e26;
+  --page-background: #1a222f;
   --sidebar-width: 280px;
   --accent: #ff681f;
-  --surface: #202333;
+  --surface: #1f2733;
   --surface-deep: #181a23;
   --muted: #c5c7d0;
   --border: #454651;

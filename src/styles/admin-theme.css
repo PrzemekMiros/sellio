@@ -108,7 +108,7 @@ button:focus-visible, a:focus-visible { outline-color: #b9470b; }
 :root[data-theme="dark"] :is(.integration-form select, .sync-toggle) { background: #121319; border-color: #4a5058; color: #f5f5f7; }
 :root[data-theme="dark"] :is(.integration-form input:focus, .product-load-form input:focus) { border-color: #ff934f; box-shadow: 0 0 0 2px #ff681f33; outline: 0; }
 :root[data-theme="dark"] .products-table-wrap { border-color: #454a54; }
-:root[data-theme="dark"] .products-table-wrap th { background: #14151b; color: #cdd3dc; }
+:root[data-theme="dark"] .products-table-wrap th { background: #1a222f; color: #cdd3dc; }
 :root[data-theme="dark"] .products-table-wrap :is(th, td) { border-color: #363a43; color: #edf0f4; }
 :root[data-theme="dark"] .products-table-wrap tr:hover td { background: #202229; }
 :root[data-theme="dark"] .product-thumbnail { border-color: #555b64; background: #121319; }

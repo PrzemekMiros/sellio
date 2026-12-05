@@ -1,0 +1,93 @@
+---
+import Icon from '../Icon.astro';
+const products = [
+  { name: 'Bambusowa łopatka', id: 4706, sku: 'DEMO-001', stock: 12, price: 14.90, color: '#ddb578', path: 'M6 29 24 17 26 11 35 8 31 16 26 18 8 31Z' },
+  { name: 'Blender kielichowy', id: 4713, sku: 'DEMO-004', stock: 18, price: 127.42, color: '#95969a', path: 'M13 5H27L25 22H15Z M27 7H31V17H26 M16 22H24L27 34H13Z M18 28H22 M12 4H28' },
+  { name: 'Blender ręczny', id: 4728, sku: 'DEMO-010', stock: 28, price: 129.90, color: '#b0b1b5', path: 'M29 5 34 9 23 22 19 18Z M20 21 9 32 M7 29 12 34 7 36 4 33Z M28 8 31 11' },
+  { name: 'Czarna tarka kuchenna', id: 4726, sku: 'DEMO-009', stock: 26, price: 34.90, color: '#b0b1b5', path: 'M13 9H27L30 35H10Z M15 9V4H25V9 M15 15H17 M22 15H24 M14 20H16 M23 20H25 M14 25H16 M23 25H25 M14 30H16 M23 30H25' },
+  { name: 'Czarna trzepaczka', id: 4711, sku: 'DEMO-003', stock: 16, price: 19.90, color: '#929398', path: 'M24 16 35 5 M24 16C6 13 2 30 7 33S26 28 24 16Z M24 16C10 22 7 28 7 33 M24 16C23 28 14 33 7 33' },
+  { name: 'Czarny kubek aluminiowy', id: 4708, sku: 'DEMO-002', stock: 14, price: 29.90, color: '#929398', path: 'M10 7H25V33Q18 36 10 33Z M25 10H30Q34 10 34 19T25 27 M14 9V31' },
+];
+---
+<div class="catalog-demo" data-catalog-demo>
+  <aside class="catalog-sidebar" aria-hidden="true">
+    <div class="catalog-logo"><b>s</b>sellnexo<span>.</span></div>
+    <div class="catalog-nav"><Icon name="dashboard" size={17} />Strona główna</div>
+    <div class="catalog-nav"><Icon name="bag" size={17} />Zamówienia</div>
+    <div class="catalog-nav active"><Icon name="box" size={17} />Produkty</div>
+    <div class="catalog-subnav"><span class="active">Lista produktów</span><span>Kontrola magazynu</span><span>Automatyczne akcje</span><span>Import/Eksport</span><span>Ustawienia</span></div>
+    {[{ name: 'Analityka', icon: 'chart' }, { name: 'Integracje', icon: 'plug' }, { name: 'Model opisów AI', icon: 'bolt' }, { name: 'Pomoc i kontakt', icon: 'info' }].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
+    <div class="catalog-market">MARKETPLACE</div><div class="catalog-nav"><Icon name="tag" size={17} />Allegro</div>
+  </aside>
+  <div class="catalog-main">
+    <div class="catalog-top"><span>Przestrzeń robocza <i>/</i> <strong>Lista produktów</strong></span><span class="catalog-demo-label">● <span>Wersja demonstracyjna</span></span><Icon name="sun" size={19} /></div>
+    <div class="catalog-card">
+      <div class="catalog-heading"><div><span class="catalog-eyebrow">KATALOG PRODUKTÓW</span><h3>Lista produktów</h3><p>Produkty ze wszystkich połączonych kanałów sprzedaży w jednym miejscu.</p></div><div class="catalog-store"><span>Magazyn</span><div>Wszystkie sklepy <span>⌄</span></div></div></div>
+      <div class="catalog-filters"><label class="catalog-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" aria-label="Filtruj przykładowe produkty po nazwie lub SKU" /></label><label class="catalog-sort">Sortowanie<select aria-label="Sortowanie przykładowych produktów"><option value="default">Domyślne</option><option value="asc">Cena rosnąco</option><option value="desc">Cena malejąco</option></select></label></div>
+      <div class="catalog-toolbar"><label><input type="checkbox" data-select-all /> Zaznacz wszystko</label><span data-selection aria-live="polite">0 zaznaczonych</span><strong data-count aria-live="polite">6 produktów</strong></div>
+      <div class="catalog-table-scroll" tabindex="0" role="region" aria-label="Przykładowa lista produktów — przewiń, aby zobaczyć wszystkie kolumny">
+        <table><thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">NAZWA, SKU, ID</th><th scope="col">STAN</th><th scope="col">CENA</th><th scope="col">INTEGRACJE</th></tr></thead><tbody>
+          {products.map(product => <tr data-name={`${product.name} ${product.sku}`.toLocaleLowerCase('pl')} data-price={product.price}><td><input type="checkbox" data-product-check aria-label={`Zaznacz: ${product.name}`} /></td><td><div class="catalog-product"><span class="catalog-thumbnail" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke={product.color} stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={product.path} /></svg></span><div><strong>{product.name}</strong><small>ID {product.id} | SKU {product.sku}</small></div></div></td><td><strong>{product.stock} szt.</strong></td><td class="catalog-price"><strong>{product.price.toFixed(2)} PLN</strong></td><td><div class="catalog-badges"><span>WooCommerce</span><span>Aktywny</span></div></td></tr>)}
+        </tbody></table>
+        <p class="catalog-empty" hidden>Brak produktów pasujących do wyszukiwania.</p>
+      </div>
+    </div>
+    <div class="catalog-footnote">Przykładowe dane · Wypróbuj wyszukiwanie i sortowanie</div>
+  </div>
+</div>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-catalog-demo]').forEach(root => {
+    const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const sort = root.querySelector<HTMLSelectElement>('select')!;
+    const body = root.querySelector('tbody')!;
+    const rows = Array.from(body.querySelectorAll<HTMLTableRowElement>('tr'));
+    const all = root.querySelector<HTMLInputElement>('[data-select-all]')!;
+    const visible = () => rows.filter(row => !row.hidden);
+    const checkbox = (row: HTMLTableRowElement) => row.querySelector<HTMLInputElement>('[data-product-check]')!;
+    function selection() {
+      const selected = rows.filter(row => checkbox(row).checked).length;
+      root.querySelector('[data-selection]')!.textContent = `${selected} zaznaczonych`;
+      all.checked = visible().length > 0 && visible().every(row => checkbox(row).checked);
+      all.indeterminate = !all.checked && visible().some(row => checkbox(row).checked);
+    }
+    search.addEventListener('input', () => {
+      rows.forEach(row => row.hidden = !row.dataset.name!.includes(search.value.trim().toLocaleLowerCase('pl')));
+      root.querySelector('[data-count]')!.textContent = `Wyniki: ${visible().length}`;
+      root.querySelector<HTMLElement>('.catalog-empty')!.hidden = visible().length > 0;
+      selection();
+    });
+    sort.addEventListener('change', () => {
+      const ordered = [...rows];
+      if (sort.value !== 'default') ordered.sort((a, b) => (Number(a.dataset.price) - Number(b.dataset.price)) * (sort.value === 'asc' ? 1 : -1));
+      ordered.forEach(row => body.append(row));
+    });
+    all.addEventListener('change', () => { visible().forEach(row => checkbox(row).checked = all.checked); selection(); });
+    rows.forEach(row => checkbox(row).addEventListener('change', selection));
+  });
+</script>
+<style>
+  .catalog-demo { display:grid; grid-template-columns:190px minmax(0,1fr); background:#1c1e26; color:#ececf3; font:12px/1.5 Arial,sans-serif; text-align:left; }
+  .catalog-sidebar { background:#181a22; padding:24px 12px; border-right:1px solid #424550; }
+  .catalog-logo { display:flex; align-items:center; font-size:26px; font-weight:800; letter-spacing:-1px; margin:0 6px 24px; }
+  .catalog-logo b { background:#ff6416; color:#111; border-radius:10px; font-size:30px; width:35px; height:35px; display:grid; place-items:center; margin-right:9px; line-height:1; }
+  .catalog-logo>span,.active { color:#ff650f; }
+  .catalog-nav { display:flex; align-items:center; gap:13px; padding:14px 8px; }
+  .catalog-nav.active { font-weight:700; }
+  .catalog-subnav { margin:2px 0 6px 15px; border-left:1px solid #424550; padding-left:9px; display:grid; gap:2px; color:#aaaab4; }
+  .catalog-subnav span { padding:8px; }
+  .catalog-subnav .active { background:#3d2e23; border-radius:24px; }
+  .catalog-market { border-top:1px solid #424550; padding:18px 8px 0; margin-top:15px; color:#bcbec9; font-weight:700; }
+  .catalog-main { min-width:0; }
+  .catalog-top { min-height:62px; display:flex; align-items:center; gap:16px; padding:12px 20px; background:#202332; border-bottom:1px solid #353846; color:#bfc1cc; font-size:10px; }
+  .catalog-top strong { font-weight:400; color:#f3f3f6; }.catalog-top i { margin:0 14px; font-style:normal; }
+  .catalog-demo-label { margin-left:auto; background:#11131a; border:1px solid #525560; border-radius:5px; padding:6px 10px; color:#ff650f; white-space:nowrap; }.catalog-demo-label span { color:#dadbe2; margin-left:5px; }
+  .catalog-card { margin:32px 20px 0; border:1px solid #383b48; border-radius:9px; background:#202332; overflow:hidden; }
+  .catalog-heading { display:flex; align-items:center; gap:20px; padding:22px; border-bottom:1px solid #424550; }.catalog-eyebrow { font-size:10px; font-weight:700; letter-spacing:1.6px; color:#bfc1cc; }.catalog-heading h3 { margin:2px 0; font-size:18px; letter-spacing:0; }.catalog-heading p { margin:3px 0 0; font-size:11px; }.catalog-store { min-width:180px; margin-left:auto; font-size:10px; }.catalog-store>span { font-weight:700; color:#bfc1cc; }.catalog-store>div { border:1px solid #424550; border-radius:6px; padding:9px; margin-top:3px; font-size:12px; font-weight:700; }.catalog-store div span { float:right; }
+  .catalog-filters { display:flex; align-items:end; gap:12px; padding:16px; border-bottom:1px solid #424550; }.catalog-search { display:flex; align-items:center; gap:10px; flex:1; background:#101218; border:1px solid #494c58; border-radius:6px; padding:0 12px; }.catalog-search input { width:100%; min-width:0; border:0; background:transparent; color:#ececf3; font:inherit; height:36px; }.catalog-search input::placeholder { color:#a5a6af; }.catalog-sort { display:grid; gap:3px; color:#c9cbd4; font-size:10px; }.catalog-sort select { font:inherit; font-size:12px; width:160px; height:38px; padding:0 9px; border:1px solid #494c58; border-radius:6px; background:#101218; color:#c9cbd4; color-scheme:dark; }
+  .catalog-toolbar { display:flex; align-items:center; gap:14px; padding:10px 18px; border-bottom:1px solid #424550; font-size:10px; }.catalog-toolbar label { display:flex; align-items:center; gap:8px; font-weight:700; }.catalog-toolbar>strong { margin-left:auto; }.catalog-toolbar>span { color:#bfc1cc; }
+  input[type="checkbox"] { accent-color:#ff6416; width:14px; height:14px; margin:0; vertical-align:middle; color-scheme:dark; cursor:pointer; }
+  .catalog-table-scroll { overflow-x:auto; }table { width:100%; border-collapse:collapse; white-space:nowrap; font-size:10px; }th { text-align:left; background:#12141c; font-size:9px; padding:10px 8px; }td { border-top:1px solid #383b48; padding:10px 8px; }td:first-child { padding-left:16px; width:28px; }.catalog-product { display:flex; align-items:center; gap:12px; }.catalog-product small { display:block; color:#c1c3ce; margin-top:3px; font-size:9px; }.catalog-thumbnail { display:grid; place-items:center; width:44px; height:37px; border:1px solid #525560; border-radius:3px; background:#11131a; color:#bdb9ac; font-size:24px; }.catalog-price { text-align:right; }.catalog-badges { display:flex; gap:5px; }.catalog-badges span { padding:3px 6px; border-radius:3px; background:#7b4db8; font-size:9px; font-weight:700; }.catalog-badges span+span { background:#714b20; color:#ffe0b9; }.catalog-empty { text-align:center; padding:20px; }.catalog-footnote { padding:12px 20px; color:#a7aab8; font-size:10px; }
+  [hidden] { display:none!important; }.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }input:focus-visible,select:focus-visible,.catalog-table-scroll:focus-visible { outline:2px solid #ff8a45; outline-offset:3px; }
+  @media(max-width:1100px) { .catalog-demo { grid-template-columns:160px minmax(0,1fr); }.catalog-logo { font-size:21px; }.catalog-store { min-width:140px; }.catalog-heading { padding:16px; }.catalog-card { margin:20px 12px 0; }.catalog-badges { flex-wrap:wrap; } }
+  @media(max-width:760px) { .catalog-demo { grid-template-columns:minmax(0,1fr); }.catalog-sidebar { display:none; }.catalog-top { padding:12px; }.catalog-top>svg,.catalog-top>span:first-child { display:none; }.catalog-demo-label { margin-left:0; }.catalog-heading { display:block; }.catalog-store { display:none; }.catalog-heading p { max-width:320px; }.catalog-filters { flex-wrap:wrap; padding:12px; }.catalog-search { flex-basis:100%; }.catalog-sort { width:100%; }.catalog-sort select { width:100%; }.catalog-toolbar { padding:10px; gap:10px; }table { min-width:600px; }.catalog-card { margin-top:12px; } }
+</style>

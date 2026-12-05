@@ -161,11 +161,11 @@
 .products-pagination span { display: grid; min-width: 44px; height: 44px; place-items: center; border-radius: var(--radius-control); }
 .products-pagination button { border: 1px solid var(--border); color: inherit; background: transparent; font-size: 24px; cursor: pointer; }
 .products-pagination button:disabled { opacity: .35; cursor: default; }
-.products-pagination span { color: #251207; font-size: .8rem; font-weight: 800; }
+.products-pagination span { color: var(--text); font-size: .8rem; font-weight: 800; }
 
 :root[data-theme="dark"] .products-search input,
 :root[data-theme="dark"] .products-sort select,
-:root[data-theme="dark"] .products-per-page select { border-color: #4a5058; background: #121319; }
+:root[data-theme="dark"] .products-per-page select { border-color: #4a5058; background: #1a222f; }
 :root[data-theme="dark"] .integration-pill-status { color: #ffd6ba; background: #674025; }
 :root[data-theme="dark"] .integration-pill-status.status-publish { color: #ffe3c2; background: #70491f; }
 :root[data-theme="dark"] .integration-pill-status.status-draft { color: #d2d7dd; background: #424852; }

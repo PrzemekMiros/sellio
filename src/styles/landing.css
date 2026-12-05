@@ -115,6 +115,7 @@ button:focus-visible {
   font-size: 27px;
   line-height: 23px;
   margin-right: 9px;
+  margin-top: 3px;
 }
 .landing-nav {
   position: relative;
@@ -1143,6 +1144,7 @@ h2 {
 }
 .integrations-heading {
   max-width: 690px;
+  margin: 0 auto;
 }
 .integration-map {
   display: grid;

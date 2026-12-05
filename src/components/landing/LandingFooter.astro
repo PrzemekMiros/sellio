@@ -1,6 +1,44 @@
 ---
-import { site, landingLinks } from '../../config/site';
-import Icon from '../Icon.astro';
+import { site } from '../../config/site';
+const columns = [
+  { title: 'Funkcje', links: [['Zamówienia', '/admin/zamowienia/lista'], ['Katalog produktów', '/admin/produkty/lista'], ['Stany i ceny', '/admin/stany-i-ceny'], ['Szablony ofert', '/admin/allegro/szablony-ofert'], ['Wysyłki', '/admin/wysylki']] },
+  { title: 'Integracje', links: [['Allegro', '/integracja-allegro'], ['Kanały sprzedaży', '/#integracje'], ['Magazyn i ERP', '/#integracje'], ['Fakturowanie', '/#integracje'], ['Dostawy', '/#integracje']] },
+  { title: 'Baza wiedzy', links: [['Dokumentacja', '/docs'], ['Integracja z Allegro', '/integracja-allegro'], ['Jak to działa', '/#jak-to-dziala'], ['Przegląd funkcji', '/#funkcje']] },
+  { title: 'Sellnexo', links: [['Strona główna', '/'], ['Zobacz demo', site.demoUrl], ['Zaloguj się', '/logowanie']] },
+];
 ---
-<section class="closing-section"><div class="container closing-card"><div><span class="eyebrow">TWOJA SPRZEDAŻ ZACZYNA SIĘ TUTAJ</span><h2>Zobacz, jak będzie wyglądać <br />obsługa sprzedaży<span class="orange">.</span></h2><p>Poznaj interfejs, przejrzyj moduły i odkryj planowany zakres Sellio.</p><a class="button" href={site.demoUrl}>Otwórz demo panelu</a><span class="closing-note">Bez logowania · podgląd demonstracyjny</span></div><div class="closing-art" aria-hidden="true"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><span class="closing-logo">s.</span><span class="floating-icon icon-one"><Icon name="bag" size={25} /></span><span class="floating-icon icon-two"><Icon name="box" size={25} /></span><span class="floating-icon icon-three"><Icon name="truck" size={25} /></span></div></div></section>
-<footer class="landing-footer container"><div class="footer-top"><a href="/" class="wordmark"><span class="logo-mark">s</span>{site.name.toLowerCase()}<span class="orange">.</span></a><p>Twoja sprzedaż. Jedno miejsce.</p><nav aria-label="Nawigacja stopki">{landingLinks.map(link => <a href={link.href}>{link.name}</a>)}<a href={site.demoUrl}>Demo panelu</a></nav></div><div class="footer-bottom"><span>© {new Date().getFullYear()} {site.name}</span><span>Prototyp aplikacji. Funkcje biznesowe i integracje są w przygotowaniu.</span></div></footer>
+<footer class="sellnexo-footer">
+  <div class="container">
+    <section class="sf-intro" aria-labelledby="sf-title">
+      <div><span class="sf-eyebrow">TWOJA SPRZEDAŻ. JEDNA PRZESTRZEŃ.</span><h2 id="sf-title">Mniej przełączania. Więcej możliwości.</h2><p>Poznaj Sellnexo — zamówienia, produkty i integracje w jednym panelu.</p></div>
+      <a class="sf-button sf-primary" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">→</span></a>
+    </section>
+    <div class="sf-main">
+      <div class="sf-brand">
+        <a href="/" class="sf-logo" aria-label="Sellnexo — strona główna"><span class="sf-mark">s</span><span>{site.name.toLowerCase()}<b>.</b></span></a>
+        <p>Twoje centrum sprzedaży online. Odkryj przestrzeń, która łączy obsługę zamówień, katalog produktów i codzienną pracę z kanałami sprzedaży.</p>
+        <a class="sf-button sf-secondary" href="/logowanie">Zaloguj się <span aria-hidden="true">↗</span></a>
+      </div>
+      {columns.map(column => <nav class="sf-column" aria-label={`Stopka: ${column.title}`}><h3>{column.title}</h3><ul>{column.links.map(([name, href]) => <li><a href={href}>{name}</a></li>)}</ul></nav>)}
+    </div>
+    <div class="sf-bottom"><div><p>© {new Date().getFullYear()} {site.name}. Wszelkie prawa zastrzeżone.</p></div><span class="sf-language"><span aria-hidden="true">🇵🇱</span> Polski</span></div>
+  </div>
+</footer>
+<style>
+  .sellnexo-footer { background:#0c0c0e; color:#f7f7f9; padding:76px 0 32px; }
+  .sf-intro { display:flex; align-items:center; justify-content:space-between; gap:40px; padding-bottom:64px; border-bottom:1px solid #29292e; }
+  .sf-eyebrow { color:#ff8956; font-size:12px; font-weight:750; letter-spacing:1.6px; }
+  .sf-intro h2 { margin:20px 0 16px; max-width:900px; font-size:clamp(28px,3.2vw,48px); line-height:1.15; font-weight:500; letter-spacing:-1.8px; }
+  .sf-intro p { margin:0; color:#a0a0aa; font-size:14px; line-height:1.8; }
+  .sf-button { display:inline-flex; align-items:center; justify-content:center; gap:18px; min-height:54px; padding:14px 24px; border:1px solid transparent; border-radius:999px; font-size:14px; font-weight:700; text-decoration:none; white-space:nowrap; transition:background .2s,border-color .2s; }
+  .sf-button span { font-size:20px; font-weight:400; }
+  .sf-primary { background:#ff5e0b; color:#fff; box-shadow:0 12px 32px #ff5e0b12; }.sf-primary:hover { background:#e64d00; }
+  .sf-main { display:grid; grid-template-columns:1.9fr repeat(4,1fr); gap:40px; padding:60px 0 72px; }
+  .sf-logo { display:inline-flex; align-items:center; gap:9px; color:#fff; font-size:28px; font-weight:800; letter-spacing:-1.2px; text-decoration:none; }.sf-logo b { color:#ff6416; }.sf-mark { display:grid; place-items:center; width:35px; height:35px; border-radius:10px; background:#ff6416; color:#101014; font-size:32px; line-height:1; }
+  .sf-brand p { max-width:310px; margin:28px 0 24px; color:#a0a0aa; font-size:12px; line-height:1.9; }.sf-secondary { background:#19191c; border-color:#4b4b51; color:#fff; }.sf-secondary:hover { background:#242428; border-color:#83838b; }
+  .sf-column h3 { margin:4px 0 22px; color:#90909c; font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:1.3px; }.sf-column ul { display:grid; gap:13px; padding:0; margin:0; list-style:none; }.sf-column a { color:#c6c6ce; text-decoration:none; font-size:12px; line-height:1.6; }.sf-column a:hover { color:#ff8956; }
+  .sf-bottom { display:flex; justify-content:space-between; align-items:center; gap:24px; border-top:1px solid #29292e; padding-top:28px; }.sf-bottom p { margin:4px 0; color:#92929e; font-size:10px; line-height:1.8; }.sf-language { display:inline-flex; align-items:center; gap:9px; border:1px solid #33333b; border-radius:30px; padding:11px 16px; color:#c6c6ce; font-size:12px; font-weight:650; }
+  a:focus-visible { outline:2px solid #ff8956; outline-offset:5px; }
+  @media(max-width:1050px) { .sf-main { grid-template-columns:repeat(4,minmax(0,1fr)); gap:32px; }.sf-brand { grid-column:1/-1; }.sf-brand p { max-width:460px; margin-top:18px; }.sf-intro h2 { letter-spacing:-1px; } }
+  @media(max-width:600px) { .sellnexo-footer { padding-top:48px; }.sf-intro { align-items:flex-start; flex-direction:column; gap:24px; padding-bottom:36px; }.sf-intro h2 { margin-top:16px; font-size:32px; }.sf-intro p { font-size:13px; }.sf-main { grid-template-columns:repeat(2,minmax(0,1fr)); padding:36px 0 40px; gap:36px 20px; }.sf-brand p { margin:20px 0; }.sf-column h3 { margin-bottom:18px; }.sf-bottom { align-items:flex-start; flex-direction:column; gap:18px; }.sf-column a { display:inline-block; padding:3px 0; } }
+</style>
