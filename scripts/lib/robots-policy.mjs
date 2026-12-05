@@ -40,8 +40,9 @@ export function verifyRobots(text) {
     }
   }
   assert.deepEqual(sitemaps, ['https://sellnexo.pl/sitemap.xml']);
-  const expected = ['allow: /', ...exclusions.map(route => `disallow: ${route}`)].sort();
   for (const agent of ['*', ...aiAgents]) {
+    const blockedRoutes = agent === '*' ? ['/api/', '/.netlify/'] : exclusions;
+    const expected = ['allow: /', ...blockedRoutes.map(route => `disallow: ${route}`)].sort();
     const matched = groups.filter(entry => entry.agents.includes(agent.toLowerCase()));
     assert.equal(matched.length, 1, `Expected one explicit group for ${agent}`);
     assert.deepEqual([...matched[0].signals].sort(), ['ai-input=yes', 'ai-train=yes', 'search=yes'], `${agent}: Content-Signal must match the declared usage policy`);

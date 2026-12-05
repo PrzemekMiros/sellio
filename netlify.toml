@@ -5,6 +5,26 @@
 [functions]
   directory = "netlify/functions"
 
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/logowanie"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/logowanie/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [[edge_functions]]
   function = "markdown"
   path = "/*"

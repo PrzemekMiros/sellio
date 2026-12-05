@@ -74,7 +74,11 @@ if (remote) {
         const relative = path.relative('dist', directory).split(path.sep).join('/');
         const route = relative ? `/${relative}/` : '/';
         const html = await readFile(file, 'utf8');
-        if (!excluded.test(route) && !hasNoindex(html)) {
+        if (/^\/(admin|logowanie)(\/|$)/.test(route)) {
+          assert(hasNoindex(html), `Private page must have noindex: ${route}`);
+        }
+        if (!excluded.test(route)) {
+          assert(!hasNoindex(html), `Public page must allow indexing: ${route}`);
           const loc = new URL(route, origin).href;
           verifyCanonical(html, loc);
           expected.push(loc);

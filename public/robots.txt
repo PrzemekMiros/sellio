@@ -1,8 +1,7 @@
 User-agent: *
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
-Disallow: /admin
-Disallow: /logowanie
+# Login and admin HTML must be crawlable so search engines can read noindex.
 Disallow: /api/
 Disallow: /.netlify/
 

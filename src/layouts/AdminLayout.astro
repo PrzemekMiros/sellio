@@ -17,6 +17,7 @@ const { module } = Astro.props;
 <!doctype html>
 <html lang="pl" data-theme="light">
   <head><meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
       try { if (localStorage.getItem('sellio-sidebar-collapsed') === 'true') document.documentElement.dataset.sidebar = 'collapsed'; } catch {}
