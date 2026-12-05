@@ -91,7 +91,13 @@ import '../styles/allegro-templates.css';
       body.append(field('Nagłówek sekcji', input(section.heading, 'heading', 'np. Charakterystyka produktu')));
       const content = document.createElement('textarea'); content.value = section.content; content.rows = 7; content.placeholder = 'Treść sekcji…'; content.dataset.sectionField = 'content';
       const tags = document.createElement('select'); tags.dataset.insertTag = ''; tags.add(new Option('Wybierz tag do wstawienia…', ''));
-      for (const tag of ['nazwa', 'nazwa_oferty', 'opis', 'cena', 'producent', 'cechy_lista', 'ean', 'sku']) tags.add(new Option(`[${tag}]`, `[${tag}]`));
+      for (const [label, tag] of [
+        ['Opis', 'opis'],
+        ['Opis dodatkowy 1', 'opis_dodatkowy_1'],
+        ['Opis dodatkowy 2', 'opis_dodatkowy_2'],
+        ['Opis dodatkowy 3', 'opis_dodatkowy_3'],
+        ['Opis dodatkowy 4', 'opis_dodatkowy_4'],
+      ]) tags.add(new Option(label, `[${tag}]`));
       tags.addEventListener('change', () => {
         if (!tags.value) return;
         content.setRangeText(tags.value, content.selectionStart, content.selectionEnd, 'end');

@@ -32,7 +32,8 @@ function offerContent(draft: AllegroDraft) {
   for (const section of draft.offerTemplate.sections) {
     const items: Array<{ type: string; content?: string; url?: string }> = [];
     if (section.type === 'image') {
-      const urls = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? draft.images : draft.images.slice(0, 1);
+      const imageIndex = section.imageSource.startsWith('image_') ? Number(section.imageSource.slice(6)) : 0;
+      const urls = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? draft.images : draft.images.slice(imageIndex, imageIndex + 1);
       for (const url of urls.filter(Boolean)) {
         if (!images.includes(url)) images.push(url);
         items.push({ type: 'IMAGE', url });

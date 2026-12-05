@@ -31,6 +31,18 @@ test('selected template renders product data and images while SKU becomes the se
   assert.throws(() => offerPayload({ ...saved, offerTemplate: { ...offerTemplate, sections: [] } }, 'owner', 'store'), /nie zawiera treści/);
 });
 
+test('numbered template images survive persistence and select individual gallery photos', () => {
+  const images = Array.from({ length: 8 }, (_, index) => `https://example.com/photo-${index}.jpg`);
+  const offerTemplate = normalizeAllegroTemplate({ id: 'template-images', name: 'Images', sections:
+    ['main', ...Array.from({ length: 7 }, (_, index) => `image_${index + 1}`)].map(imageSource => ({ type: 'image', imageSource }))
+  });
+  const restored = normalizeDraft(JSON.parse(JSON.stringify({ ...draft, images, offerTemplate })));
+  const payload = offerPayload(restored, 'owner', 'store');
+  assert.deepEqual(payload.description.sections.flatMap(section => section.items.map(item => item.url)), images);
+  const missing = offerPayload({ ...restored, images: images.slice(0, 2) }, 'owner', 'store');
+  assert.deepEqual(missing.description.sections.flatMap(section => section.items.map(item => item.url)), images.slice(0, 2));
+});
+
 test('manufacturer parameters survive draft persistence and go to the product, not the offer', () => {
   const saved = normalizeDraft({ ...draft, parameterCategoryId: draft.categoryId, parameters: [
     { id: '248811', name: 'Producent', product: true, valuesIds: ['248811_1'] },

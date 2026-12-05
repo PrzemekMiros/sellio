@@ -22,7 +22,7 @@ const { module } = Astro.props;
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
       try { if (localStorage.getItem('sellio-sidebar-collapsed') === 'true') document.documentElement.dataset.sidebar = 'collapsed'; } catch {}
     </script>
-    <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/svg+xml" href="/favicon.svg" /></head>
+    <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/png" href="/favicon.png" /></head>
   <style is:inline>
     body.auth-pending > * { visibility: hidden; }
     body.auth-pending::before { content: 'Ładowanie panelu…'; position: fixed; inset: 0; display: grid; place-items: center; color: var(--text); font: 500 14px/1.4 system-ui, sans-serif; background: var(--page-background); }

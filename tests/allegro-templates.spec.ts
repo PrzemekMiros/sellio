@@ -11,8 +11,8 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.getByLabel('Kategoria lub zastosowanie').fill('Motoryzacja / Off-road');
   await page.getByLabel('Status').selectOption('active');
   await page.locator('.at-section-card').first().getByLabel('Treść').focus();
-  await page.locator('.at-section-card').first().getByLabel('Wstaw tag Sellnexo').selectOption('[sku]');
-  await expect(page.locator('.at-section-card').first().getByLabel('Treść')).toHaveValue(/\[sku\]/);
+  await page.locator('.at-section-card').first().getByLabel('Wstaw tag Sellnexo').selectOption('[opis_dodatkowy_1]');
+  await expect(page.locator('.at-section-card').first().getByLabel('Treść')).toHaveValue(/\[opis_dodatkowy_1\]/);
   await page.screenshot({ path: 'test-results/template-builder-desktop.png', fullPage: true });
   await page.locator('.at-section-card').first().getByLabel('Nagłówek sekcji').fill('Charakterystyka produktu');
   await page.locator('.at-section-card').first().getByLabel('Treść').fill('Opis dopasowany do konkretnego produktu i jego parametrów.');
