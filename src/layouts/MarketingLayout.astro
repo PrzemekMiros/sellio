@@ -1,0 +1,19 @@
+---
+import GuideLayout from './GuideLayout.astro';
+import '../styles/marketing-pages.css';
+interface Props { title: string; description: string; heading: string; intro: string; }
+const { title, description, heading, intro } = Astro.props;
+---
+<GuideLayout title={title} description={description}>
+  <div class="marketing-background">
+    <div class="marketing-glow" aria-hidden="true"></div>
+    <div class="marketing-content">
+      <header class="container marketing-intro">
+        <span class="guide-kicker">SELLNEXO · {title}</span>
+        <h1>{heading}</h1><p>{intro}</p>
+        <div class="marketing-actions"><a class="button" href="/admin/">Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>
+      </header>
+      <slot />
+    </div>
+  </div>
+</GuideLayout>

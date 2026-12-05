@@ -1,13 +1,6 @@
 ---
 import Icon from '../Icon.astro';
 
-const integrations = [
-  { name: 'Kanały sprzedaży', label: 'MARKETPLACE', icon: 'tag', systems: ['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo'] },
-  { name: 'Magazyn i ERP', label: 'OPERACJE', icon: 'box', systems: ['Subiekt'] },
-  { name: 'Dokumenty', label: 'FAKTUROWANIE', icon: 'file', systems: ['Fakturownia'] },
-  { name: 'Nadawanie przesyłek', label: 'DOSTAWY', icon: 'truck', systems: ['Apaczka', 'Furgonetka', 'DPD'] },
-];
-
 const steps = [
   { title: 'Połącz kanały', text: 'Dodaj używane marketplace’y i systemy.', icon: 'plug' },
   { title: 'Zbierz dane', text: 'Produkty, zamówienia i dokumenty trafiają do Sellio.', icon: 'box' },
@@ -17,40 +10,6 @@ const steps = [
 
 <section class="integrations-section" id="integracje" aria-labelledby="integrations-title">
   <div class="container">
-    <header class="light-section-heading integrations-heading">
-      <span class="eyebrow">TWOJE NARZĘDZIA. WSPÓLNY KIERUNEK.</span>
-      <h2 id="integrations-title">Połącz to, co już znasz.</h2>
-      <p>Sellio spina sprzedaż, magazyn, dokumenty i dostawy w jeden uporządkowany proces.</p>
-    </header>
-
-    <div class="integration-map">
-      <div class="sellio-hub">
-        <span class="hub-mark" aria-hidden="true"><Icon name="plug" size={25} /></span>
-        <span class="eyebrow">CENTRUM INTEGRACJI</span>
-        <h3>Jeden panel.<br />Cały przepływ.</h3>
-        <p>Dane z połączonych narzędzi spotykają się w Sellio — bez ręcznego przepisywania i szukania między kartami.</p>
-        <dl class="hub-stats">
-          <div><dt>10</dt><dd>systemów</dd></div>
-          <div><dt>4</dt><dd>obszary pracy</dd></div>
-          <div><dt>1</dt><dd>wspólny widok</dd></div>
-        </dl>
-      </div>
-
-      <div class="integration-groups" aria-label="Planowany zakres integracji">
-        {integrations.map(item => (
-          <article class="integration-group">
-            <span class="integration-emblem" aria-hidden="true"><Icon name={item.icon} size={21} /></span>
-            <div class="integration-group-copy">
-              <span class="eyebrow">{item.label}</span>
-              <h3>{item.name}</h3>
-            </div>
-            <ul class="integration-systems" aria-label={`Systemy: ${item.systems.join(', ')}`}>
-              {item.systems.map(system => <li>{system}</li>)}
-            </ul>
-          </article>
-        ))}
-      </div>
-    </div>
 
     <div class="workflow" id="jak-to-dziala">
       <div class="workflow-heading">

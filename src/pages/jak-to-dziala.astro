@@ -1,0 +1,14 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+const steps = [
+  { title: 'Połącz kanały sprzedaży', text: 'Zacznij od integracji, z których korzysta Twój sklep. W panelu sprawdzisz ustawienia połączeń i wymagane dane kont.', href: '/integracje/', link: 'Poznaj zakres integracji' },
+  { title: 'Uporządkuj produkty i zamówienia', text: 'Sprawdź katalog, dane produktów oraz zamówienia z połączonych źródeł. Poznaj widoki, które pomogą Ci organizować codzienną obsługę sprzedaży.', href: '/funkcje/', link: 'Zobacz funkcje panelu' },
+  { title: 'Przygotuj proces realizacji', text: 'Poznaj moduły ofert, dokumentów i wysyłek. W demonstracji zobaczysz, jak zaplanowano pracę od przygotowania oferty do obsługi przesyłki.', href: '/admin/', link: 'Sprawdź demo' },
+];
+---
+<MarketingLayout title="Jak to działa" description="Zobacz, jak zacząć pracę z Sellnexo: połącz kanały, uporządkuj produkty i zamówienia oraz poznaj proces realizacji sprzedaży." heading="Od pierwszego połączenia do codziennej pracy." intro="Poznaj trzy kroki pracy z Sellnexo. Zacznij od swoich narzędzi, a następnie przejdź do katalogu i obsługi sprzedaży.">
+  <section class="container marketing-section" aria-labelledby="steps-title">
+    <ol class="marketing-steps">{steps.map((step, index) => <li class="marketing-card"><span class="marketing-number" aria-hidden="true">0{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p><a href={step.href}>{step.link} <span aria-hidden="true">→</span></a></div></li>)}</ol>
+    <p class="marketing-note">Demonstracja prezentuje także planowane moduły. Zakres działania zależy od dostępności funkcji i konfiguracji połączonych systemów.</p>
+  </section>
+</MarketingLayout>

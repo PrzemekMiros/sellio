@@ -1,0 +1,18 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import Icon from '../components/Icon.astro';
+const groups = [
+  { title: 'Kanały sprzedaży', icon: 'tag', description: 'Marketplace’y w planowanym zakresie połączeń Sellnexo.', systems: ['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo'] },
+  { title: 'Magazyn i ERP', icon: 'box', description: 'Połączenie pracy z katalogiem i zapleczem magazynowym.', systems: ['Subiekt'] },
+  { title: 'Fakturowanie', icon: 'file', description: 'Dokumenty sprzedaży jako część obsługi zamówienia.', systems: ['Fakturownia'] },
+  { title: 'Dostawy', icon: 'truck', description: 'Narzędzia do organizacji nadawania przesyłek.', systems: ['Apaczka', 'Furgonetka', 'DPD'] },
+];
+---
+<MarketingLayout title="Integracje" description="Poznaj zakres integracji Sellnexo: marketplace, magazyn i ERP, fakturowanie oraz dostawy. Sprawdź dostępne ustawienia w panelu." heading="Twoje narzędzia. Jeden kierunek." intro="Zobacz systemy ujęte w zakresie integracji Sellnexo. Dobierz połączenia do kanałów sprzedaży, magazynu i sposobu realizacji zamówień.">
+  <section class="container marketing-section" aria-labelledby="integration-groups-title">
+    <h2 id="integration-groups-title">Cztery obszary połączeń</h2>
+    <p class="marketing-note">Poniżej przedstawiamy planowany zakres integracji. Dostępność i konfigurację konkretnego połączenia sprawdzisz w panelu.</p>
+    <div class="marketing-grid">{groups.map(group => <article class="marketing-card"><span class="marketing-icon"><Icon name={group.icon} size={24} /></span><h3>{group.title}</h3><p>{group.description}</p><ul>{group.systems.map(system => <li>{system}</li>)}</ul></article>)}</div>
+    <div class="marketing-links"><a href="/integracja-allegro/">Poznaj integrację z Allegro →</a><a href="/admin/integracje/">Otwórz integracje w panelu →</a></div>
+  </section>
+</MarketingLayout>

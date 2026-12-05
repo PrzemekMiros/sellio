@@ -1,0 +1,9 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import Features from '../components/landing/Features.astro';
+import '../styles/features.css';
+---
+<MarketingLayout title="Funkcje" description="Poznaj funkcje i planowany zakres Sellnexo: zamówienia, katalog produktów, stany i ceny, szablony ofert oraz wysyłki." heading="Cały proces sprzedaży w jednym panelu." intro="Od zamówienia po nadanie paczki. Poznaj obszary pracy w Sellnexo i sprawdź ich podgląd w panelu demonstracyjnym.">
+  <Features showIntro={false} />
+  <section class="container marketing-links" aria-label="Poznaj kolejne obszary Sellnexo"><a href="/integracje/">Sprawdź integracje →</a><a href="/jak-to-dziala/">Zobacz, jak zacząć →</a></section>
+</MarketingLayout>

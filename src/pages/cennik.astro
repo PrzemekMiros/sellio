@@ -8,44 +8,67 @@ const plans = [
 ];
 ---
 <GuideLayout title="Cennik" description="Porównaj proponowane pakiety Sellnexo: Starter, Basic, Professional, Business i Enterprise. Ceny od 29 zł netto miesięcznie. Bezpłatny okres próbny 14 dni.">
+  <div class="pricing-background">
+  <div class="pricing-glow" aria-hidden="true"></div>
   <div class="container pricing-page">
     <header class="guide-intro">
       <span class="guide-kicker">CENNIK SELLNEXO</span>
       <h1>Twój biznes rośnie.<br /><span>Wybierz swoją przestrzeń.</span></h1>
       <p>Od pierwszych zamówień po sprzedaż w wielu kanałach. Porównaj przykładowe pakiety i znajdź wariant pasujący do skali Twojego sklepu.</p>
+      <div class="trial-banner">
+        <div><span class="trial-badge">14 dni bezpłatnie</span><h2>Najpierw wypróbuj Sellnexo.</h2><p>Poznaj system podczas bezpłatnego okresu próbnego. Porównaj pakiety według liczby zamówień miesięcznie.</p></div>
+        <div class="trial-actions"><a class="trial-button" href="/logowanie/">Rozpocznij bezpłatnie <span aria-hidden="true">→</span></a><a href="#pakiety">Porównaj pakiety <span aria-hidden="true">↓</span></a></div>
+      </div>
     </header>
-    <aside class="pricing-notice"><strong>Bezpłatny okres próbny 14 dni</strong><p>Proponowane ceny netto. Bezpłatny okres próbny 14 dni. Zakres funkcji pakietów jest propozycją, a nie potwierdzeniem obecnych możliwości systemu.</p></aside>
-    <section class="pricing-grid" aria-label="Porównanie przykładowych pakietów">
+    <div class="pricing-heading" id="pakiety"><h2>Wybierz pakiet dla swojej sprzedaży</h2><p>Ceny netto / miesiąc · 14 dni okresu próbnego</p></div>
+    <section class="pricing-grid" aria-label="Porównanie przykładowych pakietów" aria-describedby="pricing-terms">
       {plans.map(plan => <article class:list={['pricing-card', { 'is-featured': plan.featured }]}>
         <div class="plan-label">{plan.featured ? 'Polecany' : 'PAKIET SELLNEXO'}</div>
         <h2>{plan.name}</h2>
         <p class="plan-price"><strong>{plan.price}</strong><span>zł netto / mies.</span></p>
         <p class="plan-tax">Do ceny zostanie doliczony VAT.</p>
-        <a class="plan-button" href="/admin/">Zobacz demo <span aria-hidden="true">↗</span></a>
-        <p class="plan-orders"><strong>{plan.orders}</strong></p>
+        <p class="plan-orders"><strong>{plan.orders}</strong><span>miesięcznie</span></p>
         <ul>{plan.features.map(feature => <li><span aria-hidden="true">✓</span>{feature}</li>)}</ul>
+        <a class="plan-button" href="/admin/" aria-label={`Zobacz demo Sellnexo — ${plan.name}`}>Zobacz demo <span aria-hidden="true">↗</span></a>
       </article>)}
     </section>
+    <aside class="pricing-notice" id="pricing-terms"><p>Proponowane ceny netto. Bezpłatny okres próbny 14 dni. Zakres funkcji pakietów jest propozycją, a nie potwierdzeniem obecnych możliwości systemu.</p></aside>
     <section class="pricing-enterprise pricing-card" aria-labelledby="enterprise-title">
       <div><h2 id="enterprise-title">Enterprise</h2><p>Do 15 000 zamówień miesięcznie</p></div>
       <p class="plan-price"><strong>699 zł</strong><span>netto / mies.</span></p>
     </section>
     <section class="pricing-help"><div><h2>Najpierw poznaj możliwości.</h2><p>Sprawdź, jak Sellnexo pomaga organizować zamówienia, produkty i integracje.</p></div><a href="/#funkcje">Poznaj funkcje <span aria-hidden="true">→</span></a></section>
   </div>
+  </div>
 </GuideLayout>
 <style>
-  .pricing-page { padding-block:64px 96px; }
-  .guide-intro { max-width:1000px; padding-bottom:32px; }
-  .pricing-notice { padding:20px 24px; border:1px solid var(--border); border-radius:14px; background:var(--surface); margin-bottom:40px; }
+  .pricing-background { position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 35% 52%, color-mix(in srgb, color-mix(in srgb, var(--info) 15%, var(--ink)) 31%, transparent), transparent 62%), var(--ink); }
+  .pricing-background::before { content:''; position:absolute; inset:0 0 auto; height:1150px; pointer-events:none; background-image:linear-gradient(color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px),linear-gradient(90deg, color-mix(in srgb, color-mix(in srgb, var(--ink) 35%, var(--paper)) 4%, transparent) 1px, transparent 1px),radial-gradient(circle, color-mix(in srgb, color-mix(in srgb, var(--black) 20%, var(--paper)) 26%, transparent) 1px, transparent 1.7px); background-size:76px 76px,76px 76px,173px 137px; background-position:center top,center top,22px 19px; mask-image:linear-gradient(var(--black) 60%,transparent); }
+  .pricing-glow { position:absolute; width:1100px; height:1100px; right:-480px; top:-180px; pointer-events:none; background:radial-gradient(circle,color-mix(in srgb,color-mix(in srgb,var(--accent) 60%,var(--ink)) 14%,transparent),transparent 65%); }
+  .pricing-page { position:relative; padding-block:64px 96px; }
+  .guide-intro { max-width:none; padding-bottom:48px; }
+  .trial-banner { display:flex; align-items:center; justify-content:space-between; gap:32px; margin-top:32px; padding:24px 32px; border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border)); border-radius:20px; background:color-mix(in srgb,var(--surface) 85%,transparent); }
+  .trial-badge { display:inline-block; font-size:12px; font-weight:700; color:var(--accent); }
+  .trial-banner h2 { margin:8px 0; font-size:24px; }
+  .trial-banner p { margin:0; max-width:640px; font-size:14px; line-height:1.6; color:var(--muted); }
+  .trial-actions { display:flex; flex-direction:column; align-items:center; gap:16px; flex-shrink:0; font-size:14px; }
+  .trial-button { display:flex; align-items:center; justify-content:center; gap:24px; padding:16px 24px; background:var(--accent); color:var(--ink); font-weight:700; border-radius:999px; min-height:48px; }
+  .trial-actions > a:last-child { padding:8px; }
+  .pricing-heading { display:flex; justify-content:space-between; align-items:baseline; gap:24px; margin-bottom:24px; scroll-margin-top:120px; }
+  .pricing-heading h2 { font-size:22px; margin:0; }
+  .pricing-heading p { color:var(--muted); font-size:13px; }
+  .pricing-notice { margin-top:24px; }
   .pricing-notice strong { color:var(--accent); font-size:14px; }
   .pricing-notice p { margin:8px 0 0; color:var(--muted); line-height:1.7; font-size:13px; max-width:960px; }
   .pricing-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:24px; }
-  .pricing-card { padding:32px; border:1px solid var(--border); border-radius:20px; background:var(--surface); }
+  .pricing-card { padding:28px; border:1px solid var(--border); border-radius:20px; background:var(--surface); }
+  .pricing-grid .pricing-card { display:flex; flex-direction:column; }
   .pricing-card.is-featured { border-color:var(--accent); background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 10%,transparent),transparent 65%),var(--surface); }
   .plan-label { min-height:32px; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:1px; }
   .is-featured .plan-label { color:var(--accent); }
   h2 { font-size:26px; letter-spacing:-.7px; margin:12px 0; }
-  .plan-orders { margin:28px 0 0; font-size:15px; }
+  .plan-orders { display:flex; flex-direction:column; gap:4px; margin:0; font-size:16px; }
+  .plan-orders > span { font-size:12px; color:var(--muted); }
   .pricing-enterprise { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:24px; }
   .pricing-enterprise > div > p { color:var(--muted); line-height:1.6; }
   .pricing-enterprise .plan-price { margin:0; }
@@ -54,10 +77,10 @@ const plans = [
   .plan-price strong { font-size:56px; line-height:1.1; font-weight:600; letter-spacing:-2px; }
   .plan-price span,.plan-tax { color:var(--muted); font-size:12px; }
   .plan-tax { margin:0 0 28px; }
-  .plan-button { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border:1px solid var(--border); border-radius:999px; font-size:14px; font-weight:700; }
+  .plan-button { display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border:1px solid var(--border); border-radius:999px; font-size:14px; font-weight:700; margin-top:auto; }
   .is-featured .plan-button { background:var(--accent); color:var(--ink); border-color:var(--accent); }
   .plan-button:hover { border-color:var(--accent); }
-  ul { list-style:none; margin:28px 0 0; padding:24px 0 0; border-top:1px solid var(--border); }
+  ul { list-style:none; margin:24px 0; padding:24px 0 0; border-top:1px solid var(--border); }
   li { display:flex; gap:12px; margin-bottom:16px; font-size:13px; line-height:1.6; color:var(--muted); }
   li span { color:var(--accent); }
   .pricing-help { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-top:56px; padding-top:32px; border-top:1px solid var(--border); }
@@ -66,4 +89,5 @@ const plans = [
   @media(max-width:1200px) { .pricing-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }.pricing-card { padding:24px; }.plan-price strong { font-size:44px; } }
   @media(max-width:800px) { .pricing-grid { grid-template-columns:1fr; }.pricing-page { padding-block:40px 64px; }.plan-description { min-height:0; }.pricing-help { flex-direction:column; align-items:flex-start; } }
   @media(max-width:600px) { .pricing-enterprise { flex-direction:column; align-items:flex-start; } }
+  @media(max-width:800px) { .trial-banner,.pricing-heading { flex-direction:column; align-items:flex-start; gap:16px; }.trial-banner { padding:24px; }.trial-actions { align-items:stretch; width:100%; text-align:center; }.pricing-heading p { margin:0; } }
 </style>
