@@ -1,4 +1,6 @@
 ---
+import ConsentHead from '../components/consent/ConsentHead.astro';
+import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import paletteStyles from '../styles/palette.css?inline';
 import landingStyles from '../styles/landing.css?inline';
 import navigationStyles from '../styles/navigation.css?inline';
@@ -11,7 +13,7 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
 ---
 <!doctype html>
 <html lang="pl">
-  <head>
+  <head><ConsentHead />
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
     <!-- Keep the shared page shell available before the first paint, even if an asset request stalls. -->
     <style is:inline set:html={[paletteStyles, landingStyles, navigationStyles, guideStyles].join('\n')} />
@@ -23,5 +25,5 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
       <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sellnexo.pl/og-sellnexo.png" />
   </head>
-  <body class="guide-site"><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><slot /></main><LandingFooter /></body>
+  <body class="guide-site"><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><slot /></main><LandingFooter /><ConsentBanner /></body>
 </html>

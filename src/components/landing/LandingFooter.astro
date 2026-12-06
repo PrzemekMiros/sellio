@@ -21,10 +21,11 @@ const columns = [
       </div>
       {columns.map(column => <nav class="sf-column" aria-label={`Stopka: ${column.title}`}><h3>{column.title}</h3><ul>{column.links.map(([name, href]) => <li><a href={href}>{name}</a></li>)}</ul></nav>)}
     </div>
-    <div class="sf-bottom"><div><p>© {new Date().getFullYear()} {site.name}. Wszelkie prawa zastrzeżone.</p></div><span class="sf-language"><span aria-hidden="true">🇵🇱</span> Polski</span></div>
+    <div class="sf-bottom"><div><p>© {new Date().getFullYear()} {site.name}. Wszelkie prawa zastrzeżone.</p><button class="sf-privacy" type="button" data-consent-open>Ustawienia prywatności</button></div><span class="sf-language"><span aria-hidden="true">🇵🇱</span> Polski</span></div>
   </div>
 </footer>
 <style>
+  .sf-privacy { border:0; padding:8px 0; background:transparent; color:var(--paper); font:inherit; font-size:12px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .sellnexo-footer { background:var(--ink); color:color-mix(in srgb, var(--ink) 5%, var(--paper)); padding:76px 0 32px; }
   .sf-intro { display:flex; align-items:center; justify-content:space-between; gap:40px; padding-bottom:64px; border-bottom:1px solid color-mix(in srgb, var(--paper) 10%, var(--ink)); }
   .sf-eyebrow { color:color-mix(in srgb, var(--accent) 75%, var(--paper)); font-size:12px; font-weight:750; letter-spacing:1.6px; }

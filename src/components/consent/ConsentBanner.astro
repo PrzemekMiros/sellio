@@ -1,0 +1,82 @@
+---
+import styles from './consent.css?inline';
+---
+<style is:inline set:html={styles} />
+<dialog class="consent-dialog" aria-labelledby="consent-title" aria-describedby="consent-description">
+  <div class="consent-brand"><span class="consent-logo"><span>s</span> sellnexo<b>.</b></span><span>Twoja prywatność</span></div>
+  <div class="consent-tabs" role="tablist" aria-label="Informacje o prywatności">
+    <button id="consent-tab-main" role="tab" type="button" aria-selected="true" aria-controls="consent-panel-main">Zgoda</button>
+    <button id="consent-tab-details" role="tab" type="button" aria-selected="false" aria-controls="consent-panel-details" tabindex="-1">Szczegóły</button>
+    <button id="consent-tab-about" role="tab" type="button" aria-selected="false" aria-controls="consent-panel-about" tabindex="-1">O plikach cookies</button>
+  </div>
+  <div class="consent-copy">
+    <section id="consent-panel-main" role="tabpanel" aria-labelledby="consent-tab-main" tabindex="0">
+      <h2 id="consent-title">Ty decydujesz o swojej prywatności</h2>
+      <p>Możesz odmówić lub zmienić wybór w dowolnym momencie przez „Ustawienia prywatności”. <a href="/polityka-prywatnosci/">Polityka prywatności</a></p>
+    </section>
+    <section id="consent-panel-details" role="tabpanel" aria-labelledby="consent-tab-details" tabindex="0" hidden>
+      <h2>Do czego służą poszczególne kategorie?</h2>
+      <dl><dt>Niezbędne</dt><dd>Bezpieczeństwo, logowanie i zapis decyzji o zgodzie. Zapis wyboru Sellnexo jest ważny przez 180 dni.</dd><dt>Preferencje</dt><dd>Zgoda na opcjonalne zapamiętywanie ustawień i personalizację interfejsu.</dd><dt>Statystyka</dt><dd>Zgoda na pomiar korzystania ze strony przez narzędzia analityczne.</dd><dt>Marketing</dt><dd>Zgoda na technologie reklamowe, przekazywanie danych reklamowych i personalizację reklam. Sygnał GPC blokuje tę kategorię.</dd></dl>
+      <p>Obecnie serwis nie ma podłączonych tagów Google Analytics ani Google Ads. Sam wybór kategorii nie uruchamia tych usług.</p>
+    </section>
+    <section id="consent-panel-about" role="tabpanel" aria-labelledby="consent-tab-about" tabindex="0" hidden>
+      <h2>Czym są cookies i pamięć lokalna?</h2>
+      <p>Cookies to małe pliki zapisywane przez witryny w przeglądarce. Pamięć lokalna (localStorage) pozwala przechowywać ustawienia na Twoim urządzeniu. Sellnexo zapisuje w niej decyzję o zgodzie, aby nie pytać przy każdym przejściu między stronami.</p>
+      <p>Usunięcie danych witryny spowoduje ponowne wyświetlenie tego okna. Informacje o administratorze i Twoich prawach znajdziesz w <a href="/polityka-prywatnosci/">polityce prywatności</a>.</p>
+    </section>
+  </div>
+  <p class="consent-gpc" hidden>Sygnał GPC jest aktywny. Zgody marketingowe pozostają wyłączone.</p>
+  <div class="consent-categories">
+    <label>Niezbędne<input type="checkbox" role="switch" checked disabled aria-label="Niezbędne - zawsze aktywne" /><span class="consent-switch"></span><small>Zawsze aktywne</small></label>
+    <label>Preferencje<input type="checkbox" role="switch" name="preferences" /><span class="consent-switch"></span></label>
+    <label>Statystyka<input type="checkbox" role="switch" name="analytics" /><span class="consent-switch"></span></label>
+    <label>Marketing<input type="checkbox" role="switch" name="marketing" /><span class="consent-switch"></span></label>
+  </div>
+  <div class="consent-actions"><button type="button" data-consent-action="reject">Odmów opcjonalnych</button><button type="button" data-consent-action="selected">Zapisz wybór</button><button type="button" data-consent-action="all">Zezwól na wszystkie</button></div>
+</dialog>
+<p class="consent-status" role="status" aria-live="polite"></p>
+<script>
+  type Choice = { preferences: boolean; analytics: boolean; marketing: boolean };
+  const api = (window as unknown as { sellnexoConsent: { gpc: boolean; get(): Choice | null; save(value: Choice): boolean } }).sellnexoConsent;
+  const dialog = document.querySelector<HTMLDialogElement>('.consent-dialog')!;
+  const fields = ['preferences', 'analytics', 'marketing'] as const;
+  const input = (name: string) => dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  const tabs = [...dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  function selectTab(tab: HTMLButtonElement) {
+    tabs.forEach(item => { const selected = item === tab; item.setAttribute('aria-selected', String(selected)); item.tabIndex = selected ? 0 : -1; document.getElementById(item.getAttribute('aria-controls')!)!.hidden = !selected; });
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', event => {
+      let next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault(); selectTab(tabs[next]); tabs[next].focus();
+    });
+  });
+  let previousFocus: HTMLElement | null = null;
+  function fill() { const saved = api.get(); fields.forEach(name => { input(name).checked = saved?.[name] ?? false; }); }
+  function open() {
+    fill(); selectTab(tabs[0]);
+    if (!dialog.open) { previousFocus = document.activeElement as HTMLElement; dialog.showModal(); }
+  }
+  function close() { dialog.close(); previousFocus?.focus(); }
+  document.querySelectorAll('[data-consent-open]').forEach(button => button.addEventListener('click', open));
+  input('marketing').disabled = api.gpc;
+  dialog.querySelector<HTMLElement>('.consent-gpc')!.hidden = !api.gpc;
+  if (api.gpc) dialog.querySelector('[data-consent-action="all"]')!.textContent = 'Zezwól na dostępne';
+  function save(value: Choice) {
+    const persisted = api.save(value); close();
+    document.querySelector('.consent-status')!.textContent = persisted ? 'Zapisano ustawienia prywatności.' : 'Zastosowano wybór. Przeglądarka blokuje zapis ustawień; przy kolejnej wizycie zapytamy ponownie.';
+  }
+  dialog.querySelectorAll<HTMLButtonElement>('[data-consent-action]').forEach(button => button.addEventListener('click', () => {
+    const action = button.dataset.consentAction;
+    save(Object.fromEntries(fields.map(name => [name, action === 'all' || (action === 'selected' && input(name).checked)])) as Choice);
+  }));
+  dialog.addEventListener('cancel', event => { event.preventDefault(); if (api.get()) close(); else save({ preferences: false, analytics: false, marketing: false }); });
+  window.addEventListener('sellnexo:consent-sync', () => { fill(); if (!api.get()) open(); });
+  if (!api.get() && location.pathname.replace(/\/$/, '') !== '/polityka-prywatnosci') open();
+</script>

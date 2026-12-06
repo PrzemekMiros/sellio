@@ -1,4 +1,6 @@
 ---
+import ConsentHead from '../components/consent/ConsentHead.astro';
+import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
 const connectorEvents = [
   ['order.created', 'Nowe zamówienie zostało utworzone w sklepie.'],
@@ -43,7 +45,7 @@ const orderExample = `{
 ---
 <!doctype html>
 <html lang="pl">
-  <head><link rel="canonical" href={new URL('/docs/', Astro.site)} />
+  <head><ConsentHead /><link rel="canonical" href={new URL('/docs/', Astro.site)} />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <title>Dokumentacja integracji · Sellio</title>
@@ -175,7 +177,7 @@ Content-Type: application/json</code></pre>
       </main>
     </div>
     <footer><span>© {new Date().getFullYear()} Sellio</span><a href="/">Strona główna</a><a href="/admin/pomoc-i-kontakt">Pomoc i kontakt</a></footer>
-  </body>
+  <ConsentBanner /></body>
 </html>
 
 <style>

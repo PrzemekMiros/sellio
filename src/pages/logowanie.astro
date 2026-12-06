@@ -1,10 +1,12 @@
 ---
+import ConsentHead from '../components/consent/ConsentHead.astro';
+import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
 import '../styles/auth.css';
 ---
 <!doctype html>
 <html lang="pl">
-  <head>
+  <head><ConsentHead />
     <meta charset="UTF-8" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width" />
@@ -166,5 +168,5 @@ import '../styles/auth.css';
       }
       restoreSession().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odnowić sesji.'; });
     </script>
-  </body>
+  <ConsentBanner /></body>
 </html>

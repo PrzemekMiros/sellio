@@ -1,4 +1,6 @@
 ---
+import ConsentHead from '../components/consent/ConsentHead.astro';
+import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
 const contactEmail = import.meta.env.PUBLIC_ALLEGRO_CONTACT_EMAIL?.trim() || '';
 const permissions = [
@@ -11,7 +13,7 @@ const permissions = [
 ---
 <!doctype html>
 <html lang="pl">
-  <head>
+  <head><ConsentHead />
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
     <title>Sellio - dokumentacja integracji Allegro</title>
     <meta name="description" content="Cel, uprawnienia i sposób weryfikacji integracji Sellio z Allegro API." />
@@ -53,7 +55,7 @@ const permissions = [
       <h2>Kontakt</h2>
       {contactEmail ? <p>Kontakt w sprawach aplikacji i weryfikacji integracji: <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p> : <p>Adres kontaktowy oczekuje na uzupełnienie przez właściciela aplikacji.</p>}
     </main>
-  </body>
+  <ConsentBanner /></body>
 </html>
 <style>
   :global(body) { margin: 0; background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 95%, var(--paper)); font: 16px/1.65 system-ui, sans-serif; }
