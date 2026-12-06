@@ -1,0 +1,60 @@
+/* Shared action buttons in the admin panel; navigation tabs and editor tools
+   retain their compact, task-specific layouts. */
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: 10px 20px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+  transform: none;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+:root body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+  transform: none;
+  filter: none;
+}
+:root body.admin-panel :is(.integration-delete-button, .danger-button) {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--text);
+}
+:root body.admin-panel :is(.integration-delete-button, .danger-button):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--ink);
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button):focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 3px;
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button):is(:disabled, [aria-disabled="true"]) {
+  opacity: .5;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button) { transition: none; }
+}

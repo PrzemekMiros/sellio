@@ -50,7 +50,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .product-media-number,
 .product-media-source { position: absolute; z-index: 1; top: 11px; display: grid; min-height: 30px; align-items: center; border-radius: 18px; font-size: .75rem; font-weight: 750; }
 .product-media-number { left: 11px; min-width: 39px; padding: 0 9px; border: 2px solid color-mix(in srgb, var(--ink) 45%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, color-mix(in srgb, var(--ink) 85%, var(--paper)) 85%, transparent); text-align: center; }
-.product-media-source { right: 11px; padding: 0 12px; color: var(--paper); background: color-mix(in srgb, var(--cyan) 85%, var(--paper)); }
+.product-media-source { right: 11px; padding: 0 12px; color: var(--ink); background: var(--lime); }
 .product-editor-variants { list-style: none; padding: 0; margin: 0; }
 .product-editor-variants li { padding: 18px 0; border-bottom: 1px solid var(--border); font-size: .875rem; overflow-wrap: anywhere; }
 .product-editor-footer { flex-shrink: 0; border-top: 1px solid var(--border); padding: 16px 28px; }

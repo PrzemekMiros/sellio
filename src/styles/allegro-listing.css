@@ -162,6 +162,9 @@
 .al-play { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--paper); border-radius: 50%; font-size: 15px; }
 .al-listing-settings { width: min(1150px, calc(100vw - 40px)); max-width: none; max-height: calc(100vh - 46px); padding: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: inherit; box-shadow: 0 24px 80px color-mix(in srgb, var(--black) 60%, transparent); overflow: hidden; }
 .al-listing-settings::backdrop { background: color-mix(in srgb, var(--ink) 82%, transparent); backdrop-filter: blur(1px); }
+@media (min-width:901px) {
+  .al-listing-settings[open] { left: var(--sidebar-width); right: 0; margin-inline: auto; width: min(1150px, calc(100vw - var(--sidebar-width) - 40px)); }
+}
 .al-listing-settings form { display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
 .al-listing-settings header { min-height: 72px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
 .al-listing-settings header h2 { font-size: 18px; }
@@ -178,7 +181,7 @@
 .al-listing-settings input[type=radio] { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); flex: 0 0 auto; }
 .al-match-settings { margin-top: 30px; }
 .al-match-settings > p { margin-bottom: 14px; color: inherit; font-size: 13px; }
-.al-match-controls { display: flex; align-items: stretch; gap: 4px; }
+.al-match-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; }
 .al-listing-settings .al-match-controls label { min-width: 112px; min-height: 48px; padding: 0 16px; display: flex; flex-direction: row; align-items: center; gap: 8px; border: 1px solid var(--border); color: inherit; font-size: 13px; font-weight: 400; cursor: pointer; }
 .al-listing-settings .al-match-controls select { width: 250px; min-height: 48px; margin-left: 10px; }
 .al-variant-settings { padding-top: 26px; border-top: 1px solid var(--border); }

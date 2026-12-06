@@ -5,6 +5,7 @@ import '../styles/admin-tokens.css';
 import '../styles/admin-theme.css';
 import '../styles/admin-components.css';
 import '../styles/admin-light.css';
+import '../styles/admin-buttons.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import AccountMenu from '../components/AccountMenu.astro';
 import PageLoaderHead from '../components/landing/PageLoaderHead.astro';
@@ -28,7 +29,7 @@ const { module } = Astro.props;
     body.auth-pending > :not(.page-loader) { visibility: hidden; }
     body.auth-pending > .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
   </style>
-  <body class="auth-pending">
+  <body class="auth-pending admin-panel">
     <PageLoader />
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>

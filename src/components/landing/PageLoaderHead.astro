@@ -3,10 +3,10 @@
   .page-loader { position:fixed; inset:0; z-index:2147483646; display:grid; place-items:center; background:var(--page-background, var(--ink, #101218)); color:var(--text, #fff); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .18s ease,visibility .18s; }
   html.page-loading .page-loader { opacity:1; visibility:visible; pointer-events:auto; transition:none; }
   .page-loader-content { display:flex; flex-direction:column; align-items:center;  }
-  .page-loader-track { width:128px; height:3px; overflow:hidden; border-radius:4px; background:var(--border, color-mix(in srgb,var(--paper, #fff) 12%,transparent)); }
-  .page-loader-track::after { content:''; display:block; width:45%; height:100%; border-radius:inherit; background:var(--accent, #ff681f); animation:loader-progress 1.1s ease-in-out infinite; }
-  @keyframes loader-progress { from { transform:translateX(-110%); } to { transform:translateX(330%); } }
-  @media(prefers-reduced-motion:reduce) { .page-loader { transition:none; }.page-loader-track::after { animation:none; } }
+  .page-loader-track { width:128px; height:3px; overflow:hidden; border-radius:4px; background:var(--border, color-mix(in srgb,var(--paper, #fff) 12%,transparent)); box-shadow:0 0 7px color-mix(in srgb,var(--accent, #ff681f) 16%,transparent); }
+  .page-loader-track::after { content:''; display:block; width:200%; height:100%; background-image:linear-gradient(90deg,color-mix(in srgb,var(--accent, #ff681f) 20%,transparent) 0%,var(--accent, #ff681f) 45%,color-mix(in srgb,var(--accent, #ff681f) 65%,#fff) 55%,color-mix(in srgb,var(--accent, #ff681f) 20%,transparent) 100%); background-size:50% 100%; background-repeat:repeat-x; will-change:transform; animation:loader-progress .85s linear infinite; }
+  @keyframes loader-progress { from { transform:translate3d(-50%,0,0); } to { transform:translate3d(0,0,0); } }
+  @media(prefers-reduced-motion:reduce) { .page-loader { transition:none; }.page-loader-track::after { animation:none; will-change:auto; } }
   @media print { .page-loader { display:none!important; } }
 </style>
 <script is:inline>
