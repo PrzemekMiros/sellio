@@ -1,17 +1,25 @@
 <dialog id="csv-setup" class="csv-setup" aria-labelledby="csv-title">
   <header><div><h2 id="csv-title">Produkty bez sklepu</h2><p>Wgraj CSV i dodaj produkty do katalogu Sellnexo.</p></div><button type="button" data-csv-close aria-label="Zamknij import CSV">×</button></header>
   <div class="csv-content">
+    <section class="csv-section" aria-labelledby="csv-source-title">
+    <h3 id="csv-source-title">1. Wybierz format i plik</h3>
     <label class="csv-format">Format pliku<select data-csv-format><option value="woocommerce">WooCommerce</option><option value="prestashop">PrestaShop</option><option value="custom" selected>Własny format</option></select></label>
     <p data-csv-help>Przypisz kolumny z pliku do pól produktu. SKU i nazwa są wymagane.</p>
-    <p>Importowane pola: <strong>SKU i nazwa</strong> oraz opcjonalnie cena, stan, opis, krótki opis, EAN i zdjęcie (adres HTTPS). Własne nazwy kolumn przypiszesz po wybraniu pliku. Ceny w PLN. Opisy są importowane jako zwykły tekst.</p>
-    <p>Plik UTF-8, maksymalnie 20 MB i 5000 wierszy danych. Separator: średnik, przecinek lub tabulator. Istniejące SKU zostaną pominięte. Import nie usuwa ani nie nadpisuje produktów.</p>
-    <a href="/samples/produkty-bez-sklepu.csv" download>Pobierz przykładowy CSV</a>
     <label class="csv-file">Plik z produktami<input type="file" accept=".csv,text/csv" data-csv-file /></label>
+    <div class="csv-file-hint"><span>CSV · UTF-8 · do 20 MB · do 5000 wierszy</span><a href="/samples/produkty-bez-sklepu.csv" download>Pobierz wzór CSV</a></div>
+    <details class="csv-instructions"><summary>Jak przygotować plik?</summary><p>Wymagane są SKU i nazwa. Opcjonalnie: cena w PLN, stan, opis, krótki opis, EAN i adres HTTPS zdjęcia. Separatorem może być średnik, przecinek lub tabulator. Opisy importujemy jako zwykły tekst.</p><p>Istniejące SKU pomijamy. Import nie usuwa ani nie nadpisuje produktów.</p></details>
+    </section>
+    <section class="csv-section" data-csv-mapping-section hidden aria-labelledby="csv-map-title">
+    <h3 id="csv-map-title">2. Dopasuj kolumny</h3>
+    <p class="csv-section-hint">Sprawdź przypisania i przykładowe wartości. Pola z * są wymagane, pozostałe możesz pominąć.</p>
     <div class="csv-mapping" data-csv-mapping hidden></div>
+    </section>
+    <section class="csv-section csv-validation" aria-label="Sprawdzenie danych i wynik importu">
     <p role="status" aria-live="polite" data-csv-status>Wybierz plik, aby sprawdzić dane przed importem.</p>
     <progress data-csv-progress max="1" value="0" hidden aria-label="Postęp importu"></progress>
     <div class="csv-preview" hidden data-csv-preview><table><thead><tr><th>SKU</th><th>Nazwa</th><th>Cena PLN</th><th>Stan</th></tr></thead><tbody data-csv-rows></tbody></table><small>Podgląd pierwszych 5 poprawnych produktów.</small></div>
     <details data-csv-details hidden><summary>Szczegóły importu i błędy</summary><ul data-csv-results></ul><button type="button" data-csv-report>Pobierz pełny raport JSON</button></details>
+    </section>
   </div>
   <footer><button type="button" class="button" data-csv-close>Zamknij</button><button type="button" class="button" data-csv-stop hidden>Przerwij po tej partii</button><a class="button" href="/admin/produkty/lista" data-csv-products hidden>Przejdź do produktów</a><button type="button" class="button button-primary" data-csv-import disabled>Importuj produkty</button></footer>
 </dialog>
@@ -22,6 +30,19 @@
   .csv-setup header { border-bottom:1px solid var(--border); }.csv-setup h2 { margin:0; font-size:22px; }.csv-setup header p { margin:8px 0 0; }
   .csv-setup header button { font-size:24px; width:40px; height:40px; border:1px solid var(--border); border-radius:50%; color:var(--text); background:var(--surface); }
   .csv-content { padding:20px 24px; overflow:auto; min-height:0; overscroll-behavior:contain; font-size:14px; line-height:1.6; }
+  .csv-content { scrollbar-gutter:stable; scroll-padding:20px; }
+  .csv-section + .csv-section { margin-top:24px; padding-top:24px; border-top:1px solid var(--border); }
+  .csv-section h3 { margin:0 0 16px; font-size:16px; line-height:1.4; }
+  .csv-section-hint,[data-csv-help] { color:var(--muted); margin:8px 0 0; font-size:13px; }
+  .csv-file-hint { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; margin-top:8px; color:var(--muted); font-size:12px; }
+  .csv-file-hint a { color:var(--text); text-underline-offset:3px; }
+  .csv-instructions { margin-top:16px; font-size:13px; color:var(--muted); }
+  .csv-content summary { cursor:pointer; padding:6px 0; font-weight:600; color:var(--text); }
+  .csv-validation [data-csv-status] { margin:0; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--page-background); overflow-wrap:anywhere; }
+  .csv-validation progress,.csv-validation details,.csv-preview { margin-top:16px; }
+  .csv-mapping :global(label) { padding:12px; min-width:0; background:var(--page-background); border:1px solid var(--border); border-radius:10px; }
+  .csv-mapping :global(small) { display:block; font-size:12px; font-weight:400; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .csv-content :global(select:focus-visible),.csv-file input:focus-visible,.csv-content summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   .csv-content p:first-child { margin-top:0; }.csv-file { display:grid; gap:8px; margin-top:20px; font-weight:600; }
   .csv-format,.csv-mapping :global(label) { display:grid; gap:6px; font-weight:600; }.csv-format select,.csv-mapping :global(select) { width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); }.csv-mapping { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:16px; }
   .csv-file input { width:100%; min-width:0; padding:12px; border:1px dashed var(--border); border-radius:8px; }.csv-file input::file-selector-button { padding:8px 12px; margin-right:12px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); cursor:pointer; }.csv-content progress { width:100%; accent-color:var(--accent); }
@@ -42,17 +63,20 @@
   let source = '', mapping: CSVMapping = {};
   const fields: Array<[keyof CSVProduct, string]> = [['sku','SKU *'],['name','Nazwa *'],['regular_price','Cena PLN'],['stock_quantity','Stan magazynowy'],['description','Opis'],['short_description','Krótki opis'],['ean','EAN'],['image','Zdjęcie (HTTPS)']];
   const renderMapping = () => {
-    const container = get('mapping'); container.replaceChildren(); container.hidden = format.value !== 'custom' || !source;
+    const container = get('mapping'); container.replaceChildren(); container.hidden = format.value !== 'custom' || !source; get('mapping-section').hidden = container.hidden;
     if (container.hidden) return;
-    const { header } = readCSVTable(source);
+    const { header, records } = readCSVTable(source);
     for (const [field, title] of fields) {
       const label = document.createElement('label'); label.textContent = title;
       const select = document.createElement('select'); select.dataset.csvField = field;
-      select.add(new Option('Nie importuj / wybierz kolumnę', ''));
+      select.add(new Option(field === 'sku' || field === 'name' ? 'Wybierz kolumnę' : 'Pomiń to pole', ''));
       header.forEach((name, index) => select.add(new Option(`${index + 1}. ${name}`, String(index))));
       select.value = mapping[field] === undefined ? '' : String(mapping[field]);
-      select.addEventListener('change', () => { if (select.value === '') delete mapping[field]; else mapping[field] = Number(select.value); preview(); });
-      label.append(select); container.append(label);
+      const sample = document.createElement('small');
+      const updateSample = () => { const value = select.value === '' ? '' : records[0]?.cells[Number(select.value)]?.trim(); sample.textContent = select.value === '' ? 'Brak przypisanej kolumny' : `Przykład: ${value || '(pusta wartość)'}`; sample.title = sample.textContent; };
+      updateSample();
+      select.addEventListener('change', () => { if (select.value === '') delete mapping[field]; else mapping[field] = Number(select.value); updateSample(); preview(); });
+      label.append(select, sample); container.append(label);
     }
   };
   let rows: CSVRow[] = [], results: CSVResult[] = [], running = false, stopping = false, readVersion = 0;
@@ -74,7 +98,7 @@
     } catch (error) { status.textContent = (error as Error).message; }
   };
   file.addEventListener('change', async () => {
-    const version = ++readVersion; source = ''; preview(); get('mapping').hidden = true;
+    const version = ++readVersion; source = ''; preview(); get('mapping').hidden = true; get('mapping-section').hidden = true;
     const selected = file.files?.[0]; if (!selected) { status.textContent = 'Wybierz plik.'; return; }
     try {
       if (selected.size > 20_000_000) throw new Error('Plik może mieć maksymalnie 20 MB.');
