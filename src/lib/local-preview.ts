@@ -13,6 +13,7 @@ const initial = () => ({
     images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
   }] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
+  csvAllegroDrafts: [] as Record<string, any>[],
   allegroCategoryErrors: {} as Record<string, string>,
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
@@ -98,19 +99,21 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const offset = Number(url.searchParams.get('offset') || 0), limit = Number(url.searchParams.get('limit') || 100);
     return Response.json({ products: data.products.slice(offset, offset + limit), total: data.products.length });
   }
-  const draftBase = '/v1/admin/allegro/stores/wp_local/drafts';
-  if (method === 'GET' && url.pathname === draftBase) return Response.json({ drafts: data.allegroDrafts || [] });
+  const csvDrafts = url.pathname.startsWith('/v1/admin/allegro/stores/csv_local/drafts');
+  const draftBase = `/v1/admin/allegro/stores/${csvDrafts ? 'csv_local' : 'wp_local'}/drafts`;
+  const draftKey = csvDrafts ? 'csvAllegroDrafts' : 'allegroDrafts';
+  if (method === 'GET' && url.pathname === draftBase) return Response.json({ drafts: data[draftKey] || [] });
   if (method === 'DELETE' && url.pathname.startsWith(`${draftBase}/`)) {
     const id = decodeURIComponent(url.pathname.slice(draftBase.length + 1));
-    data.allegroDrafts = (data.allegroDrafts || []).filter(item => item.productId !== id);
+    data[draftKey] = (data[draftKey] || []).filter(item => item.productId !== id);
     save(data); return Response.json({ deleted: true });
   }
   if (method === 'PUT' && url.pathname.startsWith(`${draftBase}/`)) {
     const { normalizeDraft } = await import('./allegro-drafts');
     try {
       const draft = { ...normalizeDraft(JSON.parse(String(init.body))), updatedAt: new Date().toISOString() };
-      if (!data.products.some(product => String(product.id) === draft.productId)) return blocked();
-      data.allegroDrafts = [...(data.allegroDrafts || []).filter(item => item.productId !== draft.productId), draft];
+      if (!(csvDrafts ? data.csvProducts || [] : data.products).some(product => String(product.id) === draft.productId)) return blocked();
+      data[draftKey] = [...(data[draftKey] || []).filter(item => item.productId !== draft.productId), draft];
       save(data); return Response.json({ draft });
     } catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }); }
   }

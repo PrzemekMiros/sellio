@@ -1,5 +1,27 @@
 import { test, expect } from '@playwright/test';
 
+test('listing loads products without a store and opens their offer form', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
+      store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep testowy', credentials: { backend_url: location.origin } },
+      products: [{ id: 'shop-product', name: 'Produkt ze sklepu', price: '10.00' }],
+      csvConnected: true,
+      csvProducts: [{ id: 'csv-product', name: 'Produkt bez sklepu', sku: 'CSV-001', price: '25.00', stock_quantity: 3, images: [], categories: [] }],
+      allegroDrafts: [],
+    }));
+  });
+  await page.goto('/admin/allegro/wystawianie');
+  await expect(page.locator('[data-products]')).toContainText('Produkt ze sklepu');
+  await page.getByLabel('Katalog', { exact: true }).selectOption({ label: 'Produkty bez sklepu' });
+  await expect(page.locator('[data-products]')).toContainText('Produkt bez sklepu');
+  await expect(page.locator('[data-products]')).not.toContainText('Produkt ze sklepu');
+  await page.getByLabel('Zaznacz produkty na tej stronie').check();
+  await page.getByRole('button', { name: 'Wystaw zaznaczone (formularz)' }).click();
+  await page.getByRole('button', { name: 'Przejdź do formularza wystawiania' }).click();
+  await expect(page.locator('[data-field=title]')).toHaveValue('Produkt bez sklepu');
+  await expect(page.locator('[data-field=price]')).toHaveValue('25.00');
+});
+
 async function catalog(page: import('@playwright/test').Page) {
   await page.goto('/admin/allegro/wystawianie');
   await expect(page.locator('[data-products] tr')).toHaveCount(1);
