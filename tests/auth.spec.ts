@@ -7,6 +7,46 @@ function session(expired = false) {
   return { access_token: token, refresh_token: expired ? 'old-refresh' : 'new-refresh', expires_at: exp, expires_in: 3600, token_type: 'bearer', user };
 }
 const store = { id: 'store-row', external_id: 'wp_test', name: 'Test store', site_url: 'https://shop.example.com', credentials: { backend_url: 'http://localhost:4323' } };
+test('owner account deletion requires confirmation, handles failures and clears the session', async ({ page }) => {
+  await setup(page);
+  let deletes = 0;
+  let fail = true;
+  await page.route('**/api/account', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { canDelete: true, email: user.email } });
+    deletes++;
+    expect(route.request().postDataJSON()).toEqual({ email: user.email, confirmation: 'DELETE_MY_ACCOUNT' });
+    return route.fulfill({ status: fail ? 503 : 200, json: fail ? { error: 'Test failure' } : { deleted: true } });
+  });
+  await page.route('**/auth/v1/logout*', route => route.fulfill({ status: 204 }));
+  await page.goto('/admin/ustawienia');
+  await page.locator('[data-delete-account-open]').click();
+  const submit = page.locator('[data-delete-submit]');
+  await expect(submit).toBeDisabled();
+  await page.locator('[data-delete-email]').fill('wrong@example.com');
+  await page.locator('[data-delete-check]').check();
+  await expect(submit).toBeDisabled();
+  await page.locator('[data-delete-cancel]').click();
+  expect(deletes).toBe(0);
+  await page.locator('[data-delete-account-open]').click();
+  await page.locator('[data-delete-email]').fill(user.email);
+  await page.locator('[data-delete-check]').check();
+  await page.screenshot({ path: `${process.env.TEMP}/account-delete-dialog.png` });
+  await submit.click();
+  await expect(page.locator('[data-delete-feedback]')).toHaveText('Test failure');
+  expect(deletes).toBe(1);
+  await expect(submit).toBeDisabled();
+  await expect(page.locator('[data-delete-check]')).not.toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  await page.screenshot({ path: `${process.env.TEMP}/account-delete-mobile.png` });
+  fail = false;
+  await page.locator('[data-delete-check]').check();
+  await submit.click();
+  await expect(page).toHaveURL(/\/logowanie\/\?konto=usuniete$/);
+  expect(await page.evaluate(() => localStorage.getItem('sellio-auth-session'))).toBeNull();
+  expect(deletes).toBe(2);
+});
+
 test('PrestaShop deletes the selected connection and preserves the other store', async ({ page }) => {
   await setup(page);
   let entries = [

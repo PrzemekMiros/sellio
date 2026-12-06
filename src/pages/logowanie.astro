@@ -1,4 +1,6 @@
 ---
+import PageLoaderHead from '../components/landing/PageLoaderHead.astro';
+import PageLoader from '../components/landing/PageLoader.astro';
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
@@ -6,7 +8,7 @@ import '../styles/auth.css';
 ---
 <!doctype html>
 <html lang="pl">
-  <head><ConsentHead />
+  <head><PageLoaderHead /><ConsentHead />
     <meta charset="UTF-8" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width" />
@@ -14,7 +16,7 @@ import '../styles/auth.css';
     <title>Zaloguj się · Sellnexo</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
-  <body>
+  <body><PageLoader />
     <main class="auth-page">
       <a class="auth-brand" href="/" aria-label="Sellnexo - strona główna"><span>s</span>sellnexo<i>.</i></a>
       <section class="auth-card" aria-labelledby="auth-title">
@@ -55,6 +57,7 @@ import '../styles/auth.css';
       const inviteEmail = document.querySelector<HTMLElement>('[data-invite-email]')!;
       const initialHash = new URLSearchParams(location.hash.startsWith('#') ? location.hash.slice(1) : location.hash);
       const initialSearch = new URLSearchParams(location.search);
+      if (initialSearch.get('konto') === 'usuniete') feedback.textContent = 'Twoje konto Sellnexo zostało usunięte.';
       const linkType = initialHash.get('type') || initialSearch.get('type') || '';
       let isInviteOrRecovery = initialSearch.get('zaproszenie') === '1' || linkType === 'invite' || linkType === 'recovery';
       const linkErrorCode = initialHash.get('error_code') || initialSearch.get('error_code') || '';
