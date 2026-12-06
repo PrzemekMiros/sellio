@@ -1,8 +1,8 @@
 ---
-import '../styles/palette.css';
-import '../styles/landing.css';
-import '../styles/navigation.css';
-import '../styles/guides.css';
+import paletteStyles from '../styles/palette.css?inline';
+import landingStyles from '../styles/landing.css?inline';
+import navigationStyles from '../styles/navigation.css?inline';
+import guideStyles from '../styles/guides.css?inline';
 import LandingNav from '../components/landing/LandingNav.astro';
 import LandingFooter from '../components/landing/LandingFooter.astro';
 interface Props { title: string; description: string; article?: boolean; }
@@ -13,6 +13,8 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
 <html lang="pl">
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
+    <!-- Keep the shared page shell available before the first paint, even if an asset request stalls. -->
+    <style is:inline set:html={[paletteStyles, landingStyles, navigationStyles, guideStyles].join('\n')} />
     <title>{title} · Sellnexo</title><meta name="description" content={description} />
     <link rel="canonical" href={canonical} /><link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
