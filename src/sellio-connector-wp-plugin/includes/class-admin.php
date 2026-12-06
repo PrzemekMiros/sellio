@@ -117,7 +117,7 @@ final class Admin {
 				<button class="button button-primary"><?php esc_html_e( 'Zapisz ustawienia', 'sellio-connector' ); ?></button>
 			</form>
 			<hr>
-			<p><?php printf( esc_html__( 'Ostatnia kontrola: %1$s; ostatnia udana wysyłka: %2$s; oczekujące: %3$d; nieudane: %4$d.', 'sellio-connector' ), esc_html( $settings['verified_at'] ?: '—' ), esc_html( $settings['last_success_at'] ?: '—' ), Outbox::pending_count(), Outbox::pending_count( true ) ); ?></p>
+			<p><?php printf( esc_html__( 'Ostatnia kontrola: %1$s; ostatnia udana wysyłka: %2$s; oczekujące: %3$d; nieudane: %4$d.', 'sellio-connector' ), esc_html( $settings['verified_at'] ?: '-' ), esc_html( $settings['last_success_at'] ?: '-' ), Outbox::pending_count(), Outbox::pending_count( true ) ); ?></p>
 			<?php if ( $settings['last_error'] ) : ?><p><?php echo esc_html__( 'Ostatni błąd:', 'sellio-connector' ) . ' ' . esc_html( $settings['last_error'] ); ?></p><?php endif; ?>
 			<?php self::form( 'check', __( 'Sprawdź połączenie', 'sellio-connector' ) ); ?>
 			<?php self::form( 'import', __( 'Wyślij ostatnie 30 dni', 'sellio-connector' ) ); ?>

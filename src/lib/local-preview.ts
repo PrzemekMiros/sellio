@@ -3,7 +3,7 @@ const key = 'sellio-local-preview-v1';
 const initial = () => ({
   store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep testowy', site_url: 'https://example.invalid', credentials: { backend_url: location.origin } },
   products: [{
-    id: 'local-product', name: 'Produkt testowy — lampa LED', sku: 'DEMO-LED', type: 'simple',
+    id: 'local-product', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', type: 'simple',
     status: 'draft', regular_price: '249.00', sale_price: null, price: '249.00', currency: 'PLN',
     stock_quantity: 10, stock_status: 'instock', manage_stock: true,
     short_description: 'Przykładowy produkt do lokalnego podglądu panelu.',
@@ -23,7 +23,7 @@ const initial = () => ({
     email: 'klient@example.invalid', phone: null,
     billing: { first_name: 'Klient', last_name: 'Testowy', address_1: 'Testowa 1', city: 'Warszawa', postcode: '00-001', country: 'PL' },
     shipping: { first_name: 'Klient', last_name: 'Testowy', address_1: 'Testowa 1', city: 'Warszawa', postcode: '00-001', country: 'PL' },
-    items: [{ id: '1', name: 'Produkt testowy — lampa LED', sku: 'DEMO-LED', quantity: 1, total: '202.43', total_tax: '46.57', variation_attributes: {} }],
+    items: [{ id: '1', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', quantity: 1, total: '202.43', total_tax: '46.57', variation_attributes: {} }],
   })) as Record<string, any>[],
 });
 function read(): ReturnType<typeof initial> {

@@ -9,7 +9,7 @@ test('stary Offroad nie pojawia się w imporcie ani synchronizacji', async ({ pa
   await page.goto('/admin/produkty/import-eksport');
   await expect(page.locator('.catalog-accordion')).toHaveCount(1);
   await expect(page.locator('[data-catalog-count]')).toHaveText('1 połączony sklep');
-  await expect(page.locator('[data-inventory-source] option')).toHaveText(['Nowy sklep — WooCommerce']);
+  await expect(page.locator('[data-inventory-source] option')).toHaveText(['Nowy sklep - WooCommerce']);
   await expect(page.locator('main')).not.toContainText('Offroad');
 });
 

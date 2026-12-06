@@ -23,7 +23,7 @@ Zacznij od listy powtarzalnych zadań wykonywanych przez osobę, której obowią
 - **ważne, ale możliwe do przesunięcia** – na przykład przygotowanie planowanej aktualizacji opisów;
 - **specjalistyczne lub rzadkie** – zadania, które wymagają wiedzy albo uprawnień niedostępnych zastępcy.
 
-Do każdego zadania dopisz, jak często występuje, jaki jest termin i co się stanie, jeśli zostanie odłożone. W praktyce „sprawdzić zgłoszenia” jest zbyt ogólne. Lepiej zapisać: „w dni robocze przejrzeć nowe zgłoszenia; te dotyczące blokady realizacji przekazać osobie prowadzącej dyżur”. Nie trzeba tworzyć sztucznych terminów dla każdej czynności — wystarczy ustalić, które sprawy mają pierwszeństwo.
+Do każdego zadania dopisz, jak często występuje, jaki jest termin i co się stanie, jeśli zostanie odłożone. W praktyce „sprawdzić zgłoszenia” jest zbyt ogólne. Lepiej zapisać: „w dni robocze przejrzeć nowe zgłoszenia; te dotyczące blokady realizacji przekazać osobie prowadzącej dyżur”. Nie trzeba tworzyć sztucznych terminów dla każdej czynności - wystarczy ustalić, które sprawy mają pierwszeństwo.
 
 ## 2. Określ zakres decyzji zastępcy
 
@@ -37,7 +37,7 @@ Wskaż osobę kontaktową na wypadek pytań oraz zastępcę dla tej osoby, jeśl
 
 Dobra instrukcja odpowiada na pytania: kiedy wykonać zadanie, gdzie znaleźć potrzebne informacje, jak rozpoznać zakończenie i co zrobić, gdy standardowy przebieg się nie powiedzie. Zamiast długiego opisu organizacji całej firmy przygotuj krótkie procedury dla konkretnych zadań.
 
-Przykład procedury kontroli zamówień może zawierać: moment sprawdzenia, kryteria oznaczające sprawę wymagającą uwagi, informacje do odnotowania oraz ścieżkę przekazania problemu. Jeśli są różne warianty, opisz je osobno, na przykład zamówienie niekompletne i zamówienie, którego status nie zmienia się zgodnie z oczekiwaniami. Nie zakładaj, że zastępca zna skróty zespołowe — rozwiń je przy pierwszym użyciu.
+Przykład procedury kontroli zamówień może zawierać: moment sprawdzenia, kryteria oznaczające sprawę wymagającą uwagi, informacje do odnotowania oraz ścieżkę przekazania problemu. Jeśli są różne warianty, opisz je osobno, na przykład zamówienie niekompletne i zamówienie, którego status nie zmienia się zgodnie z oczekiwaniami. Nie zakładaj, że zastępca zna skróty zespołowe - rozwiń je przy pierwszym użyciu.
 
 Instrukcja powinna wskazywać aktualne miejsce przechowywania materiałów, ale nie musi kopiować całej dokumentacji. Ogranicz liczbę lokalizacji i nazwij pliki lub sekcje tak, by dało się je rozpoznać bez znajomości historii zespołu. Zaznacz datę ostatniej weryfikacji oraz osobę odpowiedzialną za aktualność opisu.
 
@@ -53,7 +53,7 @@ Przy nagłej nieobecności nie próbuj odtwarzać pełnego procesu od zera. Skor
 
 Instrukcja może wyglądać kompletnie, a mimo to pomijać ważny krok. Poproś osobę, która nie wykonuje danego zadania na co dzień, by przeszła procedurę i powiedziała, gdzie się zatrzymała. Sprawdźcie, czy wiadomo, od czego zacząć, jak rozpoznać wyjątek i komu go przekazać. Wprowadź poprawki, zanim materiał będzie potrzebny w pośpiechu.
 
-Po każdym zastępstwie zbierz krótką informację zwrotną. Zapytaj, które zadania były niejasne, jakich danych brakowało i czy pojawił się przypadek bez opisanej ścieżki. Aktualizuj procedurę, jeśli zmienił się proces lub odpowiedzialność. Nie dopisuj każdej rzadkiej sytuacji do głównej instrukcji — czasem wystarczy odnotować ją jako przykład albo osobną uwagę.
+Po każdym zastępstwie zbierz krótką informację zwrotną. Zapytaj, które zadania były niejasne, jakich danych brakowało i czy pojawił się przypadek bez opisanej ścieżki. Aktualizuj procedurę, jeśli zmienił się proces lub odpowiedzialność. Nie dopisuj każdej rzadkiej sytuacji do głównej instrukcji - czasem wystarczy odnotować ją jako przykład albo osobną uwagę.
 
 ## Lista kontrolna przed nieobecnością
 

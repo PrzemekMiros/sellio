@@ -68,7 +68,7 @@ export function publicationIssues(draft: AllegroDraft): string[] {
   if (!draft.returnPolicyId) issues.push('warunki zwrotów');
   if (!draft.warrantyId) issues.push('warunki reklamacji');
   if (!draft.handlingTime) issues.push('czas wysyłki');
-  if (!draft.responsibleProducerName?.trim()) issues.push('Producent odpowiedzialny (GPSR) — wpisz nazwę danych producenta zapisanych na koncie Allegro');
-  else if (draft.responsibleProducerName.trim().length > 50) issues.push('Producent odpowiedzialny (GPSR) — maksymalnie 50 znaków');
+  if (!draft.responsibleProducerName?.trim()) issues.push('Producent odpowiedzialny (GPSR) - wpisz nazwę danych producenta zapisanych na koncie Allegro');
+  else if (draft.responsibleProducerName.trim().length > 50) issues.push('Producent odpowiedzialny (GPSR) - maksymalnie 50 znaków');
   return issues;
 }

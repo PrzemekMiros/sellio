@@ -52,7 +52,7 @@ const orderExample = `{
   </head>
   <body>
     <header class="docs-header">
-      <a class="brand" href="/" aria-label="Sellio — strona główna"><span>s</span>sellio<b>.</b><em>Docs</em></a>
+      <a class="brand" href="/" aria-label="Sellio - strona główna"><span>s</span>sellio<b>.</b><em>Docs</em></a>
       <label class="docs-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Szukaj w dokumentacji" aria-label="Szukaj w dokumentacji" /><kbd>/</kbd></label>
       <nav aria-label="Nawigacja dokumentacji"><a href="/admin/integracje">Panel Sellio</a><a href="/admin/pomoc-i-kontakt">Pomoc</a><a href="/">PL</a></nav>
     </header>
@@ -119,7 +119,7 @@ X-Sellio-Store-Id: &lt;STORE_ID&gt;</code></pre>
           <p>Podstawowy rekord produktu może zawierać pola:</p>
           <div class="field-list">{catalogFields.map(field => <code>{field}</code>)}</div>
           <pre><code>{productExample}</code></pre>
-          <p>Kwoty przekazuj jako stringi dziesiętne. Wartość <code>null</code> oznacza brak danych i nie jest tym samym co <code>"0"</code>. Obrazy pozostają w sklepie — integracja przekazuje ich bezwzględne adresy HTTPS.</p>
+          <p>Kwoty przekazuj jako stringi dziesiętne. Wartość <code>null</code> oznacza brak danych i nie jest tym samym co <code>"0"</code>. Obrazy pozostają w sklepie - integracja przekazuje ich bezwzględne adresy HTTPS.</p>
         </section>
 
         <section id="zamowienia">
@@ -138,7 +138,7 @@ Content-Type: application/json</code></pre>
         <section id="statusy">
           <p class="section-label">SYNCHRONIZACJA</p><h2>Statusy zamówień</h2>
           <p>Sellio pobiera listę statusów dostępnych w danym systemie i przekazuje wybraną wartość do sklepu. Moduł powinien odrzucić nieistniejący status oraz zwrócić aktualny identyfikator zamówienia i zapisany status.</p>
-          <div class="endpoint-list"><div><span>WooCommerce</span><code>POST /wp-json/sellio/v1/orders/&#123;id&#125;/status</code></div><div><span>PrestaShop — lista</span><code>GET ?action=order-statuses</code></div><div><span>PrestaShop — zapis</span><code>POST ?action=order-status&amp;id=&#123;id&#125;</code></div></div>
+          <div class="endpoint-list"><div><span>WooCommerce</span><code>POST /wp-json/sellio/v1/orders/&#123;id&#125;/status</code></div><div><span>PrestaShop - lista</span><code>GET ?action=order-statuses</code></div><div><span>PrestaShop - zapis</span><code>POST ?action=order-status&amp;id=&#123;id&#125;</code></div></div>
           <pre><code>{'{ "status": "4" }'}</code></pre>
         </section>
 
@@ -161,7 +161,7 @@ Content-Type: application/json</code></pre>
             <li>Pobierz pierwszą i kolejną stronę produktów; sprawdź brak duplikatów.</li>
             <li>Zmień produkt w sklepie i sprawdź import przyrostowy z <code>modified_after</code>.</li>
             <li>Utwórz zamówienie i potwierdź pojawienie się go w panelu Sellio.</li>
-            <li>Wyślij to samo zdarzenie ponownie z identycznym UUID — nie może powstać drugi rekord.</li>
+            <li>Wyślij to samo zdarzenie ponownie z identycznym UUID - nie może powstać drugi rekord.</li>
             <li>Zmień status w Sellio i potwierdź zmianę w sklepie.</li>
             <li>Sprawdź zachowanie po błędnym tokenie, timeout i odpowiedź HTTP 429.</li>
           </ol>

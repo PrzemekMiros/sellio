@@ -158,10 +158,10 @@ test('product edit action opens the full Sellio product workspace', async ({ pag
   await page.screenshot({ path: 'test-results/product-editor-sales-sellio.png', animations: 'disabled' });
   await editor.getByRole('tab', { name: 'Informacje' }).click();
   await expect(editor.locator('summary').filter({ hasText: 'Nazwa i opisy' })).toBeVisible();
-  const shortVisual = editor.getByRole('textbox', { name: 'Krótki opis — edytor wizualny' });
+  const shortVisual = editor.getByRole('textbox', { name: 'Krótki opis - edytor wizualny' });
   await shortVisual.fill('Opis <strong>wizualny</strong>');
   await editor.getByRole('button', { name: 'HTML', exact: true }).first().click();
-  await expect(editor.getByRole('textbox', { name: 'Krótki opis — kod HTML' })).toHaveValue('Opis &lt;strong&gt;wizualny&lt;/strong&gt;');
+  await expect(editor.getByRole('textbox', { name: 'Krótki opis - kod HTML' })).toHaveValue('Opis &lt;strong&gt;wizualny&lt;/strong&gt;');
   await editor.getByRole('button', { name: 'Generuj opis z AI' }).click();
   const aiDialog = page.getByRole('dialog', { name: 'Generator opisów AI' });
   await expect(aiDialog).toBeVisible();

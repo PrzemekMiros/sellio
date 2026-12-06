@@ -1,4 +1,4 @@
-# Sellnexo — uwierzytelnianie integracji
+# Sellnexo - uwierzytelnianie integracji
 
 Status: manual-owner-setup
 

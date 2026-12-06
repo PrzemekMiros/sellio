@@ -3,17 +3,17 @@ import '../styles/palette.css';
 const contactEmail = import.meta.env.PUBLIC_ALLEGRO_CONTACT_EMAIL?.trim() || '';
 const permissions = [
   ['allegro:api:profile:read', 'Weryfikacja połączenia', 'Odczyt identyfikatora i loginu konta przez GET /me. Funkcja dostępna po autoryzacji.'],
-  ['allegro:api:sale:offers:read', 'Import ofert — planowany', 'Odczyt ofert sprzedawcy. Obecnie nie jest wykonywany.'],
-  ['allegro:api:sale:offers:write', 'Publikowanie i edycja ofert — planowane', 'Zapis ofert oraz aktualizacja cen i stanów. Obecnie nie są wykonywane.'],
-  ['allegro:api:sale:settings:read', 'Ustawienia sprzedaży — planowane', 'Odczyt cenników dostaw i warunków sprzedaży do formularza ofert. Obecnie nie jest wykonywany.'],
-  ['allegro:api:orders:read', 'Import zamówień — planowany', 'Odczyt zamówień do obsługi sprzedaży. Obecnie nie jest wykonywany.'],
+  ['allegro:api:sale:offers:read', 'Import ofert - planowany', 'Odczyt ofert sprzedawcy. Obecnie nie jest wykonywany.'],
+  ['allegro:api:sale:offers:write', 'Publikowanie i edycja ofert - planowane', 'Zapis ofert oraz aktualizacja cen i stanów. Obecnie nie są wykonywane.'],
+  ['allegro:api:sale:settings:read', 'Ustawienia sprzedaży - planowane', 'Odczyt cenników dostaw i warunków sprzedaży do formularza ofert. Obecnie nie jest wykonywany.'],
+  ['allegro:api:orders:read', 'Import zamówień - planowany', 'Odczyt zamówień do obsługi sprzedaży. Obecnie nie jest wykonywany.'],
 ];
 ---
 <!doctype html>
 <html lang="pl">
   <head>
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
-    <title>Sellio — dokumentacja integracji Allegro</title>
+    <title>Sellio - dokumentacja integracji Allegro</title>
     <meta name="description" content="Cel, uprawnienia i sposób weryfikacji integracji Sellio z Allegro API." />
     <link rel="canonical" href={new URL('/integracja-allegro/', Astro.site)} />
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -36,7 +36,7 @@ const permissions = [
         <li>Po powrocie do Sellio sprawdź wyświetlony login i użyj przycisku „Sprawdź połączenie”.</li>
       </ol>
       <h2>API i uprawnienia</h2>
-      <p>Obecne połączenie prosi wyłącznie o <code>allegro:api:profile:read</code> — odczyt danych konta. Pozostałe zakresy w tabeli dotyczą planowanych funkcji i nie są teraz żądane. Ich uruchomienie będzie wymagało rozszerzenia uprawnień aplikacji i ponownej zgody użytkownika.</p>
+      <p>Obecne połączenie prosi wyłącznie o <code>allegro:api:profile:read</code> - odczyt danych konta. Pozostałe zakresy w tabeli dotyczą planowanych funkcji i nie są teraz żądane. Ich uruchomienie będzie wymagało rozszerzenia uprawnień aplikacji i ponownej zgody użytkownika.</p>
       <div class="table-wrap"><table><thead><tr><th>Zakres OAuth</th><th>Funkcja</th><th>Wykorzystanie</th></tr></thead><tbody>{permissions.map(([scope, name, purpose]) => <tr><td><code>{scope}</code></td><td>{name}</td><td>{purpose}</td></tr>)}</tbody></table></div>
       <h2>Dostęp i bezpieczeństwo danych</h2>
       <p>Panel wymaga zalogowania. Tokeny OAuth są przechowywane po stronie serwera w trwałym magazynie Netlify Blobs, zaszyfrowane AES-256-GCM i przypisane do użytkownika Sellio. Tokeny Allegro nie są udostępniane przeglądarce ani przechowywane w localStorage. Dostęp jest automatycznie odnawiany, dopóki zgoda Allegro pozostaje ważna.</p>

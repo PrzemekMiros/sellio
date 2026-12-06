@@ -36,7 +36,7 @@ export function initAllegroListing() {
     });
   }
   function fillTemplateSelect(select: HTMLSelectElement, draft: AllegroDraft) {
-    select.replaceChildren(new Option('Bez szablonu — opis z produktu', ''));
+    select.replaceChildren(new Option('Bez szablonu - opis z produktu', ''));
     for (const template of offerTemplates) select.add(new Option(template.name, template.id));
     if (draft.offerTemplate && !offerTemplates.some(item => item.id === draft.offerTemplate!.id)) select.add(new Option(`${draft.offerTemplate.name} (zapisany w szkicu)`, draft.offerTemplate.id));
     select.value = draft.offerTemplate?.id || '';
@@ -109,7 +109,7 @@ export function initAllegroListing() {
   }
   function identity(product: Product) {
     const wrapper = text('div', '', 'al-product'); const details = document.createElement('div');
-    details.append(text('strong', product.name || 'Bez nazwy'), text('small', `SKU: ${product.sku || '—'} · ID: ${product.id}`));
+    details.append(text('strong', product.name || 'Bez nazwy'), text('small', `SKU: ${product.sku || '-'} · ID: ${product.id}`));
     wrapper.append(thumbnail(product), details); return wrapper;
   }
   function isAllegroListed(product: Product) {
@@ -158,10 +158,10 @@ export function initAllegroListing() {
       check.type = 'checkbox'; check.disabled = busy; check.checked = selected.has(id); check.setAttribute('aria-label', `Zaznacz ${product.name}`); row.classList.toggle('is-selected', check.checked);
       check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); row.classList.toggle('is-selected', check.checked); updateSelection(); }); checkCell.append(check);
       const nameCell = document.createElement('td'); nameCell.append(catalogIdentity(product, isAllegroListed(product)));
-      const price = product.price != null && product.price !== '' && Number.isFinite(Number(product.price)) ? `${Number(product.price).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${product.currency || 'PLN'}` : '—';
+      const price = product.price != null && product.price !== '' && Number.isFinite(Number(product.price)) ? `${Number(product.price).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${product.currency || 'PLN'}` : '-';
       const actionCell = document.createElement('td'), action = button('Formularz wystawiania »', () => openEditor([id]), 'al-button al-row-action');
       action.setAttribute('aria-label', 'Formularz wystawiania'); actionCell.append(action);
-      row.append(checkCell, text('td', id), nameCell, text('td', product.stock_quantity == null ? (stockKind(product) === 'available' ? 'Dostępny' : '—') : `${product.stock_quantity} szt.`), text('td', price), actionCell);
+      row.append(checkCell, text('td', id), nameCell, text('td', product.stock_quantity == null ? (stockKind(product) === 'available' ? 'Dostępny' : '-') : `${product.stock_quantity} szt.`), text('td', price), actionCell);
       get('products').append(row);
     }
     get('total').textContent = String(products.length); get('draft-count').textContent = String(products.filter(p => drafts.has(String(p.id))).length);
@@ -373,7 +373,7 @@ export function initAllegroListing() {
         option.selected = Boolean(saved?.valuesIds?.includes(item.id)); select.add(option);
       }
       if (!saved?.valuesIds?.length && !select.multiple) select.value = '';
-      const custom = document.createElement('input'); custom.placeholder = 'Własna wartość'; custom.setAttribute('aria-label', `${definition.name} — własna wartość`);
+      const custom = document.createElement('input'); custom.placeholder = 'Własna wartość'; custom.setAttribute('aria-label', `${definition.name} - własna wartość`);
       custom.value = saved?.values?.[0] || '';
       const change = () => {
         const valuesIds = Array.from(select.selectedOptions).map(option => option.value).filter(Boolean);
@@ -385,7 +385,7 @@ export function initAllegroListing() {
       const wrapper = document.createElement('div'); wrapper.append(label, custom); return wrapper;
     } else if (definition.restrictions?.range) {
       const from = document.createElement('input'), to = document.createElement('input');
-      from.setAttribute('aria-label', `${definition.name} — od`); to.setAttribute('aria-label', `${definition.name} — do`);
+      from.setAttribute('aria-label', `${definition.name} - od`); to.setAttribute('aria-label', `${definition.name} - do`);
       from.placeholder = 'Od'; to.placeholder = 'Do'; from.value = saved?.rangeValue?.from || ''; to.value = saved?.rangeValue?.to || '';
       const change = () => update({ rangeValue: { from: from.value.replace(',', '.'), to: to.value.replace(',', '.') } });
       from.addEventListener('input', change); to.addEventListener('input', change); label.append(from, to);
@@ -448,7 +448,7 @@ export function initAllegroListing() {
     const saved = draft.parameters?.find(matches);
     if (!draft[key]) input.value = saved?.values?.join(', ') || '';
     input.maxLength = 200;
-    input.placeholder = saved?.valuesIds?.length ? 'Zapisana wartość Allegro — pobierz jej nazwę lub wpisz nową' : key === 'manufacturer' ? 'Nazwa producenta' : 'Kod nadany przez producenta';
+    input.placeholder = saved?.valuesIds?.length ? 'Zapisana wartość Allegro - pobierz jej nazwę lub wpisz nową' : key === 'manufacturer' ? 'Nazwa producenta' : 'Kod nadany przez producenta';
     input.addEventListener('input', () => { draft.parameters = (draft.parameters || []).filter(item => !matches(item)); });
     return wrapper;
   }
@@ -489,7 +489,7 @@ export function initAllegroListing() {
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
         handlingTimeField(draft),
-        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) — nazwa danych na koncie Allegro')
+        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) - nazwa danych na koncie Allegro')
       );
       details.append(manufacturerFields, grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
@@ -563,7 +563,7 @@ export function initAllegroListing() {
     event.preventDefault(); const data = new FormData(get<HTMLFormElement>('bulk'));
     const category = String(data.get('category') || ''), quantity = String(data.get('quantity') || ''), percent = String(data.get('percent') || ''), price = String(data.get('price') || ''), condition = String(data.get('condition') || '');
     if (!category && !quantity && !percent && !price && !condition) return;
-    if (price && percent) { feedback('Wpisz cenę stałą albo zmianę procentową — wybierz jedno pole.', true); return; }
+    if (price && percent) { feedback('Wpisz cenę stałą albo zmianę procentową - wybierz jedno pole.', true); return; }
     try {
       const updated = editing.map(draft => {
         const next = structuredClone(draft);
@@ -662,7 +662,7 @@ export function initAllegroListing() {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
-    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' — odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
+    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' - odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
     get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
     get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
     if (allegroConnected) await loadSettings();

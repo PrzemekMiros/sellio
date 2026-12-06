@@ -6,7 +6,7 @@ date: "2026-12-05"
 minutes: 3
 icon: "truck"
 ---
-Dobrze opisany proces pozwala szybko ustalić, na jakim etapie jest zamówienie i co trzeba zrobić dalej. Nie potrzebujesz kilkunastu statusów — potrzebujesz kilku jednoznacznych zasad.
+Dobrze opisany proces pozwala szybko ustalić, na jakim etapie jest zamówienie i co trzeba zrobić dalej. Nie potrzebujesz kilkunastu statusów - potrzebujesz kilku jednoznacznych zasad.
 
 ## Oddziel płatność od realizacji
 

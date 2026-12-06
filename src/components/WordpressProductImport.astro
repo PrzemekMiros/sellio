@@ -70,7 +70,7 @@ import Icon from './Icon.astro';
       for (const [label, value] of [['System', meta.name], ['ID połączenia', store.external_id], ['Adres sklepu', store.site_url]]) { const item = element('div'); item.append(element('dt', '', label), element('dd', '', value)); facts.append(item); }
       const form = element('form', 'catalog-import-form'), modeLabel = element('label'); modeLabel.append(element('span', '', 'Zakres importu')); const mode = element('select') as HTMLSelectElement; mode.name = 'mode'; mode.append(new Option('Tylko nowe i zmienione produkty', 'incremental'), new Option('Cały katalog produktów', 'full')); modeLabel.append(mode);
       const action = element('button', 'button button-primary', 'Importuj produkty →') as HTMLButtonElement; action.type = 'submit'; const feedback = element('p', 'integration-feedback'); feedback.setAttribute('role', 'status'); form.append(modeLabel, action); body.append(facts, form, feedback); details.append(body); accordions.append(details);
-      source.append(new Option(`${store.name} — ${meta.name}`, store.id)); form.addEventListener('submit', event => { event.preventDefault(); void importCatalog(store, mode.value, action, feedback); });
+      source.append(new Option(`${store.name} - ${meta.name}`, store.id)); form.addEventListener('submit', event => { event.preventDefault(); void importCatalog(store, mode.value, action, feedback); });
     });
     const selected = stores.find(store => store.credentials?.inventory_sync) || stores[0]; source.value = selected.id; if (selected.credentials?.inventory_sync) applySettings(selected.credentials.inventory_sync);
   }

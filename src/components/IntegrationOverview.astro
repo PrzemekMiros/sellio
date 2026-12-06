@@ -29,7 +29,7 @@ const integrations = [
   <header><div><span class="eyebrow">CENTRUM INTEGRACJI</span><h2 id="integration-picker-title">Wybierz system do połączenia</h2><p>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</p></div><button type="button" class="integration-picker-close" data-integration-picker-close aria-label="Zamknij">×</button></header>
   <label class="integration-picker-search"><Icon name="search" size={18} /><input type="search" data-integration-search placeholder="Szukaj integracji" aria-label="Szukaj integracji" /></label>
   <div class="integration-picker-grid" data-integration-grid>
-    {integrations.map(item => <button type="button" class="integration-choice" data-integration-choice={item.id} data-integration-name={`${item.name} ${item.type}`.toLowerCase()} aria-label={`${item.name} — ${item.type}${item.ready ? '' : ', wkrótce'}`}>
+    {integrations.map(item => <button type="button" class="integration-choice" data-integration-choice={item.id} data-integration-name={`${item.name} ${item.type}`.toLowerCase()} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`}>
       <span class={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span>
       <span class="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span>
       <span class:list={['integration-choice-state', { ready: item.ready }]}>{item.ready ? 'Połącz' : 'Wkrótce'}</span>

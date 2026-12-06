@@ -147,9 +147,9 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
       renderRecentOrders(orderEntries, errors);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Nie udało się pobrać danych.';
-      setMetric('new', '—', 'Nie udało się odświeżyć', message);
-      setMetric('shipping', '—', 'Nie udało się odświeżyć', message);
-      setMetric('errors', '—', 'Sprawdź połączenie', message);
+      setMetric('new', '-', 'Nie udało się odświeżyć', message);
+      setMetric('shipping', '-', 'Nie udało się odświeżyć', message);
+      setMetric('errors', '-', 'Sprawdź połączenie', message);
       renderRecentOrders([], 1);
     } finally { grid.setAttribute('aria-busy', 'false'); }
   }

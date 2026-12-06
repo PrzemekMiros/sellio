@@ -1,21 +1,40 @@
----
+﻿---
 import GuideLayout from '../../layouts/GuideLayout.astro';
 import GuideArt from '../../components/landing/GuideArt.astro';
+import Icon from '../../components/Icon.astro';
+import { site } from '../../config/site';
 import { guides, formatGuideDate } from '../../lib/guides';
+import '../../styles/guide-entry.css';
 export function getStaticPaths() { return guides.map(guide => ({ params: { slug: guide.slug }, props: { guide } })); }
 const { guide } = Astro.props;
 const { Content, frontmatter: meta } = guide;
 const headings = guide.getHeadings().filter(heading => heading.depth === 2);
-const related = guides.filter(item => item.slug !== guide.slug).slice(0, 2);
+const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
 ---
 <GuideLayout title={meta.title} description={meta.description} article>
-  <div class="container guide-article">
-    <nav class="guide-breadcrumb" aria-label="Ścieżka nawigacji"><a href="/">Strona główna</a><span aria-hidden="true">/</span><a href="/poradnik">Poradnik</a><span aria-hidden="true">/</span><span aria-current="page">{meta.category}</span></nav>
-    <article>
-      <header class="guide-article-header"><span class="guide-kicker">{meta.category}</span><h1>{meta.title}</h1><p>{meta.description}</p><div class="guide-meta"><span>Zespół Sellnexo</span><time datetime={meta.date}>{formatGuideDate(meta.date)}</time><span>{meta.minutes} min czytania</span></div></header>
-      <div class="guide-article-cover"><GuideArt icon={meta.icon} /></div>
-      <div class="guide-reading-layout"><aside class="guide-toc"><nav aria-label="Spis treści artykułu"><h2>W tym poradniku</h2><ol>{headings.map(heading => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav><a class="guide-back" href="/poradnik">← Wszystkie poradniki</a></aside><div class="guide-prose"><Content /><div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div></div></div>
-    </article>
-    <section class="guide-related" aria-labelledby="related-title"><h2 id="related-title">Czytaj również</h2><div class="guide-grid">{related.map(item => <a class="guide-related-card" href={item.href}><span class="guide-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><span class="guide-read">Przeczytaj <span aria-hidden="true">↗</span></span></a>)}</div></section>
-  </div>
+  <article class="entry">
+    <header class="entry-hero"><div class="container">
+      <nav class="entry-breadcrumb" aria-label="Ścieżka nawigacji"><a href="/">Strona główna</a><span aria-hidden="true">/</span><a href="/poradnik">Poradnik</a><span aria-hidden="true">/</span><span aria-current="page">{meta.category}</span></nav>
+      <div class="entry-heading"><div class="entry-eyebrow"><span>{meta.category}</span><span>{meta.minutes} min czytania</span></div><h1>{meta.title}</h1><p>{meta.description}</p></div>
+      <div class="entry-byline"><div class="entry-author"><span class="entry-author-mark" aria-hidden="true">s</span><div><strong>Zespół Sellnexo</strong><time datetime={meta.date}>{formatGuideDate(meta.date)}</time></div></div><div class="entry-share"><button type="button" data-copy-article>Kopiuj link <span aria-hidden="true">↗</span></button><span data-copy-status role="status" aria-live="polite"></span></div></div>
+    </div></header>
+    <div class="entry-paper"><div class="container">
+      <div class="entry-cover" aria-hidden="true"><div class="entry-cover-brand"><span class="entry-cover-icon"><Icon name={meta.icon} size={64} /></span><span>sellnexo<span class="entry-dot">.</span></span></div><span class="entry-cover-subtitle">{meta.category}</span><div class="entry-cover-tags"><span>Zamówienia</span><span>Produkty</span><span>Integracje</span></div><span class="entry-cover-caption">PORADNIK SPRZEDAWCY</span></div>
+      <div class="entry-reading">
+        <aside class="entry-toc"><nav aria-label="Spis treści artykułu"><h2>W tym poradniku</h2><ol>{headings.map(heading => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav></aside>
+        <div class="guide-prose entry-prose"><Content /><div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div></div>
+        <aside class="entry-sidebar" aria-label="Poznaj Sellnexo"><div class="entry-promo"><span class="entry-promo-kicker">MNIEJ KLIKANIA. WIĘCEJ CZASU.</span><h2>Twoja sprzedaż.<br />Jeden panel.</h2><p>Połącz zamówienia, produkty i integracje w jednej przestrzeni.</p><a href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a></div><a class="entry-sidebar-link" href="/funkcje/">Poznaj funkcje <span aria-hidden="true">↗</span></a><a class="entry-sidebar-link" href="/poradnik">Wszystkie poradniki <span aria-hidden="true">↗</span></a></aside>
+      </div>
+    </div></div>
+  </article>
+  <section class="entry-latest" aria-labelledby="related-title"><div class="container"><div class="entry-latest-heading"><div><span class="entry-latest-kicker">DAWKA PRAKTYCZNEJ WIEDZY</span><h2 id="related-title">Czytaj również</h2></div><a href="/poradnik">Wszystkie artykuły <span aria-hidden="true">↗</span></a></div><div class="entry-related-grid">{related.map(item => <a class="entry-related-card" href={item.href}><div class="entry-related-image"><GuideArt icon={item.frontmatter.icon} /></div><span class="entry-related-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><p>{item.frontmatter.description}</p><div class="entry-related-meta"><span>{item.frontmatter.minutes} min czytania</span><span aria-hidden="true">↗</span></div></a>)}</div></div></section>
 </GuideLayout>
+<script>
+  const copyButton = document.querySelector<HTMLButtonElement>('[data-copy-article]');
+  const copyStatus = document.querySelector<HTMLElement>('[data-copy-status]');
+  copyButton?.addEventListener('click', async () => {
+    if (!copyStatus) return;
+    try { await navigator.clipboard.writeText(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? window.location.href); copyStatus.textContent = 'Link skopiowany'; }
+    catch { copyStatus.textContent = 'Skopiuj adres z paska przeglądarki.'; }
+  });
+</script>

@@ -23,7 +23,7 @@ Zapisz, kiedy zamówienie rezerwuje towar i kiedy anulowanie zwalnia rezerwację
 
 ## Nadaj produktom spójne identyfikatory
 
-Nazwa produktu może się zmieniać zależnie od kanału. Do rozpoznawania towaru używaj stałego SKU, a dla wariantów — oddzielnych oznaczeń. Sprawdź, czy każdy rozmiar i kolor jest powiązany z właściwą pozycją magazynową.
+Nazwa produktu może się zmieniać zależnie od kanału. Do rozpoznawania towaru używaj stałego SKU, a dla wariantów - oddzielnych oznaczeń. Sprawdź, czy każdy rozmiar i kolor jest powiązany z właściwą pozycją magazynową.
 
 Więcej wskazówek znajdziesz we wpisie [o przygotowaniu katalogu produktów](/poradnik/jak-przygotowac-katalog-produktow).
 
@@ -35,7 +35,7 @@ Dla każdego etapu określ osobę odpowiedzialną oraz warunek przejścia dalej.
 
 ## Sprawdź proces na małej próbie
 
-Zacznij od kilku produktów. Zweryfikuj zmianę stanu, cenę, wariant oraz jedno zamówienie od początku do końca. Sprawdź też anulowanie i brak towaru — te sytuacje ujawniają problemy, których nie widać przy poprawnym zamówieniu.
+Zacznij od kilku produktów. Zweryfikuj zmianę stanu, cenę, wariant oraz jedno zamówienie od początku do końca. Sprawdź też anulowanie i brak towaru - te sytuacje ujawniają problemy, których nie widać przy poprawnym zamówieniu.
 
 **Lista na start:**
 

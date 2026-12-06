@@ -123,14 +123,14 @@ const editorTabs = [
               <div class="rich-description-editor" data-rich-editor="short_description">
                 <div class="rich-editor-heading"><label>Krótki opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji krótkiego opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
                 <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie krótkiego opisu"><button type="button" data-editor-command="formatBlock" data-editor-value="h2" aria-label="Nagłówek poziomu 2">H2</button><button type="button" data-editor-command="formatBlock" data-editor-value="h3" aria-label="Nagłówek poziomu 3">H3</button><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
-                <div class="rich-editor-visual" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Krótki opis — edytor wizualny" data-editor-visual></div>
-                <textarea name="short_description" rows="7" aria-label="Krótki opis — kod HTML" data-editor-html hidden></textarea>
+                <div class="rich-editor-visual" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Krótki opis - edytor wizualny" data-editor-visual></div>
+                <textarea name="short_description" rows="7" aria-label="Krótki opis - kod HTML" data-editor-html hidden></textarea>
               </div>
               <div class="rich-description-editor" data-rich-editor="description">
                 <div class="rich-editor-heading"><label>Opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
                 <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie opisu"><button type="button" data-editor-command="formatBlock" data-editor-value="h2" aria-label="Nagłówek poziomu 2">H2</button><button type="button" data-editor-command="formatBlock" data-editor-value="h3" aria-label="Nagłówek poziomu 3">H3</button><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
-                <div class="rich-editor-visual rich-editor-visual-large" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis — edytor wizualny" data-editor-visual></div>
-                <textarea name="description" rows="12" aria-label="Opis — kod HTML" data-editor-html hidden></textarea>
+                <div class="rich-editor-visual rich-editor-visual-large" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis - edytor wizualny" data-editor-visual></div>
+                <textarea name="description" rows="12" aria-label="Opis - kod HTML" data-editor-html hidden></textarea>
               </div>
             </div>
           </details>
@@ -353,24 +353,24 @@ const editorTabs = [
     const target = editor.querySelector<HTMLElement>(selector)!; target.replaceChildren();
     for (const [label, value] of entries) {
       const item = document.createElement('div'); const term = document.createElement('dt'); const description = document.createElement('dd');
-      term.textContent = label; description.textContent = value === null || value === undefined || value === '' ? '—' : String(value);
+      term.textContent = label; description.textContent = value === null || value === undefined || value === '' ? '-' : String(value);
       item.append(term, description); target.append(item);
     }
   }
-  const dateLabel = (value: unknown) => { const date = new Date(String(value)); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('pl-PL') : '—'; };
+  const dateLabel = (value: unknown) => { const date = new Date(String(value)); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('pl-PL') : '-'; };
   function renderProductDetails(product: Record<string, any>) {
-    details('[data-editor-sales]', [['Waluta', product.currency], ['Dostępność', ({ instock: 'W magazynie', outofstock: 'Brak w magazynie', onbackorder: 'Na zamówienie' } as Record<string, string>)[product.stock_status] || product.stock_status], ['Zarządzanie stanem', product.manage_stock === true ? 'Włączone' : product.manage_stock === false ? 'Wyłączone' : '—']]);
+    details('[data-editor-sales]', [['Waluta', product.currency], ['Dostępność', ({ instock: 'W magazynie', outofstock: 'Brak w magazynie', onbackorder: 'Na zamówienie' } as Record<string, string>)[product.stock_status] || product.stock_status], ['Zarządzanie stanem', product.manage_stock === true ? 'Włączone' : product.manage_stock === false ? 'Wyłączone' : '-']]);
     details('[data-editor-information]', [['ID produktu', product.id], ['Typ produktu', ({ simple: 'Prosty', variable: 'Z wariantami', variation: 'Wariant' } as Record<string, string>)[product.type] || product.type], ['Utworzono', dateLabel(product.created_at)], ['Ostatnia zmiana', dateLabel(product.modified_at)]]);
     const categories = Array.isArray(product.categories) ? product.categories.map((category: Record<string, any>) => category.name).filter(Boolean).join(', ') : '';
     const parent = products.find(item => String(item.id) === String(product.parent_id));
-    details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak — produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
+    details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak - produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
     const attributes = Array.isArray(product.attributes) ? product.attributes.filter((attribute: Record<string, any>) => attribute.variation) : [];
     details('[data-editor-attributes]', attributes.map((attribute: Record<string, any>) => [attribute.name, Array.isArray(attribute.options) ? attribute.options.join(', ') : attribute.options]));
     const variants = products.filter(item => product.id != null && item.parent_id != null && String(item.parent_id) === String(product.id));
     const variantsTarget = editor.querySelector<HTMLElement>('[data-editor-variants]')!; variantsTarget.replaceChildren();
     if (variants.length) {
       const list = document.createElement('ul'); list.className = 'product-editor-variants';
-      for (const variant of variants) { const item = document.createElement('li'); item.textContent = `${variant.name || 'Wariant'} · SKU: ${variant.sku || '—'} · Stan: ${variant.stock_quantity ?? '—'}`; list.append(item); }
+      for (const variant of variants) { const item = document.createElement('li'); item.textContent = `${variant.name || 'Wariant'} · SKU: ${variant.sku || '-'} · Stan: ${variant.stock_quantity ?? '-'}`; list.append(item); }
       variantsTarget.append(list);
     } else { const empty = document.createElement('p'); empty.className = 'product-editor-empty'; empty.textContent = product.type === 'variable' ? 'Brak wariantów w aktualnie załadowanym katalogu.' : product.type === 'variation' ? 'Ten produkt jest wariantem. Produkt nadrzędny znajdziesz w zakładce Relacje.' : 'Ten produkt nie ma załadowanych wariantów.'; variantsTarget.append(empty); }
     const gallery = editor.querySelector<HTMLElement>('[data-editor-media]')!; gallery.replaceChildren();
@@ -383,7 +383,7 @@ const editorTabs = [
       const image = images[index];
       if (image) {
         slot.classList.add('has-image'); const img = document.createElement('img'); const source = document.createElement('span');
-        img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} — zdjęcie ${index + 1}`; img.loading = 'lazy';
+        img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} - zdjęcie ${index + 1}`; img.loading = 'lazy';
         source.className = 'product-media-source'; source.textContent = 'zewnętrzne'; slot.append(img, source);
       }
       gallery.append(slot);
@@ -437,7 +437,7 @@ const editorTabs = [
     bulkActionsTrigger.focus();
     if (item.dataset.productsBulkAction === 'Generuj opisy z AI' && selectedProducts.size) { void openBulkAI(); return; }
     feedback.textContent = selectedProducts.size
-      ? `„${item.dataset.productsBulkAction}” — obsługa zbiorcza tej akcji nie jest jeszcze dostępna.`
+      ? `„${item.dataset.productsBulkAction}” - obsługa zbiorcza tej akcji nie jest jeszcze dostępna.`
       : 'Najpierw zaznacz produkty, dla których chcesz wykonać akcję.';
   });
   const bulkAI = document.querySelector<HTMLDialogElement>('[data-bulk-ai-dialog]')!;
@@ -498,7 +498,7 @@ const editorTabs = [
           const target = products.find(item => String(item.id) === String(product.id) && (item.__sellioConnection || currentConnection)?.store_id === connection.store_id && (item.__sellioConnection || currentConnection)?.provider === connection.provider);
           if (target) Object.assign(target, payload);
           completed++; row.dataset.state = 'success'; row.textContent = `${product.name || product.id}: zapisano opisy.`;
-        } catch (error) { failed++; row.dataset.state = 'error'; row.textContent = 'Błąd — '; row.textContent += `${product.name || product.id}: ${(error as Error).message}`; }
+        } catch (error) { failed++; row.dataset.state = 'error'; row.textContent = 'Błąd - '; row.textContent += `${product.name || product.id}: ${(error as Error).message}`; }
         bulkProgress.value = completed + failed;
         bulkCount.textContent = `${completed + failed} / ${bulkQueue.length}`;
       }
@@ -552,7 +552,7 @@ const editorTabs = [
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć produktu.'; }
   }
   function associationCell(value: unknown, className = '') {
-    const item = document.createElement('td'); item.className = className; item.textContent = value === null || value === undefined || value === '' ? '—' : String(value); return item;
+    const item = document.createElement('td'); item.className = className; item.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return item;
   }
   function openAssociations(product: Record<string, any>) {
     associationsFeedback.textContent = ''; associationsTitle.textContent = `Powiązania produktu „${product.name || 'Produkt'}”`;
@@ -565,7 +565,7 @@ const editorTabs = [
     const stock = associationCell(product.stock_quantity === null || product.stock_quantity === undefined ? 'Stan nieokreślony' : `${product.stock_quantity} szt.`);
     const actions = document.createElement('td'); actions.className = 'association-row-actions';
     const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'association-icon-button'; edit.setAttribute('aria-label', `Edytuj produkt ${product.name || product.id}`); edit.innerHTML = '<span aria-hidden="true">✎</span>'; edit.addEventListener('click', () => { associationsDialog.close(); openEditor(product); });
-    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'association-icon-button'; remove.disabled = true; remove.title = 'Usuwanie powiązania będzie dostępne po uruchomieniu synchronizacji relacji'; remove.setAttribute('aria-label', 'Usuń powiązanie — funkcja niedostępna'); remove.innerHTML = '<span aria-hidden="true">×</span>';
+    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'association-icon-button'; remove.disabled = true; remove.title = 'Usuwanie powiązania będzie dostępne po uruchomieniu synchronizacji relacji'; remove.setAttribute('aria-label', 'Usuń powiązanie - funkcja niedostępna'); remove.innerHTML = '<span aria-hidden="true">×</span>';
     actions.append(edit, remove); row.append(integration, productId, variantId, stock, actions); associationsBody.append(row);
     associationsDialog.showModal();
   }
@@ -620,7 +620,7 @@ const editorTabs = [
       const failures = settled.filter((entry): entry is PromiseRejectedResult => entry.status === 'rejected');
       if (!catalogs.length && failures.length) throw failures[0].reason;
       products = catalogs.flatMap(catalog => catalog.products); catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0); currentPage = 1; selectedProducts.clear(); renderProducts();
-      result.hidden = false; feedback.textContent = failures.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} — spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
+      result.hidden = false; feedback.textContent = failures.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} - spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
     } catch (error) { feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
   }
   form.addEventListener('submit', async event => {
@@ -663,9 +663,9 @@ const editorTabs = [
       const imageCell = document.createElement('td'); imageCell.className = 'products-image-column'; const image = product.images?.[0];
       if (image?.url) { const thumbnail = document.createElement('img'); thumbnail.src = image.url; thumbnail.alt = image.alt || product.name || ''; thumbnail.loading = 'lazy'; thumbnail.className = 'product-thumbnail'; imageCell.append(thumbnail); } else { const placeholder = document.createElement('span'); placeholder.className = 'product-thumbnail product-thumbnail-empty'; placeholder.textContent = '◇'; imageCell.append(placeholder); }
       const productCell = document.createElement('td'); productCell.className = 'product-main-cell'; const openButton = document.createElement('button'); openButton.type = 'button'; openButton.className = 'product-name-button'; openButton.textContent = product.name || 'Bez nazwy'; openButton.addEventListener('click', () => openEditor(product));
-      const meta = document.createElement('span'); meta.className = 'product-meta'; meta.textContent = `ID ${product.id ?? '—'}  |  SKU ${product.sku || '—'}`; productCell.append(openButton, meta);
-      const stockCell = document.createElement('td'); stockCell.className = 'product-stock'; const stock = product.stock_quantity; stockCell.textContent = stock === null || stock === undefined ? '—' : `${stock} szt.`; if (Number(stock) <= 0) stockCell.classList.add('is-empty');
-      const priceCell = document.createElement('td'); priceCell.className = 'product-price'; priceCell.textContent = product.price ? `${product.price} ${product.currency ?? ''}`.trim() : '—';
+      const meta = document.createElement('span'); meta.className = 'product-meta'; meta.textContent = `ID ${product.id ?? '-'}  |  SKU ${product.sku || '-'}`; productCell.append(openButton, meta);
+      const stockCell = document.createElement('td'); stockCell.className = 'product-stock'; const stock = product.stock_quantity; stockCell.textContent = stock === null || stock === undefined ? '-' : `${stock} szt.`; if (Number(stock) <= 0) stockCell.classList.add('is-empty');
+      const priceCell = document.createElement('td'); priceCell.className = 'product-price'; priceCell.textContent = product.price ? `${product.price} ${product.currency ?? ''}`.trim() : '-';
       const source = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection; const integrationsCell = document.createElement('td'); integrationsCell.className = 'product-integrations'; const sourceBadge = document.createElement('span'); sourceBadge.className = `integration-pill ${source?.provider === 'prestashop' ? 'integration-pill-presta' : 'integration-pill-woo'}`; sourceBadge.textContent = source?.label || 'Sklep'; const statusBadge = document.createElement('span'); statusBadge.className = `integration-pill integration-pill-status status-${product.status || 'unknown'}`; statusBadge.textContent = ({ publish: 'Aktywny', draft: 'Szkic', private: 'Prywatny', pending: 'Oczekujący' } as Record<string, string>)[product.status] || product.status || 'Zaimportowany'; integrationsCell.append(sourceBadge, statusBadge);
       const actionCell = document.createElement('td'); actionCell.className = 'products-actions-column'; const editButton = document.createElement('button'); editButton.type = 'button'; editButton.className = 'product-more-button'; editButton.textContent = '•••'; editButton.setAttribute('aria-label', 'Otwórz menu edycji produktu'); editButton.setAttribute('aria-haspopup', 'menu'); editButton.setAttribute('aria-expanded', 'false'); editButton.setAttribute('aria-controls', 'product-row-menu'); editButton.title = product.name || 'Produkt';
       editButton.addEventListener('click', event => { event.stopPropagation(); openRowMenu(editButton, product); });
@@ -682,7 +682,7 @@ const editorTabs = [
   function openEditor(product: Record<string, any>, initialTab = 'product') {
     editorProduct = product;
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
-    editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '—'}]`;
+    editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
     richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
     editor.querySelector<HTMLElement>('[data-information-name]')!.textContent = product.name || 'Produkt bez nazwy';

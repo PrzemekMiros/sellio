@@ -37,7 +37,7 @@ import Icon from './Icon.astro';
     if (!response.ok) throw new Error(data?.error || 'Nie udało się obsłużyć konfiguracji modelu.'); return data;
   }
   function display(settings: any) {
-    apiKey.value = ''; apiKey.placeholder = settings.keyHint ? `Zapisano ${settings.keyHint} — wpisz, aby zmienić` : 'Wklej klucz API';
+    apiKey.value = ''; apiKey.placeholder = settings.keyHint ? `Zapisano ${settings.keyHint} - wpisz, aby zmienić` : 'Wklej klucz API';
     model.value = settings.model || ''; prompt.value = settings.prompt || ''; updatePromptCount();
     const ready = settings.serverReady && settings.configured; status.dataset.state = ready ? 'ready' : 'error';
     statusText.textContent = !settings.serverReady ? 'Brak szyfrowania na serwerze' : ready ? `Aktywny · ${settings.model}` : 'Wymaga konfiguracji';

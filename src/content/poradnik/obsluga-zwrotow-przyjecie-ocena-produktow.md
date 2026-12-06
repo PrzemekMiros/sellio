@@ -47,10 +47,10 @@ Wynik zapisz konkretnie: zamiast „stan zły” użyj opisu takiego jak „brak
 
 Po kontroli przypisz produkt do jednej z uzgodnionych ścieżek operacyjnych:
 
-- **możliwy do ponownego udostępnienia** — kontrola potwierdziła kompletność i stan zgodny z kryteriami sklepu;
-- **do przygotowania** — potrzebne jest czyszczenie, przepakowanie lub uzupełnienie, jeśli jest to możliwe;
-- **do dalszej oceny** — stan lub kompletność wymagają decyzji osoby kompetentnej;
-- **wyłączony z dostępnej puli** — produkt nie powinien być traktowany jako gotowy do sprzedaży, dopóki sprawa nie zostanie rozstrzygnięta.
+- **możliwy do ponownego udostępnienia** - kontrola potwierdziła kompletność i stan zgodny z kryteriami sklepu;
+- **do przygotowania** - potrzebne jest czyszczenie, przepakowanie lub uzupełnienie, jeśli jest to możliwe;
+- **do dalszej oceny** - stan lub kompletność wymagają decyzji osoby kompetentnej;
+- **wyłączony z dostępnej puli** - produkt nie powinien być traktowany jako gotowy do sprzedaży, dopóki sprawa nie zostanie rozstrzygnięta.
 
 Nazwy dopasuj do realnego procesu. Najważniejsza zasada brzmi: przyjęcie zwrotu nie oznacza automatycznie, że sztukę można dodać do dostępnego zapasu. Osoba aktualizująca stan powinna otrzymać wynik kontroli, a nie samą informację o dostarczeniu paczki.
 

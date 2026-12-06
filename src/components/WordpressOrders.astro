@@ -125,8 +125,8 @@ import '../styles/product-editor.css';
     selectionToggle.setAttribute('aria-pressed', String(allSelected));
     selectionToggle.setAttribute('aria-label', allSelected ? 'Odznacz zamówienia' : 'Zaznacz zamówienia');
   }
-  const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '—' : String(value); return element; };
-  const displayDate = (value: unknown) => { if (!value) return '—'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
+  const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
+  const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider === 'prestashop' ? 'prestashop' : 'woocommerce', name: store.name });
   function connections(): OrderConfig[] {
     const selected = orderStores.find(item => item.id === storeSelect.value);
@@ -159,10 +159,10 @@ import '../styles/product-editor.css';
     if (status && !statuses.some(([value]) => value === status)) select.append(new Option(`Status ze sklepu: ${status}`, status));
     select.value = status;
   }
-  const money = (value: unknown, currency: string) => value === null || value === undefined || value === '' ? '—' : `${value} ${currency}`;
+  const money = (value: unknown, currency: string) => value === null || value === undefined || value === '' ? '-' : `${value} ${currency}`;
   function details(selector: string, entries: [string, unknown][]) {
     const target = dialog.querySelector<HTMLElement>(selector)!; target.replaceChildren();
-    for (const [label, value] of entries) { const item = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = label; dd.textContent = value === null || value === undefined || value === '' ? '—' : String(value); item.append(dt, dd); target.append(item); }
+    for (const [label, value] of entries) { const item = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = label; dd.textContent = value === null || value === undefined || value === '' ? '-' : String(value); item.append(dt, dd); target.append(item); }
   }
   function renderDetails(order: Record<string, any>, config: OrderConfig) {
     const statuses = statusCache.get(config.storeId) || wooStatuses;
@@ -173,7 +173,7 @@ import '../styles/product-editor.css';
     const address = (value: Record<string, any> | undefined) => value ? [[value.first_name, value.last_name].filter(Boolean).join(' '), value.company, value.address_1, value.address_2, [value.postcode, value.city].filter(Boolean).join(' '), value.state, value.country].filter(Boolean).join('\n') || 'Brak danych adresowych.' : 'Brak danych adresowych.';
     dialog.querySelector<HTMLElement>('[data-order-billing]')!.textContent = address(order.billing);
     dialog.querySelector<HTMLElement>('[data-order-shipping]')!.textContent = address(order.shipping);
-    dialog.querySelector<HTMLElement>('[data-order-contact]')!.textContent = [`E-mail: ${order.email || order.customer?.email || '—'}`, `Telefon: ${order.phone || order.customer?.phone || order.shipping?.phone || '—'}`].join('\n');
+    dialog.querySelector<HTMLElement>('[data-order-contact]')!.textContent = [`E-mail: ${order.email || order.customer?.email || '-'}`, `Telefon: ${order.phone || order.customer?.phone || order.shipping?.phone || '-'}`].join('\n');
     const items = Array.isArray(order.items) ? order.items : [];
     const itemBody = dialog.querySelector<HTMLElement>('[data-order-items]')!; itemBody.replaceChildren();
     for (const item of items) { const row = document.createElement('tr'); const attributes = item.variation_attributes && typeof item.variation_attributes === 'object' ? Object.entries(item.variation_attributes).map(([key, value]) => `${key}: ${value}`).join(', ') : ''; row.append(cell(item.name), cell(item.sku), cell(attributes), cell(item.quantity), cell(money(item.total, currency)), cell(money(item.total_tax, currency))); itemBody.append(row); }

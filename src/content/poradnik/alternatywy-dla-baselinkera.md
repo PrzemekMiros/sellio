@@ -8,7 +8,7 @@ icon: "store"
 featured: true
 ---
 
-Rosnące koszty obsługi zamówień, nowe kanały sprzedaży, potrzeba lepszej integracji z magazynem — każdy z tych powodów może skłonić do zmiany systemu e-commerce. Zanim jednak wybierzesz alternatywę dla BaseLinkera, porównaj więcej niż kwotę widoczną przy najtańszym abonamencie.
+Rosnące koszty obsługi zamówień, nowe kanały sprzedaży, potrzeba lepszej integracji z magazynem - każdy z tych powodów może skłonić do zmiany systemu e-commerce. Zanim jednak wybierzesz alternatywę dla BaseLinkera, porównaj więcej niż kwotę widoczną przy najtańszym abonamencie.
 
 O rzeczywistym koszcie decydują również limity ofert, częstotliwość synchronizacji, połączenie z ERP, stanowiska pracowników i wdrożenie. Tańszy program może oznaczać oszczędność, ale może też wymagać dodatkowych narzędzi albo większej ilości pracy ręcznej.
 
@@ -16,7 +16,7 @@ W tym poradniku porównujemy Base.com, Apilo, Sellasist, Pickgro, Commerce OS, A
 
 *Stan informacji: 6 grudnia 2026 r. Porównanie opiera się na publicznych materiałach dostawców, a nie na testach wydajności wszystkich systemów. Ceny promocyjne, zakres integracji i warunki indywidualne mogą się zmieniać.*
 
-## Alternatywa dla BaseLinkera — czego właściwie potrzebujesz?
+## Alternatywa dla BaseLinkera - czego właściwie potrzebujesz?
 
 Pod hasłem „alternatywa dla BaseLinkera” kryje się kilka różnych potrzeb. Jeden sprzedawca chce taniej obsługiwać Allegro, drugi połączyć pięć marketplace’ów, a trzeci usprawnić współpracę magazynu z Subiektem.
 
@@ -35,9 +35,9 @@ Granice między tymi kategoriami bywają płynne. Istotne jest jednak to, czy wy
 
 Punktem wyjścia może być [mapa własnej sprzedaży wielokanałowej](/poradnik/jak-uporzadkowac-sprzedaz-wielokanalowa).
 
-## BaseLinker cennik i ceny alternatyw — porównanie
+## BaseLinker cennik i ceny alternatyw - porównanie
 
-Poniższa tabela pokazuje punkt wejścia i najważniejsze zasady naliczania opłat. Kwoty miesięczne nie zawsze oznaczają możliwość zakupu na jeden miesiąc — szczególnie przy promocjach i rozliczeniach rocznych.
+Poniższa tabela pokazuje punkt wejścia i najważniejsze zasady naliczania opłat. Kwoty miesięczne nie zawsze oznaczają możliwość zakupu na jeden miesiąc - szczególnie przy promocjach i rozliczeniach rocznych.
 
 | System | Cena i model rozliczeń | Główne zastosowanie | Co sprawdzić przed zakupem? |
 | --- | --- | --- | --- |
@@ -54,7 +54,9 @@ Poniższa tabela pokazuje punkt wejścia i najważniejsze zasady naliczania opł
 
 Nie należy traktować tej tabeli jako rankingu jakości. Niska cena wejścia nie przesądza ani o kompletności funkcji, ani o koszcie obsługi konkretnego sklepu.
 
-## Base.com — punkt odniesienia dla konkurencji
+## Base.com - punkt odniesienia dla konkurencji
+
+![Strona Base.com – system do zarządzania sprzedażą wielokanałową](./img/base.com.png)
 
 Base.com oferuje wspólną obsługę zamówień, ofert, katalogu, magazynu i wysyłek. To punkt odniesienia przede wszystkim dla firm, które chcą połączyć wiele kanałów i automatyzować realizację sprzedaży.
 
@@ -64,27 +66,33 @@ Przy większej skali trzeba uwzględnić Enterprise: cennik wskazuje próg ponad
 
 **Wniosek dla kupującego:** przed migracją wypisz wykorzystywane automatyzacje i integracje. Oszczędność na abonamencie ma znaczenie dopiero wtedy, gdy nowy system odtworzy potrzebny proces.
 
-## Apilo — alternatywa dla sprzedaży wielokanałowej
+## Apilo - alternatywa dla sprzedaży wielokanałowej
+
+![Strona Apilo – system do obsługi e-commerce](./img/apio.png)
 
 Apilo warto uwzględnić, gdy potrzebujesz wspólnego panelu do obsługi sprzedaży i preferujesz pakiety z określonymi limitami.
 
 Starter obejmuje do 100 zamówień i 2000 aktywnych ofert, Basic do 500 zamówień i 10 000 ofert, a Professional do 1500 zamówień i 20 000 ofert. Wyższe pakiety zwiększają te limity.
 
-Przy kalkulacji zwróć uwagę na dodatki. Szybsza synchronizacja stanów i cen, niektóre połączenia z ERP oraz rozszerzone wsparcie mogą zwiększać rachunek. Parametry trzeba sprawdzić dla konkretnej konfiguracji w kalkulatorze — samo określenie „na żywo” nie oznacza zerowego opóźnienia. [Źródło: cennik Apilo](https://apilo.com/pl/cennik-apilo/).
+Przy kalkulacji zwróć uwagę na dodatki. Szybsza synchronizacja stanów i cen, niektóre połączenia z ERP oraz rozszerzone wsparcie mogą zwiększać rachunek. Parametry trzeba sprawdzić dla konkretnej konfiguracji w kalkulatorze - samo określenie „na żywo” nie oznacza zerowego opóźnienia. [Źródło: cennik Apilo](https://apilo.com/pl/cennik-apilo/).
 
 **Wniosek dla kupującego:** porównuj pakiety przy tej samej wymaganej szybkości wymiany danych. Ma to szczególne znaczenie, gdy ostatnie sztuki produktu sprzedajesz równocześnie w kilku kanałach.
 
-## Sellasist — gdy ważny jest również magazyn
+## Sellasist - gdy ważny jest również magazyn
+
+![Strona Sellasist – system OMS i WMS](./img/sellasist.png)
 
 Sellasist łączy obsługę zamówień, ofert, dokumentów i procesów magazynowych. Warto rozważyć go wtedy, gdy zmiana systemu ma usprawnić także pracę osób kompletujących i pakujących przesyłki. [Źródło: funkcje Sellasist](https://sellasist.pl/).
 
-Abonament zależy od liczby zamówień i aktywnych ofert z poprzedniego miesiąca. Przykładowo próg 189 zł obejmuje do 500 zamówień i 4000 ofert, a 359 zł — do 1000 zamówień i 8000 ofert. Duży katalog może więc podnieść koszt mimo niewielkiej sprzedaży.
+Abonament zależy od liczby zamówień i aktywnych ofert z poprzedniego miesiąca. Przykładowo próg 189 zł obejmuje do 500 zamówień i 4000 ofert, a 359 zł - do 1000 zamówień i 8000 ofert. Duży katalog może więc podnieść koszt mimo niewielkiej sprzedaży.
 
 Trzeba również odróżnić podstawowe narzędzia pakowania od dodatkowych możliwości WMS. Mini WMS kosztuje 50 zł netto za użytkownika miesięcznie, a pełny WMS ma osobne warunki stanowisk i wdrożenia. [Źródło: cennik Sellasist](https://sellasist.pl/cennik/).
 
 **Wniosek dla kupującego:** poproś o demonstrację pracy magazyniera na własnym przykładzie zamówienia, zamiast oceniać system wyłącznie po panelu administratora.
 
-## Pickgro — abonament z niską stawką za zamówienie
+## Pickgro - abonament z niską stawką za zamówienie
+
+![Strona Pickgro – obsługa zamówień z wielu kanałów](./img/pickgro.png)
 
 Pickgro proponuje darmowy plan do 100 zamówień miesięcznie i 999 produktów lub ofert. Business kosztuje 149 zł netto miesięcznie plus 0,14 zł za zamówienie.
 
@@ -92,7 +100,9 @@ Według oferty zakres obejmuje zamówienia, katalog, magazyn, dokumenty, wysyłk
 
 **Wniosek dla kupującego:** model cenowy wygląda korzystnie dla rosnącego wolumenu, ale decyzję uzależnij od testu potrzebnych połączeń. Sprawdź nie tylko pobieranie zamówień, lecz także aktualizację ofert, warianty, zwroty i obsługę błędów.
 
-## Commerce OS — sklep i obsługa sprzedaży w jednym rozwiązaniu
+## Commerce OS - sklep i obsługa sprzedaży w jednym rozwiązaniu
+
+![Strona Commerce OS – integrator sprzedaży](./img/commerce-os.png)
 
 Commerce OS należy oceniać szerzej niż jako sam integrator. Aktualna oferta obejmuje sklep internetowy i panel sprzedaży.
 
@@ -102,7 +112,9 @@ Dostawca podaje wdrożenie od 1690 zł netto i migrację od 2190 zł netto. [Źr
 
 **Wniosek dla kupującego:** ta opcja jest szczególnie warta analizy przy planowanej zmianie platformy sklepowej. Jeśli obecny sklep działa dobrze, dolicz koszt jego przeniesienia i ponownego sprawdzenia płatności, dostaw, adresów oraz analityki.
 
-## AlleIntegrator — bezpłatna aplikacja na własnym komputerze
+## AlleIntegrator - bezpłatna aplikacja na własnym komputerze
+
+![Strona AlleIntegrator – zamówienia z Allegro, sklepu i marketplace](./img/alleintegrator.png)
 
 AlleIntegrator wyróżnia model lokalny. Według aktualnej oferty program jest bezpłatny, bez limitu zamówień i terminu ważności. Obsługuje m.in. magazyn, faktury, etykiety i automatyzacje.
 
@@ -112,7 +124,9 @@ Producent rozróżnia też integracje przewoźników zweryfikowane na rzeczywist
 
 **Wniosek dla kupującego:** brak abonamentu może być dużą zaletą, jeśli akceptujesz utrzymanie środowiska. W pilotażu sprawdź dokładnie swoich przewoźników i sposoby dostawy.
 
-## xSale — automatyzacja powiązana z ERP
+## xSale - automatyzacja powiązana z ERP
+
+![Cennik xSale – koszt obsługi zamówień](./img/xsale.png)
 
 xSale warto rozważyć, gdy głównym wyzwaniem jest spójna współpraca sprzedaży internetowej z ERP. Oferta Standard obejmuje gotowe integracje w ustalonym zakresie i infrastrukturę serwerową.
 
@@ -122,7 +136,9 @@ Dostępna jest czasowa oferta migracyjna: do 10 000 zamówień za 499 zł netto 
 
 **Wniosek dla kupującego:** przed podpisaniem umowy uzyskaj wycenę obejmującą własne mapowania dokumentów, magazyny, wyjątki i koszt po promocji. Integracja z określoną marką ERP nie przesądza o obsłudze każdej konfiguracji.
 
-## SellIntegro — przede wszystkim połączenie systemów
+## SellIntegro - przede wszystkim połączenie systemów
+
+![Strona SellIntegro – integracje e-commerce z ERP](./img/sellintegro.png)
 
 SellIntegro warto analizować jako warstwę integracji. Może być elementem alternatywnej architektury sprzedaży, ale nie należy automatycznie uznawać go za samodzielny zamiennik całego panelu OMS.
 
@@ -130,15 +146,19 @@ Plany różnią się liczbą wtyczek, zamówień i synchronizowanych produktów.
 
 **Wniosek dla kupującego:** policz cały zestaw: integrator, ERP, ewentualny OMS, licencje dodatkowe i utrzymanie. Sama cena połączenia nie jest kosztem kompletnego stanowiska obsługi sprzedaży.
 
-## Sello NX — rozwiązanie dla ekosystemu InsERT
+## Sello NX - rozwiązanie dla ekosystemu InsERT
+
+![Strona Sello NX – obsługa sprzedaży internetowej](./img/sellonx.png)
 
 Sello NX obsługuje sprzedaż internetową i wysyłki, współpracując z ekosystemem InsERT. Producent wymienia m.in. Allegro, ERLI i Empik oraz możliwość rozszerzania połączeń przez pluginy. [Źródło: opis Sello NX](https://sello.pl/).
 
-Model rozliczeń łączy abonament roczny za stanowisko z InsPunktami. Przetworzenie jednego zamówienia zużywa 0,5 InsPunkta. Zakup abonamentu na pierwsze stanowisko zasila portfel o 500 punktów, czyli pulę wystarczającą na 1000 zamówień — **nie jest to miesięczny limit odnawiany bezpłatnie**. Cena dalszej obsługi zależy od kupowanego pakietu punktów. [Źródło: cennik Sello NX](https://sello.pl/cennik/).
+Model rozliczeń łączy abonament roczny za stanowisko z InsPunktami. Przetworzenie jednego zamówienia zużywa 0,5 InsPunkta. Zakup abonamentu na pierwsze stanowisko zasila portfel o 500 punktów, czyli pulę wystarczającą na 1000 zamówień - **nie jest to miesięczny limit odnawiany bezpłatnie**. Cena dalszej obsługi zależy od kupowanego pakietu punktów. [Źródło: cennik Sello NX](https://sello.pl/cennik/).
 
 **Wniosek dla kupującego:** to kandydat do testów zwłaszcza wtedy, gdy firma już pracuje na rozwiązaniach InsERT. Do porównania przygotuj koszt roczny dla całego zespołu.
 
-## Sky-Shop — alternatywa obejmująca własny sklep
+## Sky-Shop - alternatywa obejmująca własny sklep
+
+![Strona Sky-Shop – platforma sklepu internetowego](./img/skyshop.png)
 
 Sky-Shop łączy platformę sklepową z obsługą dodatkowych kanałów sprzedaży. Może być interesujący, gdy chcesz prowadzić sklep i Allegro z jednego panelu.
 
@@ -157,8 +177,8 @@ Poniżej przedstawiamy orientacyjne obliczenia dla wybranych modeli, które moż
 | System i wariant | 500 zamówień | 1000 zamówień | 2000 zamówień |
 | --- | ---: | ---: | ---: |
 | Base.com Business | 774 zł | 1269 zł | 2259 zł |
-| Apilo — odpowiedni pakiet miesięczny | 199 zł | 399 zł | 799 zł |
-| Sellasist — odpowiedni próg | 189 zł | 359 zł | 699 zł |
+| Apilo - odpowiedni pakiet miesięczny | 199 zł | 399 zł | 799 zł |
+| Sellasist - odpowiedni próg | 189 zł | 359 zł | 699 zł |
 | Pickgro Business | 219 zł | 289 zł | 429 zł |
 | Commerce OS Biznes | 249 zł | 249 zł | 499 zł |
 
@@ -168,7 +188,7 @@ To porównanie opłat bazowych, a nie równoważnych konfiguracji. Przykładowo 
 
 Dlatego ostateczną wycenę warto przygotować na podstawie danych z trzech miesięcy: spokojnego, typowego i szczytowego.
 
-## Integracja Allegro — co naprawdę porównywać?
+## Integracja Allegro - co naprawdę porównywać?
 
 Informacja „integracja Allegro” jest zbyt ogólna, aby przesądzić o wyborze. System może pobierać zamówienia, ale nie obsługiwać określonej operacji na ofertach lub wymagać jej ręcznego wykonania.
 
@@ -186,7 +206,7 @@ Dobry **integrator Allegro** powinien przejść test na rzeczywistych scenariusz
 
 Warto zmierzyć czas od zdarzenia do aktualizacji. Deklarowana częstotliwość synchronizacji jest jednym parametrem; drugim jest faktyczne zachowanie przy dużej liczbie ofert i chwilowej niedostępności usług.
 
-## System OMS — funkcje, które wpływają na codzienną pracę
+## System OMS - funkcje, które wpływają na codzienną pracę
 
 System OMS powinien pomagać nie tylko przyjmować zamówienia, lecz również kontrolować ich realizację.
 
@@ -255,7 +275,7 @@ Migrację warto przeprowadzić etapami:
 
 Podczas równoległych testów unikaj sytuacji, w której dwa systemy niezależnie zmieniają te same dane produkcyjne. Może to prowadzić do zdublowanych dokumentów lub wzajemnego nadpisywania stanów.
 
-## FAQ — BaseLinker cennik, alternatywy i integracja Allegro
+## FAQ - BaseLinker cennik, alternatywy i integracja Allegro
 
 ### Czy istnieje darmowa alternatywa dla BaseLinkera?
 

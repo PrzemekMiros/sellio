@@ -74,11 +74,11 @@ test('mobilne menu: klawiatura, pułapka fokusu, Escape, nawigacja i rozmiary', 
   await expect(open).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: 'Zamknij menu' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(page.getByRole('link', { name: 'Sellio — pulpit' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Sellio - pulpit' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(page.locator('nav summary').last()).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('link', { name: 'Sellio — pulpit' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Sellio - pulpit' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
   await expect(open).toHaveAttribute('aria-expanded', 'false');
