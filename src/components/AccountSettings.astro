@@ -1,5 +1,4 @@
 <section class="account-settings" aria-labelledby="account-settings-title">
-  <header><div><span class="eyebrow">KONTO I BEZPIECZEŃSTWO</span><h1 id="account-settings-title">Ustawienia konta</h1><p>Zarządzaj swoimi danymi logowania oraz bezpieczeństwem dostępu do Sellnexo.</p></div></header>
   <div class="settings-grid">
     <form data-profile-form>
       <h2>Dane konta</h2>
@@ -18,13 +17,19 @@
       <p role="status" data-password-feedback></p>
     </form>
   </div>
-  <section class="account-danger" aria-labelledby="delete-account-title">
-    <h2 id="delete-account-title">Usuń konto główne</h2>
-    <p>Trwale usuń swoje konto oraz firmę i jej dane zapisane w Sellnexo: połączenia, katalog, zamówienia, szkice i ustawienia. Tej operacji nie można cofnąć.</p>
-    <p>Oferty w Allegro i dane w połączonych sklepach pozostaną bez zmian. Zgody udzielone aplikacji możesz dodatkowo cofnąć w ustawieniach tych usług.</p>
-    <p>Jeśli masz współpracowników, najpierw usuń ich dostęp w sekcji <a href="/admin/uzytkownicy/">Użytkownicy</a>. Ta funkcja dotyczy konta właściciela jednej firmy.</p>
-    <button type="button" class="danger-button" data-delete-account-open>Usuń moje konto</button>
-    <p role="status" data-delete-account-status></p>
+  <section class="account-danger" id="usun-konto" aria-labelledby="delete-account-title">
+    <div class="danger-heading">
+      <span class="danger-symbol" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 8v5m0 3v.01" stroke-linecap="round"/><circle cx="12" cy="12" r="9"/></svg></span>
+      <div><h2 id="delete-account-title">Usuń konto główne</h2><p>Trwale zamknij swoją przestrzeń w Sellnexo.</p></div>
+      <span class="danger-badge">Nie można cofnąć</span>
+    </div>
+    <div class="danger-details">
+      <div><h3>Co zostanie usunięte?</h3><p>Twoje konto, firma oraz jej dane w Sellnexo: połączenia, katalog, zamówienia, szkice ofert i ustawienia.</p></div>
+      <div><h3>Co pozostanie?</h3><p>Oferty w Allegro i dane w połączonych sklepach. Zgody dla aplikacji możesz cofnąć w ustawieniach tych usług.</p></div>
+    </div>
+    <div class="danger-preparation"><strong>Masz współpracowników?</strong><p>Najpierw usuń ich dostęp w sekcji <a href="/admin/uzytkownicy/">Użytkownicy ↗</a>. Konto główne może usunąć właściciel jednej firmy.</p></div>
+    <div class="danger-bottom"><p>Kolejny krok: potwierdzenie adresem e-mail.<br />Kliknięcie przycisku nie usuwa konta.</p><button type="button" class="danger-button" data-delete-account-open>Przejdź do usuwania konta <span aria-hidden="true">→</span></button></div>
+    <p class="danger-feedback" role="status" aria-live="polite" data-delete-account-status></p>
   </section>
   <dialog class="account-delete-dialog" aria-labelledby="delete-dialog-title">
     <form data-delete-account-form>
@@ -38,9 +43,26 @@
   </dialog>
 </section>
 <style>
-  .account-danger { margin-top:28px; padding:24px; border:1px solid var(--danger); border-radius:10px; background:var(--surface); }
-  .account-danger p { max-width:860px; color:var(--muted); line-height:1.7; font-size:.85rem; }
-  .account-danger a { color:var(--text); text-decoration:underline; }
+  .account-delete-shortcut { display:inline-block; margin-top:16px; padding:8px 0; color:var(--text); font-size:.85rem; text-decoration:underline; text-underline-offset:4px; }
+  .account-danger { scroll-margin-top:100px; margin-top:28px; padding:28px; border:1px solid color-mix(in srgb,var(--danger) 32%,var(--border)); border-radius:12px; background:var(--surface); }
+  .account-danger p { margin:0; color:var(--muted); line-height:1.7; font-size:.85rem; }
+  .account-danger a { color:var(--text); text-decoration:underline; text-underline-offset:3px; }
+  .danger-heading { display:flex; align-items:center; gap:14px; }
+  .account-settings .danger-heading h2 { margin:0 0 4px; }
+  .danger-symbol { display:grid; place-items:center; flex-shrink:0; width:44px; height:44px; border-radius:12px; color:var(--text); background:color-mix(in srgb,var(--danger) 12%,var(--surface)); }
+  .danger-badge { margin-left:auto; padding:6px 10px; border:1px solid color-mix(in srgb,var(--danger) 32%,var(--border)); border-radius:6px; font-size:.7rem; font-weight:650; white-space:nowrap; }
+  .danger-details { display:grid; grid-template-columns:1fr 1fr; gap:32px; margin-top:26px; padding-top:24px; border-top:1px solid var(--border); }
+  .danger-details h3 { margin:0 0 8px; font-size:.85rem; font-weight:700; }
+  .danger-preparation { margin-top:24px; padding:16px 18px; border-radius:8px; background:color-mix(in srgb,var(--text) 4%,var(--surface)); }
+  .danger-preparation strong { display:block; font-size:.8rem; margin-bottom:4px; }
+  .danger-bottom { display:flex; justify-content:space-between; align-items:center; gap:24px; margin-top:24px; }
+  .danger-bottom p { font-size:.76rem; }
+  .account-danger .danger-button { display:inline-flex; align-items:center; justify-content:center; gap:20px; flex-shrink:0; margin:0; }
+  .account-danger .danger-button:hover:not(:disabled) { background:color-mix(in srgb,var(--danger) 22%,var(--surface)); }
+  .account-danger :focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+  .account-settings .account-danger .danger-feedback { min-height:0; margin:0; }
+  .account-settings .account-danger .danger-feedback:not(:empty) { margin-top:16px; padding:12px 16px; border-left:3px solid var(--danger); background:color-mix(in srgb,var(--danger) 6%,var(--surface)); color:var(--text); }
+  @media(max-width:700px) { .account-danger { padding:20px; }.danger-heading { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:start; }.danger-badge { grid-column:2; justify-self:start; margin-left:0; }.danger-details { grid-template-columns:1fr; gap:20px; }.danger-bottom { flex-direction:column; align-items:stretch; gap:16px; }.account-danger .danger-button { width:100%; } }
   .account-settings .danger-button { min-height:44px; padding:12px 20px; border:1px solid var(--danger); border-radius:7px; color:var(--text); background:color-mix(in srgb,var(--danger) 14%,var(--surface)); font-weight:700; cursor:pointer; }
   .account-settings button:disabled { opacity:.5; cursor:not-allowed; }
   .account-delete-dialog { width:min(540px,calc(100% - 32px)); max-height:calc(100dvh - 32px); padding:28px; border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--text); }

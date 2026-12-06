@@ -10,7 +10,7 @@
 .at-button:disabled { cursor: wait; opacity: .6; }
 .at-button.at-primary { border-color: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); background: var(--accent); }
 .at-button.at-danger { color: color-mix(in srgb, var(--danger) 90%, var(--ink)); background: transparent; }
-.at-feedback { min-height: 20px; margin: -10px 0 14px; color: var(--muted); font-size: .78rem; }
+.at-feedback { height: 100%; margin: -10px 0 14px; color: var(--muted); font-size: .78rem; }
 .at-feedback:empty { visibility: hidden; }
 .at-workspace { display: grid; min-height: calc(100dvh - 205px); grid-template-columns: 250px minmax(440px, 1fr); overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .at-library { display: flex; min-width: 0; flex-direction: column; border-right: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 96%, var(--text)); }
