@@ -373,6 +373,41 @@ test('invalid Allegro publication does not leave a lock and repeated requests re
 const csvRequest = (path = '', method = 'POST', body?: unknown) => new Request(`https://panel.example.com/v1/admin/csv/stores${path}`, {
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
+
+for (const failure of [false, true]) {
+  test(`CSV deletion removes only its catalog after database success, failure=${failure}`, async () => {
+    records.set('store:csv_own', { ...connection(), metadata: { platform: 'csv' } });
+    records.set('product:csv_own:1', { id: '1' });
+    records.set('product-override:csv_own:1', { name: 'Edited' });
+    records.set('product:csv_other:1', { id: '1' });
+    const originalFetch = globalThis.fetch;
+    let deletes = 0;
+    mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+      const url = new URL(input);
+      if (url.pathname === '/rest/v1/stores' && init.method === 'DELETE') {
+        assert.equal(url.searchParams.get('provider'), 'eq.csv');
+        assert.equal(url.searchParams.get('external_id'), 'eq.csv_own');
+        deletes++;
+        return new Response(null, { status: failure ? 503 : 204 });
+      }
+      return originalFetch(input, init);
+    });
+    const response = await handler(csvRequest('/csv_own', 'DELETE'));
+    assert.equal(response.status, failure ? 503 : 200);
+    assert.equal(deletes, 1);
+    for (const key of ['store:csv_own', 'product:csv_own:1', 'product-override:csv_own:1']) assert.equal(records.has(key), failure);
+    assert.equal(records.has('product:csv_other:1'), true);
+  });
+}
+
+test('CSV deletion rejects foreign and wrong-provider connections', async () => {
+  records.set('store:csv_foreign', { ...connection('other-owner'), metadata: { platform: 'csv' } });
+  assert.equal((await handler(csvRequest('/csv_foreign', 'DELETE'))).status, 403);
+  assert.equal(records.has('store:csv_foreign'), true);
+  records.set('store:wp_own', connection());
+  assert.equal((await handler(csvRequest('/wp_own', 'DELETE'))).status, 404);
+  assert.equal(records.has('store:wp_own'), true);
+});
 test('CSV import registers a persistent catalog, validates rows and never overwrites repeated SKU', async () => {
   const created = await handler(csvRequest());
   assert.equal(created.status, 201);

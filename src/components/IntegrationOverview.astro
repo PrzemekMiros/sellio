@@ -176,7 +176,11 @@ const integrations = [
   document.querySelector('.integration-settings')?.addEventListener('click', event => {
     const trigger = (event.target as HTMLElement).closest<HTMLElement>('[data-integration-configure]'); if (!trigger) return; event.preventDefault();
     const kind = trigger.dataset.integrationConfigure;
-    if (kind === 'csv') { document.querySelector<HTMLDialogElement>('#csv-setup')?.showModal(); return; }
+    if (kind === 'csv') {
+      const dialog = document.querySelector<HTMLDialogElement>('#csv-setup');
+      dialog?.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { externalId: trigger.dataset.integrationStoreId } }));
+      dialog?.showModal(); return;
+    }
     if (kind === 'woocommerce' || kind === 'prestashop') {
       const dialog = document.querySelector<HTMLDialogElement>(kind === 'woocommerce' ? '#wordpress-setup' : '#prestashop-setup');
       dialog?.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { provider: kind, externalId: trigger.dataset.integrationStoreId } }));

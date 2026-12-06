@@ -21,7 +21,7 @@
     <details data-csv-details hidden><summary>Szczegóły importu i błędy</summary><ul data-csv-results></ul><button type="button" data-csv-report>Pobierz pełny raport JSON</button></details>
     </section>
   </div>
-  <footer><button type="button" class="button" data-csv-close>Zamknij</button><button type="button" class="button" data-csv-stop hidden>Przerwij po tej partii</button><a class="button" href="/admin/produkty/lista" data-csv-products hidden>Przejdź do produktów</a><button type="button" class="button button-primary" data-csv-import disabled>Importuj produkty</button></footer>
+  <footer><button type="button" class="button integration-delete-button" data-csv-delete hidden>Usuń integrację</button><button type="button" class="button" data-csv-close>Zamknij</button><button type="button" class="button" data-csv-stop hidden>Przerwij po tej partii</button><a class="button" href="/admin/produkty/lista" data-csv-products hidden>Przejdź do produktów</a><button type="button" class="button button-primary" data-csv-import disabled>Importuj produkty</button></footer>
 </dialog>
 <style>
   :global(:root dialog.csv-setup) { width:min(760px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:0; overflow:hidden; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 24px 70px color-mix(in srgb,var(--black) 25%,transparent); }
@@ -58,6 +58,8 @@
   const dialog = document.querySelector<HTMLDialogElement>('#csv-setup')!;
   const get = <T extends HTMLElement>(name: string) => dialog.querySelector<T>(`[data-csv-${name}]`)!;
   const file = get<HTMLInputElement>('file'), start = get<HTMLButtonElement>('import'), stop = get<HTMLButtonElement>('stop');
+  const deleteButton = get<HTMLButtonElement>('delete');
+  let currentStoreId = '';
   const status = get('status'), progress = get<HTMLProgressElement>('progress');
   const format = get<HTMLSelectElement>('format');
   let source = '', mapping: CSVMapping = {};
@@ -80,6 +82,31 @@
     }
   };
   let rows: CSVRow[] = [], results: CSVResult[] = [], running = false, stopping = false, readVersion = 0;
+  dialog.addEventListener('sellio:configure-store', event => {
+    currentStoreId = (event as CustomEvent<{ externalId?: string }>).detail.externalId || '';
+    deleteButton.hidden = !currentStoreId;
+  });
+  deleteButton.addEventListener('click', async () => {
+    if (running || !currentStoreId || !window.confirm('Usunąć integrację „Produkty bez sklepu” i wszystkie produkty zaimportowane do tego magazynu CSV? Tej operacji nie można cofnąć.')) return;
+    running = true;
+    const controls = Array.from(dialog.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select'));
+    const disabled = controls.map(control => control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    status.textContent = 'Usuwam integrację i jej produkty…';
+    try {
+      const response = await authenticatedFetch(`/v1/admin/csv/stores/${encodeURIComponent(currentStoreId)}`, { method: 'DELETE', signal: AbortSignal.timeout(60000) });
+      const data = await response.json();
+      if (!response.ok || !data.deleted) throw new Error(data.error || 'Nie udało się potwierdzić usunięcia integracji. Odśwież listę integracji.');
+      currentStoreId = ''; deleteButton.hidden = true;
+      source = ''; file.value = ''; preview(); renderMapping();
+      status.textContent = 'Integracja i jej produkty zostały usunięte.';
+      dialog.close(); window.dispatchEvent(new Event('sellio:integrations-changed'));
+    } catch (error) { status.textContent = (error as Error).message; }
+    finally {
+      running = false; controls.forEach((control, index) => { control.disabled = disabled[index]; });
+      start.disabled = !rows.length;
+    }
+  });
   const showResults = () => {
     get('details').hidden = !results.length;
     const list = get('results'); list.replaceChildren();
@@ -122,7 +149,7 @@
   };
   start.addEventListener('click', async () => {
     if (running || !rows.length) return;
-    running = true; stopping = false; format.disabled = file.disabled = start.disabled = true; get('mapping').querySelectorAll('select').forEach(select => select.disabled = true); stop.hidden = false; stop.disabled = false;
+    running = true; deleteButton.disabled = true; stopping = false; format.disabled = file.disabled = start.disabled = true; get('mapping').querySelectorAll('select').forEach(select => select.disabled = true); stop.hidden = false; stop.disabled = false;
     dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => { button.disabled = true; });
     progress.hidden = false; progress.max = rows.length; progress.value = 0;
     let completed = 0;
@@ -130,6 +157,7 @@
       status.textContent = 'Przygotowuję magazyn…';
       const { store_id } = await post('/v1/admin/csv/stores');
       if (typeof store_id !== 'string' || !/^[\w-]+$/.test(store_id)) throw new Error('Nieprawidłowa odpowiedź magazynu.');
+      currentStoreId = store_id; deleteButton.hidden = false;
       for (let offset = 0; offset < rows.length && !stopping; offset += 25) {
         const batch = rows.slice(offset, offset + 25);
         status.textContent = `Importuję produkty: ${completed} z ${rows.length}…`;
@@ -144,7 +172,7 @@
         : `${(error as Error).message} Potwierdzone wiersze: ${completed}. Sprawdź listę produktów. Nie ponawiamy zapisu automatycznie; ponowny import pominie istniejące SKU.`;
     }
     finally {
-      running = false; format.disabled = file.disabled = false; get('mapping').querySelectorAll('select').forEach(select => select.disabled = false); stop.hidden = true; get('products').hidden = false;
+      running = false; deleteButton.disabled = false; format.disabled = file.disabled = false; get('mapping').querySelectorAll('select').forEach(select => select.disabled = false); stop.hidden = true; get('products').hidden = false;
       dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => { button.disabled = false; });
       showResults(); window.dispatchEvent(new Event('sellio:integrations-changed'));
     }

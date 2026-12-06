@@ -526,11 +526,12 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(prestaImportMatch[1], input, user.id, getMembers);
   }
-  const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)$/);
+  const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv)\/stores\/([\w-]+)$/);
   if (request.method === 'DELETE' && storeDeleteMatch) {
-    const provider = storeDeleteMatch[1] === 'prestashop' ? 'prestashop' : 'woocommerce';
+    const provider = storeDeleteMatch[1] === 'wordpress' ? 'woocommerce' : storeDeleteMatch[1];
     const storeId = storeDeleteMatch[2];
     const current = await find(storeId);
+    if (current && (current.metadata.platform || 'woocommerce') !== provider) return json({ error: 'Nie znaleziono połączenia tego typu.' }, 404);
     const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
     const headers = { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '', Prefer: 'return=minimal' };
     // An orphaned registry row still belongs to its organization. Missing Blob

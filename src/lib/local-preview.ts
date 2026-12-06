@@ -56,6 +56,10 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const base = '/v1/admin/wordpress/stores/wp_local';
   if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }, ...(data.csvConnected ? [{ id: 'local-csv', external_id: 'csv_local', provider: 'csv', name: 'Produkty bez sklepu', site_url: '' }] : [])]);
   if (method === 'POST' && url.pathname === '/v1/admin/csv/stores') { data.csvConnected = true; save(data); return Response.json({ store_id: 'csv_local' }); }
+  if (method === 'DELETE' && url.pathname === '/v1/admin/csv/stores/csv_local') {
+    data.csvConnected = false; data.csvProducts = []; save(data);
+    return Response.json({ deleted: true, store_id: 'csv_local' });
+  }
   if (method === 'POST' && url.pathname === '/v1/admin/csv/stores/csv_local/import') {
     const { normalizeCSVProduct, csvCatalogProduct } = await import('./csv-products');
     const input = JSON.parse(String(init.body || '{}')); data.csvProducts ||= [];
