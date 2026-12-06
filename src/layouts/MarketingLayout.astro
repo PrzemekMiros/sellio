@@ -1,6 +1,7 @@
 ---
 import GuideLayout from './GuideLayout.astro';
 import '../styles/marketing-pages.css';
+import '../styles/public-content-light.css';
 interface Props { title: string; description: string; heading: string; intro: string; }
 const { title, description, heading, intro } = Astro.props;
 ---
@@ -13,7 +14,7 @@ const { title, description, heading, intro } = Astro.props;
         <h1>{heading}</h1><p>{intro}</p>
         <div class="marketing-actions"><a class="button" href="/admin/">Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>
       </header>
-      <slot />
     </div>
   </div>
+  <div class="public-content-light marketing-paper"><slot /></div>
 </GuideLayout>

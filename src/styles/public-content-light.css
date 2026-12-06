@@ -1,0 +1,30 @@
+/* Light content is scoped to public subpages; the shared homepage stays dark. */
+.public-content-light {
+  --text:var(--ink);
+  --muted:color-mix(in srgb,var(--ink) 76%,var(--paper));
+  --border:color-mix(in srgb,var(--ink) 15%,var(--paper));
+  --surface:var(--paper);
+  --surface-deep:color-mix(in srgb,var(--paper) 98%,var(--ink));
+  --page-background:var(--paper);
+  background:var(--paper);
+  color:var(--text);
+  color-scheme:light;
+}
+.marketing-paper { padding-block:40px 80px; }
+.marketing-paper .marketing-links a,
+.marketing-paper .marketing-steps a { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
+.marketing-paper .feature-section,
+.marketing-paper .feature-section.reversed { background:var(--paper); border-color:var(--border); box-shadow:none; }
+.marketing-paper .feature-section::before { display:none; }
+.marketing-paper .feature-copy h2 { color:var(--ink); background:none; -webkit-text-fill-color:currentColor; }
+.marketing-paper .feature-copy > p,
+.marketing-paper .feature-copy li { color:var(--muted); }
+.marketing-paper .feature-copy .eyebrow,
+.marketing-paper .feature-link-row .planned-label { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
+.marketing-paper .benefit-icon { background:color-mix(in srgb,var(--accent) 8%,var(--paper)); border-color:var(--border); }
+.marketing-paper .feature-copy li svg { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
+.marketing-paper .feature-link-row > a { color:var(--ink); background:var(--paper); border-color:var(--border); box-shadow:none; }
+.marketing-paper .feature-link-row > a:hover { background:var(--surface-deep); border-color:var(--accent); }
+/* Product illustrations retain their own dark interface palette. */
+.marketing-paper .feature-visual { color:var(--paper); --muted:color-mix(in srgb,var(--ink) 40%,var(--paper)); --border:color-mix(in srgb,var(--paper) 23%,var(--ink)); --surface:color-mix(in srgb,var(--ink) 90%,var(--paper)); }
+@media(max-width:760px) { .marketing-paper { padding-block:24px 56px; } }
