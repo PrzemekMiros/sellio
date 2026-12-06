@@ -710,7 +710,12 @@ const editorTabs = [
     renderProductDetails(product); selectTab(initialTab);
     editor.showModal();
   }
-  const openAdjacentProduct = (direction: number) => { if (!editorProduct) return; const index = products.indexOf(editorProduct), next = products[index + direction]; if (next) openEditor(next); };
+  const openAdjacentProduct = (direction: number) => {
+    if (!editorProduct) return;
+    const index = products.indexOf(editorProduct), next = products[index + direction];
+    const activeTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.dataset.editorTab || 'product';
+    if (next) openEditor(next, activeTab);
+  };
   editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
   editorNext.addEventListener('click', () => openAdjacentProduct(1));
   document.querySelector<HTMLElement>('[data-editor-cancel]')!.addEventListener('click', () => editor.close());
