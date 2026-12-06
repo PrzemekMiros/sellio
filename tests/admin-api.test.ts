@@ -409,3 +409,30 @@ test('CSV registration failure does not create orphaned products or a connection
   assert.equal((await handler(csvRequest())).status, 503);
   assert.equal(records.size, 0);
 });
+
+for (const constraint of ['stores_provider_check', 'another_check']) {
+  test(`CSV registration handles constraint ${constraint} without retrying or saving records`, async () => {
+    const originalFetch = globalThis.fetch;
+    let writes = 0;
+    mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+      if (new URL(input).pathname === '/rest/v1/stores' && init.method === 'POST') {
+        writes++;
+        return Response.json({ code: '23514', message: `new row violates check constraint "${constraint}"` }, { status: 400 });
+      }
+      return originalFetch(input, init);
+    });
+    const response = await handler(csvRequest());
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    if (constraint === 'stores_provider_check') {
+      assert.equal(body.code, 'CSV_SCHEMA_REQUIRED');
+      assert.match(body.error, /20261206223000_csv_products.sql/);
+    } else {
+      assert.equal(body.code, undefined);
+      assert.match(body.error, /23514/);
+    }
+    assert.equal(writes, 1);
+    assert.equal(records.size, 0);
+    assert.equal(stores.length, 0);
+  });
+}

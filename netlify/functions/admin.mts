@@ -91,6 +91,13 @@ async function resolveSharedAccountId<T extends { status(id: string): Promise<{ 
 }
 const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description'] as const;
 
+class CSVSchemaRequiredError extends Error {
+  code = 'CSV_SCHEMA_REQUIRED';
+  constructor() {
+    super('Baza danych nie obsługuje jeszcze magazynu CSV. Administrator musi wykonać migrację 20261206223000_csv_products.sql w Supabase. Import produktów nie rozpoczął się. Po aktualizacji bazy uruchom import ponownie.');
+  }
+}
+
 async function registerConnection(request: Request, userId: string, id: string, connection: Connection, provider = 'woocommerce') {
   const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
   const headers = {
@@ -102,6 +109,9 @@ async function registerConnection(request: Request, userId: string, id: string, 
     const response = await fetch(`${base}/rest/v1/${path}`, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) {
       const failure = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+      if (provider === 'csv' && failure?.code === '23514' && failure.message?.includes('stores_provider_check')) {
+        throw new CSVSchemaRequiredError();
+      }
       const detail = failure?.code || failure?.message;
       throw new Error(`Nie udało się zapisać integracji w bazie danych.${detail ? ` (${detail})` : ''} Spróbuj ponownie.`);
     }
@@ -222,7 +232,7 @@ export default async (request: Request) => {
       await registerConnection(request, user.id, id, existing || connection, 'csv');
       await blobs.setJSON(`store:${id}`, connection, { onlyIfNew: true });
       return json({ store_id: id }, 201);
-    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się utworzyć magazynu CSV.' }, 503); }
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się utworzyć magazynu CSV.', ...(error instanceof CSVSchemaRequiredError ? { code: error.code } : {}) }, 503); }
   }
   const csvImport = url.pathname.match(/^\/v1\/admin\/csv\/stores\/([\w-]+)\/import$/);
   if (request.method === 'POST' && csvImport) {

@@ -167,7 +167,7 @@
 :root[data-theme="dark"] .products-sort select,
 :root[data-theme="dark"] .products-per-page select { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
 :root[data-theme="dark"] .integration-pill-status { color: color-mix(in srgb, var(--accent) 30%, var(--paper)); background: color-mix(in srgb, var(--accent) 35%, var(--ink)); }
-:root[data-theme="dark"] .integration-pill-status.status-publish { color: color-mix(in srgb, var(--accent) 25%, var(--paper)); background: color-mix(in srgb, var(--accent) 40%, var(--ink)); }
+:root[data-theme="dark"] .integration-pill-status.status-publish { color-mix(in srgb, var(--warning) 55%, var(--paper)); background: color-mix(in srgb, var(--accent) 40%, var(--ink)); }
 :root[data-theme="dark"] .integration-pill-status.status-draft { color: color-mix(in srgb, var(--black) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
 :root[data-theme="dark"] .product-row-menu { border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--ink)); box-shadow: 0 18px 45px color-mix(in srgb, var(--black) 60%, transparent); }
 

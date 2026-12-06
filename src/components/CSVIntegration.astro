@@ -118,7 +118,7 @@
   stop.addEventListener('click', () => { stopping = true; stop.disabled = true; status.textContent = 'Kończę bieżącą partię. Zapisane produkty pozostaną w katalogu.'; });
   const post = async (path: string, body?: unknown) => {
     const response = await authenticatedFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
-    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się potwierdzić zapisu.'); return data;
+    const data = await response.json(); if (!response.ok) throw Object.assign(new Error(data.error || 'Nie udało się potwierdzić zapisu.'), { code: data.code }); return data;
   };
   start.addEventListener('click', async () => {
     if (running || !rows.length) return;
@@ -138,7 +138,11 @@
         results.push(...data.results); completed += batch.length; progress.value = completed;
       }
       status.textContent = `${stopping ? 'Import przerwany.' : 'Import zakończony.'} Dodano: ${results.filter(r => r.status === 'imported').length}. Pominięto: ${results.filter(r => r.status === 'skipped').length}. Błędy: ${results.filter(r => r.status === 'error').length}. Niewysłane: ${rows.length - completed}.`;
-    } catch (error) { status.textContent = `${(error as Error).message} Potwierdzone wiersze: ${completed}. Sprawdź listę produktów. Nie ponawiamy zapisu automatycznie; ponowny import pominie istniejące SKU.`; }
+    } catch (error) {
+      status.textContent = (error as Error & { code?: string }).code === 'CSV_SCHEMA_REQUIRED'
+        ? (error as Error).message
+        : `${(error as Error).message} Potwierdzone wiersze: ${completed}. Sprawdź listę produktów. Nie ponawiamy zapisu automatycznie; ponowny import pominie istniejące SKU.`;
+    }
     finally {
       running = false; format.disabled = file.disabled = false; get('mapping').querySelectorAll('select').forEach(select => select.disabled = false); stop.hidden = true; get('products').hidden = false;
       dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => { button.disabled = false; });
