@@ -7,6 +7,54 @@ function session(expired = false) {
   return { access_token: token, refresh_token: expired ? 'old-refresh' : 'new-refresh', expires_at: exp, expires_in: 3600, token_type: 'bearer', user };
 }
 const store = { id: 'store-row', external_id: 'wp_test', name: 'Test store', site_url: 'https://shop.example.com', credentials: { backend_url: 'http://localhost:4323' } };
+test('integration picker keeps light cards and scrolls inside the viewport', async ({ page }) => {
+  await setup(page);
+  await page.goto('/admin/integracje');
+  await page.getByRole('button', { name: 'Dodaj integrację' }).click();
+  const picker = page.locator('#integration-picker');
+  const grid = picker.locator('.integration-picker-grid');
+  await expect(picker).toBeVisible();
+  expect(await picker.locator('.integration-choice').first().evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 255, 255)');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await grid.hover();
+    const pageScroll = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 1800);
+    await expect.poll(() => grid.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => scrollY)).toBe(pageScroll);
+    const box = await picker.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(740);
+    await grid.evaluate(el => { el.scrollTop = 0; });
+    await page.screenshot({ path: `test-results/integration-picker-${width}.png` });
+  }
+  await picker.getByRole('searchbox').fill('slack');
+  await expect(picker.locator('.integration-choice:visible')).toHaveCount(1);
+  await picker.getByRole('button', { name: 'Zamknij', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(picker).not.toBeVisible();
+});
+
+test('one branded loader covers the panel until the session is verified', async ({ page }) => {
+  await setup(page);
+  let release!: () => void;
+  const ready = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/auth/v1/user', async route => {
+    await ready;
+    await route.fulfill({ json: user });
+  });
+  await page.goto('/admin/ustawienia');
+  await expect(page.locator('.page-loader')).toHaveCount(1);
+  await expect(page.locator('.page-loader')).toBeVisible();
+  await expect(page.locator('[data-page-loading]')).toHaveCount(0);
+  await expect(page.locator('.page-shell')).toBeHidden();
+  expect(await page.evaluate(() => getComputedStyle(document.body, '::before').content)).toBe('none');
+  await page.screenshot({ path: 'test-results/single-preloader.png' });
+  release();
+  await expect(page.locator('.page-loader')).toBeHidden();
+  await expect(page.locator('.page-shell')).toBeVisible();
+});
+
 test('owner account deletion requires confirmation, handles failures and clears the session', async ({ page }) => {
   await setup(page);
   let deletes = 0;

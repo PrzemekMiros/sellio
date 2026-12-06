@@ -1,0 +1,125 @@
+<dialog id="csv-setup" class="csv-setup" aria-labelledby="csv-title">
+  <header><div><h2 id="csv-title">Produkty bez sklepu</h2><p>Wgraj CSV i dodaj produkty do katalogu Sellnexo.</p></div><button type="button" data-csv-close aria-label="Zamknij import CSV">×</button></header>
+  <div class="csv-content">
+    <label class="csv-format">Format pliku<select data-csv-format><option value="woocommerce">WooCommerce</option><option value="prestashop">PrestaShop</option><option value="custom" selected>Własny format</option></select></label>
+    <p data-csv-help>Przypisz kolumny z pliku do pól produktu. SKU i nazwa są wymagane.</p>
+    <p>Importowane pola: <strong>SKU i nazwa</strong> oraz opcjonalnie cena, stan, opis, krótki opis, EAN i zdjęcie (adres HTTPS). Własne nazwy kolumn przypiszesz po wybraniu pliku. Ceny w PLN. Opisy są importowane jako zwykły tekst.</p>
+    <p>Plik UTF-8, maksymalnie 20 MB i 5000 wierszy danych. Separator: średnik, przecinek lub tabulator. Istniejące SKU zostaną pominięte. Import nie usuwa ani nie nadpisuje produktów.</p>
+    <a href="/samples/produkty-bez-sklepu.csv" download>Pobierz przykładowy CSV</a>
+    <label class="csv-file">Plik z produktami<input type="file" accept=".csv,text/csv" data-csv-file /></label>
+    <div class="csv-mapping" data-csv-mapping hidden></div>
+    <p role="status" aria-live="polite" data-csv-status>Wybierz plik, aby sprawdzić dane przed importem.</p>
+    <progress data-csv-progress max="1" value="0" hidden aria-label="Postęp importu"></progress>
+    <div class="csv-preview" hidden data-csv-preview><table><thead><tr><th>SKU</th><th>Nazwa</th><th>Cena PLN</th><th>Stan</th></tr></thead><tbody data-csv-rows></tbody></table><small>Podgląd pierwszych 5 poprawnych produktów.</small></div>
+    <details data-csv-details hidden><summary>Szczegóły importu i błędy</summary><ul data-csv-results></ul><button type="button" data-csv-report>Pobierz pełny raport JSON</button></details>
+  </div>
+  <footer><button type="button" class="button" data-csv-close>Zamknij</button><button type="button" class="button" data-csv-stop hidden>Przerwij po tej partii</button><a class="button" href="/admin/produkty/lista" data-csv-products hidden>Przejdź do produktów</a><button type="button" class="button button-primary" data-csv-import disabled>Importuj produkty</button></footer>
+</dialog>
+<style>
+  :global(:root dialog.csv-setup) { width:min(760px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:0; overflow:hidden; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:16px; box-shadow:0 24px 70px color-mix(in srgb,var(--black) 25%,transparent); }
+  .csv-setup[open] { display:flex; flex-direction:column; }
+  .csv-setup header,.csv-setup footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px 24px; flex-shrink:0; }
+  .csv-setup header { border-bottom:1px solid var(--border); }.csv-setup h2 { margin:0; font-size:22px; }.csv-setup header p { margin:8px 0 0; }
+  .csv-setup header button { font-size:24px; width:40px; height:40px; border:1px solid var(--border); border-radius:50%; color:var(--text); background:var(--surface); }
+  .csv-content { padding:20px 24px; overflow:auto; min-height:0; overscroll-behavior:contain; font-size:14px; line-height:1.6; }
+  .csv-content p:first-child { margin-top:0; }.csv-file { display:grid; gap:8px; margin-top:20px; font-weight:600; }
+  .csv-format,.csv-mapping :global(label) { display:grid; gap:6px; font-weight:600; }.csv-format select,.csv-mapping :global(select) { width:100%; min-width:0; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); }.csv-mapping { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:16px; }
+  .csv-file input { width:100%; min-width:0; padding:12px; border:1px dashed var(--border); border-radius:8px; }.csv-file input::file-selector-button { padding:8px 12px; margin-right:12px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); cursor:pointer; }.csv-content progress { width:100%; accent-color:var(--accent); }
+  .csv-preview { overflow-x:auto; }.csv-preview table { width:100%; border-collapse:collapse; text-align:left; }.csv-preview :is(th,td) { padding:8px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+  .csv-content ul { padding-left:20px; overflow-wrap:anywhere; }.csv-setup footer { border-top:1px solid var(--border); flex-wrap:wrap; justify-content:flex-end; }
+  :global(:root dialog.csv-setup::backdrop) { backdrop-filter:none; }
+  [hidden] { display:none!important; }
+  @media(max-width:550px) { .csv-setup header,.csv-setup footer,.csv-content { padding:16px; }.csv-setup footer > * { flex:1 1 40%; text-align:center; } }
+</style>
+<script>
+  import { authenticatedFetch, isLocalPreview } from '../lib/auth';
+  import { parseProductCSV, readCSVTable, suggestCSVMapping, type CSVFormat, type CSVMapping, type CSVProduct, type CSVRow, type CSVResult } from '../lib/csv-products';
+  const dialog = document.querySelector<HTMLDialogElement>('#csv-setup')!;
+  const get = <T extends HTMLElement>(name: string) => dialog.querySelector<T>(`[data-csv-${name}]`)!;
+  const file = get<HTMLInputElement>('file'), start = get<HTMLButtonElement>('import'), stop = get<HTMLButtonElement>('stop');
+  const status = get('status'), progress = get<HTMLProgressElement>('progress');
+  const format = get<HTMLSelectElement>('format');
+  let source = '', mapping: CSVMapping = {};
+  const fields: Array<[keyof CSVProduct, string]> = [['sku','SKU *'],['name','Nazwa *'],['regular_price','Cena PLN'],['stock_quantity','Stan magazynowy'],['description','Opis'],['short_description','Krótki opis'],['ean','EAN'],['image','Zdjęcie (HTTPS)']];
+  const renderMapping = () => {
+    const container = get('mapping'); container.replaceChildren(); container.hidden = format.value !== 'custom' || !source;
+    if (container.hidden) return;
+    const { header } = readCSVTable(source);
+    for (const [field, title] of fields) {
+      const label = document.createElement('label'); label.textContent = title;
+      const select = document.createElement('select'); select.dataset.csvField = field;
+      select.add(new Option('Nie importuj / wybierz kolumnę', ''));
+      header.forEach((name, index) => select.add(new Option(`${index + 1}. ${name}`, String(index))));
+      select.value = mapping[field] === undefined ? '' : String(mapping[field]);
+      select.addEventListener('change', () => { if (select.value === '') delete mapping[field]; else mapping[field] = Number(select.value); preview(); });
+      label.append(select); container.append(label);
+    }
+  };
+  let rows: CSVRow[] = [], results: CSVResult[] = [], running = false, stopping = false, readVersion = 0;
+  const showResults = () => {
+    get('details').hidden = !results.length;
+    const list = get('results'); list.replaceChildren();
+    for (const result of results.slice(0, 100)) { const li = document.createElement('li'); li.textContent = `Wiersz ${result.row}${result.sku ? ` (${result.sku})` : ''}: ${result.message}`; list.append(li); }
+    if (results.length > 100) { const li = document.createElement('li'); li.textContent = 'Pozostałe wyniki są dostępne w pełnym raporcie.'; list.append(li); }
+  };
+  const preview = () => {
+    start.disabled = true; rows = []; results = []; get('preview').hidden = true; get('products').hidden = true; progress.hidden = true; showResults();
+    if (!source) return;
+    try {
+      const parsed = parseProductCSV(source, format.value as CSVFormat, format.value === 'custom' ? mapping : undefined); rows = parsed.rows; results = parsed.errors;
+      get('rows').replaceChildren();
+      for (const row of rows.slice(0, 5)) { const tr = document.createElement('tr'); for (const value of [row.product.sku, row.product.name, row.product.regular_price ?? '-', row.product.stock_quantity ?? '-']) { const td = document.createElement('td'); td.textContent = String(value); tr.append(td); } get('rows').append(tr); }
+      get('preview').hidden = !rows.length; start.disabled = !rows.length;
+      status.textContent = `Gotowe do importu: ${rows.length}. Błędne lub powtórzone wiersze: ${results.length}.${isLocalPreview() ? ' Tryb lokalny: zapis tylko w tej przeglądarce.' : ''}`; showResults();
+    } catch (error) { status.textContent = (error as Error).message; }
+  };
+  file.addEventListener('change', async () => {
+    const version = ++readVersion; source = ''; preview(); get('mapping').hidden = true;
+    const selected = file.files?.[0]; if (!selected) { status.textContent = 'Wybierz plik.'; return; }
+    try {
+      if (selected.size > 20_000_000) throw new Error('Plik może mieć maksymalnie 20 MB.');
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await selected.arrayBuffer());
+      if (version !== readVersion) return;
+      source = text; mapping = suggestCSVMapping(readCSVTable(source).header, 'custom'); renderMapping(); preview();
+    } catch (error) { if (version === readVersion) { source = ''; status.textContent = error instanceof TypeError ? 'Zapisz plik w kodowaniu UTF-8 i spróbuj ponownie.' : (error as Error).message; } }
+  });
+  format.addEventListener('change', () => {
+    get('help').textContent = format.value === 'custom' ? 'Przypisz kolumny z pliku do pól produktu. SKU i nazwa są wymagane.' : format.value === 'prestashop' ? 'Automatycznie wybieramy polskie opisy, aktualny stan, cenę detaliczną brutto i pierwsze zdjęcie. Jeśli eksport ma tylko pole price, jest to cena netto - sprawdź ją w podglądzie. Powtórzone SKU są pomijane.' : 'Odczytujemy polski lub angielski eksport WooCommerce: nazwy, SKU, ceny regularne, stany, opisy i pierwsze zdjęcie. Ceny zachowują podstawę podatkową eksportu.';
+    if (format.value !== 'custom') get('help').textContent += ' Brak SKU: użyjemy identyfikatora produktu z prefiksem systemu. Opisy HTML zamieniamy na tekst.';
+    renderMapping(); preview();
+  });
+  dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => button.addEventListener('click', () => { if (!running) dialog.close(); }));
+  dialog.addEventListener('cancel', event => { if (running) event.preventDefault(); });
+  window.addEventListener('beforeunload', event => { if (running) event.preventDefault(); });
+  stop.addEventListener('click', () => { stopping = true; stop.disabled = true; status.textContent = 'Kończę bieżącą partię. Zapisane produkty pozostaną w katalogu.'; });
+  const post = async (path: string, body?: unknown) => {
+    const response = await authenticatedFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), signal: AbortSignal.timeout(60000) });
+    const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się potwierdzić zapisu.'); return data;
+  };
+  start.addEventListener('click', async () => {
+    if (running || !rows.length) return;
+    running = true; stopping = false; format.disabled = file.disabled = start.disabled = true; get('mapping').querySelectorAll('select').forEach(select => select.disabled = true); stop.hidden = false; stop.disabled = false;
+    dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => { button.disabled = true; });
+    progress.hidden = false; progress.max = rows.length; progress.value = 0;
+    let completed = 0;
+    try {
+      status.textContent = 'Przygotowuję magazyn…';
+      const { store_id } = await post('/v1/admin/csv/stores');
+      if (typeof store_id !== 'string' || !/^[\w-]+$/.test(store_id)) throw new Error('Nieprawidłowa odpowiedź magazynu.');
+      for (let offset = 0; offset < rows.length && !stopping; offset += 25) {
+        const batch = rows.slice(offset, offset + 25);
+        status.textContent = `Importuję produkty: ${completed} z ${rows.length}…`;
+        const data = await post(`/v1/admin/csv/stores/${store_id}/import`, { rows: batch });
+        if (!Array.isArray(data.results) || data.results.length !== batch.length) throw new Error('Niepełny wynik partii. Sprawdź listę produktów przed ponownym importem.');
+        results.push(...data.results); completed += batch.length; progress.value = completed;
+      }
+      status.textContent = `${stopping ? 'Import przerwany.' : 'Import zakończony.'} Dodano: ${results.filter(r => r.status === 'imported').length}. Pominięto: ${results.filter(r => r.status === 'skipped').length}. Błędy: ${results.filter(r => r.status === 'error').length}. Niewysłane: ${rows.length - completed}.`;
+    } catch (error) { status.textContent = `${(error as Error).message} Potwierdzone wiersze: ${completed}. Sprawdź listę produktów. Nie ponawiamy zapisu automatycznie; ponowny import pominie istniejące SKU.`; }
+    finally {
+      running = false; format.disabled = file.disabled = false; get('mapping').querySelectorAll('select').forEach(select => select.disabled = false); stop.hidden = true; get('products').hidden = false;
+      dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => { button.disabled = false; });
+      showResults(); window.dispatchEvent(new Event('sellio:integrations-changed'));
+    }
+  });
+  get('report').addEventListener('click', () => { const url = URL.createObjectURL(new Blob([JSON.stringify(results, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'raport-importu-produktow.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
+</script>

@@ -7,7 +7,8 @@ import '../styles/admin-components.css';
 import '../styles/admin-light.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import AccountMenu from '../components/AccountMenu.astro';
-import LoadingIndicator from '../components/LoadingIndicator.astro';
+import PageLoaderHead from '../components/landing/PageLoaderHead.astro';
+import PageLoader from '../components/landing/PageLoader.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
 import SidebarNav from '../components/SidebarNav.astro';
@@ -16,7 +17,7 @@ const { module } = Astro.props;
 ---
 <!doctype html>
 <html lang="pl" data-theme="light">
-  <head><meta charset="UTF-8" />
+  <head><meta charset="UTF-8" /><PageLoaderHead />
     <meta name="robots" content="noindex, nofollow" />
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
@@ -24,11 +25,11 @@ const { module } = Astro.props;
     </script>
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/png" href="/favicon.png" /></head>
   <style is:inline>
-    body.auth-pending > * { visibility: hidden; }
-    body.auth-pending::before { content: 'Ładowanie panelu…'; position: fixed; inset: 0; display: grid; place-items: center; color: var(--text); font: 500 14px/1.4 system-ui, sans-serif; background: var(--page-background); }
+    body.auth-pending > :not(.page-loader) { visibility: hidden; }
+    body.auth-pending > .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
   </style>
   <body class="auth-pending">
-    <LoadingIndicator />
+    <PageLoader />
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
@@ -40,7 +41,7 @@ const { module } = Astro.props;
     <div class="page-shell">
       <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><div class="topbar-right"><span class="prototype-badge"><span></span>Wersja demonstracyjna</span><ThemeToggle /><span class="topbar-divider"></span><span class="topbar-user-name" data-user-name>Moja przestrzeń</span><AccountMenu /></div></header>
       <main id="main" tabindex="-1"><slot /></main>
-      <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Twoja sprzedaż. Jedno miejsce.</span><span>Prototyp aplikacji <span class="footer-dot">·</span> v0.1</span></footer>
+      <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot">·</span> v1.1</span></footer>
     </div>
     <script>
       const sidebar = document.querySelector<HTMLElement>('#sidebar')!;

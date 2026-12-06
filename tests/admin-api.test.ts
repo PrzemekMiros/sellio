@@ -370,3 +370,42 @@ test('invalid Allegro publication does not leave a lock and repeated requests re
     assert.equal(records.has('allegro-publication:owner-1:wp_own:product-1'), false);
   }
 });
+const csvRequest = (path = '', method = 'POST', body?: unknown) => new Request(`https://panel.example.com/v1/admin/csv/stores${path}`, {
+  method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+});
+test('CSV import registers a persistent catalog, validates rows and never overwrites repeated SKU', async () => {
+  const created = await handler(csvRequest());
+  assert.equal(created.status, 201);
+  const { store_id: id } = await created.json();
+  assert.equal(stores[0].provider, 'csv');
+  const imported = await handler(csvRequest(`/${id}/import`, 'POST', { rows: [
+    { row: 2, product: { sku: '001', name: 'CSV product', regular_price: '12,50', stock_quantity: 0 } },
+    { row: 3, product: { sku: '002', name: 'Invalid price', regular_price: '-1' } },
+  ] }));
+  assert.deepEqual((await imported.json()).results.map((r: any) => r.status), ['imported', 'error']);
+  await handler(csvRequest(`/${id}/import`, 'POST', { rows: [{ row: 2, product: { sku: '001', name: 'Do not overwrite' } }] }));
+  const listed = await handler(csvRequest(`/${id}/products`, 'GET'));
+  const catalog = await listed.json();
+  assert.equal(catalog.total, 1);
+  assert.equal(catalog.products[0].name, 'CSV product');
+  assert.equal(catalog.products[0].regular_price, '12.50');
+  const registry = await handler(new Request('https://panel.example.com/v1/admin/integrations/stores', { headers: { Authorization: 'Bearer test-session' } }));
+  assert.equal((await registry.json())[0].provider, 'csv');
+  const edited = await handler(csvRequest(`/${id}/products/${catalog.products[0].id}`, 'PATCH', { name: 'Edited locally' }));
+  assert.equal((await edited.json()).product.name, 'Edited locally');
+  const again = await handler(csvRequest());
+  assert.equal((await again.json()).store_id, id);
+  assert.equal(stores.length, 1);
+});
+test('CSV import rejects foreign stores and oversized batches without writes', async () => {
+  records.set('store:csv_other', { ...connection('other-owner'), metadata: { platform: 'csv' } });
+  assert.equal((await handler(csvRequest('/csv_other/import', 'POST', { rows: [{ row: 2, product: { sku: 'x', name: 'x' } }] }))).status, 404);
+  const { store_id: id } = await (await handler(csvRequest())).json();
+  assert.equal((await handler(csvRequest(`/${id}/import`, 'POST', { rows: Array.from({ length: 26 }, (_, row) => ({ row, product: { sku: String(row), name: 'Product' } })) }))).status, 400);
+  assert.equal([...records.keys()].filter(key => key.startsWith('product:')).length, 0);
+});
+test('CSV registration failure does not create orphaned products or a connection', async () => {
+  failDatabase = true;
+  assert.equal((await handler(csvRequest())).status, 503);
+  assert.equal(records.size, 0);
+});

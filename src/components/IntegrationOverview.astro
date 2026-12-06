@@ -1,6 +1,8 @@
 ---
 import Icon from './Icon.astro';
+import CSVIntegration from './CSVIntegration.astro';
 const integrations = [
+  { id: 'csv', name: 'Produkty bez sklepu', type: 'Import pliku CSV', mark: 'CSV', ready: true },
   { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep WordPress', mark: 'WOO', ready: true },
   { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', mark: 'PS', ready: true },
   { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
@@ -19,7 +21,7 @@ const integrations = [
 <section class="integration-overview" aria-labelledby="integration-overview-title">
   <div class="integration-map">
     <h2 id="integration-overview-title" class="sr-only">Mapa integracji</h2>
-    <div class="integration-core">sellio<span>.</span></div>
+    <div class="integration-core">sellnexo<span>.</span></div>
     <div class="integration-wires" data-integration-wires aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="integration-nodes" data-current-integration-nodes><p class="integration-loading">Pobieranie integracji…</p></div>
   </div>
@@ -37,13 +39,14 @@ const integrations = [
   </div>
   <p class="integration-picker-feedback" data-integration-picker-feedback role="status" aria-live="polite"></p>
 </dialog>
+<CSVIntegration />
 <section class="integration-settings" aria-labelledby="integration-settings-title">
   <h2 id="integration-settings-title">Ustawienia integracji</h2>
   <div class="integration-table-wrap"><table><thead><tr><th>Typ</th><th>Nazwa</th><th>Pobierane dane</th><th>Wysyłane dane</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-current-integrations><tr><td colspan="5" class="integration-empty">Pobieranie aktualnych integracji…</td></tr></tbody></table></div>
 </section>
 <script>
   import { authenticatedFetch } from '../lib/auth';
-  type Store = { id: string; external_id: string; provider: 'fakturownia' | 'woocommerce' | 'prestashop'; name: string; site_url: string; credentials?: Record<string, unknown> };
+  type Store = { id: string; external_id: string; provider: 'fakturownia' | 'woocommerce' | 'prestashop' | 'csv'; name: string; site_url: string; credentials?: Record<string, unknown> };
   type AllegroState = { connected: boolean; reconnect?: boolean; account?: { login?: string } | null };
   type EbayState = { connected: boolean; reconnect?: boolean; account?: { username?: string; marketplace?: string } | null };
   const allegroSetup = document.querySelector<HTMLDialogElement>('#allegro-connection');
@@ -62,7 +65,9 @@ const integrations = [
   let loadVersion = 0;
   const text = (tag: string, value: string, className?: string) => { const element = document.createElement(tag); element.textContent = value; if (className) element.className = className; return element; };
   const pills = (values: string[]) => { const cell = document.createElement('td'); values.forEach(value => cell.append(text('span', value, 'sync-pill'))); return cell; };
-  const provider = (store: Store) => store.provider === 'fakturownia'
+  const provider = (store: Store) => store.provider === 'csv'
+    ? { label: 'Produkty bez sklepu', mark: 'CSV', node: 'csv-node', type: 'csv-type', setup: 'csv' as const }
+    : store.provider === 'fakturownia'
     ? { label: 'Fakturownia', mark: 'F', node: 'fakturownia-node', type: 'fakturownia-type', setup: 'fakturownia' as const }
     : store.provider === 'prestashop'
     ? { label: 'PrestaShop', mark: 'PS', node: 'prestashop-node', type: 'prestashop-type', setup: 'prestashop' as const }
@@ -106,7 +111,7 @@ const integrations = [
       node.append(text('strong', meta.mark), text('span', meta.label), text('small', store.name)); nodes.append(node);
       const row = document.createElement('tr'), typeCell = document.createElement('td'), nameCell = document.createElement('td'), actionCell = document.createElement('td');
       typeCell.append(text('span', `▱ ${meta.label}`, `integration-type ${meta.type}`)); nameCell.append(text('strong', store.name)); actionCell.append(configureLink(meta.setup, store.external_id));
-      row.append(typeCell, nameCell, pills(store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany']), pills(store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy']), actionCell); rows.append(row);
+      row.append(typeCell, nameCell, pills(store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany']), pills(store.provider === 'csv' ? ['Brak - import CSV'] : store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy']), actionCell); rows.append(row);
     });
     if (!connected) {
       const message = loading ? 'Sprawdzanie aktywnych integracji…' : loadErrors.length ? 'Nie udało się potwierdzić wszystkich połączeń.' : 'Brak aktywnych integracji. Kliknij „Dodaj integrację”, aby połączyć pierwszy system.';
@@ -158,6 +163,7 @@ const integrations = [
   });
   picker?.querySelectorAll<HTMLButtonElement>('[data-integration-choice]').forEach(choice => choice.addEventListener('click', () => {
     const id = choice.dataset.integrationChoice;
+    if (id === 'csv') { picker.close(); document.querySelector<HTMLDialogElement>('#csv-setup')?.showModal(); return; }
     if (id === 'woocommerce' || id === 'prestashop') {
       const dialog = document.querySelector<HTMLDialogElement>(id === 'woocommerce' ? '#wordpress-setup' : '#prestashop-setup');
       picker.close(); dialog?.dispatchEvent(new CustomEvent('sellio:new-store')); dialog?.showModal(); return;
@@ -170,6 +176,7 @@ const integrations = [
   document.querySelector('.integration-settings')?.addEventListener('click', event => {
     const trigger = (event.target as HTMLElement).closest<HTMLElement>('[data-integration-configure]'); if (!trigger) return; event.preventDefault();
     const kind = trigger.dataset.integrationConfigure;
+    if (kind === 'csv') { document.querySelector<HTMLDialogElement>('#csv-setup')?.showModal(); return; }
     if (kind === 'woocommerce' || kind === 'prestashop') {
       const dialog = document.querySelector<HTMLDialogElement>(kind === 'woocommerce' ? '#wordpress-setup' : '#prestashop-setup');
       dialog?.dispatchEvent(new CustomEvent('sellio:configure-store', { detail: { provider: kind, externalId: trigger.dataset.integrationStoreId } }));

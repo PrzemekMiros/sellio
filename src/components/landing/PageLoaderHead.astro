@@ -36,8 +36,8 @@
       if (destination.origin !== location.origin) return;
       const path = destination.pathname.replace(/\/$/, '') || '/';
       const current = location.pathname.replace(/\/$/, '') || '/';
-      if (!['/', '/logowanie'].includes(path) || path === current) return;
-      show();
+      if ((!['/', '/logowanie'].includes(path) && !/^\/admin(?:\/|$)/.test(path)) || path === current) return;
+      queueMicrotask(() => { if (!event.defaultPrevented) show(); });
     });
   })();
 </script>

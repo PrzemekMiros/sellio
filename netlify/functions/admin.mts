@@ -9,6 +9,7 @@ import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
+import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -204,6 +205,47 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (request.method === 'POST' && url.pathname === '/v1/admin/csv/stores') {
+    try {
+      const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+      const response = await fetch(`${base}/rest/v1/organization_members?user_id=eq.${encodeURIComponent(user.id)}&select=organization_id&order=created_at.asc`, {
+        headers: { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '' }, signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error('Nie udało się potwierdzić firmy.');
+      const memberships = await response.json();
+      if (memberships.length !== 1) return json({ error: 'Import wymaga konta przypisanego do jednej firmy.' }, 409);
+      const id = `csv_${hash(String(memberships[0].organization_id)).slice(0, 32)}`;
+      const now = new Date().toISOString();
+      const connection: Connection = { owner_id: user.id, secret_hash: '', metadata: { name: 'Produkty bez sklepu', platform: 'csv', site_url: '', catalog_status: 'imported' }, created_at: now, updated_at: now };
+      const existing = await find(id);
+      if (existing && (!await findOwned(id, user.id, getMembers) || existing.metadata.platform !== 'csv')) return json({ error: 'Brak dostępu do magazynu CSV.' }, 403);
+      await registerConnection(request, user.id, id, existing || connection, 'csv');
+      await blobs.setJSON(`store:${id}`, connection, { onlyIfNew: true });
+      return json({ store_id: id }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się utworzyć magazynu CSV.' }, 503); }
+  }
+  const csvImport = url.pathname.match(/^\/v1\/admin\/csv\/stores\/([\w-]+)\/import$/);
+  if (request.method === 'POST' && csvImport) {
+    const current = await findOwned(csvImport[1], user.id, getMembers);
+    if (!current || current.metadata.platform !== 'csv') return json({ error: 'Nie znaleziono magazynu CSV.' }, 404);
+    let rows: Array<{ row: number; product: Record<string, unknown> }>;
+    try {
+      const raw = await request.text(); if (raw.length > 1_000_000) return json({ error: 'Partia importu jest zbyt duża.' }, 413);
+      const input = JSON.parse(raw);
+      if (!Array.isArray(input.rows) || !input.rows.length || input.rows.length > 25) throw new Error('Partia musi zawierać od 1 do 25 produktów.');
+      rows = input.rows;
+      if (rows.some(row => !row || !Number.isInteger(row.row) || !row.product || typeof row.product !== 'object')) throw new Error('Nieprawidłowe wiersze importu.');
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowa partia importu.' }, 400); }
+    const results = await mapConcurrent(rows, 4, async (row): Promise<CSVResult> => {
+      try {
+        const product = normalizeCSVProduct(row.product);
+        const id = hash(product.sku);
+        const saved = await blobs.setJSON(`product:${csvImport[1]}:${id}`, csvCatalogProduct(product, id), { onlyIfNew: true });
+        return { row: row.row, sku: product.sku, status: saved.modified ? 'imported' : 'skipped', message: saved.modified ? 'Dodano produkt.' : 'SKU już istnieje w tym magazynie. Pozostawiono dotychczasowe dane.' };
+      } catch (error) { return { row: row.row, status: 'error', message: error instanceof Error ? error.message : 'Nie udało się zapisać produktu.' }; }
+    });
+    return json({ results });
+  }
   if (url.pathname === '/v1/admin/ai/settings') {
     try {
       if (request.method === 'GET') return json(await aiStatus(user.id));
@@ -410,7 +452,7 @@ export default async (request: Request) => {
   if (request.method === 'GET' && url.pathname === '/v1/admin/integrations/stores') {
     try {
       const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
-      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
+      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia,csv)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
         headers: { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -422,7 +464,7 @@ export default async (request: Request) => {
         const meta = connection.metadata;
         const platform = meta.platform || 'woocommerce';
         if (platform !== store.provider) return null;
-        const ready = store.provider === 'fakturownia'
+        const ready = store.provider === 'csv' ? meta.catalog_status === 'imported' : store.provider === 'fakturownia'
           ? Boolean(meta.api_token && meta.checked_at)
           : Boolean(meta.catalog_token && ['connected', 'imported'].includes(String(meta.catalog_status)));
         return ready ? store : null;
@@ -520,7 +562,7 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(importMatch[1], input, user.id, getMembers);
   }
-  const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products$/);
+  const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
     const current = await findOwned(productsMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
@@ -601,7 +643,7 @@ export default async (request: Request) => {
       return json({ order: data });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
-  const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop)\/stores\/([\w-]+)\/products\/([^/]+)$/);
+  const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products\/([^/]+)$/);
   if (productMatch) {
     const current = await findOwned(productMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const productId = decodeURIComponent(productMatch[2]);

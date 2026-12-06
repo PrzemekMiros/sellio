@@ -1,6 +1,8 @@
 /** This module is dynamically imported only by the development build on loopback. */
 const key = 'sellio-local-preview-v1';
 const initial = () => ({
+  csvConnected: false,
+  csvProducts: [] as Record<string, any>[],
   store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep testowy', site_url: 'https://example.invalid', credentials: { backend_url: location.origin } },
   products: [{
     id: 'local-product', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', type: 'simple',
@@ -52,7 +54,32 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   const base = '/v1/admin/wordpress/stores/wp_local';
-  if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
+  if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }, ...(data.csvConnected ? [{ id: 'local-csv', external_id: 'csv_local', provider: 'csv', name: 'Produkty bez sklepu', site_url: '' }] : [])]);
+  if (method === 'POST' && url.pathname === '/v1/admin/csv/stores') { data.csvConnected = true; save(data); return Response.json({ store_id: 'csv_local' }); }
+  if (method === 'POST' && url.pathname === '/v1/admin/csv/stores/csv_local/import') {
+    const { normalizeCSVProduct, csvCatalogProduct } = await import('./csv-products');
+    const input = JSON.parse(String(init.body || '{}')); data.csvProducts ||= [];
+    const results = [];
+    for (const row of input.rows) {
+      try {
+        const product = normalizeCSVProduct(row.product);
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(product.sku));
+        const id = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+        const existing = data.csvProducts.some(item => item.id === id);
+        if (!existing) data.csvProducts.push(csvCatalogProduct(product, id));
+        results.push({ row: row.row, sku: product.sku, status: existing ? 'skipped' : 'imported', message: existing ? 'SKU już istnieje.' : 'Dodano produkt (podgląd lokalny).' });
+      } catch (error) { results.push({ row: row.row, status: 'error', message: (error as Error).message }); }
+    }
+    save(data); return Response.json({ results });
+  }
+  const csvBase = '/v1/admin/csv/stores/csv_local/products';
+  if (method === 'GET' && url.pathname === csvBase) { const products = data.csvProducts || []; const offset = Number(url.searchParams.get('offset')) || 0; const limit = Number(url.searchParams.get('limit')) || 2000; return Response.json({ products: products.slice(offset, offset + limit), total: products.length }); }
+  if (url.pathname.startsWith(`${csvBase}/`)) {
+    const id = decodeURIComponent(url.pathname.slice(csvBase.length + 1)), product = data.csvProducts?.find(item => item.id === id);
+    if (!product) return Response.json({ error: 'Nie znaleziono produktu.' }, { status: 404 });
+    if (method === 'PATCH') { Object.assign(product, JSON.parse(String(init.body || '{}'))); save(data); return Response.json({ product }); }
+    if (method === 'DELETE') { data.csvProducts = data.csvProducts.filter(item => item.id !== id); save(data); return Response.json({ deleted: true }); }
+  }
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: false, connected: false, account: null });
   const categoryParameters = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d+)\/parameters$/);
   if (method === 'GET' && categoryParameters) {
