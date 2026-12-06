@@ -1,4 +1,9 @@
 .guide-site { background:var(--ink); color:var(--text); }
+.guide-prose table { display:block; width:100%; overflow-x:auto; margin:28px 0; border-collapse:collapse; font-size:14px; line-height:1.65; }
+.guide-prose th,.guide-prose td { min-width:140px; padding:14px 16px; border:1px solid var(--border); text-align:left; vertical-align:top; }
+.guide-prose th { color:var(--text); background:var(--surface); font-weight:600; }
+.guide-prose h3 { color:var(--text); font-size:21px; line-height:1.4; margin:32px 0 16px; }
+@media(min-width:761px) { .guide-toc { max-height:calc(100dvh - 64px); overflow-y:auto; scrollbar-width:thin; } }
 .guide-site .container { width:min(1280px, calc(100% - 64px)); }
 .guide-archive,.guide-article { padding-block:64px 96px; }
 .guide-intro { max-width:860px; padding-bottom:64px; }
