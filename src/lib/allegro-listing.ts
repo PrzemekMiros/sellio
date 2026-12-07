@@ -49,6 +49,7 @@ export function initAllegroListing() {
     select.setAttribute('aria-label', 'Szablon oferty'); wrapper.append(select); fillTemplateSelect(select, draft);
     select.addEventListener('change', () => {
       draft.offerTemplate = structuredClone(offerTemplates.find(item => item.id === select.value) || (select.value ? draft.offerTemplate : null));
+      if (select.value || draft.description.trim()) clearFieldIssue(select);
       markDirty();
     });
     return wrapper;
@@ -511,6 +512,7 @@ export function initAllegroListing() {
   const fieldForIssue = (issue: string) => {
     const value = issue.toLocaleLowerCase('pl');
     if (value.startsWith('tytuł')) return 'title';
+    if (value.startsWith('opis')) return 'offerTemplate';
     if (value.startsWith('cena')) return 'price';
     if (value.startsWith('ilość')) return 'quantity';
     if (value.startsWith('kategoria')) return 'categoryId';
