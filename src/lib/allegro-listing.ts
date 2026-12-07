@@ -492,7 +492,9 @@ export function initAllegroListing() {
         handlingTimeField(draft),
         editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR)')
       );
-      details.append(manufacturerFields, grid, extra);
+      const fields = text('div', '', 'al-offer-fields');
+      fields.append(...Array.from(manufacturerFields.children), ...Array.from(grid.children), ...Array.from(extra.children));
+      details.append(fields);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
       card.append(heading, details, status); cards.append(card);
     }
