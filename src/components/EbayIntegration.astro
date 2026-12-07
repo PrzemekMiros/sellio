@@ -4,7 +4,7 @@ import Icon from './Icon.astro';
 <dialog class="ebay-connection" id="ebay-connection" aria-labelledby="ebay-connection-title">
   <button type="button" class="ebay-dialog-close" data-ebay-close aria-label="Zamknij połączenie z eBay">×</button>
   <header><div><span class="eyebrow">MARKETPLACE · EBAY</span><h2 id="ebay-connection-title">Połączenie z eBay</h2></div><span class="ebay-state" data-ebay-state>Sprawdzanie…</span></header>
-  <p>Połącz produkcyjne konto sprzedawcy eBay. Sellio zapisze zaszyfrowany token odnowienia i będzie automatycznie odnawiać dostęp.</p>
+  <p>Połącz konto sprzedawcy eBay. Środowisko testowe i produkcyjne mają osobne klucze oraz konta.</p>
   <div class="ebay-account" data-ebay-account hidden><strong data-ebay-username></strong><span data-ebay-marketplace></span></div>
   <div class="ebay-setup" data-ebay-setup hidden><strong>Wymagana konfiguracja aplikacji eBay</strong><p>Dodaj w Netlify zmienne <code>EBAY_CLIENT_ID</code>, <code>EBAY_CLIENT_SECRET</code> i <code>EBAY_RUNAME</code>. W panelu eBay Developer ustaw Accepted URL na:</p><code>https://sellnexo.pl/api/ebay/callback</code></div>
   <div class="ebay-actions"><button type="button" class="button button-primary" data-ebay-connect disabled><Icon name="plug" size={16} />Połącz konto eBay</button><button type="button" class="button" data-ebay-check hidden>Sprawdź połączenie</button><button type="button" class="button" data-ebay-refresh>Odśwież status</button><button type="button" class="button" data-ebay-disconnect hidden>Odłącz od Sellio</button></div>
@@ -12,7 +12,7 @@ import Icon from './Icon.astro';
 </dialog>
 <script>
   import { authenticatedFetch } from '../lib/auth';
-  type Status = { configured: boolean; connected: boolean; reconnect?: boolean; account?: { username?: string; accountType?: string; marketplace?: string } | null; checkedAt?: string };
+  type Status = { configured: boolean; environment?: 'sandbox' | 'production'; connected: boolean; reconnect?: boolean; account?: { username?: string; accountType?: string; marketplace?: string } | null; checkedAt?: string };
   const root = document.querySelector<HTMLDialogElement>('#ebay-connection')!;
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-ebay-${name}]`)!;
   let status: Status | null = null, busy = false;
@@ -25,13 +25,13 @@ import Icon from './Icon.astro';
     get('setup').hidden = status?.configured !== false; get('account').hidden = !status?.account;
     get('username').textContent = status?.account?.username ? `Konto: ${status.account.username}` : '';
     get('marketplace').textContent = [status?.account?.accountType, status?.account?.marketplace].filter(Boolean).join(' · ');
-    get('state').textContent = !status ? 'Nie odczytano' : !status.configured ? 'Wymaga konfiguracji' : status.reconnect ? 'Połącz ponownie' : status.connected ? 'Połączono' : 'Niepołączone';
+    get('state').textContent = !status ? 'Nie odczytano' : !status.configured ? 'Wymaga konfiguracji' : status.reconnect ? 'Połącz ponownie' : status.connected ? `Połączono · ${status.environment === 'sandbox' ? 'Sandbox' : 'Production'}` : 'Niepołączone';
     if (status) window.dispatchEvent(new CustomEvent('sellio:ebay-status', { detail: status }));
   };
   const request = async (path: string, method = 'GET') => { const response = await authenticatedFetch(`/v1/admin/ebay/${path}`, { method }); const data = await response.json().catch(() => null); if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z eBay.'); return data; };
   const run = async (action: () => Promise<void>) => { if (busy) return; busy = true; render(); try { await action(); } catch (error) { get('feedback').textContent = (error as Error).message; } finally { busy = false; render(); } };
   const load = () => run(async () => { status = await request('status'); const url = new URL(location.href); if (url.searchParams.get('ebay') === 'connected') get('feedback').textContent = 'Konto eBay zostało połączone i zapisane na serwerze.'; if (url.searchParams.get('ebay') === 'failed') get('feedback').textContent = `Nie udało się dokończyć autoryzacji eBay.${url.searchParams.get('ebay_ref') ? ` Identyfikator: ${url.searchParams.get('ebay_ref')}.` : ''}`; ['ebay', 'ebay_ref'].forEach(key => url.searchParams.delete(key)); history.replaceState(null, '', url); });
-  get('connect').addEventListener('click', () => run(async () => { const data = await request('connect', 'POST'), target = new URL(data.url); if (target.origin !== 'https://auth.ebay.com') throw new Error('Nieprawidłowy adres autoryzacji eBay.'); location.assign(target.href); }));
+  get('connect').addEventListener('click', () => run(async () => { const data = await request('connect', 'POST'), target = new URL(data.url); if (!['https://auth.ebay.com', 'https://auth.sandbox.ebay.com'].includes(target.origin)) throw new Error('Nieprawidłowy adres autoryzacji eBay.'); location.assign(target.href); }));
   get('check').addEventListener('click', () => run(async () => { status = await request('check', 'POST'); get('feedback').textContent = 'Połączenie eBay działa poprawnie.'; }));
   get('refresh').addEventListener('click', load);
   get('disconnect').addEventListener('click', () => { if (!confirm('Odłączyć konto eBay od Sellio? Oferty w eBay pozostaną bez zmian.')) return; void run(async () => { await request('connection', 'DELETE'); status = await request('status'); get('feedback').textContent = 'Połączenie eBay zostało usunięte z Sellio.'; }); });

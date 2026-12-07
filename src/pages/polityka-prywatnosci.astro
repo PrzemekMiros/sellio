@@ -8,14 +8,45 @@ import GuideLayout from '../layouts/GuideLayout.astro';
     <p>Dowiedz się, jak wykorzystujemy dane podczas korzystania z Sellnexo i jak skontaktować się w sprawie swojej prywatności.</p>
   </header>
   <div class="privacy-paper">
-    <article class="privacy-content">
+    <div class="privacy-layout">
+      <nav class="privacy-toc" aria-label="Spis treści polityki prywatności">
+        <p class="privacy-toc-title">Na tej stronie</p>
+        <ol>
+          <li><a href="#administrator">Administrator i kontakt</a></li>
+          <li><a href="#dane">Jakie dane przetwarzamy</a></li>
+          <li><a href="#cele">Cele i podstawy przetwarzania</a></li>
+          <li><a href="#klienci">Dane klientów sklepów</a></li>
+          <li><a href="#odbiorcy">Odbiorcy danych</a></li>
+          <li><a href="#przechowywanie">Jak długo przechowujemy dane</a></li>
+          <li><a href="#prawa">Twoje prawa</a></li>
+          <li><a href="#cookies">Cookies i pamięć przeglądarki</a></li>
+          <li><a href="#bezpieczenstwo">Automatyzacja i bezpieczeństwo</a></li>
+          <li><a href="#zmiany">Zmiany polityki</a></li>
+        </ol>
+      </nav>
+      <details class="privacy-toc-mobile">
+        <summary>Przejdź do wybranej sekcji</summary>
+        <ol>
+          <li><a href="#administrator">Administrator i kontakt</a></li>
+          <li><a href="#dane">Jakie dane przetwarzamy</a></li>
+          <li><a href="#cele">Cele i podstawy przetwarzania</a></li>
+          <li><a href="#klienci">Dane klientów sklepów</a></li>
+          <li><a href="#odbiorcy">Odbiorcy danych</a></li>
+          <li><a href="#przechowywanie">Jak długo przechowujemy dane</a></li>
+          <li><a href="#prawa">Twoje prawa</a></li>
+          <li><a href="#cookies">Cookies i pamięć przeglądarki</a></li>
+          <li><a href="#bezpieczenstwo">Automatyzacja i bezpieczeństwo</a></li>
+          <li><a href="#zmiany">Zmiany polityki</a></li>
+        </ol>
+      </details>
+      <article class="privacy-content">
       <p class="privacy-date">Ostatnia aktualizacja: 6 grudnia 2026 r.</p>
-      <h2>1. Administrator danych i kontakt</h2>
+      <h2 id="administrator">1. Administrator danych i kontakt</h2>
       <p>Administratorem danych osobowych użytkowników serwisu sellnexo.pl jest <strong>Przemysław Miros, Sellnexo</strong>. W sprawach związanych z przetwarzaniem danych i realizacją swoich praw możesz skontaktować się:</p>
       <ul><li>e-mail: <a href="mailto:kontakt@sellnexo.pl">kontakt@sellnexo.pl</a>,</li><li>telefon: <a href="tel:+48788660190">+48 788 660 190</a>.</li></ul>
       <p>Polityka dotyczy strony internetowej, kontaktu z nami oraz konta użytkownika Sellnexo. Dane osobowe przetwarzamy zgodnie z rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679, zwanym dalej RODO.</p>
 
-      <h2>2. Jakie dane przetwarzamy</h2>
+      <h2 id="dane">2. Jakie dane przetwarzamy</h2>
       <ul>
         <li><strong>Kontakt:</strong> adres e-mail, numer telefonu, imię i nazwisko, jeśli je podasz, oraz treść korespondencji.</li>
         <li><strong>Konto i obsługa usługi:</strong> adres e-mail, dane profilu i organizacji, uprawnienia użytkownika oraz informacje potrzebne do uwierzytelniania i utrzymania sesji.</li>
@@ -24,7 +55,7 @@ import GuideLayout from '../layouts/GuideLayout.astro';
       </ul>
       <p>Dane otrzymujemy od Ciebie, podczas korzystania z serwisu oraz z usług, które połączysz z kontem. Nie przesyłaj w korespondencji haseł ani danych, które nie są potrzebne do rozwiązania sprawy.</p>
 
-      <h2>3. Cele i podstawy przetwarzania</h2>
+      <h2 id="cele">3. Cele i podstawy przetwarzania</h2>
       <ul>
         <li><strong>Założenie konta, udostępnianie funkcji i obsługa usługi:</strong> wykonanie umowy lub podjęcie działań na Twoje żądanie przed jej zawarciem (art. 6 ust. 1 lit. b RODO).</li>
         <li><strong>Odpowiedzi na pytania i obsługa korespondencji:</strong> nasz prawnie uzasadniony interes polegający na komunikacji z osobami zainteresowanymi Sellnexo (art. 6 ust. 1 lit. f RODO). Gdy kontakt dotyczy zawarcia lub wykonania umowy, podstawą jest art. 6 ust. 1 lit. b RODO.</li>
@@ -34,16 +65,16 @@ import GuideLayout from '../layouts/GuideLayout.astro';
       </ul>
       <p>Podanie danych jest dobrowolne, ale adres e-mail jest potrzebny do utworzenia konta, a dane kontaktowe do udzielenia odpowiedzi. Brak danych niezbędnych do konkretnej funkcji może uniemożliwić jej wykorzystanie.</p>
 
-      <h2>4. Dane klientów w połączonych sklepach</h2>
+      <h2 id="klienci">4. Dane klientów w połączonych sklepach</h2>
       <p>Jeśli używasz Sellnexo do obsługi zamówień, możesz przekazywać do systemu dane swoich klientów, takie jak dane odbiorcy, adres dostawy czy informacje o zamówieniu. W tym zakresie należy odróżnić dane Twojego konta od danych przetwarzanych na Twoje zlecenie.</p>
       <p>Administratorem danych klientów pozostaje podmiot prowadzący sprzedaż. Zasady przetwarzania tych danych przez Sellnexo w jego imieniu wymagają uregulowania w umowie powierzenia przetwarzania danych. Niniejsza polityka nie zastępuje takiej umowy ani obowiązku informacyjnego sprzedawcy wobec jego klientów.</p>
 
-      <h2>5. Odbiorcy danych i usługi zewnętrzne</h2>
+      <h2 id="odbiorcy">5. Odbiorcy danych i usługi zewnętrzne</h2>
       <p>W działaniu Sellnexo korzystamy z infrastruktury Netlify oraz usług Supabase wykorzystywanych do obsługi kont i danych aplikacji. Dane mogą być dostępne również dla dostawców obsługi poczty i wsparcia technicznego w zakresie niezbędnym do realizacji ich zadań oraz dla organów uprawnionych do ich otrzymania na podstawie przepisów.</p>
       <p>Uruchomienie integracji wiąże się z wymianą danych z wybraną platformą, sklepem lub innym usługodawcą. Zakres wymiany zależy od włączonych funkcji i udzielonych uprawnień. Zewnętrzni usługodawcy opisują własne zasady przetwarzania danych w swoich politykach prywatności.</p>
       <p>Korzystanie z dostawców infrastruktury może wiązać się z przetwarzaniem danych poza Europejskim Obszarem Gospodarczym. Takie przekazanie wymaga podstawy przewidzianej w rozdziale V RODO, np. decyzji stwierdzającej odpowiedni stopień ochrony lub standardowych klauzul umownych wraz z wymaganymi zabezpieczeniami. Informacje o transferach dotyczących Twoich danych i kopię stosowanych zabezpieczeń możesz uzyskać, kontaktując się z nami.</p>
 
-      <h2>6. Jak długo przechowujemy dane</h2>
+      <h2 id="przechowywanie">6. Jak długo przechowujemy dane</h2>
       <ul>
         <li>Dane konta są przetwarzane przez czas świadczenia usługi. Po jej zakończeniu dalsze przechowywanie może dotyczyć danych niezbędnych do wykonania obowiązków prawnych lub ochrony roszczeń.</li>
         <li>Korespondencję przechowujemy przez czas potrzebny do zakończenia sprawy, a jeśli stanowi dowód w sprawie dotyczącej umowy lub roszczeń - do upływu właściwego terminu przedawnienia lub prawomocnego zakończenia sporu.</li>
@@ -52,26 +83,27 @@ import GuideLayout from '../layouts/GuideLayout.astro';
         <li>Okres przetwarzania danych klientów sprzedawcy powinien wynikać z umowy powierzenia i poleceń administratora tych danych.</li>
       </ul>
 
-      <h2>7. Twoje prawa</h2>
+      <h2 id="prawa">7. Twoje prawa</h2>
       <p>Na zasadach określonych w RODO przysługuje Ci prawo dostępu do danych i otrzymania ich kopii, sprostowania danych, ich usunięcia, ograniczenia przetwarzania oraz przenoszenia danych, gdy spełnione są warunki tego prawa.</p>
       <p>Możesz wnieść sprzeciw wobec przetwarzania opartego na naszym prawnie uzasadnionym interesie ze względu na swoją szczególną sytuację. Jeżeli przetwarzanie odbywa się na podstawie zgody, możesz ją wycofać w dowolnej chwili, bez wpływu na zgodność z prawem wcześniejszego przetwarzania.</p>
       <p>Wniosek wyślij na <a href="mailto:kontakt@sellnexo.pl">kontakt@sellnexo.pl</a>. W razie uzasadnionych wątpliwości możemy poprosić o informacje niezbędne do potwierdzenia tożsamości. Odpowiedzi udzielamy co do zasady w ciągu miesiąca; ewentualne przedłużenie następuje na zasadach RODO.</p>
       <p>Masz też prawo wniesienia skargi do Prezesa Urzędu Ochrony Danych Osobowych. Informacje o skargach i prawach osób znajdziesz na stronie <a href="https://uodo.gov.pl/">uodo.gov.pl</a>.</p>
 
-      <h2>8. Cookies i pamięć przeglądarki</h2>
+      <h2 id="cookies">8. Cookies i pamięć przeglądarki</h2>
       <p>Okno ustawień prywatności pozwala odmówić opcjonalnych technologii, zaakceptować wszystkie dostępne kategorie lub zapisać własny wybór. Preferencje, statystyka i marketing są domyślnie wyłączone. Decyzję zapisujemy na Twoim urządzeniu w localStorage pod kluczem <code>sellnexo-consent-v1</code> i uznajemy za aktualną przez 180 dni. Po tym czasie prosimy o ponowny wybór. Wpis możesz wcześniej usunąć w ustawieniach przeglądarki.</p>
       <p>Wybór możesz zmienić przez przycisk „Ustawienia prywatności” w stopce lub „Prywatność” w rogu strony. Sygnał Global Privacy Control (GPC), jeśli jest aktywny w przeglądarce, blokuje zgody marketingowe. Odmowa nie blokuje korzystania ze strony ani nie wyłącza technologii niezbędnych do logowania i bezpieczeństwa.</p>
       <p>Ustawienia są przekazywane do mechanizmu Google Consent Mode v2. Obecnie serwis nie ma podłączonych tagów Google Analytics ani Google Ads; zapis zgody sam w sobie nie uruchamia tych usług. Więcej informacji o tym mechanizmie zawiera <a href="https://developers.google.com/tag-platform/security/guides/consent">dokumentacja Google</a>.</p>
       <p>Panel korzysta z pamięci przeglądarki (localStorage) do utrzymania sesji logowania i zapamiętywania ustawień. Przykładowo zapis <code>sellio-auth-session</code> służy obsłudze sesji konta. Pamięć lokalna pozostaje na urządzeniu do usunięcia przez aplikację lub użytkownika; ważność sesji jest kontrolowana niezależnie.</p>
       <p>Możesz usuwać dane witryny i zmieniać ustawienia ich przechowywania w przeglądarce. Usunięcie danych sesji może spowodować wylogowanie, a blokowanie pamięci przeglądarki może utrudnić korzystanie z panelu. Technologii niezbędnych do logowania nie należy utożsamiać ze zgodą na reklamę lub śledzenie aktywności.</p>
 
-      <h2>9. Automatyzacja i bezpieczeństwo</h2>
+      <h2 id="bezpieczenstwo">9. Automatyzacja i bezpieczeństwo</h2>
       <p>Automatyzacje dostępne w panelu służą realizacji funkcji wybranych przez użytkownika, np. obsłudze sprzedaży. Nie służą podejmowaniu wobec użytkowników kont decyzji wywołujących skutki prawne lub podobnie istotnie na nich wpływających wyłącznie na podstawie zautomatyzowanego przetwarzania.</p>
       <p>Dostęp do panelu wymaga uwierzytelnienia. Chroń dane logowania, korzystaj z własnego konta i wylogowuj się na współdzielonych urządzeniach. Podejrzenie nieuprawnionego dostępu zgłoś na nasz adres e-mail.</p>
 
-      <h2>10. Zmiany polityki</h2>
+      <h2 id="zmiany">10. Zmiany polityki</h2>
       <p>Polityka może być aktualizowana wraz ze zmianami funkcji serwisu, sposobu przetwarzania danych lub przepisów. Aktualna wersja jest dostępna na tej stronie, a data aktualizacji znajduje się na początku dokumentu.</p>
-    </article>
+      </article>
+    </div>
   </div>
 </GuideLayout>
 <style>
@@ -79,13 +111,22 @@ import GuideLayout from '../layouts/GuideLayout.astro';
   .privacy-hero h1 { font-size:clamp(36px,5vw,64px); line-height:1.12; letter-spacing:-2px; margin:24px 0; }
   .privacy-hero p { max-width:720px; color:var(--muted); line-height:1.8; }
   .privacy-paper { background:var(--paper); color:var(--ink); }
-  .privacy-content { max-width:860px; margin:0 auto; padding:56px 32px 88px; font-size:16px; line-height:1.85; overflow-wrap:anywhere; }
-  .privacy-content h2 { font-size:clamp(22px,3vw,28px); line-height:1.35; letter-spacing:-.4px; margin:40px 0 16px; }
+  .privacy-layout { width:min(1120px, calc(100% - 64px)); margin:0 auto; display:grid; grid-template-columns:220px minmax(0,860px); gap:56px; align-items:start; }
+  .privacy-toc { position:sticky; top:24px; padding:24px 0; font-size:13px; }
+  .privacy-toc-title { margin:0 0 16px; color:var(--ink); font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+  .privacy-toc ol { margin:0; padding:0 0 0 18px; color:color-mix(in srgb,var(--ink) 62%,var(--paper)); }
+  .privacy-toc li { margin:0 0 10px; padding-left:3px; line-height:1.45; }
+  .privacy-toc a,.privacy-toc-mobile a { color:inherit; text-decoration:none; }
+  .privacy-toc a:hover,.privacy-toc a:focus-visible,.privacy-toc-mobile a:hover,.privacy-toc-mobile a:focus-visible { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+  .privacy-toc-mobile { display:none; }
+  .privacy-content { min-width:0; padding:56px 0 88px; font-size:16px; line-height:1.85; overflow-wrap:anywhere; }
+  .privacy-content h2 { font-size:clamp(22px,3vw,28px); line-height:1.35; letter-spacing:-.4px; margin:40px 0 16px; scroll-margin-top:24px; }
   .privacy-content p { margin:0 0 20px; }
   .privacy-content ul { padding-left:24px; margin:0 0 24px; }
   .privacy-content li { margin-bottom:12px; }
   .privacy-content a { color:inherit; text-decoration:underline; text-underline-offset:4px; }
   .privacy-content a:hover { text-decoration-thickness:2px; }
   .privacy-date { font-size:13px; }
-  @media(max-width:600px) { .privacy-hero { padding-block:40px 48px; }.privacy-content { padding:32px 24px 56px; }.privacy-hero h1 { letter-spacing:-1px; } }
+  @media(max-width:900px) { .privacy-layout { grid-template-columns:200px minmax(0,1fr); gap:32px; } }
+  @media(max-width:600px) { .privacy-hero { padding-block:40px 48px; }.privacy-layout { display:block; width:min(100% - 32px, 680px); }.privacy-toc { display:none; }.privacy-toc-mobile { display:block; margin-top:24px; border:1px solid color-mix(in srgb,var(--ink) 16%,var(--paper)); border-radius:10px; padding:16px; }.privacy-toc-mobile summary { cursor:pointer; color:var(--ink); font-size:14px; font-weight:700; }.privacy-toc-mobile ol { margin:16px 0 0; padding-left:20px; color:color-mix(in srgb,var(--ink) 68%,var(--paper)); }.privacy-toc-mobile li { margin-bottom:8px; line-height:1.45; }.privacy-content { padding:32px 0 56px; }.privacy-hero h1 { letter-spacing:-1px; } }
 </style>

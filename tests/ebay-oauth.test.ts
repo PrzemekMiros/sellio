@@ -17,6 +17,7 @@ beforeEach(() => {
   records.clear(); requests = [];
   process.env.EBAY_CLIENT_ID = 'sellio-production-client';
   process.env.EBAY_CLIENT_SECRET = 'server-only-secret';
+  delete process.env.EBAY_ENVIRONMENT;
   process.env.EBAY_RUNAME = 'Sellio-SellioProd-PRD-abcdef';
   process.env.EBAY_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
   response = async url => url.includes('/identity/v1/oauth2/token')
@@ -52,6 +53,16 @@ test('consent uses production eBay OAuth, RuName, requested seller scopes and se
   assert.match(flow.consent.searchParams.get('scope') || '', /sell\.inventory/);
   assert.match(flow.consent.searchParams.get('scope') || '', /sell\.fulfillment/);
   assert.match(flow.start.cookie, /HttpOnly; Secure; SameSite=Lax/);
+});
+
+test('sandbox uses separate OAuth and API hosts', async () => {
+  process.env.EBAY_ENVIRONMENT = 'sandbox';
+  const flow = await begin(service());
+  assert.equal(flow.consent.origin, 'https://auth.sandbox.ebay.com');
+  assert.equal((await service().status('owner-1')).environment, 'sandbox');
+  await service().callback(flow.request);
+  assert.ok(requests.some(item => item.url === 'https://api.sandbox.ebay.com/identity/v1/oauth2/token'));
+  assert.ok(requests.some(item => item.url === 'https://api.sandbox.ebay.com/commerce/identity/v1/user/'));
 });
 
 test('callback validates browser state, exchanges the code and stores tokens encrypted per owner', async () => {

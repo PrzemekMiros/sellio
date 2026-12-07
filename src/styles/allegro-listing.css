@@ -235,6 +235,10 @@
 .al-listing [data-editor] label { color: color-mix(in srgb, var(--ink) 10%, var(--paper)); font-size: 11px; }
 .al-listing [data-editor] :is(input:not([type=checkbox]),select,textarea) { border-color: var(--border); border-radius: 4px; color: var(--text); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
 .al-listing [data-editor] :is(input,select,textarea)::placeholder { color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
+.al-listing [data-editor] label.al-field-missing { color: var(--accent); }
+.al-listing [data-editor] label.al-field-missing :is(input:not([type=checkbox]),select,textarea) { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.al-listing [data-editor] label.al-field-missing small { color: color-mix(in srgb, var(--accent) 72%, var(--paper)); }
+.al-listing [data-editor] label.al-field-missing:focus-within :is(input:not([type=checkbox]),select,textarea) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
 .al-listing [data-editor] select:disabled { color: color-mix(in srgb, var(--black) 20%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--ink)); opacity: 1; }
 .al-listing [data-editor] .al-offer-feedback { padding: 0 20px 15px; color: color-mix(in srgb, var(--warning) 55%, var(--paper)); }
 .al-listing [data-editor] .al-common { margin-top: 68px; padding: 0; border-color: var(--border); background: var(--surface); border-left: 3px solid var(--accent); box-shadow: 0 8px 20px color-mix(in srgb, var(--black) 27%, transparent); }
@@ -315,4 +319,46 @@
 .al-listing [data-editor] .al-start-date input[type=radio] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; flex: 0 0 16px; }
 @media (max-width:700px) {
   .al-listing [data-editor] .al-common-body .al-form-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+/* Dense offer rows inspired by the reference marketplace editor. */
+.al-listing [data-editor] .al-offer {
+  border-radius: 3px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--black) 16%, transparent);
+}
+.al-listing [data-editor] .al-offer-heading {
+  min-height: 62px;
+  grid-template-columns: 28px minmax(260px, 1fr) 120px 190px 55px;
+  gap: 8px;
+  padding: 5px 10px;
+  border-left-width: 2px;
+}
+.al-listing [data-editor] .al-product { gap: 8px; }
+.al-listing [data-editor] .al-thumb { width: 52px; height: 52px; }
+.al-listing [data-editor] .al-product strong { font-size: 13px; }
+.al-listing [data-editor] .al-offer details[open] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 14px 20px 20px; }
+.al-listing [data-editor] .al-offer details[open] > summary { display: none; }
+.al-listing [data-editor] .al-offer details > .al-manufacturer-fields,
+.al-listing [data-editor] .al-offer details > .al-form-grid { display: contents; }
+.al-listing [data-editor] .al-offer details[open] > label,
+.al-listing [data-editor] .al-offer details[open] > .al-full,
+.al-listing [data-editor] .al-offer details[open] > section { min-width: 0; }
+.al-listing [data-editor] .al-offer details[open] > .al-full,
+.al-listing [data-editor] .al-offer details[open] > section.al-full { grid-column: 1 / -1; }
+.al-listing [data-editor] .al-offer details[open] label { gap: 5px; }
+.al-listing [data-editor] .al-offer details[open] :is(input:not([type=checkbox]), select, textarea) { min-height: 38px; padding: 8px 10px; }
+.al-listing [data-editor] .al-offer details[open] .al-category-parameters .al-form-grid { gap: 10px; }
+
+@media (max-width:1200px) {
+  .al-listing [data-editor] .al-offer details[open] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width:700px) {
+  .al-listing [data-editor] .al-offer-heading { min-height: 58px; grid-template-columns: 24px minmax(0, 1fr) 55px; padding: 8px; }
+  .al-listing [data-editor] .al-offer details[open] { display: block; padding: 14px 12px 18px; }
+  .al-listing [data-editor] .al-offer details[open] > label,
+  .al-listing [data-editor] .al-offer details[open] > .al-full,
+  .al-listing [data-editor] .al-offer details[open] > section { display: block; margin-bottom: 12px; }
+  .al-listing [data-editor] .al-offer details[open] > label:last-child,
+  .al-listing [data-editor] .al-offer details[open] > section:last-child { margin-bottom: 0; }
 }

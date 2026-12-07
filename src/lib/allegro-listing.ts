@@ -294,6 +294,7 @@ export function initAllegroListing() {
       else if (key === 'quantity') draft.quantity = input.value === '' ? null : Number(input.value);
       else if (key === 'categoryId') { draft.categoryId = input.value; draft.parameters = []; draft.parameterCategoryId = ''; draft.allegroProductId = ''; }
       else (draft as any)[key] = input.value;
+      clearFieldIssue(input);
       markDirty();
     });
     if (key === 'categoryId') input.addEventListener('change', () => {
@@ -306,14 +307,14 @@ export function initAllegroListing() {
   function settingField(draft: AllegroDraft, key: 'shippingRatesId' | 'returnPolicyId' | 'warrantyId', label: string, setting: keyof AllegroSettings) {
     const wrapper = text('label', label), select = document.createElement('select');
     select.dataset.field = key; select.dataset.setting = setting; select.dataset.productId = draft.productId;
-    select.addEventListener('change', () => { draft[key] = select.value; markDirty(); });
+    select.addEventListener('change', () => { draft[key] = select.value; clearFieldIssue(select); markDirty(); });
     wrapper.append(select); return wrapper;
   }
   function handlingTimeField(draft: AllegroDraft) {
     const wrapper = text('label', 'Czas wysyłki'), select = document.createElement('select'); select.dataset.field = 'handlingTime';
     for (const [value, label] of [['', 'Wybierz czas wysyłki'], ['PT24H', '24 godziny'], ['PT48H', '2 dni'], ['PT72H', '3 dni'], ['P4D', '4 dni'], ['P5D', '5 dni'], ['P7D', '7 dni'], ['P10D', '10 dni'], ['P14D', '14 dni']]) select.add(new Option(label, value));
     if (draft.handlingTime && !Array.from(select.options).some(option => option.value === draft.handlingTime)) select.add(new Option(`Zapisany czas (${draft.handlingTime})`, draft.handlingTime));
-    select.value = draft.handlingTime; select.addEventListener('change', () => { draft.handlingTime = select.value; markDirty(); });
+    select.value = draft.handlingTime; select.addEventListener('change', () => { draft.handlingTime = select.value; clearFieldIssue(select); markDirty(); });
     wrapper.append(select); return wrapper;
   }
   function productMatching(draft: AllegroDraft) {
@@ -471,7 +472,7 @@ export function initAllegroListing() {
       const grid = text('div', '', 'al-form-grid'); grid.append(editorField(draft, 'title', 'Tytuł oferty', 'text', 'al-wide'), editorField(draft, 'categoryId', 'ID kategorii Allegro'), editorField(draft, 'ean', 'EAN / GTIN'));
       const condition = text('label', 'Stan produktu'), select = document.createElement('select'); select.dataset.field = 'condition';
       for (const [value, label] of [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']]) select.add(new Option(label, value));
-      select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; markDirty(); }); condition.append(select); grid.append(condition);
+      select.value = draft.condition; select.addEventListener('change', () => { draft.condition = select.value; clearFieldIssue(select); markDirty(); }); condition.append(select); grid.append(condition);
       const manufacturerFields = text('div', '', 'al-form-grid al-manufacturer-fields');
       manufacturerFields.append(manufacturerField(draft, 'manufacturer', 'Producent'), manufacturerField(draft, 'manufacturerCode', 'Kod producenta'));
       const details = document.createElement('details');
@@ -489,7 +490,7 @@ export function initAllegroListing() {
         settingField(draft, 'returnPolicyId', 'Warunki zwrotów', 'returnPolicies'),
         settingField(draft, 'warrantyId', 'Warunki reklamacji', 'impliedWarranties'),
         handlingTimeField(draft),
-        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR) - nazwa danych na koncie Allegro')
+        editorField(draft, 'responsibleProducerName', 'Producent odpowiedzialny (GPSR)')
       );
       details.append(manufacturerFields, grid, extra);
       const status = text('p', '', 'al-offer-feedback'); status.dataset.offerFeedback = ''; status.setAttribute('role', 'status');
@@ -501,6 +502,40 @@ export function initAllegroListing() {
     if (!force && dirty && !window.confirm('Wrócić do listy bez zapisania zmian? Zapisane wcześniej szkice pozostaną dostępne.')) return;
     dirty = false; get('catalog').hidden = false; get('editor').hidden = true; root!.querySelector('[data-step="editor"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="catalog"]')!.setAttribute('aria-current', 'step'); render(); get<HTMLButtonElement>('refresh').focus();
   }
+  const clearFieldIssue = (control: HTMLElement) => {
+    control.closest('label')?.classList.remove('al-field-missing');
+    control.removeAttribute('aria-invalid');
+  };
+  const fieldForIssue = (issue: string) => {
+    const value = issue.toLocaleLowerCase('pl');
+    if (value.startsWith('tytuł')) return 'title';
+    if (value.startsWith('cena')) return 'price';
+    if (value.startsWith('ilość')) return 'quantity';
+    if (value.startsWith('kategoria')) return 'categoryId';
+    if (value.startsWith('stan produktu')) return 'condition';
+    if (value.startsWith('cennik wysyłki')) return 'shippingRatesId';
+    if (value.startsWith('warunki zwrotów')) return 'returnPolicyId';
+    if (value.startsWith('warunki reklamacji')) return 'warrantyId';
+    if (value.startsWith('czas wysyłki')) return 'handlingTime';
+    if (value.startsWith('producent odpowiedzialny')) return 'responsibleProducerName';
+    return '';
+  };
+  const displayIssue = (issue: string) => {
+    const cleanIssue = issue.replaceAll('&#x20;', ' ');
+    return cleanIssue.toLocaleLowerCase('pl').startsWith('producent odpowiedzialny') ? 'Producent odpowiedzialny (GPSR)' : cleanIssue;
+  };
+  const highlightPublicationIssues = (index: number, issues: string[]) => {
+    const card = get('offer-cards').children[index] as HTMLElement;
+    card.querySelectorAll<HTMLElement>('.al-field-missing').forEach(label => label.classList.remove('al-field-missing'));
+    card.querySelectorAll<HTMLElement>('[aria-invalid="true"]').forEach(control => control.removeAttribute('aria-invalid'));
+    for (const issue of issues) {
+      const key = fieldForIssue(issue);
+      if (!key) continue;
+      const control = card.querySelector<HTMLElement>(`[data-field="${key}"]`);
+      control?.closest('label')?.classList.add('al-field-missing');
+      control?.setAttribute('aria-invalid', 'true');
+    }
+  };
   const cardFeedback = (index: number, message: string) => { get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!.textContent = message; };
   get('check').addEventListener('click', () => {
     editing.forEach((draft, index) => {
@@ -533,10 +568,13 @@ export function initAllegroListing() {
     if (busy) return;
     if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', true); return; }
     if (dirty || editing.some(draft => !drafts.has(draft.productId))) { feedback('Najpierw zapisz wszystkie szkice.', true); return; }
-    const invalid = editing.map((draft, index) => ({ index, issues: publicationIssues(draft) })).filter(item => item.issues.length);
-    if (invalid.length) {
-      invalid.forEach(item => {
-        cardFeedback(item.index, `Do uzupełnienia przed publikacją: ${item.issues.join(', ')}.`);
+    const invalid = editing.map((draft, index) => ({ index, issues: publicationIssues(draft) }));
+    editing.forEach((_, index) => highlightPublicationIssues(index, []));
+    const blocking = invalid.filter(item => item.issues.length);
+    if (blocking.length) {
+      blocking.forEach(item => {
+        highlightPublicationIssues(item.index, item.issues);
+        cardFeedback(item.index, `Do uzupełnienia przed publikacją: ${item.issues.map(displayIssue).join(', ')}.`);
         get('offer-cards').children[item.index].querySelector<HTMLDetailsElement>('details')!.open = true;
       });
       feedback('Uzupełnij pola wskazane przy ofertach, zapisz szkice i spróbuj ponownie.', true); return;
@@ -585,7 +623,7 @@ export function initAllegroListing() {
     const input = root!.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-common="${key}"]`)!;
     input.addEventListener('input', () => {
       for (const draft of editing) draft[key] = input.value;
-      get('offer-cards').querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${key}"]`).forEach(field => { field.value = input.value; });
+      get('offer-cards').querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[data-field="${key}"]`).forEach(field => { field.value = input.value; clearFieldIssue(field); });
       markDirty();
     });
   }
