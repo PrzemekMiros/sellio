@@ -45,7 +45,8 @@ function offerContent(draft: AllegroDraft) {
       if (rendered) items.push({ type: 'TEXT', content: rendered });
     }
     for (const item of items) {
-      if (section.width === 'half' && half) { sections[sections.length - 1].items.push(item); half = false; }
+      const previous = sections[sections.length - 1];
+      if (section.width === 'half' && half && !(item.type === 'TEXT' && previous.items[0].type === 'TEXT')) { previous.items.push(item); half = false; }
       else { sections.push({ items: [item] }); half = section.width === 'half'; }
     }
   }

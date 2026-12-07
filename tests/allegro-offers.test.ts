@@ -31,6 +31,22 @@ test('selected template renders product data and images while SKU becomes the se
   assert.throws(() => offerPayload({ ...saved, offerTemplate: { ...offerTemplate, sections: [] } }, 'owner', 'store'), /nie zawiera treści/);
 });
 
+test('adjacent text and product blocks preserve content without a two-TEXT section', () => {
+  const offerTemplate = normalizeAllegroTemplate({ id: 'template-layout', name: 'Layout', sections: [
+    { type: 'text', content: 'First block', width: 'half' },
+    { type: 'product', fields: ['name'], width: 'half' },
+    { type: 'image', imageSource: 'main', width: 'half' },
+    { type: 'image', imageSource: 'main', width: 'half' },
+    { type: 'text', content: 'Last block', width: 'half' },
+  ] });
+  const payload = offerPayload(normalizeDraft({ ...draft, offerTemplate }), 'owner', 'store');
+  assert.deepEqual(payload.description.sections.map(section => section.items.map(item => item.type)), [
+    ['TEXT'], ['TEXT', 'IMAGE'], ['IMAGE', 'TEXT'],
+  ]);
+  const content = payload.description.sections.flatMap(section => section.items).filter(item => item.type === 'TEXT').map(item => item.content);
+  assert.deepEqual(content, ['<p>First block</p>', `<p>Produkt: ${draft.title}</p>`, '<p>Last block</p>']);
+});
+
 test('numbered template images survive persistence and select individual gallery photos', () => {
   const images = Array.from({ length: 8 }, (_, index) => `https://example.com/photo-${index}.jpg`);
   const offerTemplate = normalizeAllegroTemplate({ id: 'template-images', name: 'Images', sections:

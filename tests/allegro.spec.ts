@@ -81,6 +81,27 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   expect(errors).toEqual([]);
 });
 
+test('offer header stays separated and actions do not cover the expanded form', async ({ page }) => {
+  await catalog(page);
+  await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
+  for (const width of [1440, 1024, 768, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('.page-shell').evaluate(el => el.getAnimations().forEach(animation => animation.finish()));
+    const header = page.locator('.al-offer-heading');
+    const product = await header.locator('.al-product').boundingBox();
+    const pricing = await header.locator('.al-form-grid').boundingBox();
+    expect(product).not.toBeNull(); expect(pricing).not.toBeNull();
+    expect(product!.x + product!.width <= pricing!.x + 1 || product!.y + product!.height <= pricing!.y + 1).toBe(true);
+    const card = await page.locator('.al-offer').boundingBox();
+    const footer = await page.locator('.al-editor-footer').boundingBox();
+    expect(footer!.y).toBeGreaterThanOrEqual(card!.y + card!.height);
+    await page.screenshot({ path: `test-results/allegro-layout-${width}.png`, fullPage: true });
+    expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => `${el.tagName}.${el.className}`)), `overflow at ${width}`).toEqual([]);
+  }
+});
+
 test('validation, unsaved changes and mobile layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await catalog(page);

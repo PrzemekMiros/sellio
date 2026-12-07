@@ -210,7 +210,7 @@
 .al-offer-list { display: grid; gap: 12px; }
 .al-offer-list .al-offer { margin-bottom: 0; }
 .al-listing [data-editor] .al-offer { padding: 0; overflow: hidden; border-color: var(--border); border-radius: 3px; background: var(--surface); box-shadow: 0 2px 8px color-mix(in srgb, var(--black) 16%, transparent); }
-.al-listing [data-editor] .al-offer-heading { min-height: 62px; display: grid; grid-template-columns: 28px minmax(260px,1fr) minmax(260px,360px) 120px 55px; gap: 8px; align-items: center; margin: 0; padding: 5px 10px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
+.al-listing [data-editor] .al-offer-heading { min-height: 80px; display: grid; grid-template-columns: minmax(0,1fr) minmax(180px,260px) 140px 120px 55px; gap: 12px; align-items: center; margin: 0; padding: 12px; border-left: 2px solid var(--accent); border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
 .al-listing [data-editor] .al-product { max-width: none; min-width: 0; gap: 8px; }
 .al-listing [data-editor] .al-product > div { min-width: 0; overflow: hidden; }
 .al-listing [data-editor] .al-thumb { width: 52px; height: 52px; border-radius: 2px; background: var(--paper); }
@@ -235,7 +235,12 @@
 .al-offer-summary-text small { color: var(--muted); font-size: 10px; font-weight: 400; }
 .al-offer-chevron { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 16px; transition: transform .18s ease; }
 .al-offer details[open] .al-offer-chevron { transform: rotate(180deg); }
-.al-listing [data-editor] .al-offer-fields { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; min-width: 0; }
+.al-listing [data-editor] .al-offer-fields { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px 12px; min-width: 0; align-items: start; }
+.al-listing [data-editor] .al-offer-fields > .al-wide { grid-column: span 2; }
+.al-category-parameters,.al-product-matching { padding-block: 16px; border-block: 1px solid var(--border); }
+.al-category-parameters > .al-button { margin-block: 12px; }
+.al-product-matching-controls { display: grid; grid-template-columns: minmax(0,1fr) 180px auto; align-items: end; gap: 12px; }
+.al-product-matching > p { margin-top: 8px; }
 .al-listing [data-editor] .al-offer-fields > label,
 .al-listing [data-editor] .al-offer-fields > .al-full,
 .al-listing [data-editor] .al-offer-fields > section { min-width: 0; }
@@ -272,7 +277,7 @@
 .al-start-date input { accent-color: var(--accent); }
 .al-common-check { flex-direction: row !important; align-items: center; margin: 24px 0 8px; padding-top: 22px; border-top: 1px solid var(--border); }
 .al-listing [data-editor] .al-common button { margin-top: 20px; }
-.al-listing [data-editor] .al-editor-footer { position: fixed; inset: auto 0 0 var(--sidebar-width, 250px); bottom: 0; min-height: 66px; padding: 10px 28px; border: 0; border-top: 1px solid var(--border); border-radius: 0; color: var(--text); background: color-mix(in srgb, color-mix(in srgb, var(--paper) 15%, var(--black)) 95%, transparent); box-shadow: 0 -8px 24px color-mix(in srgb, var(--black) 33%, transparent); backdrop-filter: blur(8px); z-index: 20; }
+.al-listing [data-editor] .al-editor-footer { position: static; max-width: 1500px; margin: 24px auto 0; min-height: 66px; padding: 16px; border: 1px solid var(--border); border-radius: 5px; color: var(--text); background: var(--surface); box-shadow: none; }
 .al-listing [data-editor] .al-editor-footer p { color: var(--muted); }
 .al-listing [data-editor] .al-editor-footer .al-button { border-color: color-mix(in srgb, var(--ink) 65%, var(--paper)); color: var(--text); background: color-mix(in srgb, var(--ink) 80%, var(--paper)); }
 .al-listing [data-editor] .al-editor-footer .al-primary { min-width: 150px; border-radius: 22px; border-color: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); background: var(--accent); }
@@ -318,12 +323,12 @@
 }
 
 @media (max-width:1500px) {
-  .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(240px,1fr) minmax(240px,330px) 110px 55px; }
+  .al-listing [data-editor] .al-offer-heading { grid-template-columns: minmax(0,1fr) 200px 110px 100px 45px; }
   .al-offer-columns { grid-template-columns: 1fr 240px 185px; }
 }
 @media (max-width:1200px) {
-  .al-listing [data-editor] .al-offer-heading { grid-template-columns: 28px minmax(160px,1fr) minmax(240px,320px) 55px; }
-  .al-listing [data-editor] .al-offer-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .al-listing [data-editor] .al-offer-heading { grid-template-columns: minmax(0,1fr) 180px 100px 45px; }
+  .al-listing [data-editor] .al-offer-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .al-match-badge,.al-offer-columns { display: none; }
   .al-listing [data-editor] .al-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .al-listing [data-editor] .al-common-body .al-form-grid { grid-template-columns: 1fr; }
@@ -333,8 +338,11 @@
   .al-listing [data-editor] .al-editor-heading { margin-bottom: 24px; }
   .al-offer-columns { display: none; }
   .al-listing [data-editor] .al-bulk { grid-template-columns: 1fr 1fr; }
-  .al-listing [data-editor] .al-offer-heading { min-height: 58px; grid-template-columns: 24px minmax(0,1fr) 55px; padding: 8px; }
-  .al-match-badge,.al-strip-options { display: none; }
+  .al-listing [data-editor] .al-offer-heading { grid-template-columns: minmax(0,1fr) auto; padding: 12px; }
+  .al-listing [data-editor] .al-offer-heading > .al-product { grid-column: 1 / -1; }
+  .al-listing [data-editor] .al-offer-heading > .al-form-grid { grid-column: 1 / -1; }
+  .al-match-badge { display: none; }
+  .al-product-matching-controls { grid-template-columns: minmax(0,1fr); align-items: stretch; }
   .al-listing [data-editor] .al-offer details { padding: 14px 12px 18px; }
   .al-listing [data-editor] .al-offer-fields { display: block; }
   .al-listing [data-editor] .al-offer-fields > label,
@@ -343,6 +351,7 @@
   .al-listing [data-editor] .al-form-grid { grid-template-columns: 1fr; }
   .al-listing [data-editor] .al-form-grid .al-wide { grid-column: auto; }
   .al-listing [data-editor] .al-common { margin-top: 28px; }
+  .al-listing [data-editor] .al-common .al-button { max-width: 100%; white-space: normal; }
   .al-common-body { padding: 18px 12px 26px; }
   .al-listing [data-editor] .al-editor-footer { position: static; min-height: 0; margin-top: 18px; padding: 14px; border: 1px solid var(--border); border-radius: 5px; }
   .al-listing [data-editor] .al-actions { width: 100%; }

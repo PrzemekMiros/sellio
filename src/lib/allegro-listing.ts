@@ -319,7 +319,7 @@ export function initAllegroListing() {
     wrapper.append(select); return wrapper;
   }
   function productMatching(draft: AllegroDraft) {
-    const wrapper = text('div', '', 'al-full');
+    const wrapper = text('div', '', 'al-full al-product-matching');
     const label = text('label', 'Wyszukaj produkt w katalogu Allegro');
     const query = document.createElement('input'); query.value = draft.ean || draft.title;
     label.append(query);
@@ -348,7 +348,9 @@ export function initAllegroListing() {
       } catch (error) { status.textContent = (error as Error).message; }
       finally { search.disabled = false; }
     })());
-    wrapper.append(label, mode, search, status, results);
+    const controls = text('div', '', 'al-product-matching-controls');
+    controls.append(label, mode, search);
+    wrapper.append(controls, status, results);
     if (draft.allegroProductId) wrapper.append(button('Usuń dopasowanie', () => {
       if (busy) return;
       draft.allegroProductId = ''; markDirty(); renderEditor();
