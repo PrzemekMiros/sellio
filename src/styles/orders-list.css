@@ -2,7 +2,7 @@
 :root .wordpress-orders .orders-operations-table { width: 100%; min-width: 0; table-layout: fixed; font-family: inherit; font-size: .75rem; }
 :root .wordpress-orders .orders-operations-table :is(th, td) { box-sizing: border-box; padding: 8px 7px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; overflow: hidden; line-height: 1.4; }
 :root .wordpress-orders .orders-operations-table th { font-size: .625rem; font-weight: 700; color: var(--muted); }
-:root .wordpress-orders .orders-operations-table th small { font-size: .625rem; color: var(--accent); }
+:root .wordpress-orders .orders-operations-table th small { font-size: .625rem; color: var(--muted); }
 :root .wordpress-orders .orders-operations-table th:nth-child(1) { width: 32px; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(2) { width: 78px; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(3) { width: 14%; min-width: 0; }
@@ -16,7 +16,7 @@
 :root .wordpress-orders .order-customer small { display: block; margin-top: 3px; color: var(--accent); font-size: .6875rem; }
 :root .wordpress-orders .order-amount { white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 :root .wordpress-orders .order-status-select { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 30px; font: inherit; font-size: .6875rem; padding: 4px 20px 4px 7px; border-radius: 6px; }
-:root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--accent); font-size: .6875rem; }
+:root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--muted); font-size: .6875rem; }
 :root .wordpress-orders .order-save-button { display: block; margin-top: 5px; min-height: 26px; padding: 4px 8px; font-family: inherit; font-size: .6875rem; }
 :root .wordpress-orders .order-dates { font-size: .6875rem; font-variant-numeric: tabular-nums; }
 :root .wordpress-orders .order-dates :is(small, .order-created-date) { display: block; white-space: normal; overflow: visible; }
