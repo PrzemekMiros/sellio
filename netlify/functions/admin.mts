@@ -6,6 +6,7 @@ import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
+import { manageOffers } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
@@ -295,6 +296,15 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await searchAllegroProducts(service, accountId, url.searchParams.get('phrase') || '', url.searchParams.get('mode') || ''));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać produktów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const managedOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d{1,30})(?:\/operations\/([a-zA-Z0-9-]{1,100}))?)?$/);
+  if (managedOffer) {
+    if (request.method !== 'GET' && !(request.method === 'PATCH' && managedOffer[1] && !managedOffer[2])) return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (url.pathname === '/v1/admin/allegro/settings') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);

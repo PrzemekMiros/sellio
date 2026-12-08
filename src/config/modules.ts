@@ -18,7 +18,7 @@ const legacyModules = [
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
-export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
 
 function page(name: string, slug: string, icon: string, description: string, group = ''): Module {
   return { name, slug, icon, description, group, href: `/admin${slug ? `/${slug}` : ''}` };
@@ -31,7 +31,7 @@ function submenu(name: string, slug: string, icon: string, entries: [string, str
 }
 const marketplaceEntries: [string, string, string][] = [
   ['Wystawianie', 'wystawianie', 'Przygotowanie i publikowanie ofert na marketplace.'],
-  ['Zarządzanie ofertami', 'oferty', 'Przegląd ofert, ich statusów i edycja zbiorcza.'],
+  ['Zarządzanie ofertami', 'oferty', 'Oferty Allegro, ich statusy oraz edycja opisów i zdjęć.'],
   ['Cenniki wysyłek', 'cenniki-wysylek', 'Konfiguracja metod dostawy i kosztów wysyłki.'],
   ['Kategorie i parametry', 'kategorie-i-parametry', 'Kategorie ofert oraz wymagane parametry produktów.'],
   ['Szablony ofert', 'szablony-ofert', 'Szablony opisów ofert z sekcjami tekstu i zdjęć.'],

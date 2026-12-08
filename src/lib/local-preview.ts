@@ -18,6 +18,7 @@ const initial = () => ({
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
+  managedAllegroOffers: [] as Record<string, any>[],
   orders: [101, 102].map(id => ({
     id: String(id), number: `TEST-${id}`, status: id === 101 ? 'processing' : 'pending',
     created_at: '2026-11-26T10:00:00Z', modified_at: '2026-11-26T10:00:00Z',
@@ -54,6 +55,20 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  const managed = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d+))?$/);
+  if (managed) {
+    const offers = data.managedAllegroOffers || [];
+    if (!managed[1]) {
+      const phrase = (url.searchParams.get('phrase') || '').toLowerCase(), status = url.searchParams.get('status');
+      const filtered = offers.filter(offer => (!phrase || offer.name.toLowerCase().includes(phrase) || offer.id === phrase) && (!status || offer.publication.status === status));
+      const offset = Number(url.searchParams.get('offset')) || 0;
+      return Response.json({ offers: filtered.slice(offset, offset + 25) });
+    }
+    const offer = offers.find(offer => offer.id === managed[1]);
+    if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });
+    if (method === 'PATCH') { Object.assign(offer, JSON.parse(String(init.body))); offer.version = String(Number(offer.version || 0) + 1); save(data); return Response.json({ pending: false }); }
+    return Response.json(offer);
+  }
   const base = '/v1/admin/wordpress/stores/wp_local';
   if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }, ...(data.csvConnected ? [{ id: 'local-csv', external_id: 'csv_local', provider: 'csv', name: 'Produkty bez sklepu', site_url: '' }] : [])]);
   if (method === 'POST' && url.pathname === '/v1/admin/csv/stores') { data.csvConnected = true; save(data); return Response.json({ store_id: 'csv_local' }); }

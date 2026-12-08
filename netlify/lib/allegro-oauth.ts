@@ -151,7 +151,7 @@ export class AllegroOAuth {
     let token = await this.activeToken(userId);
     const request = async (accessToken: string) => this.fetcher(`https://api.allegro.pl${path}`, {
       ...init,
-      redirect: 'error',
+      redirect: init.redirect === 'manual' ? 'manual' : 'error',
       signal: init.signal ?? AbortSignal.timeout(20000),
       headers: { Accept: 'application/vnd.allegro.public.v1+json', 'Content-Type': 'application/vnd.allegro.public.v1+json',
         'User-Agent': this.config.userAgent, 'Accept-Language': 'pl-PL', ...init.headers, Authorization: `Bearer ${accessToken}` }

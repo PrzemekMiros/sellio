@@ -1,0 +1,24 @@
+.ao { display: grid; gap: 1rem; }
+.ao-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
+.ao-toolbar label { flex: 1; min-width: 10rem; }
+.ao-list { display: grid; gap: .75rem; }
+.ao-row { display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+.ao-row>div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ao img { width: 5rem; height: 5rem; object-fit: contain; }
+.ao dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: .5rem; padding: 1.5rem; width: min(60rem, calc(100vw - 2rem)); max-height: 90dvh; overflow-y: auto; }
+.ao dialog::backdrop { background: color-mix(in srgb, var(--ink) 70%, transparent); }
+.ao dialog[open] { position: fixed; inset: 0; margin: auto; box-sizing: border-box; overscroll-behavior: contain; }
+.ao dialog>header { position: sticky; top: -1.5rem; z-index: 1; background: var(--surface); padding: 1rem 0; align-items: center; justify-content: space-between; }
+.ao dialog>*+* { margin-top: 1rem; }
+.ao fieldset { border: 0; padding: 0; min-width: 0; }
+.ao h3 { margin: 1rem 0 .5rem; }
+.ao-gallery { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
+.ao-photo { border: 1px solid var(--border); padding: .5rem; display: grid; gap: .5rem; }
+.ao-photo img { width: 9rem; height: 7rem; }
+.ao-section { margin: 1rem 0; border: 1px solid var(--border); padding: 1rem; display: grid; gap: .75rem; border-radius: .5rem; }
+.ao textarea { min-height: 10rem; resize: vertical; }
+.ao-preview section { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.ao-preview section>* { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ao-preview img { width: 100%; height: auto; max-height: 20rem; }
+.ao summary { cursor: pointer; font-weight: 600; }
+@media(max-width: 600px) { .ao-row { flex-wrap: wrap; } .ao-row .al-button { width: 100%; } .ao dialog { padding: 1rem; } .ao-toolbar { align-items: stretch; } .ao-toolbar>* { max-width: 100%; } }

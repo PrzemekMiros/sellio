@@ -2,6 +2,7 @@
 import Icon from './Icon.astro';
 import IntegrationOverview from './IntegrationOverview.astro';
 import AllegroListing from './AllegroListing.astro';
+import AllegroOffers from './AllegroOffers.astro';
 import AllegroIntegration from './AllegroIntegration.astro';
 import EbayIntegration from './EbayIntegration.astro';
 import HelpOverview from './HelpOverview.astro';
@@ -32,6 +33,7 @@ const { module } = Astro.props;
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
 
 {module.slug === 'allegro/wystawianie' && <AllegroListing />}
+{module.slug === 'allegro/oferty' && <AllegroOffers />}
 {module.slug === 'allegro/szablony-ofert' && <AllegroTemplates />}
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
 {module.slug === 'model-opisow-ai' && <AIDescriptionSettings />}
