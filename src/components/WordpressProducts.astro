@@ -182,6 +182,7 @@ const editorTabs = [
   <div class="ai-description-content">
     <section class="ai-generation" aria-labelledby="ai-generation-title">
       <div class="ai-generation-heading"><div><h3 id="ai-generation-title">Opis dla: <span data-ai-product-name></span></h3><p>Możesz zmienić prompt tylko dla tego generowania. <a href="/admin/model-opisow-ai">Konfiguracja modelu</a></p></div><button class="button button-primary" type="button" data-ai-generate>Generuj</button></div>
+      <label class="ai-prompt-choice" for="ai-prompt-select">Wybierz zapisany prompt<select id="ai-prompt-select" data-ai-prompt-select><option value="">Domyślny prompt</option></select></label>
       <label>Prompt dla tego produktu<textarea data-ai-prompt maxlength="20000" rows="8"></textarea></label>
       <p class="integration-feedback" role="status" data-ai-generation-feedback></p>
       <div class="ai-preview" data-ai-preview hidden>
@@ -244,8 +245,17 @@ const editorTabs = [
   const aiDialog = document.querySelector<HTMLDialogElement>('[data-ai-description-dialog]')!;
   const aiGenerationFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-generation-feedback]')!;
   const aiPrompt = aiDialog.querySelector<HTMLTextAreaElement>('[data-ai-prompt]')!;
+  const aiPromptSelect = aiDialog.querySelector<HTMLSelectElement>('[data-ai-prompt-select]')!;
   const aiApply = aiDialog.querySelector<HTMLButtonElement>('[data-ai-apply]')!;
   let generatedDescriptions: { shortDescription: string; description: string } | null = null;
+  let aiSavedPrompts: Array<{ id: string; name: string; prompt: string }> = [];
+  function setAIPromptOptions(prompts: Array<{ id: string; name: string; prompt: string }>, defaultPrompt: string) {
+    aiSavedPrompts = prompts;
+    aiPromptSelect.replaceChildren(new Option('Domyślny prompt', ''));
+    for (const saved of prompts) aiPromptSelect.add(new Option(saved.name, saved.id));
+    aiPromptSelect.disabled = prompts.length === 0;
+    aiPromptSelect.dataset.defaultPrompt = defaultPrompt;
+  }
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
@@ -292,11 +302,16 @@ const editorTabs = [
     const label = aiDialog.querySelector<HTMLElement>('[data-ai-configuration-label]')!;
     try {
       const settings = await aiRequest('/v1/admin/ai/settings');
-      aiPrompt.value = settings.prompt;
+      aiPrompt.value = settings.prompt; setAIPromptOptions(Array.isArray(settings.prompts) ? settings.prompts : [], settings.prompt);
       label.textContent = !settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.';
       aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.disabled = !settings.configured || !settings.serverReady;
     } catch (error) { label.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'; }
   }
+  aiPromptSelect.addEventListener('change', async () => {
+    if (!aiPromptSelect.value) { aiPrompt.value = aiPromptSelect.dataset.defaultPrompt || ''; return; }
+    const selected = aiSavedPrompts.find(item => item.id === aiPromptSelect.value);
+    if (selected) aiPrompt.value = selected.prompt;
+  });
   document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
     if (!editorProduct) return; aiDialog.querySelector<HTMLElement>('[data-ai-product-name]')!.textContent = editorProduct.name || 'Produkt';
     aiGenerationFeedback.textContent = ''; aiDialog.showModal(); void loadAISettings();
