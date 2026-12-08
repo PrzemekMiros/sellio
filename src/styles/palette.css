@@ -21,6 +21,17 @@
   --border: color-mix(in srgb, var(--paper) 23%, var(--ink));
 }
 
+/* Brand palette applies only to the dark administration shell. */
+:root[data-theme="dark"]:has(body.admin-panel) {
+  --ink: #0b0e14;
+  --accent: #ff681d;
+  --page-background: var(--ink);
+  --surface: #1c1f26;
+  --text: #f3f4f6;
+  --muted: #a7afc2;
+  --border: color-mix(in srgb, var(--paper) 14%, var(--ink));
+}
+
 :root[data-theme="light"] {
   --page-background: color-mix(in srgb, var(--paper) 94%, var(--ink));
   --surface: var(--paper);

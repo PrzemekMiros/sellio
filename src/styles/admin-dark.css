@@ -1,0 +1,65 @@
+/* Reference-led dark skin. Layout, light mode and public pages stay unchanged. */
+:root[data-theme="dark"] {
+  --radius-control: 10px;
+  --radius-card: 18px;
+  --radius-dialog: 20px;
+  --shadow-card: 0 8px 24px color-mix(in srgb, var(--black) 16%, transparent);
+}
+:root[data-theme="dark"] body.admin-panel {
+  background: radial-gradient(ellipse 650px 360px at 100% 0, color-mix(in srgb, var(--accent) 6%, transparent), transparent), var(--page-background);
+}
+:root[data-theme="dark"] .sidebar {
+  background: var(--page-background);
+  border-right: 1px solid var(--border);
+}
+:root[data-theme="dark"] .topbar {
+  background: var(--page-background);
+  border-bottom-color: var(--border);
+}
+:root[data-theme="dark"] .brand-symbol { color: var(--paper); border-radius: 12px; }
+:root[data-theme="dark"] .nav-link { color: var(--muted); border-radius: 12px; }
+:root[data-theme="dark"] .nav-link:hover { color: var(--text); background: var(--surface); }
+:root[data-theme="dark"] .nav-link.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 13%, var(--ink));
+  font-weight: 650;
+}
+:root[data-theme="dark"] .nav-link.active svg { color: var(--accent); }
+:root[data-theme="dark"] .nav-link.active::before {
+  content: '';
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+:root[data-theme="dark"] :is(.nav-label, .breadcrumb-parent, .page-heading > div > p:last-child, .page-footer) { color: var(--muted); }
+:root[data-theme="dark"] .nav-label { letter-spacing: 1px; font-size: 11px; }
+:root[data-theme="dark"] .page-heading h1 { font-size: clamp(26px, 2.4vw, 36px); letter-spacing: -1px; }
+:root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner, .wordpress-products, .wordpress-orders, .inventory-sync) {
+  border: 1px solid var(--border);
+  background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 55%, var(--ink)));
+}
+:root[data-theme="dark"] .metric-value { color: var(--text); }
+:root[data-theme="dark"] :is(.icon-button, .sidebar-collapse-toggle, .prototype-badge) { background: var(--surface); border-color: var(--border); color: var(--muted); }
+:root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button, .primary-link) { border-radius: 12px; }
+:root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--text);
+}
+:root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link) {
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+:root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link):hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--paper));
+  color: var(--ink);
+}
+:root[data-theme="dark"] body.admin-panel :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+:root[data-theme="dark"] dialog { border-radius: var(--radius-dialog); }
+:root[data-theme="dark"] .ao-table-scroll { position: relative; }

@@ -20,35 +20,23 @@ import '../styles/allegro-management.css';
     </form>
     <div class="ao-toolbar ao-table-tools">
       <label class="ao-select-all"><input type="checkbox" data-select-all /> Zaznacz stronę</label>
-      <button type="button" class="al-button" data-edit-selected disabled>Edytuj zaznaczoną</button>
+      <button type="button" class="al-button" data-update-selected disabled>Zaktualizuj</button>
       <button type="button" class="al-button" data-export disabled>Eksportuj CSV</button>
       <span data-selected-count>Wybrano: 0</span>
       <nav class="ao-pagination" aria-label="Strony ofert"><span data-page></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
     <p data-list-message role="status" aria-live="polite"></p>
+  <section class="ao-update-results" data-results-panel hidden aria-label="Wyniki aktualizacji">
+    <h2>Aktualizacja ofert</h2>
+    <p data-update-progress role="status" aria-live="polite"></p>
+    <ul data-update-results></ul>
+    <button class="al-button" type="button" data-check-updates hidden>Sprawdź wyniki</button>
+  </section>
     <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
-      <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th><th scope="col"><span class="sr-only">Edycja</span></th></tr></thead><tbody data-offers></tbody></table>
+      <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th></tr></thead><tbody data-offers></tbody></table>
     </div>
   </div>
-  <p class="ao-source-note">Dane z połączonego konta Allegro. Edycja oferty nie zmienia produktu ani szkicu w Sellnexo.</p>
-  <dialog data-editor aria-labelledby="ao-title">
-    <header class="ao-toolbar"><h2 id="ao-title">Edycja oferty</h2><button class="al-button" type="button" data-close>Zamknij</button></header>
-    <p data-offer-name></p>
-    <p>Zapis zastępuje opis i galerię tej oferty. Cena, ilość i produkt katalogowy pozostają bez zmian.</p>
-    <fieldset data-fields>
-      <legend>Treść oferty</legend>
-      <h3>Zdjęcia</h3><p>Pierwsze zdjęcie jest główne. Dodaj publiczne adresy HTTPS (maksymalnie 16). Zdjęcie użyte w opisie usuń najpierw z odpowiedniej sekcji.</p>
-      <div data-gallery class="ao-gallery"></div>
-      <div class="ao-toolbar"><label>Adres nowego zdjęcia<input data-image-url type="url" placeholder="https://…" /></label><button class="al-button" type="button" data-add-image>Dodaj zdjęcie</button></div>
-      <h3>Opis</h3><p>Wklej zwykły tekst, listę lub HTML. Akapity, nagłówki i bloki kodu przygotujemy do formatu Allegro. Sprawdź wynik w podglądzie przed zapisem.</p>
-      <div data-sections></div>
-      <button class="al-button" type="button" data-add-text>Dodaj sekcję tekstową</button>
-      <button class="al-button" type="button" data-add-photo-section>Dodaj sekcję ze zdjęciem</button>
-    </fieldset>
-    <details><summary>Podgląd przed zapisem</summary><div data-preview class="ao-preview"></div></details>
-    <p data-editor-message role="status" aria-live="polite"></p>
-    <footer class="ao-toolbar"><button type="button" class="al-button" data-operation hidden>Sprawdź wynik zapisu</button><button type="button" class="al-button al-primary" data-save>Zapisz zmiany na Allegro</button></footer>
-  </dialog>
+  <p class="ao-source-note">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian.</p>
 </section>
 <script>
   import { initOfferManager } from '../lib/allegro-management';

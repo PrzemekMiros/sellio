@@ -7,7 +7,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { manageOffers } from '../lib/allegro-management.ts';
+import { manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
@@ -297,6 +297,35 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await searchAllegroProducts(service, accountId, url.searchParams.get('phrase') || '', url.searchParams.get('mode') || ''));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać produktów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const offerSource = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source$/);
+  if (offerSource) {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const status = await service.status(accountId);
+      // Only a publication receipt establishes identity; never guess by title or SKU.
+      const matches: Array<{ storeId: string; productId: string }> = [];
+      for (const ownerId of await getMembers()) {
+        const prefix = `allegro-publication:${ownerId}:`;
+        for (const entry of await listBlobEntries(prefix)) {
+          const receipt = await blobs.get(entry.key, { type: 'json' }) as any;
+          if (String(receipt?.offerId) !== offerSource[1]) continue;
+          if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
+          const [storeId, productId] = entry.key.slice(prefix.length).split(':');
+          if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
+        }
+      }
+      if (matches.length !== 1) return json({ error: 'Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.' }, 409);
+      const { storeId, productId } = matches[0];
+      const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+      if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
+      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+      const source = { ...product, ...overrides };
+      const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
+      return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const managedOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d{1,30})(?:\/operations\/([a-zA-Z0-9-]{1,100}))?)?$/);
   if (managedOffer) {

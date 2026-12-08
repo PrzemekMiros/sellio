@@ -1,15 +1,16 @@
-export function createOfferTable(root: HTMLElement, onEdit: (id: string) => void) {
+export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
+  let locked = false;
   let rows: any[] = [], selected = new Set<string>();
   const node = (tag: string, value = '', className = '') => { const result = document.createElement(tag); result.textContent = value; result.className = className; return result; };
   function selection() {
     get('selected-count').textContent = `Wybrano: ${selected.size}`;
-    get<HTMLButtonElement>('edit-selected').disabled = selected.size !== 1;
+    get<HTMLButtonElement>('update-selected').disabled = locked || selected.size === 0;
     get<HTMLButtonElement>('export').disabled = !rows.length;
-    const all = get<HTMLInputElement>('select-all'); all.disabled = !rows.length; all.checked = !!rows.length && selected.size === rows.length; all.indeterminate = selected.size > 0 && selected.size < rows.length;
-    root.querySelectorAll<HTMLInputElement>('[data-select-offer]').forEach(input => { input.checked = selected.has(input.value); input.closest('tr')?.classList.toggle('is-selected', input.checked); });
+    const all = get<HTMLInputElement>('select-all'); all.disabled = locked || !rows.length; all.checked = !!rows.length && selected.size === rows.length; all.indeterminate = selected.size > 0 && selected.size < rows.length;
+    root.querySelectorAll<HTMLInputElement>('[data-select-offer]').forEach(input => { input.disabled = locked; input.checked = selected.has(input.value); input.closest('tr')?.classList.toggle('is-selected', input.checked); });
   }
-  get('edit-selected').onclick = () => { if (selected.size === 1) onEdit([...selected][0]); };
+  get('update-selected').onclick = () => { if (!locked && selected.size) onUpdate([...selected]); };
   get<HTMLInputElement>('select-all').onchange = event => { selected = new Set((event.target as HTMLInputElement).checked ? rows.map(row => row.id) : []); selection(); };
   get('export').onclick = () => {
     const values = rows.filter(row => !selected.size || selected.has(row.id));
@@ -28,7 +29,7 @@ export function createOfferTable(root: HTMLElement, onEdit: (id: string) => void
       checkbox.onchange = () => { if (checkbox.checked) selected.add(offer.id); else selected.delete(offer.id); selection(); }; cell(checkbox);
       const imageCell = cell();
       if (offer.primaryImage?.url) { const image = document.createElement('img'); image.src = offer.primaryImage.url; image.alt = ''; image.loading = 'lazy'; imageCell.append(image); } else imageCell.append(node('span', '—', 'ao-no-image'));
-      const title = document.createElement('button'); title.type = 'button'; title.className = 'ao-offer-title'; title.textContent = offer.name; title.onclick = () => onEdit(offer.id);
+      const title = node('span', offer.name, 'ao-offer-title');
       const titleCell = cell(title); titleCell.className = 'ao-title-cell'; titleCell.append(node('small', `Allegro ID: ${offer.id}${offer.external?.id ? ` · Sygnatura: ${offer.external.id}` : ''}`));
       const stock = cell(node('span', offer.stock?.available == null ? '—' : `${offer.stock.available} szt.`));
       if (offer.stock?.sold != null) stock.append(node('small', `${offer.stock.sold} sprzedanych`));
@@ -38,10 +39,9 @@ export function createOfferTable(root: HTMLElement, onEdit: (id: string) => void
       const badge = node('span', ({ ACTIVE: 'Trwająca', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'W kolejce' } as Record<string, string>)[status] || 'Nieznany', 'ao-status'); badge.dataset.state = status; cell(badge);
       const duration = cell(node('span', offer.publication?.startedAt ? `Od ${date(offer.publication.startedAt)}` : 'Nie rozpoczęto'));
       duration.append(node('small', offer.publication?.endedAt ? `Do ${date(offer.publication.endedAt)}` : 'Brak daty zakończenia'));
-      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'al-button ao-edit'; edit.textContent = '✎'; edit.setAttribute('aria-label', `Edytuj opis i zdjęcia: ${offer.name}`); edit.title = 'Edytuj opis i zdjęcia'; edit.onclick = () => onEdit(offer.id); cell(edit);
       get('offers').append(tr);
     }
     selection();
   }
-  return { render };
+  return { render, lock(value: boolean) { locked = value; selection(); } };
 }

@@ -56,6 +56,14 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  const sourceMatch = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/source$/);
+  if (sourceMatch && method === 'GET') {
+    const offer = data.managedAllegroOffers?.find(item => item.id === sourceMatch[1]);
+    const product = data.products.find(item => String(item.id) === offer?.sourceProductId);
+    if (!product) return Response.json({ error: 'Brak powiązania oferty z produktem Sellnexo.' }, { status: 409 });
+    const { normalizeAllegroDescription } = await import('./allegro-description');
+    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }) });
+  }
   const managed = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d+))?$/);
   if (managed) {
     const offers = data.managedAllegroOffers || [];

@@ -1,68 +1,71 @@
 import { test, expect } from '@playwright/test';
-test('manage offer content, preview and save without changing other data', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({ store: { external_id: 'wp_local' }, products: [], managedAllegroOffers: [{ id: '123', name: 'Krzesło ogrodowe', publication: { status: 'ACTIVE' }, sellingMode: { price: { amount: '59', currency: 'PLN' } }, version: '1', images: ['https://example.com/chair.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Krzesło</h2><p>Opis produktu</p>' }] }] } }] })));
-  await page.goto('/admin/allegro/oferty/');
-  await page.getByRole('button', { name: 'Edytuj opis i zdjęcia' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByLabel('Treść opisu (tekst lub HTML)').fill('<h2>Nowy opis</h2><p>Wygodne krzesło</p>');
-  await page.getByLabel('Adres nowego zdjęcia').fill('https://example.com/new.jpg');
-  await page.getByRole('button', { name: 'Dodaj zdjęcie', exact: true }).click();
-  await page.getByText('Podgląd przed zapisem', { exact: true }).click();
-  await expect(page.locator('[data-preview]')).toContainText('Wygodne krzesło');
-  page.on('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Zapisz zmiany na Allegro' }).click();
-  await expect(page.locator('[data-editor-message]')).toContainText('Zapisano na Allegro');
-  for (const width of [320, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.locator('dialog').evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
-    expect(await page.locator('dialog').evaluate(node => node.getBoundingClientRect().left >= 0)).toBeTruthy();
-  }
-  await page.locator('dialog').evaluate(node => node.scrollTop = 0);
-  await page.screenshot({ path: 'artifacts/allegro-management-desktop.png' });
-  await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers[0]);
-  expect(saved.images).toHaveLength(2); expect(saved.sellingMode.price.amount).toBe('59');
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
+    store: { external_id: 'wp_local' },
+    products: [{ id: 'chair', description: '<h2>Specyfikacja</h2><p>Metal, technorattan</p>', images: [{ src: 'https://example.com/new.jpg' }] }],
+    managedAllegroOffers: Array.from({ length: 53 }, (_, i) => ({
+      id: String(1000 + i), name: 'Krzesło ogrodowe ' + i, sourceProductId: i === 1 ? undefined : 'chair',
+      publication: { status: i < 51 ? 'ACTIVE' : 'ENDED' }, stock: { available: 4 },
+      sellingMode: { price: { amount: '59', currency: 'PLN' } }, version: '1',
+      images: ['https://example.com/old.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Stary opis</p>' }] }] }
+    }))
+  })));
 });
-test('table filters, counts, selection, pagination and plain-text save match preview', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('sellio-local-preview-v1', JSON.stringify({ store: { external_id: 'wp_local' }, products: [], managedAllegroOffers: Array.from({ length: 53 }, (_, i) => ({ id: String(1000 + i), name: ['Krzesło ogrodowe balkonowe na balkon i taras', 'Lampa robocza LED 12V', 'Zestaw narzędzi warsztatowych'][i % 3], external: { id: `SKU-${i + 1}` }, stock: { available: 4 + i, sold: 0 }, publication: { status: i < 51 ? 'ACTIVE' : 'ENDED', startedAt: '2026-12-08T10:28:00Z' }, sellingMode: { price: { amount: String(59 + i), currency: 'PLN' } }, version: '1', images: ['https://example.com/chair.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Opis produktu</p>' }] }] } })) }));
-  });
+
+test('selection updates source content, continues after missing link, and removes manual editor', async ({ page }) => {
   await page.goto('/admin/allegro/oferty/');
   await expect(page.locator('[data-offers] tr')).toHaveCount(50);
+  await expect(page.locator('.ao-edit, [data-editor], [data-edit-selected]')).toHaveCount(0);
+  const update = page.getByRole('button', { name: 'Zaktualizuj', exact: true });
+  await expect(update).toBeDisabled();
+  for (const index of [0, 1, 2]) await page.locator('[data-select-offer]').nth(index).check();
+  await expect(update).toBeEnabled();
+  page.once('dialog', dialog => dialog.dismiss());
+  await update.click();
+  await expect(page.locator('[data-update-results] li')).toHaveCount(0);
+  page.once('dialog', dialog => dialog.accept());
+  await update.click();
+  await expect(page.locator('[data-update-results] [data-state=done]')).toHaveCount(2);
+  await expect(page.locator('[data-update-results] [data-state=error]')).toHaveCount(1);
+  const offers = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers);
+  expect(offers[0].images).toEqual(['https://example.com/new.jpg']);
+  expect(offers[0].description.sections[0].items[0].content).toContain('technorattan');
+  expect(offers[0].sellingMode.price.amount).toBe('59');
+  expect(offers[0].stock.available).toBe(4);
+  expect(offers[1].images).toEqual(['https://example.com/old.jpg']);
+  await page.reload();
+  await expect(page.locator('[data-update-results] li')).toHaveCount(3);
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  }
+  await page.locator('.page-shell').evaluate(async node => { await Promise.all(node.getAnimations().map(animation => animation.finished)); });
+  await page.screenshot({ path: 'test-results/allegro-updates.png' });
+});
+
+test('counts, pagination, filters and CSV remain available', async ({ page }) => {
+  await page.goto('/admin/allegro/oferty/');
   await expect(page.locator('[data-count=ACTIVE]')).toHaveText('51');
   await page.getByRole('button', { name: 'Następna strona' }).click();
   await expect(page.locator('[data-offers] tr')).toHaveCount(3);
   await page.getByRole('button', { name: 'Zakończone' }).click();
   await expect(page.locator('[data-offers] tr')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Trwające' }).click();
-  await page.locator('[data-select-offer]').first().check();
-  await expect(page.getByRole('button', { name: 'Edytuj zaznaczoną' })).toBeEnabled();
+  await page.getByLabel('Zaznacz stronę').check();
+  await expect(page.locator('[data-selected-count]')).toHaveText('Wybrano: 2');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Eksportuj CSV' }).click();
   expect((await download).suggestedFilename()).toBe('oferty-allegro.csv');
-  await page.getByRole('button', { name: 'Edytuj zaznaczoną' }).click();
-  await page.getByLabel('Treść opisu (tekst lub HTML)').fill('✅Specyfikacja:\n```\nMateriał: metal, technorattan\nMaksymalne obciążenie: 120 kg\n```\n✅Wymiary:\n```less\nWysokość krzesła: 72 cm\nSzerokość krzesła: 52 cm\nGłębokość krzesła: 61 cm\n\nWysokość siedziska: 43 cm\nSzerokość siedziska: 40 cm\nGłębokość siedziska: 40 cm\n```');
-  await page.getByText('Podgląd przed zapisem', { exact: true }).click();
-  await expect(page.locator('[data-preview] h2')).toHaveCount(2);
-  await expect(page.locator('[data-preview]')).toContainText('Głębokość siedziska: 40 cm');
-  page.on('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Zapisz zmiany na Allegro' }).click();
-  await expect(page.locator('[data-editor-message]')).toContainText('Zapisano na Allegro');
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers[0].description.sections[0].items[0].content);
-  expect(saved).toContain('<h2>✅Specyfikacja:</h2>'); expect(saved).not.toContain('```');
-  await page.getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await page.getByLabel('Nazwa lub numer oferty').fill('1000');
-  await page.getByRole('button', { name: 'Szukaj / odśwież' }).click();
-  await expect(page.locator('[data-offers] tr')).toHaveCount(1);
-  await page.getByLabel('Nazwa lub numer oferty').fill('');
-  await page.getByRole('button', { name: 'Szukaj / odśwież' }).click();
-  await expect(page.locator('[data-offers] tr')).toHaveCount(50);
-  for (const width of [320, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    expect(await page.locator('[data-offer-manager]').evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
-  }
-  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
-  await page.screenshot({ path: 'test-results/allegro-table-dark.png' });
-  await page.evaluate(() => document.documentElement.dataset.theme = 'light');
-  await page.screenshot({ path: 'test-results/allegro-table-light.png' });
+});
+
+test('an uncertain write is never automatically repeated', async ({ page }) => {
+  await page.goto('/admin/allegro/oferty/');
+  await page.evaluate(() => sessionStorage.setItem('allegro-content-updates-v1', JSON.stringify([{ id: '1000', state: 'sending', message: 'Wysyłanie' }])));
+  await page.reload();
+  await expect(page.locator('[data-update-results]')).toContainText('Przerwano oczekiwanie');
+  await page.locator('[data-select-offer]').first().check();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Zaktualizuj', exact: true }).click();
+  const offer = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers[0]);
+  expect(offer.images).toEqual(['https://example.com/old.jpg']);
 });

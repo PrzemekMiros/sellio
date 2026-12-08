@@ -22,34 +22,22 @@
 .ao-table img,.ao-no-image { width: 3.5rem; height: 3.5rem; object-fit: contain; border-radius: .25rem; border: 1px solid var(--border); }
 .ao-no-image { display: grid; place-items: center; color: var(--muted); }
 .ao .ao-offer-title { display: block; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: 600; cursor: pointer; }
-.ao-offer-title:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+
 .ao-table small { display: block; color: var(--muted); font-size: .6875rem; margin-top: .375rem; }
 .ao-table td:not(.ao-title-cell) { white-space: nowrap; }
 .ao-price { display: inline-block; border: 1px solid var(--border); padding: .375rem .5rem; border-radius: .25rem; font-variant-numeric: tabular-nums; }
 .ao-status { display: inline-flex; gap: .375rem; align-items: center; font-size: .75rem; }
 .ao-status::before { content: ''; width: .375rem; height: .375rem; border-radius: 50%; background: var(--muted); }
 .ao-status[data-state=ACTIVE]::before { background: var(--accent); }
-.ao .ao-edit { min-width: 2.5rem; padding: .5rem; font-size: 1.25rem; border-radius: 50%; }
 .ao .ao-source-note { margin-top: .75rem; font-size: .75rem; }
 .ao-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
 .ao-toolbar label { flex: 1; min-width: 10rem; }
-.ao dialog img { width: 5rem; height: 5rem; object-fit: contain; }
-.ao dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: .5rem; padding: 1.5rem; width: min(60rem, calc(100vw - 2rem)); max-height: 90dvh; overflow-y: auto; }
-.ao dialog::backdrop { background: color-mix(in srgb, var(--ink) 70%, transparent); }
-.ao dialog[open] { position: fixed; inset: 0; margin: auto; box-sizing: border-box; overscroll-behavior: contain; }
-.ao dialog>header { position: sticky; top: -1.5rem; z-index: 1; background: var(--surface); padding: 1rem 0; align-items: center; justify-content: space-between; }
-.ao dialog>*+* { margin-top: 1rem; }
-.ao fieldset { border: 0; padding: 0; min-width: 0; }
-.ao h3 { margin: 1rem 0 .5rem; }
-.ao-gallery { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1rem 0; }
-.ao-photo { border: 1px solid var(--border); padding: .5rem; display: grid; gap: .5rem; }
-.ao-photo img { width: 9rem; height: 7rem; }
-.ao-section { margin: 1rem 0; border: 1px solid var(--border); padding: 1rem; display: grid; gap: .75rem; border-radius: .5rem; }
-.ao textarea { min-height: 10rem; resize: vertical; }
-.ao-preview section { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
-.ao-preview section>* { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ao-preview img { width: 100%; height: auto; max-height: 20rem; }
-.ao summary { cursor: pointer; font-weight: 600; }
-.ao dialog>footer { position: sticky; bottom: -1.5rem; padding: 1rem 0; background: var(--surface); border-top: 1px solid var(--border); justify-content: flex-end; }
 @media(max-width: 600px) { .ao-status-tabs button { padding: .75rem; } .ao-pagination { width: 100%; margin-left: 0; } .ao .ao-searchbar label { max-width: none; flex-basis: 100%; } .ao-table-scroll { max-width: 100%; } }
-@media(max-width: 600px) { .ao dialog { padding: 1rem; } .ao-toolbar { align-items: stretch; } .ao-toolbar>* { max-width: 100%; } }
+@media(max-width: 600px) { .ao-toolbar { align-items: stretch; } .ao-toolbar>* { max-width: 100%; } }
+.ao-update-results { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.ao-update-results[hidden] { display: none; }
+.ao-update-results h2 { font-size: 1rem; margin-bottom: .75rem; }
+.ao-update-results li { margin-block: .5rem; overflow-wrap: anywhere; }
+.ao-update-results [data-state=error], .ao-update-results [data-state=unknown] { color: color-mix(in srgb, var(--danger) 70%, var(--text)); }
+.ao-table-scroll { position: relative; }
+.ao-offer-title { cursor: default; }

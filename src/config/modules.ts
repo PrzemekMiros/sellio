@@ -31,7 +31,7 @@ function submenu(name: string, slug: string, icon: string, entries: [string, str
 }
 const marketplaceEntries: [string, string, string][] = [
   ['Wystawianie', 'wystawianie', 'Przygotowanie i publikowanie ofert na marketplace.'],
-  ['Zarządzanie ofertami', 'oferty', 'Oferty Allegro, ich statusy oraz edycja opisów i zdjęć.'],
+  ['Zarządzanie ofertami', 'oferty', 'Oferty Allegro i aktualizacja opisów oraz zdjęć z produktów Sellnexo.'],
   ['Cenniki wysyłek', 'cenniki-wysylek', 'Konfiguracja metod dostawy i kosztów wysyłki.'],
   ['Kategorie i parametry', 'kategorie-i-parametry', 'Kategorie ofert oraz wymagane parametry produktów.'],
   ['Szablony ofert', 'szablony-ofert', 'Szablony opisów ofert z sekcjami tekstu i zdjęć.'],
