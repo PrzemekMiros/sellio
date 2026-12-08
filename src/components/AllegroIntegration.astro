@@ -104,7 +104,7 @@ import Icon from './Icon.astro';
   :global(body:has(.allegro-connection[open])) { overflow: hidden; }
   .allegro-dialog-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--text); background: var(--surface); font: 24px/1 system-ui; cursor: pointer; }
   .allegro-dialog-close:hover { border-color: var(--accent); color: var(--accent); }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px;  }
   header { display: flex; gap: var(--space-4); justify-content: space-between; align-items: center; padding-right: 36px; }
   h2 { font-size: 20px; margin: 8px 0 0; } p { color: var(--muted); font-size: 13px; line-height: 1.6; }
   .allegro-connection-state { background: color-mix(in srgb,var(--surface) 85%, color-mix(in srgb, var(--accent) 80%, var(--paper))); color: inherit; padding: 7px 10px; border-radius: var(--radius-control); font-size: 12px; flex-shrink: 0; }

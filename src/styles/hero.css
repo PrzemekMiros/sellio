@@ -2,9 +2,9 @@
 .hero-actions .hero-name-field { min-width: 0; cursor: text; }
 .hero-name-content { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 4px; }
 .hero-name-field .action-detail { margin-top: 0; color: color-mix(in srgb, var(--black) 60%, var(--paper)); }
-.hero-name-field input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: none; background: transparent; color: color-mix(in srgb, var(--paper) 15%, var(--black)); font: inherit; font-size: 16px; line-height: 1.3; color-scheme: light; }
+.hero-name-field input { width: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; outline: 2px solid var(--accent); outline-offset: -2px; background: transparent; color: color-mix(in srgb, var(--paper) 15%, var(--black)); font: inherit; font-size: 16px; line-height: 1.3; color-scheme: light; }
 .hero-name-field input::placeholder { color: color-mix(in srgb, var(--paper) 45%, var(--black)); opacity: 1; }
-.hero-actions .hero-name-field:focus-within { outline: 3px solid color-mix(in srgb, var(--accent) 65%, var(--paper)); outline-offset: 2px; }
+.hero-actions .hero-name-field:focus-within { outline: 2px solid var(--accent); outline-offset: -2px;  }
 .hero-actions button { cursor: pointer; }
 .landing-nav {
   width: min(1280px, calc(100% - 64px));

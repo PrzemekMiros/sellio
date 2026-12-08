@@ -6,7 +6,7 @@
 .at-kicker span { opacity: .5; }
 .at-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid var(--border); border-radius: 7px; color: var(--text); background: var(--surface); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
 .at-button:hover { border-color: var(--accent); }
-.at-button:focus-visible, .at-library button:focus-visible, .at-section-card button:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 2px; }
+.at-button:focus-visible, .at-library button:focus-visible, .at-section-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px;  }
 .at-button:disabled { cursor: wait; opacity: .6; }
 .at-button.at-primary { border-color: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); background: var(--accent); }
 .at-button.at-danger { color: color-mix(in srgb, var(--danger) 90%, var(--ink)); background: transparent; }
@@ -54,7 +54,7 @@
 .at-settings label, .at-field { display: grid; min-width: 0; gap: 6px; color: var(--muted); font-size: .68rem; font-weight: 700; }
 .at-settings :is(input, select), .at-field :is(input, select, textarea) { width: 100%; min-height: 40px; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: var(--surface); font: inherit; font-size: .78rem; }
 .at-field textarea { line-height: 1.55; resize: vertical; }
-.at-settings :is(input, select):focus, .at-field :is(input, select, textarea):focus { border-color: var(--accent); outline: 3px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.at-settings :is(input, select):focus, .at-field :is(input, select, textarea):focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .at-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 15px; }
 .at-section-heading p { margin: 5px 0 0; color: var(--muted); font-size: .7rem; }
 .at-add-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

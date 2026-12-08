@@ -91,8 +91,8 @@ h1 { font-size: 26px; letter-spacing: -.6px; }
 .skip-link { color: color-mix(in srgb, var(--black) 90%, var(--paper)); font-weight: 600; }
 
 /* High-contrast text, separators and keyboard focus in both themes. */
-button:focus-visible, a:focus-visible { outline-color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
-:root[data-theme="dark"] :is(button, a):focus-visible { outline-color: color-mix(in srgb, var(--accent) 55%, var(--paper)); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+:root[data-theme="dark"] :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 :root[data-theme="dark"] :is(h1, h2, h3) { color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 :root[data-theme="dark"] .topbar { border-bottom: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); }
 :root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner) { border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)); }
@@ -106,7 +106,7 @@ button:focus-visible, a:focus-visible { outline-color: color-mix(in srgb, var(--
 :root[data-theme="dark"] :is(.integration-form label, .product-load-form label) { color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
 :root[data-theme="dark"] :is(.integration-form input, .product-load-form input) { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 :root[data-theme="dark"] :is(.integration-form select, .sync-toggle) { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-:root[data-theme="dark"] :is(.integration-form input:focus, .product-load-form input:focus) { border-color: color-mix(in srgb, var(--accent) 75%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); outline: 0; }
+:root[data-theme="dark"] :is(.integration-form input:focus, .product-load-form input:focus) { border-color: color-mix(in srgb, var(--accent) 75%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
 :root[data-theme="dark"] .products-table-wrap { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
 :root[data-theme="dark"] .products-table-wrap th { background: color-mix(in srgb, var(--ink) 95%, var(--paper)); color: color-mix(in srgb, var(--black) 15%, var(--paper)); }
 :root[data-theme="dark"] .products-table-wrap :is(th, td) { border-color: color-mix(in srgb, var(--ink) 80%, var(--paper)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
@@ -114,7 +114,7 @@ button:focus-visible, a:focus-visible { outline-color: color-mix(in srgb, var(--
 :root[data-theme="dark"] .product-thumbnail { border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); background: var(--ink); }
 :root[data-theme="dark"] .product-editor { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
 :root[data-theme="dark"] .credentials-box { background: color-mix(in srgb, var(--paper) 10%, var(--black)); border-color: color-mix(in srgb, var(--accent) 40%, var(--ink)); }
-.sidebar :is(a, button, summary):focus-visible { outline-color: color-mix(in srgb, var(--accent) 55%, var(--paper)); }
+.sidebar :is(a, button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 @media (min-width: 1700px) { :root { --sidebar-width: 310px; } .nav-link { min-height: 54px; margin-block: 7px; } }
 @media (max-width: 1200px) { :root { --sidebar-width: 250px; } .nav-link { font-size: 14px; gap: var(--space-3); } .connection-art { right: -35px; } .dashboard-bottom { grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-5); } }

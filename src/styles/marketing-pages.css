@@ -23,6 +23,6 @@
 .marketing-steps h3 { margin-top:0; }.marketing-steps p { max-width:800px; }
 .marketing-next { display:flex; align-items:center; justify-content:space-between; gap:32px; margin-top:64px; padding-top:32px; border-top:1px solid var(--border); }
 .marketing-next h2 { font-size:26px; }.marketing-next p { color:var(--muted); }
-.marketing-content a:focus-visible { outline:2px solid var(--accent); outline-offset:5px; }
+.marketing-content a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px;  }
 .marketing-content .features-section { padding-top:16px; }
 @media(max-width:760px) { .marketing-grid { grid-template-columns:1fr; }.marketing-intro { padding-top:40px; padding-bottom:32px; }.marketing-card { padding:24px; }.marketing-steps li { grid-template-columns:1fr; gap:8px; }.marketing-next { flex-direction:column; align-items:flex-start; }.marketing-actions { gap:16px; }.marketing-intro > p { font-size:16px; } }

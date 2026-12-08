@@ -2,6 +2,27 @@ type Result = { id: string; message: string; state: 'sending' | 'done' | 'error'
 export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const key = 'allegro-content-updates-v1';
+  const popup = get<HTMLDialogElement>('update-popup');
+  let returnFocus: HTMLElement | null = null;
+  get('update-dismiss').onclick = () => popup.close();
+  popup.addEventListener('close', () => returnFocus?.focus({ preventScroll: true }));
+  get('update-details').onclick = () => {
+    returnFocus = get('results-panel'); popup.close();
+    get('results-panel').scrollIntoView({ block: 'start' });
+  };
+  function showSummary(ids: string[]) {
+    const batch = results.filter(result => ids.includes(result.id));
+    const count = (state: Result['state']) => batch.filter(result => result.state === state).length;
+    const done = count('done'), pending = count('pending'), failed = count('error'), unknown = count('unknown') + count('sending');
+    get('update-title').textContent = done === ids.length ? 'Aktualizacja zakończona' : 'Sprawdź wyniki aktualizacji';
+    get('update-summary').textContent = [
+      done ? `Zaktualizowano opis i zdjęcia. Liczba ofert: ${done}.` : '',
+      failed ? `Nie udało się zaktualizować: ${failed}.` : '',
+      pending ? `Oczekują na potwierdzenie Allegro: ${pending}.` : '',
+      unknown ? `Niepewny wynik: ${unknown}. Sprawdź oferty w Sales Center przed ponownym zapisem.` : '',
+    ].filter(Boolean).join(' ');
+    popup.showModal();
+  }
   let results: Result[] = [];
   try { const saved = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(saved)) results = saved; } catch {}
   results.forEach(result => { if (result.state === 'sending') { result.state = 'unknown'; result.message = 'Przerwano oczekiwanie. Sprawdź ofertę w Sales Center przed kolejną aktualizacją.'; } });
@@ -17,6 +38,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
   }
   async function update(ids: string[]) {
     if (isBusy() || !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`)) return;
+    returnFocus = get('update-selected');
     lock(true);
     let completed = 0;
     try {
@@ -40,11 +62,14 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
         }
         completed++; get('update-progress').textContent = `Przetworzono ${completed} z ${ids.length} ofert.`; render();
       }
-      get('update-progress').textContent = `Zakończono przetwarzanie ${ids.length} ofert. Wyniki poniżej; oferty oczekujące lub z niepewnym wynikiem nie są wysyłane ponownie.`;
+      get('update-progress').textContent = `Zakończono przetwarzanie. Liczba ofert: ${ids.length}. Oferty oczekujące lub z niepewnym wynikiem nie są wysyłane ponownie.`;
     } finally { lock(false); }
+    showSummary(ids);
   }
   get('check-updates').onclick = async () => {
     if (isBusy()) return; lock(true);
+    returnFocus = get('update-selected');
+    const checkedIds = results.filter(item => item.state === 'pending' && item.operation).map(item => item.id);
     try {
       for (const result of results.filter(item => item.state === 'pending' && item.operation)) {
         try {
@@ -57,6 +82,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
       }
       render();
     } finally { lock(false); }
+    if (checkedIds.length) showSummary(checkedIds);
   };
   render();
   return { update };

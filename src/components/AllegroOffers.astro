@@ -15,8 +15,6 @@ import '../styles/allegro-management.css';
       <label>Nazwa lub numer oferty<input name="phrase" type="search" placeholder="Wyszukaj ofertę na Allegro…" /></label>
       <input type="hidden" name="status" value="" />
       <button class="al-button" type="submit">Szukaj / odśwież</button>
-      <a href="/admin/allegro/wystawianie/" class="al-button al-primary">＋ Wystaw oferty</a>
-      <a href="/admin/integracje/#allegro" class="al-button">Połączenie Allegro</a>
     </form>
     <div class="ao-toolbar ao-table-tools">
       <label class="ao-select-all"><input type="checkbox" data-select-all /> Zaznacz stronę</label>
@@ -26,17 +24,27 @@ import '../styles/allegro-management.css';
       <nav class="ao-pagination" aria-label="Strony ofert"><span data-page></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
     <p data-list-message role="status" aria-live="polite"></p>
-  <section class="ao-update-results" data-results-panel hidden aria-label="Wyniki aktualizacji">
-    <h2>Aktualizacja ofert</h2>
-    <p data-update-progress role="status" aria-live="polite"></p>
-    <ul data-update-results></ul>
-    <button class="al-button" type="button" data-check-updates hidden>Sprawdź wyniki</button>
-  </section>
     <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
       <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th></tr></thead><tbody data-offers></tbody></table>
     </div>
   </div>
   <p class="ao-source-note">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian.</p>
+  <section class="ao-update-results" data-results-panel tabindex="-1" hidden aria-label="Wyniki aktualizacji">
+    <h2>Aktualizacja ofert</h2>
+    <p data-update-progress role="status" aria-live="polite"></p>
+    <ul data-update-results></ul>
+    <button class="al-button" type="button" data-check-updates hidden>Sprawdź wyniki</button>
+  </section>
+  <dialog class="ao-update-popup" data-update-popup aria-labelledby="ao-update-title" aria-describedby="ao-update-summary">
+    <div class="ao-popup-mark" aria-hidden="true">s<span>.</span></div>
+    <h2 id="ao-update-title" data-update-title>Aktualizacja ofert</h2>
+    <p id="ao-update-summary" data-update-summary></p>
+    <p class="ao-popup-note">Szczegółowe wyniki znajdziesz pod tabelą ofert.</p>
+    <div class="ao-popup-actions">
+      <button class="al-button" type="button" data-update-details>Zobacz szczegóły</button>
+      <button class="al-button al-primary" type="button" data-update-dismiss autofocus>Rozumiem</button>
+    </div>
+  </dialog>
 </section>
 <script>
   import { initOfferManager } from '../lib/allegro-management';

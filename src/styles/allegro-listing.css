@@ -14,7 +14,7 @@
 .al-button:disabled { opacity: .5; cursor: not-allowed; }
 .al-button.al-primary { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); color: var(--paper); border-color: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 .al-button.al-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
-.al-listing :is(button,input,select,textarea,a):focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 90%, var(--paper)); outline-offset: 3px; }
+.al-listing :is(button,input,select,textarea,a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px;  }
 .al-steps { display: flex; list-style: none; margin: 0 0 22px; padding: 0; gap: 38px; }
 .al-steps li { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
 .al-steps li>span { display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; width: 27px; height: 27px; font-size: 12px; }

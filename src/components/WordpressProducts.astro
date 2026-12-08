@@ -183,7 +183,12 @@ const editorTabs = [
     <section class="ai-generation" aria-labelledby="ai-generation-title">
       <div class="ai-generation-heading"><div><h3 id="ai-generation-title">Opis dla: <span data-ai-product-name></span></h3><p>Możesz zmienić prompt tylko dla tego generowania. <a href="/admin/model-opisow-ai">Konfiguracja modelu</a></p></div><button class="button button-primary" type="button" data-ai-generate>Generuj</button></div>
       <label class="ai-prompt-choice" for="ai-prompt-select">Wybierz zapisany prompt<select id="ai-prompt-select" data-ai-prompt-select><option value="">Domyślny prompt</option></select></label>
-      <label>Prompt dla tego produktu<textarea data-ai-prompt maxlength="20000" rows="8"></textarea></label>
+      <div class="ai-prompt-editor">
+        <div class="ai-prompt-toolbar"><label for="ai-product-prompt">Prompt dla tego produktu</label><div role="group" aria-label="Widok promptu"><button type="button" data-prompt-mode="edit" aria-pressed="false">Edycja</button><button type="button" data-prompt-mode="preview" aria-pressed="true">Podgląd Markdown</button></div></div>
+        <p id="ai-prompt-help">Nagłówki, listy, pogrubienia i bloki kodu w Markdown. Podgląd nie zmienia treści wysyłanej do AI.</p>
+        <textarea id="ai-product-prompt" data-ai-prompt maxlength="20000" rows="10" aria-describedby="ai-prompt-help" hidden></textarea>
+        <div data-prompt-markdown class="ai-prompt-markdown" role="region" aria-label="Podgląd promptu" tabindex="0"></div>
+      </div>
       <p class="integration-feedback" role="status" data-ai-generation-feedback></p>
       <div class="ai-preview" data-ai-preview hidden>
         <section><h4>Krótki opis</h4><div data-ai-short-preview></div></section>
@@ -213,6 +218,7 @@ const editorTabs = [
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
+  import { renderPromptMarkdown } from '../lib/prompt-markdown';
   import { authenticatedFetch } from "../lib/auth";
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv'; name: string; site_url: string; credentials: { backend_url?: string } };
   const form = document.querySelector<HTMLFormElement>('[data-products-form]')!;
@@ -245,6 +251,16 @@ const editorTabs = [
   const aiDialog = document.querySelector<HTMLDialogElement>('[data-ai-description-dialog]')!;
   const aiGenerationFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-generation-feedback]')!;
   const aiPrompt = aiDialog.querySelector<HTMLTextAreaElement>('[data-ai-prompt]')!;
+  const promptPreview = aiDialog.querySelector<HTMLElement>('[data-prompt-markdown]')!;
+  const refreshPromptPreview = () => renderPromptMarkdown(promptPreview, aiPrompt.value);
+  aiPrompt.addEventListener('input', refreshPromptPreview);
+  aiDialog.querySelectorAll<HTMLButtonElement>('[data-prompt-mode]').forEach(button => button.addEventListener('click', () => {
+    const editing = button.dataset.promptMode === 'edit';
+    aiPrompt.hidden = !editing; promptPreview.hidden = editing;
+    aiDialog.querySelectorAll<HTMLButtonElement>('[data-prompt-mode]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
+    refreshPromptPreview();
+    if (editing) aiPrompt.focus();
+  }));
   const aiPromptSelect = aiDialog.querySelector<HTMLSelectElement>('[data-ai-prompt-select]')!;
   const aiApply = aiDialog.querySelector<HTMLButtonElement>('[data-ai-apply]')!;
   let generatedDescriptions: { shortDescription: string; description: string } | null = null;
@@ -302,15 +318,15 @@ const editorTabs = [
     const label = aiDialog.querySelector<HTMLElement>('[data-ai-configuration-label]')!;
     try {
       const settings = await aiRequest('/v1/admin/ai/settings');
-      aiPrompt.value = settings.prompt; setAIPromptOptions(Array.isArray(settings.prompts) ? settings.prompts : [], settings.prompt);
+      aiPrompt.value = settings.prompt; refreshPromptPreview(); setAIPromptOptions(Array.isArray(settings.prompts) ? settings.prompts : [], settings.prompt);
       label.textContent = !settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.';
       aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.disabled = !settings.configured || !settings.serverReady;
     } catch (error) { label.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'; }
   }
   aiPromptSelect.addEventListener('change', async () => {
-    if (!aiPromptSelect.value) { aiPrompt.value = aiPromptSelect.dataset.defaultPrompt || ''; return; }
+    if (!aiPromptSelect.value) { aiPrompt.value = aiPromptSelect.dataset.defaultPrompt || ''; refreshPromptPreview(); return; }
     const selected = aiSavedPrompts.find(item => item.id === aiPromptSelect.value);
-    if (selected) aiPrompt.value = selected.prompt;
+    if (selected) { aiPrompt.value = selected.prompt; refreshPromptPreview(); }
   });
   document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
     if (!editorProduct) return; aiDialog.querySelector<HTMLElement>('[data-ai-product-name]')!.textContent = editorProduct.name || 'Produkt';

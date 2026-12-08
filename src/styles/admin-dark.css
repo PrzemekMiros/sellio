@@ -22,7 +22,6 @@
 :root[data-theme="dark"] .nav-link.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 13%, var(--ink));
-  font-weight: 650;
 }
 :root[data-theme="dark"] .nav-link.active svg { color: var(--accent); }
 :root[data-theme="dark"] .nav-link.active::before {
@@ -34,8 +33,6 @@
   background: var(--accent);
 }
 :root[data-theme="dark"] :is(.nav-label, .breadcrumb-parent, .page-heading > div > p:last-child, .page-footer) { color: var(--muted); }
-:root[data-theme="dark"] .nav-label { letter-spacing: 1px; font-size: 11px; }
-:root[data-theme="dark"] .page-heading h1 { font-size: clamp(26px, 2.4vw, 36px); letter-spacing: -1px; }
 :root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner, .wordpress-products, .wordpress-orders, .inventory-sync) {
   border: 1px solid var(--border);
   background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 55%, var(--ink)));
@@ -58,8 +55,8 @@
   color: var(--ink);
 }
 :root[data-theme="dark"] body.admin-panel :is(button, a, input, select, textarea, summary):focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent); outline-offset: -2px;
+
 }
 :root[data-theme="dark"] dialog { border-radius: var(--radius-dialog); }
 :root[data-theme="dark"] .ao-table-scroll { position: relative; }

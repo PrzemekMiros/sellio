@@ -129,7 +129,7 @@
   cursor: pointer;
 }
 .product-row-menu button:hover,
-.product-row-menu button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 0; }
+.product-row-menu button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .product-row-menu .product-menu-delete { color: color-mix(in srgb, var(--danger) 85%, var(--ink)); }
 .product-row-menu .product-menu-delete:hover,
 .product-row-menu .product-menu-delete:focus-visible { color: color-mix(in srgb, var(--danger) 95%, var(--paper)); background: color-mix(in srgb, color-mix(in srgb, var(--danger) 95%, var(--paper)) 7%, transparent); }
@@ -212,7 +212,7 @@
 .products-actions-trigger span { margin-bottom: 5px }
 .products-actions-menu { position: fixed; inset: auto; margin: 0; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid color-mix(in srgb, var(--ink) 75%, var(--paper)); border-radius: 8px; background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); box-shadow: 0 12px 32px color-mix(in srgb, var(--black) 33%, transparent); }
 .products-actions-menu button { display: block; width: 100%; padding: 11px 12px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
-.products-actions-menu button:hover, .products-actions-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px solid transparent; }
+.products-actions-menu button:hover, .products-actions-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 70%, var(--paper)); border-top: 1px solid color-mix(in srgb, var(--paper) 9%, transparent); border-radius: 0 0 4px 4px; margin-top: 4px; }
 html[data-theme=light] .products-actions-menu { background: var(--paper); color: color-mix(in srgb, var(--paper) 10%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); }
 html[data-theme=light] .products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 75%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 10%, var(--paper)); }

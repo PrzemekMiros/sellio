@@ -28,6 +28,21 @@ test('selection updates source content, continues after missing link, and remove
   await update.click();
   await expect(page.locator('[data-update-results] [data-state=done]')).toHaveCount(2);
   await expect(page.locator('[data-update-results] [data-state=error]')).toHaveCount(1);
+  const popup = page.locator('[data-update-popup]');
+  await expect(popup).toBeVisible();
+  await expect(popup).toContainText('Liczba ofert: 2');
+  await expect(popup).toContainText('Nie udało się zaktualizować: 1');
+  await expect(page.locator('[data-update-dismiss]')).toBeFocused();
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await popup.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().left >= 0)).toBeTruthy();
+  }
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await page.screenshot({ path: 'test-results/allegro-update-popup-dark.png' });
+  await page.keyboard.press('Escape');
+  await expect(popup).not.toBeVisible();
+  await expect(update).toBeFocused();
+  expect(await page.locator('[data-results-panel]').evaluate(node => !!(node.compareDocumentPosition(document.querySelector('.ao-board')!) & Node.DOCUMENT_POSITION_PRECEDING))).toBeTruthy();
   const offers = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers);
   expect(offers[0].images).toEqual(['https://example.com/new.jpg']);
   expect(offers[0].description.sections[0].items[0].content).toContain('technorattan');
