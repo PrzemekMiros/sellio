@@ -1,11 +1,13 @@
 import { getStore } from './app-store.ts';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 
-type AIRecord = { apiKey: string; model: string; prompt: string; updatedAt: string };
+export type SavedAIPrompt = { id: string; name: string; prompt: string };
+type AIRecord = { apiKey: string; model: string; prompt: string; prompts?: SavedAIPrompt[]; updatedAt: string };
 type ProductContext = { name: string; sku: string; categories: string[]; attributes: string[]; currentShortDescription: string; currentDescription: string };
 const storage = getStore({ name: 'sellio-ai', consistency: 'strong' });
 const defaultModel = 'gpt-6.2-luna';
 const maxPromptLength = 20_000;
+const maxSavedPrompts = 20;
 const defaultPrompt = 'Napisz konkretny, wiarygodny opis sprzedażowy po polsku. Nie wymyślaj parametrów, których nie ma w danych produktu. Użyj krótkich akapitów, nagłówków i list tam, gdzie poprawiają czytelność.';
 
 export class AIError extends Error {
@@ -40,10 +42,10 @@ export async function aiStatus(scope: string) {
   try {
     encryptionKey();
     const record = await read(scope);
-    return { serverReady: true, configured: Boolean(record?.apiKey), model: record?.model || defaultModel, prompt: record?.prompt || defaultPrompt,
+    return { serverReady: true, configured: Boolean(record?.apiKey), model: record?.model || defaultModel, prompt: record?.prompt || defaultPrompt, prompts: record?.prompts || [],
       keyHint: record?.apiKey ? `••••${record.apiKey.slice(-4)}` : '', updatedAt: record?.updatedAt || null };
   } catch (error) {
-    if (error instanceof AIError && error.status === 503 && error.message.includes('SELLIO_AI_ENCRYPTION_KEY')) return { serverReady: false, configured: false, model: defaultModel, prompt: defaultPrompt, keyHint: '', updatedAt: null };
+    if (error instanceof AIError && error.status === 503 && error.message.includes('SELLIO_AI_ENCRYPTION_KEY')) return { serverReady: false, configured: false, model: defaultModel, prompt: defaultPrompt, prompts: [], keyHint: '', updatedAt: null };
     throw error;
   }
 }
@@ -56,9 +58,21 @@ export async function saveAISettings(scope: string, input: Record<string, unknow
   if (!apiKey || apiKey.length < 20 || apiKey.length > 300 || /\s/.test(apiKey)) throw new AIError('Podaj prawidłowy klucz API.', 422);
   if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(model)) throw new AIError('Podaj prawidłową nazwę modelu.', 422);
   if (!prompt || prompt.length > maxPromptLength) throw new AIError(`Prompt jest wymagany i może mieć maksymalnie ${maxPromptLength} znaków.`, 422);
-  const record = { apiKey, model, prompt, updatedAt: new Date().toISOString() };
+  let prompts = current?.prompts || [];
+  if (input.prompts !== undefined) {
+    if (!Array.isArray(input.prompts) || input.prompts.length > maxSavedPrompts) throw new AIError(`Możesz zapisać maksymalnie ${maxSavedPrompts} promptów.`, 422);
+    prompts = input.prompts.map((item, index) => {
+      const value = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+      const name = typeof value.name === 'string' ? value.name.trim() : '';
+      const savedPrompt = typeof value.prompt === 'string' ? value.prompt.trim() : '';
+      if (!name || name.length > 100) throw new AIError(`Nazwa promptu nr ${index + 1} jest wymagana i może mieć maksymalnie 100 znaków.`, 422);
+      if (!savedPrompt || savedPrompt.length > maxPromptLength) throw new AIError(`Prompt nr ${index + 1} jest wymagany i może mieć maksymalnie ${maxPromptLength} znaków.`, 422);
+      return { id: typeof value.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value.id) ? value.id : randomUUID(), name, prompt: savedPrompt };
+    });
+  }
+  const record = { apiKey, model, prompt, prompts, updatedAt: new Date().toISOString() };
   await storage.setJSON(`settings:${scope}`, seal(scope, record));
-  return { configured: true, model, prompt, keyHint: `••••${apiKey.slice(-4)}`, updatedAt: record.updatedAt };
+  return { configured: true, model, prompt, prompts, keyHint: `••••${apiKey.slice(-4)}`, updatedAt: record.updatedAt };
 }
 
 function cleanHtml(value: unknown, limit: number) {

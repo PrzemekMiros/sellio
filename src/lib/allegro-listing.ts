@@ -464,7 +464,11 @@ export function initAllegroListing() {
       const heading = text('div', '', 'al-offer-heading');
       const match = text('span', draft.allegroProductId ? 'Wybrano produkt Allegro' : draft.ean ? 'Powiązanie przez EAN / GTIN' : 'Brak EAN / GTIN', 'al-match-badge');
       const pricing = text('div', '', 'al-form-grid');
-      pricing.append(editorField(draft, 'quantity', 'Ilość', 'number'), editorField(draft, 'price', 'Cena (PLN)'));
+      const quantityField = editorField(draft, 'quantity', 'Ilość', 'number', 'al-heading-field');
+      const priceField = editorField(draft, 'price', 'Cena (PLN)', 'text', 'al-heading-field');
+      quantityField.querySelector('input')?.setAttribute('aria-label', 'Ilość');
+      priceField.querySelector('input')?.setAttribute('aria-label', 'Cena (PLN)');
+      pricing.append(quantityField, priceField);
       const options = text('div', '', 'al-strip-options');
       const editButton = button('Edytuj ofertę', () => { const details = card.querySelector<HTMLDetailsElement>('details'); if (details) details.open = !details.open; }, 'al-strip-option');
       editButton.setAttribute('aria-expanded', 'false'); options.append(editButton);

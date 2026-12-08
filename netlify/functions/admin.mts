@@ -261,7 +261,7 @@ export default async (request: Request) => {
       if (request.method === 'GET') return json(await aiStatus(user.id));
       if (request.method === 'PUT') {
         const raw = await request.text();
-        if (raw.length > 25_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
+        if (raw.length > 450_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
         return json(await saveAISettings(user.id, JSON.parse(raw)));
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);

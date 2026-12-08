@@ -16,11 +16,10 @@ import '../styles/allegro-listing.css';
       <details class="al-card al-filter-panel" open>
         <summary><span class="al-filter-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></span><span>Filtrowanie listy produktów</span><span class="al-chevron" aria-hidden="true">⌄</span></summary>
         <div class="al-filter-body">
-          <label class="al-search">Szukaj produktu<input data-search type="search" placeholder="Nazwa, SKU, EAN lub ID produktu" /></label>
-          <label>Dostępność<select data-stock aria-label="Dostępność"><option value="">Każdy stan</option><option value="available">Dostępne</option><option value="empty">Brak w magazynie</option><option value="unknown">Nieokreślony stan</option></select></label>
-          <label>Konto Allegro<select data-allegro-account-select disabled aria-describedby="al-account-note"><option>Sprawdzanie konta…</option></select></label>
+          <label class="al-filter-field al-search" for="al-product-search">Szukaj produktu<input id="al-product-search" data-search type="search" autocomplete="off" placeholder="Nazwa, SKU, EAN lub ID produktu" /></label>
+          <label class="al-filter-field" for="al-stock-filter">Dostępność<select id="al-stock-filter" data-stock><option value="">Każdy stan</option><option value="available">Dostępne</option><option value="empty">Brak w magazynie</option><option value="unknown">Nieokreślony stan</option></select></label>
+          <label class="al-filter-field al-account-field" for="al-allegro-account">Konto Allegro<select id="al-allegro-account" data-allegro-account-select disabled aria-describedby="al-account-note"><option>Sprawdzanie konta…</option></select><span class="al-source-note" id="al-account-note"><Icon name="shield" size={17} /><span>Szkice zapisujesz na swoim koncie Sellio.</span></span></label>
           <div class="al-filter-actions"><button class="al-button" data-refresh type="button"><Icon name="activity" size={16} />Odśwież</button><button class="al-button al-reset" type="button" data-reset>Wyczyść filtry</button></div>
-          <div class="al-source-note" id="al-account-note"><Icon name="shield" size={17} /><span>Szkice zapisujesz na swoim koncie Sellio.</span></div>
         </div>
       </details>
     </div>
