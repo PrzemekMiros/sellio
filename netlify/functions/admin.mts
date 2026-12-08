@@ -6,6 +6,7 @@ import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
+import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { manageOffers } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
@@ -410,9 +411,21 @@ export default async (request: Request) => {
       const draft = await draftBlobs.get(`${prefix}${draftMatch[2]}`, { type: 'json' });
       if (!draft) return json({ error: 'Zapisz szkic przed publikacją.' }, 404);
       const publicationKey = `allegro-publication:${scopeOwnerId}:${draftMatch[1]}:${draftMatch[2]}`;
-      const existing = await draftBlobs.get(publicationKey, { type: 'json' }) as Record<string, unknown> | null;
-      if (existing?.offerId) return json({ publication: existing, alreadyPublished: true });
+      const previousRow = await draftBlobs.getWithMetadata(publicationKey, { type: 'json' });
+      const existing = previousRow?.data as Record<string, unknown> | null;
       if (existing?.state === 'submitting' || existing?.state === 'unknown') return json({ error: 'Poprzednia publikacja ma niepewny wynik. Sprawdź oferty na koncie Allegro przed ponowieniem.' }, 409);
+      let replacement: Awaited<ReturnType<typeof inspectPreviousOffer>> | undefined;
+      if (existing?.offerId) {
+        try {
+          const service = new AllegroOAuth();
+          const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+          replacement = await inspectPreviousOffer(service, accountId, existing);
+          if (!replacement.canReplace) return json({ publication: existing, alreadyPublished: true, remoteStatus: replacement.status });
+          if (url.searchParams.get('replaceOfferId') !== existing.offerId || url.searchParams.get('confirmSellerId') !== replacement.sellerId) {
+            return json({ publication: existing, replacementAvailable: true, previousOffer: replacement });
+          }
+        } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się sprawdzić oferty.' }, error instanceof AllegroError ? error.status : 503); }
+      } else if (url.searchParams.has('replaceOfferId')) return json({ error: 'Stan publikacji zmienił się. Sprawdź szkic ponownie.' }, 409);
       let checkedDraft;
       try {
         checkedDraft = normalizeDraft(draft);
@@ -420,18 +433,22 @@ export default async (request: Request) => {
         if (issues.length) return json({ error: `Uzupełnij przed publikacją: ${issues.join(', ')}.` }, 400);
         offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szkic.' }, 400); }
-      const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString() }, { onlyIfNew: true });
+      const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) }, previousRow ? { onlyIfMatch: previousRow.etag } : { onlyIfNew: true });
       if (!claimed.modified) return json({ error: 'Publikacja tego szkicu już trwa.' }, 409);
       try {
         const service = new AllegroOAuth();
         const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+        const account = await service.status(accountId);
+        if (replacement && account.account?.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji. Sprawdź połączenie.', 409);
         const publication = await publishOffer(service, accountId, draftMatch[1], checkedDraft);
-        const saved = { ...publication, state: 'submitted', productId: draftMatch[2] };
+        const saved = { ...publication, state: 'submitted', productId: draftMatch[2], sellerId: replacement?.sellerId || account.account?.id, ...(existing ? { previousPublication: existing } : {}) };
         await draftBlobs.setJSON(publicationKey, saved);
         return json({ publication: saved }, 201);
       } catch (error) {
-        if (error instanceof AllegroError && error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408) await draftBlobs.delete(publicationKey);
-        else await draftBlobs.setJSON(publicationKey, { state: 'unknown', startedAt: new Date().toISOString() });
+        if (error instanceof AllegroError && error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408) {
+          if (existing) await draftBlobs.setJSON(publicationKey, existing);
+          else await draftBlobs.delete(publicationKey);
+        } else await draftBlobs.setJSON(publicationKey, { state: 'unknown', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) });
         return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się opublikować oferty.' }, error instanceof AllegroError ? error.status : 503);
       }
     }

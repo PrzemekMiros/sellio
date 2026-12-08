@@ -546,7 +546,36 @@ export function initAllegroListing() {
       control?.setAttribute('aria-invalid', 'true');
     }
   };
-  const cardFeedback = (index: number, message: string) => { get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!.textContent = message; };
+  const cardFeedback = (index: number, message: string) => { const target = get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!; target.classList.remove('al-republication-feedback'); target.textContent = message; };
+  function showPreviousOffer(index: number, result: any) {
+    const id = result.publication.offerId;
+    if (!result.replacementAvailable) {
+      cardFeedback(index, `Oferta już istnieje na Allegro · ID: ${id} · status: ${result.remoteStatus || 'nieznany'}. Zarządzaj nią w zakładce Oferty.`);
+      return;
+    }
+    const previous = result.previousOffer;
+    cardFeedback(index, previous.status === 'ENDED'
+      ? `Poprzednia oferta ${id} jest zakończona, ale nadal istnieje. Możesz utworzyć nową ofertę z nowym numerem.`
+      : `Poprzednia oferta ${id} jest niedostępna w API Allegro (usunięta lub zarchiwizowana). Sprawdź, czy konto ${previous.login} jest właściwe.`);
+    const target = get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!;
+    target.classList.add('al-republication-feedback');
+    target.append(button('Utwórz nową ofertę', () => void (async () => {
+      if (busy) return;
+      if (dirty) { feedback('Najpierw zapisz zmiany w szkicach.', true); return; }
+      if (!window.confirm(`Utworzyć NOWĄ ofertę „${editing[index].title}” zamiast ${id} na koncie ${previous.login}? Potwierdź, że to właściwe konto Allegro. Nowa oferta otrzyma nowy numer i może wiązać się z opłatami. Poprzedniej oferty nie usuniemy.`)) return;
+      busy = true;
+      const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
+      controls.forEach(control => control.disabled = true);
+      try {
+        const query = new URLSearchParams({ action: 'publish', replaceOfferId: id, confirmSellerId: previous.sellerId });
+        const next = await api(`${base()}/${encodeURIComponent(editing[index].productId)}?${query}`, { method: 'POST' });
+        if (next.replacementAvailable || next.alreadyPublished) showPreviousOffer(index, next);
+        else if (next.publication?.offerId) cardFeedback(index, `Nowa oferta przekazana do publikacji · Allegro ID: ${next.publication.offerId}.`);
+        else throw new Error('Brak potwierdzenia publikacji. Sprawdź konto Allegro przed ponowieniem.');
+      } catch (error) { cardFeedback(index, `Nie potwierdzono publikacji: ${(error as Error).message}`); }
+      finally { busy = false; controls.forEach(control => control.disabled = false); }
+    })()));
+  }
   get('check').addEventListener('click', () => {
     editing.forEach((draft, index) => {
       try { const checked = normalizeDraft(draft), issues = draftIssues(checked); cardFeedback(index, issues.length ? `Do uzupełnienia: ${issues.join(', ')}.` : 'Podstawowe dane uzupełnione. Kategoria, parametry i zgodność oferty wymagają jeszcze weryfikacji w Allegro.'); }
@@ -593,18 +622,22 @@ export function initAllegroListing() {
     busy = true;
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
     controls.forEach(control => control.disabled = true); get('save-state').textContent = 'Publikowanie ofert…';
-    let published = 0;
+    let published = 0, existingOffers = 0, awaitingConfirmation = 0;
     try {
       for (const [index, draft] of editing.entries()) {
         try {
           const result = await api(`${base()}/${encodeURIComponent(draft.productId)}?action=publish`, { method: 'POST' });
+          if (result.replacementAvailable || result.alreadyPublished) {
+            if (result.replacementAvailable) awaitingConfirmation++; else existingOffers++;
+            showPreviousOffer(index, result); continue;
+          }
           const id = result.publication?.offerId;
           if (!id) throw new Error('Brak identyfikatora oferty w odpowiedzi.');
           published++; cardFeedback(index, `${result.alreadyPublished ? 'Oferta była już utworzona' : 'Przekazano do publikacji'} · Allegro ID: ${id}.`);
         } catch (error) { cardFeedback(index, `Nie opublikowano: ${(error as Error).message}`); }
       }
-      get('save-state').textContent = `Przekazano do publikacji: ${published} z ${editing.length}`;
-      feedback(published === editing.length ? 'Oferty zostały przekazane do Allegro. Status aktywacji może zostać nadany asynchronicznie.' : 'Nie wszystkie oferty zostały opublikowane. Popraw wskazane dane i spróbuj ponownie.', published !== editing.length);
+      get('save-state').textContent = `Nowe publikacje: ${published} · Istniejące oferty: ${existingOffers} · Do potwierdzenia: ${awaitingConfirmation}`;
+      feedback(awaitingConfirmation ? 'Sprawdź poprzednie oferty i potwierdź utworzenie nowych przy wybranych produktach.' : published + existingOffers === editing.length ? 'Zakończono sprawdzanie i publikację. Szczegóły znajdują się przy produktach.' : 'Nie wszystkie oferty zostały obsłużone. Sprawdź komunikaty przy produktach.', published + existingOffers + awaitingConfirmation !== editing.length);
     } finally { busy = false; controls.forEach(control => control.disabled = false); }
   });
   get<HTMLFormElement>('bulk').addEventListener('submit', event => {

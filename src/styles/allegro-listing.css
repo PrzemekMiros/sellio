@@ -1,5 +1,6 @@
 .al-listing { color: inherit; font-size: 14px; }
 .al-listing [hidden] { display: none !important; }
+.al-listing [data-offer-feedback].al-republication-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--text); border-left: 3px solid var(--accent); padding: 12px; }
 .al-listing h1,.al-listing h2,.al-listing h3,.al-listing p { margin: 0; }
 .al-listing p { color: var(--muted); line-height: 1.6; }
 .al-listing h1 { font-size: 30px; letter-spacing: -.8px; margin: 9px 0 7px; }

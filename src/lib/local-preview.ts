@@ -13,6 +13,7 @@ const initial = () => ({
     images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
   }] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
+  allegroPublicationPreview: null as null | { offerId: string; status: string },
   csvAllegroDrafts: [] as Record<string, any>[],
   allegroCategoryErrors: {} as Record<string, string>,
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
@@ -100,7 +101,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     if (method === 'PATCH') { Object.assign(product, JSON.parse(String(init.body || '{}'))); save(data); return Response.json({ product }); }
     if (method === 'DELETE') { data.csvProducts = data.csvProducts.filter(item => item.id !== id); save(data); return Response.json({ deleted: true }); }
   }
-  if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: false, connected: false, account: null });
+  if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: Boolean(data.allegroPublicationPreview), connected: Boolean(data.allegroPublicationPreview), account: data.allegroPublicationPreview ? { id: 'preview-seller', login: 'Konto demonstracyjne' } : null });
   const categoryParameters = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d+)\/parameters$/);
   if (method === 'GET' && categoryParameters) {
     const error = data.allegroCategoryErrors?.[categoryParameters[1]];
@@ -117,6 +118,13 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const csvDrafts = url.pathname.startsWith('/v1/admin/allegro/stores/csv_local/drafts');
   const draftBase = `/v1/admin/allegro/stores/${csvDrafts ? 'csv_local' : 'wp_local'}/drafts`;
   const draftKey = csvDrafts ? 'csvAllegroDrafts' : 'allegroDrafts';
+  if (method === 'POST' && url.pathname.startsWith(`${draftBase}/`) && url.searchParams.get('action') === 'publish' && data.allegroPublicationPreview) {
+    const previous = data.allegroPublicationPreview;
+    if (previous.status === 'ACTIVE') return Response.json({ alreadyPublished: true, remoteStatus: 'ACTIVE', publication: previous });
+    if (url.searchParams.get('replaceOfferId') !== previous.offerId || url.searchParams.get('confirmSellerId') !== 'preview-seller') return Response.json({ replacementAvailable: true, publication: previous, previousOffer: { status: previous.status, sellerId: 'preview-seller', login: 'Konto demonstracyjne' } });
+    data.allegroPublicationPreview = { offerId: '22222222222', status: 'ACTIVE' }; save(data);
+    return Response.json({ publication: data.allegroPublicationPreview });
+  }
   if (method === 'GET' && url.pathname === draftBase) return Response.json({ drafts: data[draftKey] || [] });
   if (method === 'DELETE' && url.pathname.startsWith(`${draftBase}/`)) {
     const id = decodeURIComponent(url.pathname.slice(draftBase.length + 1));

@@ -8,8 +8,10 @@ let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => records.get(key) ?? null,
-  setJSON: async (key: string, value: unknown, options?: { onlyIfNew?: boolean }) => {
+  getWithMetadata: async (key: string) => records.has(key) ? { data: records.get(key), etag: JSON.stringify(records.get(key)) } : null,
+  setJSON: async (key: string, value: unknown, options?: { onlyIfNew?: boolean; onlyIfMatch?: string }) => {
     if (options?.onlyIfNew && records.has(key)) return { modified: false };
+    if (options?.onlyIfMatch && options.onlyIfMatch !== JSON.stringify(records.get(key))) return { modified: false };
     records.set(key, value); return { modified: true };
   },
   delete: async (key: string) => { records.delete(key); },
@@ -19,6 +21,7 @@ process.env.PUBLIC_SUPABASE_URL = 'https://database.example.com';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../netlify/functions/admin.mts');
+const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
 
 beforeEach(() => {
   records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
@@ -370,6 +373,66 @@ test('invalid Allegro publication does not leave a lock and repeated requests re
     assert.equal(records.has('allegro-publication:owner-1:wp_own:product-1'), false);
   }
 });
+const publicationKey = 'allegro-publication:owner-1:wp_own:product-1';
+const republishRequest = (confirm = false) => new Request(`https://panel.example.com/v1/admin/allegro/stores/wp_own/drafts/product-1?action=publish${confirm ? '&replaceOfferId=19203702604&confirmSellerId=seller-1' : ''}`, { method: 'POST', headers: { Authorization: 'Bearer test-session' } });
+function prepareRepublication() {
+  records.set('store:wp_own', connection());
+  records.set('allegro-draft:owner-1:wp_own:product-1', { ...sampleDraft(), title: 'Lampa robocza LED 12V', categoryId: '123', ean: '5901234567890', description: 'Opis produktu', images: ['https://example.com/image.jpg'], condition: 'new', shippingRatesId: 'ship', returnPolicyId: 'return', warrantyId: 'warranty', handlingTime: 'PT24H', responsibleProducerName: 'ACME' });
+  records.set(publicationKey, { state: 'submitted', offerId: '19203702604', sellerId: 'seller-1' });
+}
+for (const status of ['ACTIVE', 'ACTIVATING', 'INACTIVE', 'ENDED', '404', '403', '500', 'malformed', 'network']) {
+  test(`previous publication reconciliation: ${status}`, async t => {
+    prepareRepublication(); const previous = records.get(publicationKey); let posts = 0;
+    t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+    t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posts++; return Response.json({ id: '222', publication: { status: 'ACTIVE' } }); }
+      if (path === '/me') return Response.json({ id: 'seller-1', login: 'Shop' });
+      if (status === 'network') throw new AllegroError('network', 502);
+      if (/^\d+$/.test(status)) return Response.json({}, { status: Number(status) });
+      return Response.json({ id: '19203702604', publication: { status: status === 'malformed' ? 'UNKNOWN' : status } });
+    });
+    const response = await handler(republishRequest()); const result = await response.json();
+    assert.equal(posts, 0); assert.deepEqual(records.get(publicationKey), previous);
+    if (['ACTIVE', 'ACTIVATING', 'INACTIVE'].includes(status)) assert.equal(result.alreadyPublished, true);
+    else if (['ENDED', '404'].includes(status)) assert.equal(result.replacementAvailable, true);
+    else assert.ok(response.status >= 400);
+  });
+}
+test('confirmed replacement is atomic, preserves history and cannot publish twice concurrently', async t => {
+  prepareRepublication(); let posts = 0;
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
+    if (init?.method === 'POST') { posts++; return Response.json({ id: '222', publication: { status: 'ACTIVE' } }); }
+    if (path === '/me') return Response.json({ id: 'seller-1', login: 'Shop' });
+    return Response.json({}, { status: 404 });
+  });
+  const responses = await Promise.all([handler(republishRequest(true)), handler(republishRequest(true))]);
+  assert.equal(posts, 1, JSON.stringify(await Promise.all(responses.map(response => response.clone().json())))); assert.ok(responses.some(response => response.status === 201));
+  assert.equal(records.get(publicationKey).offerId, '222');
+  assert.equal(records.get(publicationKey).previousPublication.offerId, '19203702604');
+});
+for (const failure of ['rejected', 'timeout', 'different-account', 'reactivated']) {
+  test(`confirmed replacement remains safe: ${failure}`, async t => {
+    prepareRepublication(); let posts = 0;
+    t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+    t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        posts++;
+        if (failure === 'timeout') throw new AllegroError('timeout', 502);
+        return Response.json({ errors: [{ message: 'Rejected' }] }, { status: 422 });
+      }
+      if (path === '/me') return Response.json({ id: failure === 'different-account' ? 'other-seller' : 'seller-1' });
+      return failure === 'reactivated' ? Response.json({ id: '19203702604', publication: { status: 'ACTIVE' } }) : Response.json({}, { status: 404 });
+    });
+    await handler(republishRequest(true));
+    if (failure === 'timeout') {
+      assert.equal(records.get(publicationKey).state, 'unknown');
+      await handler(republishRequest(true)); assert.equal(posts, 1);
+    } else assert.equal(records.get(publicationKey).offerId, '19203702604');
+    if (['different-account', 'reactivated'].includes(failure)) assert.equal(posts, 0);
+  });
+}
+
 const csvRequest = (path = '', method = 'POST', body?: unknown) => new Request(`https://panel.example.com/v1/admin/csv/stores${path}`, {
   method, headers: { Authorization: 'Bearer test-session', 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
 });
