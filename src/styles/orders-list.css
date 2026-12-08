@@ -13,7 +13,7 @@
 :root .wordpress-orders .order-number-cell { display: table-cell; }
 :root .wordpress-orders .order-number-cell::before { content: none; }
 :root .wordpress-orders .order-items strong { display: block; overflow: visible; font-weight: 500; margin: 0 0 4px; line-height: 1.5; -webkit-line-clamp: unset; }
-:root .wordpress-orders .order-customer small { display: block; margin-top: 3px; color: var(--accent); font-size: .6875rem; }
+:root .wordpress-orders .order-customer small { display: block; margin-top: 3px; color: var(--muted); font-size: .6875rem; }
 :root .wordpress-orders .order-amount { white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
 :root .wordpress-orders .order-status-select { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 30px; font: inherit; font-size: .6875rem; padding: 4px 20px 4px 7px; border-radius: 6px; }
 :root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--muted); font-size: .6875rem; }

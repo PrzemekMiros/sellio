@@ -48,7 +48,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .product-media-slot.has-image { background: color-mix(in srgb, var(--black) 15%, var(--paper)); }
 .product-media-slot > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .product-media-number,
-.product-media-source { position: absolute; z-index: 1; top: 11px; display: grid; min-height: 30px; align-items: center; border-radius: 18px; font-size: .75rem; font-weight: 750; }
+.product-media-source { position: absolute; z-index: 1; top: 11px; display: grid; font-size: 10px; min-height: 30px; align-items: center; border-radius: 18px; font-size: .75rem; font-weight: 750; }
 .product-media-number { left: 11px; min-width: 39px; padding: 0 9px; border: 2px solid color-mix(in srgb, var(--ink) 45%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, color-mix(in srgb, var(--ink) 85%, var(--paper)) 85%, transparent); text-align: center; }
 .product-media-source { right: 11px; padding: 0 12px; color: var(--ink); background: var(--lime); }
 .product-editor-variants { list-style: none; padding: 0; margin: 0; }

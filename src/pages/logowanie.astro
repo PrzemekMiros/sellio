@@ -13,8 +13,27 @@ import '../styles/auth.css';
     <meta name="description" content="Zaloguj się lub utwórz konto Sellnexo." />
     <title>Zaloguj się · Sellnexo</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <style is:inline>
+      body.auth-pending .auth-card,
+      body.auth-pending .auth-back { visibility: hidden; opacity: 0; }
+      body.auth-pending .auth-page::after {
+        content: 'Sprawdzanie sesji…';
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: color-mix(in srgb, var(--ink) 35%, var(--paper));
+        font: 13px/1.4 Inter, "Segoe UI", Arial, sans-serif;
+      }
+      .auth-card,
+      .auth-back { transition: opacity .16s ease, visibility .16s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        .auth-card,
+        .auth-back { transition: none; }
+      }
+    </style>
   </head>
-  <body><PageLoader />
+  <body class="auth-pending"><PageLoader />
     <main class="auth-page">
       <a class="auth-brand" href="/" aria-label="Sellnexo - strona główna"><span>s</span>sellnexo<i>.</i></a>
       <section class="auth-card" aria-labelledby="auth-title">
@@ -61,6 +80,7 @@ import '../styles/auth.css';
       const linkErrorCode = initialHash.get('error_code') || initialSearch.get('error_code') || '';
       const linkErrorDesc = initialHash.get('error_description') || initialSearch.get('error_description') || initialHash.get('error') || initialSearch.get('error') || '';
       const hasLinkError = Boolean(linkErrorCode || linkErrorDesc);
+      const revealAuth = () => document.body.classList.remove('auth-pending');
 
       function showPanel(mode: string) {
         const isPrimary = mode === 'login' || mode === 'register';
@@ -72,6 +92,7 @@ import '../styles/auth.css';
       function showPasswordSetup(email?: string | null) {
         if (email) inviteEmail.textContent = `Konto: ${email}. Utwórz hasło do logowania.`;
         showPanel('set-password');
+        revealAuth();
       }
 
       tabs.forEach(tab => tab.addEventListener('click', () => {
@@ -146,6 +167,7 @@ import '../styles/auth.css';
           feedback.textContent = linkErrorCode === 'otp_expired'
             ? 'Link zaproszenia lub resetu hasła wygasł albo został już wcześniej otwarty (np. przez skaner poczty). Wpisz swój adres e-mail poniżej, aby otrzymać nowy link, lub poproś administratora o ponowne wysłanie zaproszenia.'
             : linkErrorDesc;
+          revealAuth();
           return;
         }
         if (location.hash === '#reset') showPanel('reset');
@@ -165,9 +187,11 @@ import '../styles/auth.css';
             return;
           }
           location.replace('/admin');
+          return;
         }
+        revealAuth();
       }
-      restoreSession().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odnowić sesji.'; });
+      restoreSession().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się odnowić sesji.'; revealAuth(); });
     </script>
   </body>
 </html>
