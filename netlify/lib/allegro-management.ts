@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
+import { normalizeAllegroDescription } from '../../src/lib/allegro-description.ts';
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
@@ -11,7 +12,9 @@ export function contentPatch(raw: any) {
     try { const parsed = new URL(url); if (typeof url !== 'string' || url.length > 2048 || parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error(); }
     catch { fail('Zdjęcia muszą mieć poprawne adresy HTTPS.'); }
   }
-  const sections = raw.description?.sections;
+  let normalized;
+  try { normalized = normalizeAllegroDescription(raw.description); } catch (error) { fail((error as Error).message); }
+  const sections = normalized!.sections;
   if (!Array.isArray(sections) || !sections.length || sections.length > 100 || JSON.stringify(raw.description).length > 40000) fail('Opis jest pusty lub zbyt długi.');
   const description = { sections: sections.map((section: any) => {
     if (!Array.isArray(section?.items) || !section.items.length || section.items.length > 2) fail('Sekcja musi zawierać 1–2 elementy.');
@@ -35,12 +38,20 @@ async function read(response: Response) {
 export async function manageOffers(service: AllegroOAuth, account: string, request: Request, id?: string, operation?: string) {
   const url = new URL(request.url);
   if (!id) {
-    const query = new URLSearchParams({ limit: '25', offset: String(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0))) });
+    const query = new URLSearchParams({ limit: '50', offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
     const phrase = (url.searchParams.get('phrase') || '').trim().slice(0, 100);
     if (phrase) query.set(/^\d+$/.test(phrase) ? 'offer.id' : 'name', phrase);
     const status = url.searchParams.get('status') || '';
     if (['ACTIVE', 'INACTIVE', 'ENDED', 'ACTIVATING'].includes(status)) query.set('publication.status', status);
-    return read(await service.api(account, `/sale/offers?${query}`));
+    const result = await read(await service.api(account, `/sale/offers?${query}`));
+    if (url.searchParams.get('counts') === 'true') {
+      const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
+        try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
+        catch { return [status, null]; }
+      }));
+      result.statusCounts = Object.fromEntries(counts);
+    }
+    return result;
   }
   const path = `/sale/product-offers/${id}`;
   if (operation) {

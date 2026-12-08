@@ -3,16 +3,34 @@ import '../styles/allegro-listing.css';
 import '../styles/allegro-management.css';
 ---
 <section class="al-listing ao" data-offer-manager aria-label="Zarządzanie ofertami Allegro">
-  <p>Edytujesz rzeczywiste oferty na połączonym koncie Allegro. Zmiany nie modyfikują produktów ani szkiców w Sellnexo.</p>
-  <form data-filters class="ao-toolbar">
-    <label>Nazwa lub numer oferty<input name="phrase" type="search" placeholder="Wyszukaj ofertę" /></label>
-    <label>Status<select name="status"><option value="">Wszystkie</option><option value="ACTIVE">Aktywne</option><option value="INACTIVE">Szkice Allegro</option><option value="ENDED">Zakończone</option><option value="ACTIVATING">W trakcie aktywacji</option></select></label>
-    <button class="al-button" type="submit">Szukaj / odśwież</button>
-    <a href="/admin/integracje/#allegro" class="al-button">Połączenie Allegro</a>
-  </form>
-  <p data-list-message role="status" aria-live="polite"></p>
-  <div data-offers class="ao-list"></div>
-  <nav class="ao-toolbar" aria-label="Strony ofert"><button type="button" class="al-button" data-prev>Poprzednia</button><span data-page></span><button type="button" class="al-button" data-next>Następna</button></nav>
+  <div class="ao-status-tabs" role="group" aria-label="Status ofert">
+    <button type="button" data-status="" aria-pressed="true">Wszystkie</button>
+    <button type="button" data-status="ACTIVE" aria-pressed="false">Trwające <span data-count="ACTIVE">—</span></button>
+    <button type="button" data-status="ENDED" aria-pressed="false">Zakończone <span data-count="ENDED">—</span></button>
+    <button type="button" data-status="ACTIVATING" aria-pressed="false">W kolejce <span data-count="ACTIVATING">—</span></button>
+    <button type="button" data-status="INACTIVE" aria-pressed="false">Szkice <span data-count="INACTIVE">—</span></button>
+  </div>
+  <div class="ao-board">
+    <form data-filters class="ao-toolbar ao-searchbar">
+      <label>Nazwa lub numer oferty<input name="phrase" type="search" placeholder="Wyszukaj ofertę na Allegro…" /></label>
+      <input type="hidden" name="status" value="" />
+      <button class="al-button" type="submit">Szukaj / odśwież</button>
+      <a href="/admin/allegro/wystawianie/" class="al-button al-primary">＋ Wystaw oferty</a>
+      <a href="/admin/integracje/#allegro" class="al-button">Połączenie Allegro</a>
+    </form>
+    <div class="ao-toolbar ao-table-tools">
+      <label class="ao-select-all"><input type="checkbox" data-select-all /> Zaznacz stronę</label>
+      <button type="button" class="al-button" data-edit-selected disabled>Edytuj zaznaczoną</button>
+      <button type="button" class="al-button" data-export disabled>Eksportuj CSV</button>
+      <span data-selected-count>Wybrano: 0</span>
+      <nav class="ao-pagination" aria-label="Strony ofert"><span data-page></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
+    </div>
+    <p data-list-message role="status" aria-live="polite"></p>
+    <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
+      <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th><th scope="col"><span class="sr-only">Edycja</span></th></tr></thead><tbody data-offers></tbody></table>
+    </div>
+  </div>
+  <p class="ao-source-note">Dane z połączonego konta Allegro. Edycja oferty nie zmienia produktu ani szkicu w Sellnexo.</p>
   <dialog data-editor aria-labelledby="ao-title">
     <header class="ao-toolbar"><h2 id="ao-title">Edycja oferty</h2><button class="al-button" type="button" data-close>Zamknij</button></header>
     <p data-offer-name></p>
@@ -22,7 +40,7 @@ import '../styles/allegro-management.css';
       <h3>Zdjęcia</h3><p>Pierwsze zdjęcie jest główne. Dodaj publiczne adresy HTTPS (maksymalnie 16). Zdjęcie użyte w opisie usuń najpierw z odpowiedniej sekcji.</p>
       <div data-gallery class="ao-gallery"></div>
       <div class="ao-toolbar"><label>Adres nowego zdjęcia<input data-image-url type="url" placeholder="https://…" /></label><button class="al-button" type="button" data-add-image>Dodaj zdjęcie</button></div>
-      <h3>Opis</h3><p>Edytuj sekcje bez utraty ich układu. Dozwolony HTML: h1, h2, p, b, ul, ol, li (bez atrybutów).</p>
+      <h3>Opis</h3><p>Wklej zwykły tekst, listę lub HTML. Akapity, nagłówki i bloki kodu przygotujemy do formatu Allegro. Sprawdź wynik w podglądzie przed zapisem.</p>
       <div data-sections></div>
       <button class="al-button" type="button" data-add-text>Dodaj sekcję tekstową</button>
       <button class="al-button" type="button" data-add-photo-section>Dodaj sekcję ze zdjęciem</button>

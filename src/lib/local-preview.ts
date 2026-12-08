@@ -63,7 +63,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       const phrase = (url.searchParams.get('phrase') || '').toLowerCase(), status = url.searchParams.get('status');
       const filtered = offers.filter(offer => (!phrase || offer.name.toLowerCase().includes(phrase) || offer.id === phrase) && (!status || offer.publication.status === status));
       const offset = Number(url.searchParams.get('offset')) || 0;
-      return Response.json({ offers: filtered.slice(offset, offset + 25) });
+      return Response.json({ offers: filtered.slice(offset, offset + 50), totalCount: filtered.length, statusCounts: Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])) });
     }
     const offer = offers.find(offer => offer.id === managed[1]);
     if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });

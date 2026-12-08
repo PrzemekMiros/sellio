@@ -1,4 +1,6 @@
 import { authenticatedFetch } from './auth';
+import { normalizeAllegroDescription } from './allegro-description';
+import { createOfferTable } from './allegro-offer-table';
 
 export function initOfferManager() {
   const root = document.querySelector<HTMLElement>('[data-offer-manager]');
@@ -7,6 +9,8 @@ export function initOfferManager() {
   const dialog = get<HTMLDialogElement>('editor'), fields = get<HTMLFieldSetElement>('fields');
   const filters = get<HTMLFormElement>('filters');
   let offset = 0, busy = false, dirty = false, offer: any, operation = '', uncertain = false;
+  let countsNeeded = true;
+  const table = createOfferTable(root, id => { if (!busy) void open(id); });
   const el = (tag: string, value = '') => { const node = document.createElement(tag); node.textContent = value; return node; };
   const button = (name: string, action: () => void) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'al-button'; b.textContent = name; b.onclick = action; return b; };
   async function api(path = '', init?: RequestInit) {
@@ -18,7 +22,10 @@ export function initOfferManager() {
   function lock(value: boolean) { busy = value; fields.disabled = value || !!operation || uncertain; get<HTMLButtonElement>('save').disabled = value || !!operation || uncertain; get<HTMLButtonElement>('operation').disabled = value; }
   function preview() {
     const target = get('preview'); target.replaceChildren();
-    for (const section of offer.description.sections) {
+    let normalized;
+    try { normalized = normalizeAllegroDescription(offer.description); }
+    catch (error) { target.textContent = (error as Error).message; return; }
+    for (const section of normalized.sections) {
       const row = el('section');
       for (const item of section.items) {
         if (item.type === 'IMAGE') { const img = document.createElement('img'); img.src = item.url; img.alt = 'Zdjęcie w opisie'; row.append(img); }
@@ -53,7 +60,7 @@ export function initOfferManager() {
     offer.description.sections.forEach((section: any, index: number) => {
       const card = el('div'); card.className = 'ao-section'; card.append(el('h3', `Sekcja ${index + 1}`));
       section.items.forEach((item: any, itemIndex: number) => {
-        const label = el('label', item.type === 'TEXT' ? `Tekst HTML · sekcja ${index + 1}, blok ${itemIndex + 1}` : `Zdjęcie · sekcja ${index + 1}`);
+        const label = el('label', item.type === 'TEXT' ? `Treść opisu (tekst lub HTML) · sekcja ${index + 1}, blok ${itemIndex + 1}` : `Zdjęcie · sekcja ${index + 1}`);
         if (item.type === 'TEXT') {
           const input = document.createElement('textarea'); input.value = item.content; input.maxLength = 40000; input.oninput = () => { item.content = input.value; changed(); }; label.append(input);
         } else {
@@ -81,24 +88,23 @@ export function initOfferManager() {
   }
   async function load() {
     if (busy) return;
-    lock(true); get('offers').replaceChildren(); get('list-message').textContent = 'Pobieranie ofert z Allegro…';
+    lock(true); table.render([]); get('page').textContent = ''; get('list-message').textContent = 'Pobieranie ofert z Allegro…';
+    root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = true);
     get<HTMLButtonElement>('prev').disabled = true; get<HTMLButtonElement>('next').disabled = true;
     try {
       const query = new URLSearchParams(new FormData(filters) as any); query.set('offset', String(offset));
+      if (countsNeeded) query.set('counts', 'true');
       const data = await api(`?${query}`);
       if (!Array.isArray(data.offers)) throw new Error('Nieprawidłowa lista ofert.');
-      for (const row of data.offers) {
-        const card = el('article'); card.className = 'ao-row'; const content = el('div');
-        content.append(el('h2', row.name), el('p', `ID: ${row.id} · ${({ ACTIVE: 'Aktywna', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'Aktywacja' } as any)[row.publication?.status] || row.publication?.status || ''} · ${row.sellingMode?.price?.amount || '—'} ${row.sellingMode?.price?.currency || ''}`));
-        if (row.primaryImage?.url) { const image = document.createElement('img'); image.src = row.primaryImage.url; image.alt = ''; card.append(image); }
-        card.append(content, button('Edytuj opis i zdjęcia', () => void open(row.id))); get('offers').append(card);
-      }
+      table.render(data.offers);
+      if (data.statusCounts) { root!.querySelectorAll<HTMLElement>('[data-count]').forEach(badge => badge.textContent = data.statusCounts[badge.dataset.count!] == null ? '—' : String(data.statusCounts[badge.dataset.count!])); countsNeeded = false; }
       get('list-message').textContent = data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.';
-      get('page').textContent = `Strona ${offset / 25 + 1}`;
+      const total = typeof data.totalCount === 'number' ? data.totalCount : null;
+      get('page').textContent = `${data.offers.length ? offset + 1 : 0}–${offset + data.offers.length}${total == null ? '' : ` z ${total}`} · Strona ${offset / 50 + 1}${total == null ? '' : ` z ${Math.max(1, Math.ceil(total / 50))}`}`;
       get<HTMLButtonElement>('prev').disabled = offset === 0;
-      get<HTMLButtonElement>('next').disabled = data.offers.length < 25;
+      get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < 50 : offset + data.offers.length >= total;
     } catch (error) { get('list-message').textContent = (error as Error).message; }
-    finally { lock(false); }
+    finally { lock(false); root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = false); }
   }
   async function checkOperation() {
     if (busy || !operation) return;
@@ -115,10 +121,14 @@ export function initOfferManager() {
     finally { lock(false); }
   }
   get('save').onclick = async () => {
-    if (busy || operation || uncertain || !dirty || !confirm('Zapisać opis i zdjęcia w tej ofercie na Allegro?')) return;
+    if (busy || operation || uncertain || !dirty) return;
+    let description;
+    try { description = normalizeAllegroDescription(offer.description); }
+    catch (error) { get('editor-message').textContent = `${(error as Error).message} Twoje zmiany pozostają w edytorze.`; return; }
+    if (!confirm('Zapisać opis i zdjęcia w tej ofercie na Allegro?')) return;
     lock(true); get('editor-message').textContent = 'Wysyłanie zmian…';
     try {
-      const result = await api(`/${offer.id}`, { method: 'PATCH', body: JSON.stringify({ images: offer.images, description: offer.description, version: offer.version }) });
+      const result = await api(`/${offer.id}`, { method: 'PATCH', body: JSON.stringify({ images: offer.images, description, version: offer.version }) });
       if (result.pending) { operation = result.operation; sessionStorage.setItem(`allegro-operation:${offer.id}`, operation); get('operation').hidden = false; get('editor-message').textContent = 'Zmiana przyjęta do weryfikacji. Sprawdź wynik zapisu.'; }
       else { offer = await api(`/${offer.id}`); dirty = false; renderEditor(); get('editor-message').textContent = 'Zapisano na Allegro i wczytano aktualną treść.'; }
     } catch (error) { uncertain = ![400, 422].includes((error as any).status); get('editor-message').textContent = `${(error as Error).message} Twoje zmiany pozostają w edytorze.${uncertain ? ' Przed kolejnym zapisem zamknij edytor i odczytaj aktualną ofertę.' : ''}`; }
@@ -136,8 +146,14 @@ export function initOfferManager() {
   function close() { if (busy || (dirty && !operation && !confirm('Zamknąć bez zapisania zmian?'))) return; dirty = false; dialog.close(); }
   get('close').onclick = close; dialog.oncancel = event => { event.preventDefault(); close(); };
   window.addEventListener('beforeunload', event => { if (dirty || busy) event.preventDefault(); });
-  filters.onsubmit = event => { event.preventDefault(); if (!busy) { offset = 0; void load(); } };
-  get('prev').onclick = () => { if (!busy) { offset = Math.max(0, offset - 25); void load(); } };
-  get('next').onclick = () => { if (!busy) { offset += 25; void load(); } };
+  filters.onsubmit = event => { event.preventDefault(); if (!busy) { offset = 0; countsNeeded = true; void load(); } };
+  root.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(tab => tab.onclick = () => {
+    if (busy) return;
+    filters.querySelector<HTMLInputElement>('[name=status]')!.value = tab.dataset.status || '';
+    root.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(other => other.setAttribute('aria-pressed', String(other === tab)));
+    offset = 0; void load();
+  });
+  get('prev').onclick = () => { if (!busy) { offset = Math.max(0, offset - 50); void load(); } };
+  get('next').onclick = () => { if (!busy) { offset += 50; void load(); } };
   void load();
 }

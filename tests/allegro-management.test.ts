@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contentPatch, contentVersion, manageOffers } from '../netlify/lib/allegro-management.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
+import { normalizeAllegroText, normalizeAllegroDescription } from '../src/lib/allegro-description.ts';
 const content = { images: ['https://example.com/a.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Opis</h2><p><b>Treść</b></p>' }] }] } };
 test('only content fields allowed; preserve HTML, reject unsafe tags, missing images and duplicates', () => {
   assert.deepEqual(contentPatch(content), content);
@@ -28,4 +29,30 @@ test('stale content is rejected before PATCH', async () => {
 test('operation completion uses manual redirects and does not follow provider URLs', async () => {
   const service = { api: async (_: string, path: string, init: RequestInit) => { assert.equal(path, '/sale/product-offers/123/operations/op-1'); assert.equal(init.redirect, 'manual'); return new Response(null, { status: 303 }); } } as unknown as AllegroOAuth;
   assert.deepEqual(await manageOffers(service, 'owner', new Request('https://local'), '123', 'op-1'), { pending: false });
+});
+test('plain text and fenced specification become valid wrapped HTML without losing dimensions', () => {
+  const raw = '✅Specyfikacja:\n```\nMateriał: metal, technorattan\nMaksymalne obciążenie: 120 kg\n```\n\n✅Wymiary:\n```less\nWysokość krzesła: 72 cm\nSzerokość krzesła: 52 cm\nGłębokość krzesła: 61 cm\n\nWysokość siedziska: 43 cm\nSzerokość siedziska: 40 cm\nGłębokość siedziska: 40 cm\n```';
+  const normalized = normalizeAllegroText(raw);
+  assert.match(normalized, /<h2>✅Specyfikacja:<\/h2>/);
+  assert.match(normalized, /<p>Głębokość siedziska: 40 cm<\/p>/);
+  assert.doesNotMatch(normalized, /```|less|<pre|<code/);
+  assert.equal(normalizeAllegroText(normalized), normalized);
+  const patch = contentPatch({ ...content, description: { sections: [{ items: [{ type: 'TEXT', content: raw }] }] } });
+  assert.equal(patch.description.sections[0].items[0].content, normalized);
+});
+test('normalizes pasted HTML code, headings and escaping; rejects malformed or unsafe HTML', () => {
+  assert.equal(normalizeAllegroText('<pre><code class="language-less">Materiał: metal\nWysokość: 72 cm</code></pre>'), '<p>Materiał: metal</p><p>Wysokość: 72 cm</p>');
+  assert.equal(normalizeAllegroText('<H2><b>Wymiary</b></H2><p>A & B<br>2 < 3</p>'), '<h2>Wymiary</h2><p>A &amp; B</p><p>2 &lt; 3</p>');
+  assert.equal(normalizeAllegroText('<p><strong>Mocne</strong> krzesło</p>'), '<p><b>Mocne</b> krzesło</p>');
+  assert.throws(() => normalizeAllegroText('<p>Brak zamknięcia'));
+  assert.throws(() => normalizeAllegroText('<script>alert(1)</script>'));
+  assert.throws(() => normalizeAllegroText('<ul>Tekst bez li</ul>'));
+  assert.throws(() => normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: '✅'.repeat(14000) }] }] }), /40 000 bajtów/);
+});
+test('offer listing uses 50 rows, supported status and real counters', async () => {
+  const calls: string[] = [];
+  const service = { api: async (_: string, path: string) => { calls.push(path); return Response.json({ offers: [], totalCount: 123 }); } } as unknown as AllegroOAuth;
+  const result = await manageOffers(service, 'owner', new Request('https://local?status=ACTIVE&counts=true&offset=50'));
+  assert.match(calls[0], /limit=50&offset=50&publication.status=ACTIVE/);
+  assert.equal(calls.length, 5); assert.equal(result.statusCounts.ACTIVE, 123);
 });
