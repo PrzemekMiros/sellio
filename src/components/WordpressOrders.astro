@@ -1,5 +1,6 @@
 ---
 import '../styles/product-editor.css';
+import '../styles/orders-list.css';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <header class="orders-page-header"><h2 id="wordpress-orders-title">Wszystkie zamówienia</h2><button type="button" class="orders-filter-button"><span aria-hidden="true">☰</span>Filtrowanie zamówień <span aria-hidden="true">⌄</span></button></header>
@@ -10,7 +11,15 @@ import '../styles/product-editor.css';
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
-  <div class="orders-result" data-orders-result hidden><div class="orders-result-meta"><p data-orders-count></p><div class="orders-pagination"><button type="button" disabled aria-label="Poprzednia strona">‹</button><button type="button" disabled aria-label="Następna strona">›</button></div></div><div class="orders-table-wrap"><table class="orders-operations-table"><thead><tr><th><span class="sr-only">Wybór</span></th><th>Numer<small>w sklepie</small></th><th>Przedmioty</th><th>Kwota</th><th>Informacje dodatkowe<small>sposób wysyłki</small></th><th>Data złożenia<small>ostatnia zmiana</small></th><th><span class="sr-only">Akcja</span></th></tr></thead><tbody data-orders-body></tbody></table></div></div>
+  <div class="orders-result" data-orders-result hidden>
+    <div class="orders-result-meta"><p data-orders-count></p></div>
+    <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
+      <table class="orders-operations-table" aria-label="Zamówienia ze sklepów">
+        <thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">Numer<small>w sklepie</small></th><th scope="col">Imię i nazwisko<small>źródło</small></th><th scope="col">Przedmioty</th><th scope="col">Informacje<small>płatność</small></th><th scope="col">Kwota</th><th scope="col">Informacje dodatkowe<small>status · sposób wysyłki</small></th><th scope="col">Data złożenia<small>ostatnia zmiana</small></th></tr></thead>
+        <tbody data-orders-body></tbody>
+      </table>
+    </div>
+  </div>
 </section>
 <dialog class="product-editor order-details" data-order-dialog aria-labelledby="order-details-title">
   <form method="dialog" class="product-editor-header"><div><span class="eyebrow">SZCZEGÓŁY ZAMÓWIENIA</span><h2 id="order-details-title" data-order-title></h2></div><button class="icon-button" aria-label="Zamknij zamówienie">×</button></form>
@@ -31,7 +40,7 @@ import '../styles/product-editor.css';
     <p class="integration-feedback" role="status" data-order-feedback></p>
   </form>
 </dialog>
-<style>
+<style is:global>
   .wordpress-orders {
     margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
   }
@@ -227,7 +236,13 @@ import '../styles/product-editor.css';
       const itemsCell = document.createElement('td'); itemsCell.className = 'order-items'; if (items.length) { items.slice(0, 2).forEach((item: Record<string, any>) => { const line = document.createElement('strong'); line.textContent = `${item.quantity || 1}× ${item.name || 'Produkt'}`; itemsCell.append(line); }); if (items.length > 2) { const more = document.createElement('small'); more.textContent = `oraz ${items.length - 2} więcej`; itemsCell.append(more); } } else { const empty = document.createElement('small'); empty.textContent = `${itemCount} pozycji`; itemsCell.append(empty); }
       const amountCell = cell(money(order.total, order.currency || '')); amountCell.className = 'order-amount';
       const datesCell = document.createElement('td'); datesCell.className = 'order-dates'; const created = document.createElement('span'); created.className = 'order-created-date'; created.textContent = displayDate(order.created_at); const modified = document.createElement('small'); modified.textContent = displayDate(order.modified_at || order.created_at); datesCell.append(created, modified);
-      const row = document.createElement('tr'); row.append(selectCell, numberCell, itemsCell, amountCell, statusCell, datesCell, actionCell); body.append(row);
+      const customerCell = document.createElement('td'); customerCell.className = 'order-customer';
+      const customerName = document.createElement('span'); customerName.textContent = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.billing?.company || 'Brak danych klienta';
+      const source = document.createElement('small'); source.textContent = `${config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`;
+      customerCell.append(customerName, source);
+      const infoCell = document.createElement('td'); infoCell.className = 'order-info'; infoCell.textContent = order.payment_method || '—';
+      statusCell.append(save); save.setAttribute('aria-label', `Zapisz status zamówienia ${order.number || order.id}`);
+      const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, infoCell, amountCell, statusCell, datesCell); body.append(row);
     }
   }
   async function load() {
