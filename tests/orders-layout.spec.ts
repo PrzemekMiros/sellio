@@ -7,7 +7,7 @@ test('dynamic order rows retain table layout and separate metadata', async ({ pa
   await page.goto('/admin/zamowienia/lista');
   const row = page.locator('[data-orders-body] tr').first();
   await expect(row).toBeVisible();
-  await expect(row.locator('td')).toHaveCount(8);
+  await expect(row.locator('td')).toHaveCount(7);
   await expect(row.locator('.order-number-cell')).toHaveCSS('display', 'table-cell');
   await expect(row.locator('.order-items strong').first()).toHaveCSS('display', 'block');
   await expect(row.locator('.order-shipping')).toHaveCSS('display', 'block');

@@ -1,28 +1,29 @@
 /* JavaScript creates the rows: these rules intentionally do not use Astro scope attributes. */
-:root .wordpress-orders .orders-operations-table { width: 100%; min-width: 1160px; table-layout: fixed; font-family: inherit; font-size: .8125rem; }
-:root .wordpress-orders .orders-operations-table :is(th, td) { box-sizing: border-box; padding: 10px 8px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; overflow: hidden; line-height: 1.5; }
-:root .wordpress-orders .orders-operations-table th { font-size: .6875rem; font-weight: 700; color: var(--muted); }
-:root .wordpress-orders .orders-operations-table th small { font-size: .6875rem; color: var(--accent); }
+:root .wordpress-orders .orders-operations-table { width: 100%; min-width: 0; table-layout: fixed; font-family: inherit; font-size: .75rem; }
+:root .wordpress-orders .orders-operations-table :is(th, td) { box-sizing: border-box; padding: 8px 7px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; overflow: hidden; line-height: 1.4; }
+:root .wordpress-orders .orders-operations-table th { font-size: .625rem; font-weight: 700; color: var(--muted); }
+:root .wordpress-orders .orders-operations-table th small { font-size: .625rem; color: var(--accent); }
 :root .wordpress-orders .orders-operations-table th:nth-child(1) { width: 32px; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(2) { width: 88px; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(3) { width: 15%; min-width: 0; }
+:root .wordpress-orders .orders-operations-table th:nth-child(2) { width: 78px; min-width: 0; }
+:root .wordpress-orders .orders-operations-table th:nth-child(3) { width: 14%; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(4) { width: auto; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(5) { width: 12%; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(6) { width: 100px; min-width: 0; text-align: right; }
-:root .wordpress-orders .orders-operations-table th:nth-child(7) { width: 220px; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(8) { width: 156px; min-width: 0; }
+:root .wordpress-orders .orders-operations-table th:nth-child(5) { width: 92px; min-width: 0; text-align: right; }
+:root .wordpress-orders .orders-operations-table th:nth-child(6) { width: 19%; min-width: 180px; }
+:root .wordpress-orders .orders-operations-table th:nth-child(7) { width: 132px; min-width: 0; }
 :root .wordpress-orders .order-number-cell { display: table-cell; }
 :root .wordpress-orders .order-number-cell::before { content: none; }
 :root .wordpress-orders .order-items strong { display: block; overflow: visible; font-weight: 500; margin: 0 0 4px; line-height: 1.5; -webkit-line-clamp: unset; }
-:root .wordpress-orders .order-customer small { display: block; margin-top: 3px; color: var(--accent); font-size: .75rem; }
-:root .wordpress-orders .order-info { color: var(--muted); font-size: .75rem; }
+:root .wordpress-orders .order-customer small { display: block; margin-top: 3px; color: var(--accent); font-size: .6875rem; }
 :root .wordpress-orders .order-amount { white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
-:root .wordpress-orders .order-status-select { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 32px; font: inherit; font-size: .75rem; padding: 5px 24px 5px 8px; border-radius: 6px; }
-:root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--accent); font-size: .75rem; }
-:root .wordpress-orders .order-save-button { display: block; margin-top: 6px; min-height: 28px; font-family: inherit; }
-:root .wordpress-orders .order-dates { font-size: .75rem; font-variant-numeric: tabular-nums; }
+:root .wordpress-orders .order-status-select { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 30px; font: inherit; font-size: .6875rem; padding: 4px 20px 4px 7px; border-radius: 6px; }
+:root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--accent); font-size: .6875rem; }
+:root .wordpress-orders .order-save-button { display: block; margin-top: 5px; min-height: 26px; padding: 4px 8px; font-family: inherit; font-size: .6875rem; }
+:root .wordpress-orders .order-dates { font-size: .6875rem; font-variant-numeric: tabular-nums; }
 :root .wordpress-orders .order-dates :is(small, .order-created-date) { display: block; white-space: normal; overflow: visible; }
 :root .wordpress-orders .orders-operations-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
 :root .wordpress-orders .orders-operations-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 :root .wordpress-orders .orders-operations-table tbody tr:has(.order-select:checked) { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 :root .wordpress-orders :is(button, select, input, .orders-table-wrap):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 760px) {
+  :root .wordpress-orders .orders-operations-table { min-width: 900px; }
+}

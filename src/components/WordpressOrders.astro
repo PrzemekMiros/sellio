@@ -15,7 +15,7 @@ import '../styles/orders-list.css';
     <div class="orders-result-meta"><p data-orders-count></p></div>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <table class="orders-operations-table" aria-label="Zamówienia ze sklepów">
-        <thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">Numer<small>w sklepie</small></th><th scope="col">Imię i nazwisko<small>źródło</small></th><th scope="col">Przedmioty</th><th scope="col">Informacje<small>płatność</small></th><th scope="col">Kwota</th><th scope="col">Informacje dodatkowe<small>status · sposób wysyłki</small></th><th scope="col">Data złożenia<small>ostatnia zmiana</small></th></tr></thead>
+        <thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">Numer<small>w sklepie</small></th><th scope="col">Imię i nazwisko<small>źródło</small></th><th scope="col">Przedmioty</th><th scope="col">Kwota</th><th scope="col">Informacje dodatkowe<small>status · sposób wysyłki</small></th><th scope="col">Data złożenia<small>ostatnia zmiana</small></th></tr></thead>
         <tbody data-orders-body></tbody>
       </table>
     </div>
@@ -240,9 +240,8 @@ import '../styles/orders-list.css';
       const customerName = document.createElement('span'); customerName.textContent = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.billing?.company || 'Brak danych klienta';
       const source = document.createElement('small'); source.textContent = `${config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`;
       customerCell.append(customerName, source);
-      const infoCell = document.createElement('td'); infoCell.className = 'order-info'; infoCell.textContent = order.payment_method || '—';
       statusCell.append(save); save.setAttribute('aria-label', `Zapisz status zamówienia ${order.number || order.id}`);
-      const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, infoCell, amountCell, statusCell, datesCell); body.append(row);
+      const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, amountCell, statusCell, datesCell); body.append(row);
     }
   }
   async function load() {
