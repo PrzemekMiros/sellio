@@ -298,9 +298,6 @@ main {
   padding: 35px 36px 30px;
   flex: 1;
 }
-main:focus {
-  outline: 2px solid var(--accent); outline-offset: -2px;
-}
 .page-heading {
   display: flex;
   justify-content: space-between;

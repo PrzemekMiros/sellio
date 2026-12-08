@@ -8,7 +8,7 @@
 :root[data-theme="dark"] body.admin-panel {
   background: radial-gradient(ellipse 650px 360px at 100% 0, color-mix(in srgb, var(--accent) 6%, transparent), transparent), var(--page-background);
 }
-:root[data-theme="dark"] .sidebar {
+:root .sidebar {
   background: var(--page-background);
   border-right: 1px solid var(--border);
 }
@@ -16,15 +16,15 @@
   background: var(--page-background);
   border-bottom-color: var(--border);
 }
-:root[data-theme="dark"] .brand-symbol { color: var(--paper); border-radius: 12px; }
-:root[data-theme="dark"] .nav-link { color: var(--muted); border-radius: 12px; }
-:root[data-theme="dark"] .nav-link:hover { color: var(--text); background: var(--surface); }
-:root[data-theme="dark"] .nav-link.active {
+:root .sidebar .brand-symbol { color: var(--paper); border-radius: 12px; }
+:root .sidebar .nav-link { color: var(--muted); border-radius: 12px; }
+:root .sidebar .nav-link:hover { color: var(--text); background: var(--surface); }
+:root .sidebar .nav-link.active {
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 13%, var(--ink));
 }
-:root[data-theme="dark"] .nav-link.active svg { color: var(--accent); }
-:root[data-theme="dark"] .nav-link.active::before {
+:root .sidebar .nav-link.active svg { color: var(--accent); }
+:root .sidebar .nav-link.active::before {
   content: '';
   position: absolute;
   inset: 14px auto 14px 0;
@@ -60,3 +60,7 @@
 }
 :root[data-theme="dark"] dialog { border-radius: var(--radius-dialog); }
 :root[data-theme="dark"] .ao-table-scroll { position: relative; }
+/* Sidebar has one appearance regardless of the page theme. */
+:root .sidebar { color-scheme: dark; color: var(--text); --radius-control: 10px; --radius-card: 18px; }
+:root .sidebar .nav-label { color: var(--muted); }
+:root body.admin-panel .sidebar :is(.icon-button, .sidebar-collapse-toggle) { background: var(--surface); border-color: var(--border); color: var(--muted); }

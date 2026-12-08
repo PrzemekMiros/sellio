@@ -1,13 +1,6 @@
 /* Light workspace adjustments; shared palette lives in admin-tokens.css. */
 
 :root[data-theme="light"] dialog { color-scheme: light; }
-:root[data-theme="light"] .sidebar { color: color-mix(in srgb, var(--black) 5%, var(--paper)); --border: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
-:root[data-theme="light"] .nav-link { color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
-:root[data-theme="light"] .nav-link.active { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
-:root[data-theme="light"] .nav-link:hover { background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-:root[data-theme="light"] .nav-label { color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
-:root[data-theme="light"] .sidebar-bottom { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
-:root[data-theme="light"] .sidebar-bottom div > span { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); }
 :root[data-theme="light"] .topbar { border-bottom: 1px solid color-mix(in srgb, var(--black) 5%, var(--paper)); }
 :root[data-theme="light"] .topbar-user-name { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
 :root[data-theme="light"] :is(.breadcrumb-parent, .overview-label, .page-footer) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
@@ -36,7 +29,6 @@
 :root[data-theme="light"] .integration-form .sync-toggle:hover { border-color: color-mix(in srgb, var(--black) 25%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
 :root[data-theme="light"] .integration-form .sync-toggle:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
 :root[data-theme="light"] .integration-form input[type="checkbox"] { accent-color: var(--accent); }
-:root[data-theme="light"] #menu-close { color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
 :root[data-theme="light"] :is(.welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card) { background: var(--paper); box-shadow: 0 2px 5px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 11%, transparent), 0 6px 20px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
 :root[data-theme="light"] :is(h1, h2, h3, .welcome-content h2, .metric-top h2, .empty-orders h3, .start-step h3) { color: color-mix(in srgb, var(--paper) 5%, var(--ink)); }
 :root[data-theme="light"] :is(.page-heading > div > p:last-child, .welcome-content > p, .metric-detail, .panel-heading p, .empty-orders p, .getting-started > p, .start-step p, .preview-note p, .module-placeholder > p, .integration-card p) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }

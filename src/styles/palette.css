@@ -22,11 +22,13 @@
 }
 
 /* Brand palette applies only to the dark administration shell. */
-:root[data-theme="dark"]:has(body.admin-panel) {
+:root[data-theme="dark"]:has(body.admin-panel),
+:root body.admin-panel .sidebar {
   --ink: #0b0e14;
   --accent: #ff681d;
   --page-background: var(--ink);
   --surface: #1c1f26;
+  --surface-deep: var(--ink);
   --text: #f3f4f6;
   --muted: #a7afc2;
   --border: color-mix(in srgb, var(--paper) 14%, var(--ink));
