@@ -6,10 +6,11 @@
 :root .wordpress-orders .orders-operations-table th:nth-child(1) { width: 32px; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(2) { width: 78px; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(3) { width: 14%; min-width: 0; }
-:root .wordpress-orders .orders-operations-table th:nth-child(4) { width: auto; min-width: 0; }
+:root .wordpress-orders .orders-operations-table th:nth-child(4) { width: 20%; min-width: 0; }
 :root .wordpress-orders .orders-operations-table th:nth-child(5) { width: 92px; min-width: 0; text-align: right; }
 :root .wordpress-orders .orders-operations-table th:nth-child(6) { width: 19%; min-width: 180px; }
 :root .wordpress-orders .orders-operations-table th:nth-child(7) { width: 132px; min-width: 0; }
+:root .wordpress-orders .orders-operations-table th:nth-child(8) { width: 76px; min-width: 0; }
 :root .wordpress-orders .order-number-cell { display: table-cell; }
 :root .wordpress-orders .order-number-cell::before { content: none; }
 :root .wordpress-orders .order-items strong { display: block; overflow: visible; font-weight: 500; margin: 0 0 4px; line-height: 1.5; -webkit-line-clamp: unset; }
@@ -18,6 +19,8 @@
 :root .wordpress-orders .order-status-select { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 30px; font: inherit; font-size: .6875rem; padding: 4px 20px 4px 7px; border-radius: 6px; }
 :root .wordpress-orders .order-shipping { display: block; margin-top: 4px; color: var(--muted); font-size: .6875rem; }
 :root .wordpress-orders .order-save-button { display: block; margin-top: 5px; min-height: 26px; padding: 4px 8px; font-family: inherit; font-size: .6875rem; }
+:root .wordpress-orders .order-action-cell { text-align: center; white-space: nowrap; }
+:root .wordpress-orders .order-action-cell .order-save-button { margin: 0 auto; }
 :root .wordpress-orders .order-dates { font-size: .6875rem; font-variant-numeric: tabular-nums; }
 :root .wordpress-orders .order-dates :is(small, .order-created-date) { display: block; white-space: normal; overflow: visible; }
 :root .wordpress-orders .orders-operations-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
