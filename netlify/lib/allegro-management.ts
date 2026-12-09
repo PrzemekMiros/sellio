@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import { normalizeAllegroDescription } from '../../src/lib/allegro-description.ts';
 
-export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description])).digest('hex');
+export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
 export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string) {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
@@ -42,7 +42,13 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   if (raw.productId.trim() && raw.productCategoryId !== categoryId) throw new AllegroError('Wybrany produkt jest z innej kategorii. Wybierz produkt zgodny z kategorią oferty.', 422);
   const parameters = Array.isArray(product.parameters) ? [...product.parameters] : [];
   const index = parameters.findIndex((item: any) => item.id === manufacturerPart.id || item.name?.trim().toLocaleLowerCase('pl') === 'producent części');
-  const requiredParameter = { id: manufacturerPart.id, values: [raw.manufacturerPart.trim()] };
+  const manufacturerValue = raw.manufacturerPart.trim();
+  let requiredParameter: any = { id: manufacturerPart.id, values: [manufacturerValue] };
+  if (manufacturerPart.type === 'dictionary') {
+    const option = manufacturerPart.dictionary?.find((item: any) => item.id === manufacturerValue || item.value.trim().toLocaleLowerCase('pl') === manufacturerValue.toLocaleLowerCase('pl'));
+    if (option) requiredParameter = { id: manufacturerPart.id, valuesIds: [option.id] };
+    else if (!manufacturerPart.options?.customValuesEnabled) throw new AllegroError('Wybierz producenta z wartości dostępnych dla tej kategorii.', 400);
+  }
   if (index >= 0) parameters[index] = requiredParameter; else parameters.push(requiredParameter);
   product.parameters = parameters;
   if (raw.productId.trim()) product.id = raw.productId.trim();

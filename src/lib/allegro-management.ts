@@ -13,7 +13,7 @@ export function initOfferManager() {
   const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
   const updates = createContentUpdates(root, api, lock, () => busy, id => void linkSource(id));
   async function api(path = '', init?: RequestInit) {
-    const endpoint = path.startsWith('/catalog/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
+    const endpoint = path.startsWith('/catalog/') || path.startsWith('/categories/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
     const response = await authenticatedFetch(`${endpoint}`, init);
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error || 'Nie udało się pobrać danych Allegro.'), { status: response.status });

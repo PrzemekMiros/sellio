@@ -94,8 +94,21 @@ export function createOfferRepair(root: HTMLElement, api: (path?: string, init?:
       const set = current.productSet?.[0] || {};
       const product = set.product || {};
       setDescription(descriptionText(description));
-      const manufacturer = product.parameters?.find((item: any) => /producent części/i.test(item.name || ''));
-      field('manufacturerPart').value = manufacturer?.values?.join(', ') || '';
+      let manufacturerDefinition: any;
+      try {
+        const categoryId = String(current.category?.id || '');
+        if (categoryId) {
+          const category = await api('/categories/' + encodeURIComponent(categoryId) + '/parameters');
+          manufacturerDefinition = category.parameters?.find((item: any) => item.name?.trim().toLocaleLowerCase('pl') === 'producent cz\u0119\u015bci');
+        }
+      } catch { /* The editor remains usable if Allegro temporarily withholds category metadata. */ }
+      const manufacturer = product.parameters?.find((item: any) =>
+        (manufacturerDefinition?.id && item.id === manufacturerDefinition.id) || /producent cz/i.test(item.name || ''));
+      const values = manufacturer?.values?.length ? manufacturer.values
+        : manufacturer?.valuesIds?.length && manufacturerDefinition?.dictionary
+          ? manufacturer.valuesIds.map((id: string) => manufacturerDefinition.dictionary.find((option: any) => option.id === id)?.value || id)
+          : manufacturer?.valuesLabels || [];
+      field('manufacturerPart').value = Array.isArray(values) ? values.join(', ') : '';
       field('responsibleProducerName').value = producer(set);
       field('safetyInformation').value = safety(set);
       field('productPhrase').value = '';
