@@ -19,6 +19,7 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         if (!AllsellioConnector::catalogAllowed($this->headerToken())) { $this->respond(array('error' => 'Unauthorized'), 401); }
         $action = (string) Tools::getValue('action', 'connection');
         if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
+        if ($action === 'categories') { $this->categories(); }
         if ($action === 'products') { $this->products(); }
         if ($action === 'order-statuses') { $this->orderStatuses(); }
         if ($action === 'order-status') { $this->orderStatus(); }
@@ -38,7 +39,11 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
     private function products()
     {
         $page = max(1, (int) Tools::getValue('page', 1)); $limit = min(100, max(1, (int) Tools::getValue('per_page', 50))); $offset = ($page - 1) * $limit; $modified = trim((string) Tools::getValue('modified_after', ''));
+        $categoryIds = Tools::getValue('category_ids', array());
+        if (!is_array($categoryIds)) { $categoryIds = array($categoryIds); }
+        $categoryIds = array_values(array_unique(array_filter(array_map('intval', $categoryIds), static function ($id) { return $id > 2; })));
         $where = $modified ? ' AND p.date_upd > \'' . pSQL($modified) . '\'' : '';
+        if ($categoryIds) { $where .= ' AND EXISTS (SELECT 1 FROM `' . _DB_PREFIX_ . 'category_product` cp WHERE cp.id_product = p.id_product AND cp.id_category IN (' . implode(',', $categoryIds) . '))'; }
         $shop = (int) $this->context->shop->id;
         $from = ' FROM `' . _DB_PREFIX_ . 'product` p INNER JOIN `' . _DB_PREFIX_ . 'product_shop` ps ON ps.id_product = p.id_product AND ps.id_shop = ' . $shop;
         $total = (int) Db::getInstance()->getValue('SELECT COUNT(*)' . $from . ' WHERE 1' . $where);
@@ -46,6 +51,13 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $items = array(); foreach ($rows as $row) { $data = $this->productData((int) $row['id_product']); if ($data) { $items[] = $data; } }
         header('X-WP-Total: ' . $total); header('X-WP-TotalPages: ' . (int) ceil($total / $limit));
         $this->respond($items);
+    }
+
+    private function categories()
+    {
+        $shop = (int) $this->context->shop->id; $lang = (int) $this->context->language->id;
+        $rows = Db::getInstance()->executeS('SELECT c.id_category, c.id_parent, cl.name FROM `' . _DB_PREFIX_ . 'category` c INNER JOIN `' . _DB_PREFIX_ . 'category_lang` cl ON cl.id_category = c.id_category AND cl.id_lang = ' . $lang . ' AND cl.id_shop = ' . $shop . ' INNER JOIN `' . _DB_PREFIX_ . 'category_shop` cs ON cs.id_category = c.id_category AND cs.id_shop = ' . $shop . ' WHERE c.id_category > 2 ORDER BY cl.name ASC');
+        $this->respond(array_map(static function ($row) { return array('id' => (string) $row['id_category'], 'parent_id' => (string) $row['id_parent'], 'name' => (string) $row['name']); }, $rows ?: array()));
     }
 
     private function orderStatuses()

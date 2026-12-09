@@ -81,6 +81,23 @@ async function findOwned(id: string, userId: string, getMembers: () => Promise<s
   const members = await getMembers();
   return members.includes(connection.owner_id) ? connection : null;
 }
+async function findProductsBySku(sku: string, userId: string, getMembers: () => Promise<string[]>) {
+  const normalizedSku = sku.trim().toLocaleLowerCase('pl');
+  if (!normalizedSku) return [];
+  const members = new Set(await getMembers()), matches: Array<{ storeId: string; productId: string }> = [];
+  for (const entry of await listBlobEntries('store:')) {
+    const storeId = entry.key.slice('store:'.length), connection = await find(storeId);
+    if (!connection?.owner_id || !members.has(connection.owner_id)) continue;
+    for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
+      const productId = productEntry.key.slice(`product:${storeId}:`.length);
+      const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
+      if (!product) continue;
+      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+      if (String({ ...product, ...overrides }.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku) matches.push({ storeId, productId });
+    }
+  }
+  return matches;
+}
 async function resolveSharedAccountId<T extends { status(id: string): Promise<{ connected: boolean; reconnect?: boolean; account?: unknown }> }>(service: T, userId: string, getMembers: () => Promise<string[]>) {
   const own = await service.status(userId);
   if (own.connected || own.reconnect || own.account) return userId;
@@ -180,14 +197,21 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   if (!explicitToken && siteUrl !== current.metadata.site_url) return json({ error: 'Dla innego adresu sklepu podaj nowy token katalogu.' }, 400);
   const catalogToken = explicitToken || String(current.metadata.catalog_token ?? '');
   if (!catalogToken) return json({ error: 'Token katalogu jest wymagany.' }, 400);
-  const incremental = input.mode === 'incremental' && typeof current.metadata.catalog_imported_at === 'string';
-  const modifiedAfter = incremental ? String(current.metadata.catalog_imported_at) : '';
+  const rawCategoryIds = input.category_ids === undefined ? [] : input.category_ids;
+  if (!Array.isArray(rawCategoryIds) || rawCategoryIds.length > 100 || rawCategoryIds.some(id => typeof id !== 'string' || !/^\d{1,12}$/.test(id) || Number(id) <= 2)) return json({ error: 'Wybierz prawidłowe kategorie PrestaShop.' }, 400);
+  const categoryIds = [...new Set(rawCategoryIds as string[])].sort((a, b) => Number(a) - Number(b));
+  const scope = categoryIds.length ? categoryIds.join(',') : '*';
+  const scopedImports = (current.metadata.catalog_imported_at_by_scope && typeof current.metadata.catalog_imported_at_by_scope === 'object' && !Array.isArray(current.metadata.catalog_imported_at_by_scope) ? current.metadata.catalog_imported_at_by_scope : {}) as Record<string, string>;
+  const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
+  const incremental = input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
+  const modifiedAfter = incremental ? String(scopeImportedAt) : '';
   let imported = 0, removed = 0, page = 1, pages = 1;
   const seenProductIds = new Set<string>();
   try {
     while (page <= pages && page <= 100) {
       const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
       if (current.metadata.platform === 'prestashop') catalogUrl.searchParams.set('action', 'products');
+      if (current.metadata.platform === 'prestashop') for (const categoryId of categoryIds) catalogUrl.searchParams.append('category_ids[]', categoryId);
       catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter) catalogUrl.searchParams.set('modified_after', modifiedAfter);
       const response = await fetch(catalogUrl, { headers: { 'X-Sellio-Catalog-Token': catalogToken }, signal: AbortSignal.timeout(15_000) });
       const products = await response.json().catch(() => null);
@@ -207,16 +231,17 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
       imported += products.length; page++;
     }
     if (page <= pages) throw new Error('Katalog jest zbyt duży dla jednorazowego importu.');
-    if (!incremental) {
+    if (!incremental && !categoryIds.length) {
       const prefix = `product:${id}:`;
       const existing = (await blobs.list({ prefix })).blobs;
       const stale = existing.filter(entry => !seenProductIds.has(entry.key.slice(prefix.length)));
       await Promise.all(stale.map(entry => blobs.delete(entry.key)));
       removed = stale.length;
     }
-    const productCount = incremental ? Number(current.metadata.product_count ?? imported) : imported;
-    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: new Date().toISOString(), product_count: productCount }, updated_at: new Date().toISOString() });
-    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full' });
+    const syncedAt = new Date().toISOString();
+    const productCount = categoryIds.length ? (await listBlobEntries(`product:${id}:`)).length : incremental ? Number(current.metadata.product_count ?? imported) : imported;
+    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: categoryIds.length ? current.metadata.catalog_imported_at : syncedAt, catalog_imported_at_by_scope: { ...scopedImports, [scope]: syncedAt }, product_count: productCount }, updated_at: syncedAt });
+    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full', category_count: categoryIds.length });
   } catch (error) { return json({ error: error instanceof Error ? error.message : 'Catalog unavailable' }, 502); }
 }
 
@@ -378,6 +403,25 @@ export default async (request: Request) => {
         const source = { ...product, ...overrides };
         const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
         return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+      }
+      let offerSku = '';
+      try {
+        const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSource[1]}`);
+        if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
+      } catch { /* Continue to the publication receipt lookup when Allegro identity is unavailable. */ }
+      if (offerSku) {
+        const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
+        if (skuMatches.length > 1) return json({ error: `Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.` }, 409);
+        if (skuMatches.length === 1) {
+          const { storeId, productId } = skuMatches[0];
+          await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSource[1]}`, { offerId: offerSource[1], sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
+          const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+          if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
+          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+          const source = { ...product, ...overrides };
+          const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
+          return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+        }
       }
       // Automatic identity requires a publication receipt; manual SKU links are handled above.
       const matches: Array<{ storeId: string; productId: string }> = [];
@@ -669,6 +713,18 @@ export default async (request: Request) => {
       catch (error) { await blobs.delete(`store:${id}`); throw error; }
       return json({ store_id: id, api_token: token }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
+  }
+  const prestaCategoriesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/categories$/);
+  if (request.method === 'GET' && prestaCategoriesMatch) {
+    const connection = await findOwned(prestaCategoriesMatch[1], user.id, getMembers);
+    if (!connection || connection.metadata.platform !== 'prestashop') return json({ error: 'Nie znaleziono połączenia PrestaShop.' }, 404);
+    try {
+      const categoriesUrl = new URL(String(connection.metadata.catalog_url)); categoriesUrl.searchParams.set('action', 'categories');
+      const response = await fetch(categoriesUrl, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token || '') }, signal: AbortSignal.timeout(15_000) });
+      const categories = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(categories) || categories.some((item: any) => !/^\d+$/.test(String(item?.id)) || typeof item?.name !== 'string')) throw new Error(`Nie udało się pobrać kategorii PrestaShop (HTTP ${response.status}).`);
+      return json({ categories });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kategorii PrestaShop.' }, 502); }
   }
   const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && prestaImportMatch) {
