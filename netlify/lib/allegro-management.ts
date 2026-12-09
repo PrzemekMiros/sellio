@@ -2,8 +2,69 @@ import { createHash } from 'node:crypto';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import { normalizeAllegroDescription } from '../../src/lib/allegro-description.ts';
 
-export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description])).digest('hex');
+export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string) {
+  const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
+  const current = await read(currentResponse);
+  if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ publication: { status: 'ACTIVE' } }) });
+  if (response.status === 202) {
+    const location = response.headers.get('location') || '';
+    const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));
+    if (!match) throw new AllegroError('Allegro przyjęło publikację, ale nie podało identyfikatora operacji. Sprawdź status oferty przed ponowną próbą.', 502);
+    return { pending: true, operation: match[1] };
+  }
+  await read(response);
+  return { pending: false };
+}
+export async function repairAllegroOffer(service: AllegroOAuth, account: string, id: string, raw: any) {
+  if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['description', 'manufacturerPart', 'responsibleProducerName', 'safetyInformation', 'productId', 'productCategoryId', 'version'].includes(key))) fail('Nieprawidłowe pola poprawy szkicu.');
+  for (const [key, max] of [['description', 20000], ['manufacturerPart', 200], ['responsibleProducerName', 50], ['safetyInformation', 5000], ['productId', 100], ['productCategoryId', 30]] as const) {
+    if (typeof raw[key] !== 'string' || raw[key].length > max) fail(`Nieprawidłowa wartość pola ${key}.`);
+  }
+  const current = await read(await service.api(account, `/sale/product-offers/${id}`));
+  if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można poprawiać tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
+  if (raw.version !== contentVersion(current)) throw new AllegroError('Oferta zmieniła się od czasu otwarcia edytora. Otwórz ją ponownie przed zapisem.', 409);
+  const sets = current.productSet;
+  if (!Array.isArray(sets) || sets.length !== 1 || !sets[0]?.product) throw new AllegroError('Ta oferta nie ma obsługiwanego produktu. Otwórz ją w Sales Center Allegro.', 400);
+  const set = { ...sets[0] }, product = { ...set.product };
+  if (!raw.description.trim()) fail('Opis oferty nie może być pusty.');
+  const updatedContent = contentPatch({ images: current.images, description: { sections: [{ items: [{ type: 'TEXT', content: raw.description }] }] } });
+  const { loadAllegroParameters } = await import('./allegro-catalog.ts');
+  const categoryId = String(current.category?.id || '');
+  const definitions = await loadAllegroParameters(service, account, categoryId);
+  const manufacturerPart = definitions.parameters.find(item => item.name.trim().toLocaleLowerCase('pl') === 'producent części');
+  if (!manufacturerPart) throw new AllegroError('Allegro nie zwraca parametru „Producent części” dla kategorii tej oferty. Sprawdź kategorię i produkt w Sales Center.', 422);
+  if (!raw.manufacturerPart.trim()) throw new AllegroError('Uzupełnij parametr „Producent części”.', 400);
+  if (!raw.responsibleProducerName.trim()) throw new AllegroError('Podaj producenta odpowiedzialnego zgodnie z danymi GPSR zapisanymi na koncie Allegro.', 400);
+  if (!raw.safetyInformation.trim()) throw new AllegroError('Uzupełnij informację o bezpieczeństwie produktu.', 400);
+  if (raw.productId.trim() && raw.productCategoryId !== categoryId) throw new AllegroError('Wybrany produkt jest z innej kategorii. Wybierz produkt zgodny z kategorią oferty.', 422);
+  const parameters = Array.isArray(product.parameters) ? [...product.parameters] : [];
+  const index = parameters.findIndex((item: any) => item.id === manufacturerPart.id || item.name?.trim().toLocaleLowerCase('pl') === 'producent części');
+  const manufacturerValue = raw.manufacturerPart.trim();
+  let requiredParameter: any = { id: manufacturerPart.id, values: [manufacturerValue] };
+  if (manufacturerPart.type === 'dictionary') {
+    const option = manufacturerPart.dictionary?.find((item: any) => item.id === manufacturerValue || item.value.trim().toLocaleLowerCase('pl') === manufacturerValue.toLocaleLowerCase('pl'));
+    if (option) requiredParameter = { id: manufacturerPart.id, valuesIds: [option.id] };
+    else if (!manufacturerPart.options?.customValuesEnabled) throw new AllegroError('Wybierz producenta z wartości dostępnych dla tej kategorii.', 400);
+  }
+  if (index >= 0) parameters[index] = requiredParameter; else parameters.push(requiredParameter);
+  product.parameters = parameters;
+  if (raw.productId.trim()) product.id = raw.productId.trim();
+  set.product = product;
+  set.responsibleProducer = { type: 'NAME', name: raw.responsibleProducerName.trim() };
+  set.safetyInformation = { type: 'TEXT', description: raw.safetyInformation.trim() };
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ ...updatedContent, productSet: [set] }) });
+  if (response.status === 202) {
+    const location = response.headers.get('location') || '';
+    const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));
+    if (!match) throw new AllegroError('Allegro przyjęło zmiany, ale nie podało identyfikatora operacji. Sprawdź ofertę przed kolejnym zapisem.', 502);
+    return { pending: true, operation: match[1] };
+  }
+  await read(response);
+  return { pending: false };
+}
 export function contentPatch(raw: any) {
   if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['images', 'description', 'version'].includes(key))) fail('Nieprawidłowe pola aktualizacji.');
   const images = raw.images;
@@ -40,10 +101,25 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
   if (!id) {
     const query = new URLSearchParams({ limit: '50', offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
     const phrase = (url.searchParams.get('phrase') || '').trim().slice(0, 100);
-    if (phrase) query.set(/^\d+$/.test(phrase) ? 'offer.id' : 'name', phrase);
+    const signatures = url.searchParams.getAll('external.id').map(value => value.trim()).filter(value => value && value.length <= 100).slice(0, 100);
+    if (phrase && /^\d+$/.test(phrase)) query.set('offer.id', phrase);
+    for (const signature of signatures) query.append('external.id', signature);
     const status = url.searchParams.get('status') || '';
     if (['ACTIVE', 'INACTIVE', 'ENDED', 'ACTIVATING'].includes(status)) query.set('publication.status', status);
-    const result = await read(await service.api(account, `/sale/offers?${query}`));
+    let result: any;
+    if (phrase) {
+      // Allegro searches title/offer ID and seller signature (external.id) separately.
+      const byName = new URLSearchParams(query);
+      if (!/^\d+$/.test(phrase)) byName.set('name', phrase);
+      const bySignature = new URLSearchParams(query); bySignature.set('external.id', phrase);
+      const [named, signed] = await Promise.all([
+        service.api(account, `/sale/offers?${byName}`).then(read),
+        service.api(account, `/sale/offers?${bySignature}`).then(read),
+      ]);
+      const offers = new Map<string, any>();
+      for (const offer of [...(named.offers || []), ...(signed.offers || [])]) offers.set(String(offer.id), offer);
+      result = { ...named, offers: [...offers.values()], totalCount: (named.totalCount || 0) + (signed.totalCount || 0) };
+    } else result = await read(await service.api(account, `/sale/offers?${query}`));
     if (url.searchParams.get('counts') === 'true') {
       const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
         try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }

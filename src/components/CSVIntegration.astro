@@ -135,8 +135,8 @@
     } catch (error) { if (version === readVersion) { source = ''; status.textContent = error instanceof TypeError ? 'Zapisz plik w kodowaniu UTF-8 i spróbuj ponownie.' : (error as Error).message; } }
   });
   format.addEventListener('change', () => {
-    get('help').textContent = format.value === 'custom' ? 'Przypisz kolumny z pliku do pól produktu. SKU i nazwa są wymagane.' : format.value === 'prestashop' ? 'Automatycznie wybieramy polskie opisy, aktualny stan, cenę detaliczną brutto i pierwsze zdjęcie. Jeśli eksport ma tylko pole price, jest to cena netto - sprawdź ją w podglądzie. Powtórzone SKU są pomijane.' : 'Odczytujemy polski lub angielski eksport WooCommerce: nazwy, SKU, ceny regularne, stany, opisy i pierwsze zdjęcie. Ceny zachowują podstawę podatkową eksportu.';
-    if (format.value !== 'custom') get('help').textContent += ' Brak SKU: użyjemy identyfikatora produktu z prefiksem systemu. Opisy HTML zamieniamy na tekst.';
+    get('help').textContent = format.value === 'custom' ? 'Przypisz kolumny z pliku do pól produktu. SKU i nazwa są wymagane.' : format.value === 'prestashop' ? 'Automatycznie wybieramy polskie opisy, aktualny stan, cenę detaliczną brutto i wszystkie zdjęcia produktu. Jeśli eksport ma tylko pole price, jest to cena netto - sprawdź ją w podglądzie. Wiersze ze zdjęciami tego samego produktu są łączone.' : 'Odczytujemy polski lub angielski eksport WooCommerce: nazwy, SKU, ceny regularne, stany, opisy i wszystkie zdjęcia. Ceny zachowują podstawę podatkową eksportu.';
+    if (format.value !== 'custom') get('help').textContent += ' Brak SKU: użyjemy identyfikatora produktu z prefiksem systemu. Zachowujemy bezpieczne formatowanie HTML w opisach.';
     renderMapping(); preview();
   });
   dialog.querySelectorAll<HTMLButtonElement>('[data-csv-close]').forEach(button => button.addEventListener('click', () => { if (!running) dialog.close(); }));

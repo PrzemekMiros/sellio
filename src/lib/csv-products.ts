@@ -1,4 +1,4 @@
-export type CSVProduct = { sku: string; name: string; regular_price: string | null; stock_quantity: number | null; description: string; short_description: string; ean: string; image: string };
+export type CSVProduct = { sku: string; name: string; regular_price: string | null; stock_quantity: number | null; description: string; short_description: string; ean: string; image: string; images: string[] };
 export type CSVRow = { row: number; product: CSVProduct };
 export type CSVResult = { row: number; sku?: string; status: 'imported' | 'skipped' | 'error'; message: string };
 const aliases: Record<string, keyof CSVProduct> = { sku: 'sku', nazwa: 'name', name: 'name', cena: 'regular_price', price: 'regular_price', regular_price: 'regular_price', stan: 'stock_quantity', stock: 'stock_quantity', stock_quantity: 'stock_quantity', opis: 'description', description: 'description', krotki_opis: 'short_description', short_description: 'short_description', ean: 'ean', gtin: 'ean', zdjecie: 'image', image: 'image', image_url: 'image' };
@@ -14,9 +14,12 @@ export function normalizeCSVProduct(input: Record<string, unknown>): CSVProduct 
   if (price && (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 999999999)) throw new Error('Cena musi być nieujemną liczbą z maksymalnie 2 miejscami po przecinku.');
   const stock = field('stock_quantity', 20);
   if (stock && (!/^\d+$/.test(stock) || !Number.isSafeInteger(Number(stock)))) throw new Error('Stan musi być nieujemną liczbą całkowitą.');
-  const image = field('image', 2000);
-  if (image) { let url: URL; try { url = new URL(image); } catch { throw new Error('Zdjęcie musi mieć poprawny adres HTTPS.'); } if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Zdjęcie musi mieć publiczny adres HTTPS.'); }
-  return { sku, name, regular_price: price ? Number(price).toFixed(2) : null, stock_quantity: stock ? Number(stock) : null, description: field('description', 20000), short_description: field('short_description', 5000), ean: field('ean', 20), image };
+  const imageSource = field('image', 20000);
+  const imageList = Array.isArray(input.images) ? input.images.map(value => String(value).trim()) : [];
+  if (imageList.length > 100 || imageList.some(value => value.length > 2048)) throw new Error('Image gallery exceeds allowed limits.');
+  const images = [...new Set([...imageSource.split(/\s*,\s*(?=https?:\/\/)/i), ...imageList].map(value => value.trim()).filter(Boolean))];
+  for (const image of images) { let url: URL; try { url = new URL(image); } catch { throw new Error('Image URL must be valid HTTPS.'); } if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Images must use public HTTPS URLs.'); }
+  return { sku, name, regular_price: price ? Number(price).toFixed(2) : null, stock_quantity: stock ? Number(stock) : null, description: field('description', 20000), short_description: field('short_description', 5000), ean: field('ean', 20), image: images[0] || '', images };
 }
 export type CSVFormat = 'custom' | 'woocommerce' | 'prestashop';
 export type CSVMapping = Partial<Record<keyof CSVProduct, number>>;
@@ -70,7 +73,8 @@ export function parseProductCSV(source: string, format: CSVFormat = 'custom', ma
   if (selected.name === undefined || (selected.sku === undefined && (format === 'custom' || idIndex < 0))) throw new Error('Wybierz kolumny sku oraz nazwa (lub name).');
   const indices = Object.values(selected);
   if (indices.some(index => !Number.isInteger(index) || index < 0 || index >= header.length) || new Set(indices).size !== indices.length) throw new Error('Każde pole musi wskazywać inną, istniejącą kolumnę.');
-  const rows: CSVRow[] = [], errors: CSVResult[] = [], seen = new Set<string>();
+  const rows: CSVRow[] = [], errors: CSVResult[] = [], seen = new Map<string, number>();
+  const headerKeys = header.map(headerKey), primaryImageIndex = format === 'prestashop' ? headerKeys.indexOf('zdjecie_glowne') : -1;
   for (const record of records) {
     try {
       if (record.cells.length !== header.length) throw new Error('Liczba pól nie zgadza się z nagłówkiem.');
@@ -78,19 +82,29 @@ export function parseProductCSV(source: string, format: CSVFormat = 'custom', ma
       for (const [field, index] of Object.entries(selected)) input[field] = record.cells[index].trim();
       if (format !== 'custom') {
         if (!input.sku && idIndex >= 0 && record.cells[idIndex].trim()) input.sku = `${format}-${record.cells[idIndex].trim()}`;
-        if (input.image) input.image = input.image.split(/,\s*(?=https?:\/\/)/)[0];
-        for (const field of ['description', 'short_description']) if (input[field]) input[field] = input[field].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
         if (input.regular_price && /^\d+(?:[.,]\d+)?$/.test(input.regular_price)) input.regular_price = Number(input.regular_price.replace(',', '.')).toFixed(2);
       }
       const product = normalizeCSVProduct(input);
-      if (seen.has(product.sku)) { errors.push({ row: record.row, sku: product.sku, status: 'skipped', message: 'Powtórzone SKU w pliku.' }); continue; }
-      seen.add(product.sku); rows.push({ row: record.row, product });
+      const existing = seen.get(product.sku);
+      if (existing !== undefined && format === 'prestashop') {
+        const prior = rows[existing].product, merged = [...new Set([...prior.images, ...product.images])];
+        const primary = primaryImageIndex >= 0 && /^(1|true|yes|tak)$/i.test(record.cells[primaryImageIndex]?.trim() || '');
+        prior.images = primary && product.image ? [product.image, ...merged.filter(url => url !== product.image)] : merged;
+        prior.image = prior.images[0] || ''; continue;
+      }
+      if (existing !== undefined) { errors.push({ row: record.row, sku: product.sku, status: 'skipped', message: 'Duplicate SKU in file.' }); continue; }
+      seen.set(product.sku, rows.length); rows.push({ row: record.row, product });
     } catch (error) { errors.push({ row: record.row, status: 'error', message: (error as Error).message }); }
   }
   if (!rows.length && !errors.length) throw new Error('Brak produktów pod nagłówkiem.');
   return { rows, errors };
 }
-const escapeHTML = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/\r?\n/g, '<br>');
+const allowedTags = new Set(['p','br','strong','b','em','i','u','ul','ol','li','h1','h2','h3','h4','h5','h6','div','span','table','thead','tbody','tfoot','tr','th','td']);
+function safeDescription(value: string) {
+  if (!/<[a-z][^>]*>/i.test(value)) return value.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return value.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '').replace(/&(?!(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);)/gi, '&amp;').replace(/<\s*(\/?)\s*([a-z0-9]+)\b[^>]*>/gi, (_whole, close: string, rawName: string) => { const name = rawName.toLowerCase(); if (!allowedTags.has(name)) return ''; if (name === 'br') return '<br>'; return close ? '</' + name + '>' : '<' + name + '>'; });
+}
 export function csvCatalogProduct(product: CSVProduct, id: string) {
-  return { ...product, id, type: 'simple', status: 'draft', price: product.regular_price, sale_price: null, currency: 'PLN', manage_stock: product.stock_quantity !== null, stock_status: product.stock_quantity === 0 ? 'outofstock' : 'instock', description: escapeHTML(product.description), short_description: escapeHTML(product.short_description), images: product.image ? [{ url: product.image, alt: product.name }] : [], categories: [], attributes: [], parent_id: null };
+  const urls = product.images?.length ? product.images : (product.image ? [product.image] : []);
+  return { ...product, id, type: 'simple', status: 'draft', price: product.regular_price, sale_price: null, currency: 'PLN', manage_stock: product.stock_quantity !== null, stock_status: product.stock_quantity === 0 ? 'outofstock' : 'instock', description: safeDescription(product.description), short_description: safeDescription(product.short_description), images: urls.map(url => ({ url, alt: product.name })), categories: [], attributes: [], parent_id: null };
 }

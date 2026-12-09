@@ -1,4 +1,4 @@
-export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void) {
+export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void, onActivate: (ids: string[]) => void, onRepair: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   let locked = false;
   let rows: any[] = [], selected = new Set<string>();
@@ -6,11 +6,13 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
   function selection() {
     get('selected-count').textContent = `Wybrano: ${selected.size}`;
     get<HTMLButtonElement>('update-selected').disabled = locked || selected.size === 0;
+    get<HTMLButtonElement>('activate-selected').disabled = locked || !rows.some(row => selected.has(row.id) && row.publication?.status === 'INACTIVE');
     get<HTMLButtonElement>('export').disabled = !rows.length;
     const all = get<HTMLInputElement>('select-all'); all.disabled = locked || !rows.length; all.checked = !!rows.length && selected.size === rows.length; all.indeterminate = selected.size > 0 && selected.size < rows.length;
     root.querySelectorAll<HTMLInputElement>('[data-select-offer]').forEach(input => { input.disabled = locked; input.checked = selected.has(input.value); input.closest('tr')?.classList.toggle('is-selected', input.checked); });
   }
   get('update-selected').onclick = () => { if (!locked && selected.size) onUpdate([...selected]); };
+  get('activate-selected').onclick = () => { if (!locked && selected.size) onActivate(rows.filter(row => selected.has(row.id) && row.publication?.status === 'INACTIVE').map(row => row.id)); };
   get<HTMLInputElement>('select-all').onchange = event => { selected = new Set((event.target as HTMLInputElement).checked ? rows.map(row => row.id) : []); selection(); };
   get('export').onclick = () => {
     const values = rows.filter(row => !selected.size || selected.has(row.id));
@@ -29,14 +31,18 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
       checkbox.onchange = () => { if (checkbox.checked) selected.add(offer.id); else selected.delete(offer.id); selection(); }; cell(checkbox);
       const imageCell = cell();
       if (offer.primaryImage?.url) { const image = document.createElement('img'); image.src = offer.primaryImage.url; image.alt = ''; image.loading = 'lazy'; imageCell.append(image); } else imageCell.append(node('span', '—', 'ao-no-image'));
-      const title = node('span', offer.name, 'ao-offer-title');
+      const title = node('a', offer.name, 'ao-offer-title') as HTMLAnchorElement;
+      title.href = `https://allegro.pl/oferta/${encodeURIComponent(String(offer.id))}`;
+      title.target = '_blank'; title.rel = 'noopener noreferrer';
       const titleCell = cell(title); titleCell.className = 'ao-title-cell'; titleCell.append(node('small', `Allegro ID: ${offer.id}${offer.external?.id ? ` · Sygnatura: ${offer.external.id}` : ''}`));
       const stock = cell(node('span', offer.stock?.available == null ? '—' : `${offer.stock.available} szt.`));
       if (offer.stock?.sold != null) stock.append(node('small', `${offer.stock.sold} sprzedanych`));
       const price = offer.sellingMode?.price;
       cell(node('span', price?.amount == null ? '—' : `${Number(price.amount).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${price.currency || ''}`, 'ao-price'));
       const status = offer.publication?.status;
-      const badge = node('span', ({ ACTIVE: 'Trwająca', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'W kolejce' } as Record<string, string>)[status] || 'Nieznany', 'ao-status'); badge.dataset.state = status; cell(badge);
+      const statusCell = cell(node('span', ({ ACTIVE: 'Trwająca', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'W kolejce' } as Record<string, string>)[status] || 'Nieznany', 'ao-status'));
+      statusCell.querySelector<HTMLElement>('.ao-status')!.dataset.state = status;
+      if (status === 'INACTIVE') { const repair = node('button', 'Popraw szkic', 'al-button') as HTMLButtonElement; repair.type = 'button'; repair.onclick = () => onRepair(String(offer.id)); statusCell.append(repair); }
       const duration = cell(node('span', offer.publication?.startedAt ? `Od ${date(offer.publication.startedAt)}` : 'Nie rozpoczęto'));
       duration.append(node('small', offer.publication?.endedAt ? `Do ${date(offer.publication.endedAt)}` : 'Brak daty zakończenia'));
       get('offers').append(tr);

@@ -69,18 +69,34 @@ import Icon from './Icon.astro';
       const body = element('div', 'catalog-accordion-body'), facts = element('dl', 'catalog-facts');
       for (const [label, value] of [['System', meta.name], ['ID połączenia', store.external_id], ['Adres sklepu', store.site_url]]) { const item = element('div'); item.append(element('dt', '', label), element('dd', '', value)); facts.append(item); }
       const form = element('form', 'catalog-import-form'), modeLabel = element('label'); modeLabel.append(element('span', '', 'Zakres importu')); const mode = element('select') as HTMLSelectElement; mode.name = 'mode'; mode.append(new Option('Tylko nowe i zmienione produkty', 'incremental'), new Option('Cały katalog produktów', 'full')); modeLabel.append(mode);
-      const action = element('button', 'button button-primary', 'Importuj produkty →') as HTMLButtonElement; action.type = 'submit'; const feedback = element('p', 'integration-feedback'); feedback.setAttribute('role', 'status'); form.append(modeLabel, action); body.append(facts, form, feedback); details.append(body); accordions.append(details);
-      source.append(new Option(`${store.name} - ${meta.name}`, store.id)); form.addEventListener('submit', event => { event.preventDefault(); void importCatalog(store, mode.value, action, feedback); });
+      let categoryPicker: HTMLFieldSetElement | null = null, categoryList: HTMLDivElement | null = null;
+      if (store.provider === 'prestashop') { categoryPicker = element('fieldset', 'catalog-category-picker'); categoryPicker.append(element('legend', '', 'Kategorie do synchronizacji'), element('small', '', 'Brak zaznacze\u0144 oznacza wszystkie kategorie.')); categoryList = element('div', 'catalog-category-list'); categoryList.append(element('span', 'catalog-category-loading', 'Pobieranie kategorii...')); categoryPicker.append(categoryList); }
+      const action = element('button', 'button button-primary', 'Importuj produkty') as HTMLButtonElement; action.type = 'submit'; action.disabled = Boolean(categoryPicker); const feedback = element('p', 'integration-feedback'); feedback.setAttribute('role', 'status'); if (categoryPicker) form.append(categoryPicker); form.append(modeLabel, action); body.append(facts, form, feedback); details.append(body); accordions.append(details); if (categoryList) void loadPrestaCategories(store, categoryList, action);
+      source.append(new Option(store.name + ' - ' + meta.name, store.id)); form.addEventListener('submit', event => { event.preventDefault(); const categoryIds = Array.from(categoryPicker?.querySelectorAll<HTMLInputElement>('input:checked') || []).map(input => input.value); void importCatalog(store, mode.value, categoryIds, action, feedback); });
     });
     const selected = stores.find(store => store.credentials?.inventory_sync) || stores[0]; source.value = selected.id; if (selected.credentials?.inventory_sync) applySettings(selected.credentials.inventory_sync);
   }
-  async function importCatalog(store: Store, mode: string, button: HTMLButtonElement, feedback: HTMLElement) {
+  async function loadPrestaCategories(store: Store, container: HTMLElement, button: HTMLButtonElement) {
+    let loaded = false;
+    try {
+      const meta = platform(store), backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
+      const response = await authenticatedFetch(backend + '/v1/admin/' + meta.path + '/stores/' + encodeURIComponent(store.external_id) + '/categories');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data?.categories)) throw new Error(data?.error || 'Nie udało się pobrać kategorii.');
+      loaded = true;
+      container.replaceChildren();
+      for (const category of data.categories) { const label = element('label', 'catalog-category-option'), checkbox = element('input') as HTMLInputElement; checkbox.type = 'checkbox'; checkbox.value = String(category.id); label.append(checkbox, element('span', '', String(category.name))); container.append(label); }
+      if (!data.categories.length) container.append(element('span', 'catalog-category-loading', 'Sklep nie ma kategorii do wyboru.'));
+    } catch (error) { const retryMessage = element('span', 'catalog-category-loading', (error as Error).message); const retry = element('button', 'button', 'Ponow pobieranie kategorii'); retry.type = 'button'; retry.addEventListener('click', () => { button.disabled = true; void loadPrestaCategories(store, container, button); }); container.replaceChildren(retryMessage, retry); }
+    finally { button.disabled = !loaded; }
+  }
+  async function importCatalog(store: Store, mode: string, categoryIds: string[], button: HTMLButtonElement, feedback: HTMLElement) {
     button.disabled = true; feedback.className = 'integration-feedback pending'; feedback.textContent = 'Pobieranie katalogu…';
     try {
       const meta = platform(store), backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
-      const response = await authenticatedFetch(`${backend}/v1/admin/${meta.path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode }) });
+      const response = await authenticatedFetch(`${backend}/v1/admin/${meta.path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, category_ids: categoryIds }) });
       const data = await response.json().catch(() => null); if (!response.ok) throw new Error(data?.error || 'Import katalogu nie powiódł się.');
-      feedback.className = 'integration-feedback success'; feedback.textContent = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji z Sellio` : ''}.`;
+      const resultMessage = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji z Sellio` : ''}.`; feedback.className = 'integration-feedback success'; feedback.textContent = categoryIds.length ? resultMessage + ` Zakres: ${categoryIds.length} kategorii. Produkty spoza zakresu zachowano.` : resultMessage;
     } catch (error) { feedback.className = 'integration-feedback error'; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zaimportować katalogu.'; }
     finally { button.disabled = false; }
   }
@@ -141,5 +157,6 @@ import Icon from './Icon.astro';
   :root[data-theme="light"] .catalog-import-form select:hover { border-color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
   :root[data-theme="light"] .catalog-import-form select:focus-visible { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
   .sync-accordion { margin-top: 20px; padding: 0; }.sync-accordion > summary strong, .sync-accordion > summary small { display: block; }.sync-accordion > summary strong { margin: 4px 0; font-size: 18px; }.sync-accordion > summary small { color: var(--muted); font-weight: 400; }.sync-accordion-body { padding: 22px; border-top: 1px solid var(--border); }.integration-feedback.pending { color: color-mix(in srgb, var(--warning) 80%, var(--ink)); }.integration-feedback.success { color: var(--success); }.integration-feedback.error { color: color-mix(in srgb, var(--danger) 80%, var(--paper)); }
+  .catalog-category-picker { flex: 1 1 100%; width: 100%; box-sizing: border-box; grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 7px; }.catalog-category-picker legend { padding: 0 5px; font-size: 13px; font-weight: 700; }.catalog-category-picker > small { display: block; margin: 0 0 8px; color: var(--muted); font-size: 11px; }.catalog-category-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(190px,1fr)); gap: 5px 12px; max-height: 190px; overflow: auto; }.catalog-import-form .catalog-category-option { display: flex; align-items: flex-start; gap: 7px; min-width: 0; font-size: 12px; font-weight: 400; }.catalog-category-option input { margin-top: 2px; }.catalog-category-option span { overflow-wrap: anywhere; }.catalog-category-loading { color: var(--muted); font-size: 12px; }
   @media(max-width:720px) { .catalog-center { padding: 20px 16px; }.catalog-center-header { flex-direction: column; }.catalog-steps { grid-template-columns: 1fr; }.catalog-facts { grid-template-columns: 1fr; }.catalog-import-form { align-items: stretch; flex-direction: column; }.catalog-import-form .button { justify-content: center; }.catalog-identity small { white-space: normal; }.sync-accordion-body { padding: 18px 14px; } }
 </style>

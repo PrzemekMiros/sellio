@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { publicationIssues, type AllegroDraft } from '../../src/lib/allegro-drafts.ts';
 import { AllegroError, AllegroOAuth } from './allegro-oauth.ts';
 import { parameterPayload } from '../../src/lib/allegro-parameters.ts';
+import { normalizeAllegroText } from '../../src/lib/allegro-description.ts';
 
 type AllegroApiError = { code?: string; message?: string; userMessage?: string; path?: string };
 
@@ -11,8 +12,7 @@ function plainText(value: string) {
     .replace(/[ \t]+/g, ' ').replace(/\n\s+/g, '\n').trim();
 }
 function html(value: string) {
-  const escaped = plainText(value).slice(0, 36000).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  return escaped.split(/\n+/).map(line => line.trim()).filter(Boolean).map(line => `<p>${line}</p>`).join('');
+  return normalizeAllegroText(value);
 }
 function condition(value: string) { return value === 'used' ? 'Używany' : value === 'refurbished' ? 'Odnowiony' : 'Nowy'; }
 

@@ -7,7 +7,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { manageOffers, contentPatch } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
@@ -81,6 +81,23 @@ async function findOwned(id: string, userId: string, getMembers: () => Promise<s
   const members = await getMembers();
   return members.includes(connection.owner_id) ? connection : null;
 }
+async function findProductsBySku(sku: string, userId: string, getMembers: () => Promise<string[]>) {
+  const normalizedSku = sku.trim().toLocaleLowerCase('pl');
+  if (!normalizedSku) return [];
+  const members = new Set(await getMembers()), matches: Array<{ storeId: string; productId: string }> = [];
+  for (const entry of await listBlobEntries('store:')) {
+    const storeId = entry.key.slice('store:'.length), connection = await find(storeId);
+    if (!connection?.owner_id || !members.has(connection.owner_id)) continue;
+    for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
+      const productId = productEntry.key.slice(`product:${storeId}:`.length);
+      const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
+      if (!product) continue;
+      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+      if (String({ ...product, ...overrides }.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku) matches.push({ storeId, productId });
+    }
+  }
+  return matches;
+}
 async function resolveSharedAccountId<T extends { status(id: string): Promise<{ connected: boolean; reconnect?: boolean; account?: unknown }> }>(service: T, userId: string, getMembers: () => Promise<string[]>) {
   const own = await service.status(userId);
   if (own.connected || own.reconnect || own.account) return userId;
@@ -91,7 +108,7 @@ async function resolveSharedAccountId<T extends { status(id: string): Promise<{ 
   }
   return userId;
 }
-const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description'] as const;
+const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description', 'images'] as const;
 
 class CSVSchemaRequiredError extends Error {
   code = 'CSV_SCHEMA_REQUIRED';
@@ -144,7 +161,19 @@ function productUpdate(input: Record<string, unknown>) {
   for (const field of editableProductFields) {
     if (!(field in input)) continue;
     const value = input[field];
-    if (field === 'stock_quantity') {
+    if (field === 'images') {
+      if (!Array.isArray(value) || value.length > 16) throw new Error('Galeria może zawierać maksymalnie 16 zdjęć.');
+      const seen = new Set<string>();
+      update.images = value.map((image: any) => {
+        if (!image || typeof image !== 'object' || typeof image.url !== 'string' || image.url.length > 2048) throw new Error('Nieprawidłowe zdjęcie w galerii.');
+        let url: URL; try { url = new URL(image.url); } catch { throw new Error('Zdjęcie musi mieć poprawny adres URL.'); }
+        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || seen.has(url.href)) throw new Error('Zdjęcia muszą mieć unikalne, poprawne adresy URL.');
+        seen.add(url.href);
+        if (image.alt !== undefined && (typeof image.alt !== 'string' || image.alt.length > 500)) throw new Error('Tekst alternatywny zdjęcia może mieć maksymalnie 500 znaków.');
+        if (image.uploaded !== undefined && typeof image.uploaded !== 'boolean') throw new Error('Nieprawidłowe źródło zdjęcia.');
+        return { ...(image.id != null ? { id: String(image.id).slice(0, 100) } : {}), url: url.href, ...(image.alt ? { alt: image.alt } : {}), ...(image.uploaded ? { uploaded: true } : {}) };
+      });
+    } else if (field === 'stock_quantity') {
       if (value !== null && (!Number.isInteger(value) || Number(value) < 0)) throw new Error('Stan magazynowy musi być liczbą całkowitą nie mniejszą od zera.');
       update[field] = value;
     } else if (field === 'status') {
@@ -168,14 +197,21 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   if (!explicitToken && siteUrl !== current.metadata.site_url) return json({ error: 'Dla innego adresu sklepu podaj nowy token katalogu.' }, 400);
   const catalogToken = explicitToken || String(current.metadata.catalog_token ?? '');
   if (!catalogToken) return json({ error: 'Token katalogu jest wymagany.' }, 400);
-  const incremental = input.mode === 'incremental' && typeof current.metadata.catalog_imported_at === 'string';
-  const modifiedAfter = incremental ? String(current.metadata.catalog_imported_at) : '';
+  const rawCategoryIds = input.category_ids === undefined ? [] : input.category_ids;
+  if (!Array.isArray(rawCategoryIds) || rawCategoryIds.length > 100 || rawCategoryIds.some(id => typeof id !== 'string' || !/^\d{1,12}$/.test(id) || Number(id) <= 2)) return json({ error: 'Wybierz prawidłowe kategorie PrestaShop.' }, 400);
+  const categoryIds = [...new Set(rawCategoryIds as string[])].sort((a, b) => Number(a) - Number(b));
+  const scope = categoryIds.length ? categoryIds.join(',') : '*';
+  const scopedImports = (current.metadata.catalog_imported_at_by_scope && typeof current.metadata.catalog_imported_at_by_scope === 'object' && !Array.isArray(current.metadata.catalog_imported_at_by_scope) ? current.metadata.catalog_imported_at_by_scope : {}) as Record<string, string>;
+  const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
+  const incremental = input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
+  const modifiedAfter = incremental ? String(scopeImportedAt) : '';
   let imported = 0, removed = 0, page = 1, pages = 1;
   const seenProductIds = new Set<string>();
   try {
     while (page <= pages && page <= 100) {
       const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
       if (current.metadata.platform === 'prestashop') catalogUrl.searchParams.set('action', 'products');
+      if (current.metadata.platform === 'prestashop') for (const categoryId of categoryIds) catalogUrl.searchParams.append('category_ids[]', categoryId);
       catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter) catalogUrl.searchParams.set('modified_after', modifiedAfter);
       const response = await fetch(catalogUrl, { headers: { 'X-Sellio-Catalog-Token': catalogToken }, signal: AbortSignal.timeout(15_000) });
       const products = await response.json().catch(() => null);
@@ -195,16 +231,17 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
       imported += products.length; page++;
     }
     if (page <= pages) throw new Error('Katalog jest zbyt duży dla jednorazowego importu.');
-    if (!incremental) {
+    if (!incremental && !categoryIds.length) {
       const prefix = `product:${id}:`;
       const existing = (await blobs.list({ prefix })).blobs;
       const stale = existing.filter(entry => !seenProductIds.has(entry.key.slice(prefix.length)));
       await Promise.all(stale.map(entry => blobs.delete(entry.key)));
       removed = stale.length;
     }
-    const productCount = incremental ? Number(current.metadata.product_count ?? imported) : imported;
-    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: new Date().toISOString(), product_count: productCount }, updated_at: new Date().toISOString() });
-    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full' });
+    const syncedAt = new Date().toISOString();
+    const productCount = categoryIds.length ? (await listBlobEntries(`product:${id}:`)).length : incremental ? Number(current.metadata.product_count ?? imported) : imported;
+    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: categoryIds.length ? current.metadata.catalog_imported_at : syncedAt, catalog_imported_at_by_scope: { ...scopedImports, [scope]: syncedAt }, product_count: productCount }, updated_at: syncedAt });
+    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full', category_count: categoryIds.length });
   } catch (error) { return json({ error: error instanceof Error ? error.message : 'Catalog unavailable' }, 502); }
 }
 
@@ -252,8 +289,19 @@ export default async (request: Request) => {
       try {
         const product = normalizeCSVProduct(row.product);
         const id = hash(product.sku);
-        const saved = await blobs.setJSON(`product:${csvImport[1]}:${id}`, csvCatalogProduct(product, id), { onlyIfNew: true });
-        return { row: row.row, sku: product.sku, status: saved.modified ? 'imported' : 'skipped', message: saved.modified ? 'Dodano produkt.' : 'SKU już istnieje w tym magazynie. Pozostawiono dotychczasowe dane.' };
+        const key = `product:${csvImport[1]}:${id}`;
+        const saved = await blobs.setJSON(key, csvCatalogProduct(product, id), { onlyIfNew: true });
+        if (saved.modified) return { row: row.row, sku: product.sku, status: 'imported', message: 'Dodano produkt.' };
+        // Re-import adds missing gallery images without replacing edited product fields or manually added images.
+        const existing = await blobs.get(key, { type: 'json' }) as any;
+        const currentImages = Array.isArray(existing?.images) ? existing.images : [];
+        const urls = new Set(currentImages.map((image: any) => typeof image === 'string' ? image : image?.url || image?.src).filter((value: any) => typeof value === 'string'));
+        const mergedImages = [...currentImages, ...csvCatalogProduct(product, id).images.filter(image => !urls.has(image.url))];
+        if (mergedImages.length > currentImages.length) {
+          await blobs.setJSON(key, { ...existing, images: mergedImages });
+          return { row: row.row, sku: product.sku, status: 'imported', message: 'Uzupelniono galerie o brakujace zdjecia.' };
+        }
+        return { row: row.row, sku: product.sku, status: 'skipped', message: 'SKU juz istnieje w tym magazynie. Pozostawiono dotychczasowe dane.' };
       } catch (error) { return { row: row.row, status: 'error', message: error instanceof Error ? error.message : 'Nie udało się zapisać produktu.' }; }
     });
     return json({ results });
@@ -298,6 +346,41 @@ export default async (request: Request) => {
       return json(await searchAllegroProducts(service, accountId, url.searchParams.get('phrase') || '', url.searchParams.get('mode') || ''));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać produktów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
   }
+  const offerSourceLink = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source-link$/);
+  if (offerSourceLink) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const input = await request.json() as { sku?: unknown };
+      if (typeof input.sku !== 'string' || !input.sku.trim() || input.sku.trim().length > 100) return json({ error: 'Wpisz dokładne SKU produktu Sellnexo.' }, 400);
+      const sku = input.sku.trim().toLocaleLowerCase('pl');
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const status = await service.status(accountId);
+      if (!status.account?.id) return json({ error: 'Połącz konto Allegro, aby przypisać ofertę.' }, 409);
+      const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSourceLink[1]}`);
+      if (!offerResponse.ok) return json({ error: 'Nie udało się potwierdzić oferty na połączonym koncie Allegro.' }, 502);
+      const storeEntries = await listBlobEntries('store:');
+      const candidates: Array<{ storeId: string; productId: string }> = [];
+      const checkedStores = new Set<string>();
+      for (const entry of storeEntries) {
+        const storeId = entry.key.slice('store:'.length);
+        if (!storeId || checkedStores.has(storeId) || !await findOwned(storeId, user.id, getMembers)) continue;
+        checkedStores.add(storeId);
+        for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
+          const productId = productEntry.key.slice(`product:${storeId}:`.length);
+          const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
+          if (!product) continue;
+          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+          const source = { ...product, ...overrides };
+          if (String(source.sku || '').trim().toLocaleLowerCase('pl') === sku) candidates.push({ storeId, productId });
+        }
+      }
+      if (candidates.length !== 1) return json({ error: candidates.length ? `SKU pasuje do ${candidates.length} produktów. Użyj SKU unikalnego dla właściwego produktu.` : `Nie znaleziono produktu Sellnexo o SKU „${input.sku.trim()}”. Sprawdź SKU w katalogu produktów.` }, 409);
+      const { storeId, productId } = candidates[0];
+      await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSourceLink[1]}`, { offerId: offerSourceLink[1], sellerId: status.account.id, storeId, productId, linkedAt: new Date().toISOString() });
+      return json({ linked: true, storeId, productId });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się powiązać oferty z produktem.' }, error instanceof AllegroError ? error.status : 503); }
+  }
   const offerSource = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source$/);
   if (offerSource) {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -305,7 +388,42 @@ export default async (request: Request) => {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const status = await service.status(accountId);
-      // Only a publication receipt establishes identity; never guess by title or SKU.
+      const explicitLinks: Array<{ storeId: string; productId: string }> = [];
+      for (const ownerId of await getMembers()) {
+        const link = await blobs.get(`allegro-offer-source:${ownerId}:${offerSource[1]}`, { type: 'json' }) as any;
+        if (!link || link.offerId !== offerSource[1] || link.sellerId !== status.account?.id) continue;
+        if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ storeId: link.storeId, productId: link.productId });
+      }
+      if (explicitLinks.length > 1) return json({ error: 'Do oferty zapisano kilka powiązań. Nie zmieniono opisu.' }, 409);
+      if (explicitLinks.length === 1) {
+        const { storeId, productId } = explicitLinks[0];
+        const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+        if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
+        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+        const source = { ...product, ...overrides };
+        const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
+        return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+      }
+      let offerSku = '';
+      try {
+        const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSource[1]}`);
+        if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
+      } catch { /* Continue to the publication receipt lookup when Allegro identity is unavailable. */ }
+      if (offerSku) {
+        const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
+        if (skuMatches.length > 1) return json({ error: `Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.` }, 409);
+        if (skuMatches.length === 1) {
+          const { storeId, productId } = skuMatches[0];
+          await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSource[1]}`, { offerId: offerSource[1], sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
+          const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+          if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
+          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+          const source = { ...product, ...overrides };
+          const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
+          return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+        }
+      }
+      // Automatic identity requires a publication receipt; manual SKU links are handled above.
       const matches: Array<{ storeId: string; productId: string }> = [];
       for (const ownerId of await getMembers()) {
         const prefix = `allegro-publication:${ownerId}:`;
@@ -326,6 +444,25 @@ export default async (request: Request) => {
       const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
       return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
+  if (activateOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await activateAllegroOffer(service, accountId, activateOffer[1]));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);
+  if (repairOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const body = await request.json();
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await repairAllegroOffer(service, accountId, repairOffer[1], body));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się zapisać poprawek szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const managedOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d{1,30})(?:\/operations\/([a-zA-Z0-9-]{1,100}))?)?$/);
   if (managedOffer) {
@@ -577,6 +714,18 @@ export default async (request: Request) => {
       return json({ store_id: id, api_token: token }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
   }
+  const prestaCategoriesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/categories$/);
+  if (request.method === 'GET' && prestaCategoriesMatch) {
+    const connection = await findOwned(prestaCategoriesMatch[1], user.id, getMembers);
+    if (!connection || connection.metadata.platform !== 'prestashop') return json({ error: 'Nie znaleziono połączenia PrestaShop.' }, 404);
+    try {
+      const categoriesUrl = new URL(String(connection.metadata.catalog_url)); categoriesUrl.searchParams.set('action', 'categories');
+      const response = await fetch(categoriesUrl, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token || '') }, signal: AbortSignal.timeout(15_000) });
+      const categories = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(categories) || categories.some((item: any) => !/^\d+$/.test(String(item?.id)) || typeof item?.name !== 'string')) throw new Error(`Nie udało się pobrać kategorii PrestaShop (HTTP ${response.status}).`);
+      return json({ categories });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kategorii PrestaShop.' }, 502); }
+  }
   const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && prestaImportMatch) {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
@@ -711,6 +860,29 @@ export default async (request: Request) => {
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
   const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products\/([^/]+)$/);
+  const mediaUploadMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/products\/([^/]+)\/media$/);
+  if (mediaUploadMatch) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    const connection = await findOwned(mediaUploadMatch[1], user.id, getMembers);
+    if (!connection) return json({ error: 'Nie znaleziono połączonego sklepu.' }, 404);
+    if (connection.metadata.platform && connection.metadata.platform !== 'wordpress') return json({ error: 'Wgrywanie zdjęć jest dostępne dla WooCommerce.' }, 400);
+    const productId = decodeURIComponent(mediaUploadMatch[2]);
+    if (!await blobs.get(`product:${mediaUploadMatch[1]}:${productId}`, { type: 'json' })) return json({ error: 'Nie znaleziono produktu.' }, 404);
+    try {
+      const input = await request.formData();
+      const file = input.get('file');
+      if (!file || typeof file === 'string' || !('arrayBuffer' in file)) return json({ error: 'Wybierz zdjęcie do wgrania.' }, 400);
+      const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      if (!allowedTypes.has(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return json({ error: 'Dozwolone są pliki JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.' }, 400);
+      const catalogToken = String(connection.metadata.catalog_token || '');
+      const siteUrl = validUrl(connection.metadata.site_url);
+      const upload = new FormData(); upload.append('file', new File([await file.arrayBuffer()], file.name, { type: file.type }));
+      const response = await fetch(`${siteUrl}/wp-json/sellio/v1/media`, { method: 'POST', headers: { 'X-Sellio-Catalog-Token': catalogToken }, body: upload, signal: AbortSignal.timeout(30_000) });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.id !== 'number' || typeof data?.url !== 'string') return json({ error: data?.message || data?.error || 'Sklep nie przyjął zdjęcia. Sprawdź aktualność wtyczki Sellio Connector.' }, response.status >= 400 && response.status < 500 ? response.status : 502);
+      return json({ id: String(data.id), url: data.url, alt: typeof data.alt === 'string' ? data.alt : '' }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się przesłać zdjęcia do sklepu.' }, 502); }
+  }
   if (productMatch) {
     const current = await findOwned(productMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const productId = decodeURIComponent(productMatch[2]);

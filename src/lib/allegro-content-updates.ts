@@ -1,5 +1,5 @@
 type Result = { id: string; message: string; state: 'sending' | 'done' | 'error' | 'pending' | 'unknown'; operation?: string };
-export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean) {
+export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean, onLinkSource: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const key = 'allegro-content-updates-v1';
   const popup = get<HTMLDialogElement>('update-popup');
@@ -32,6 +32,9 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     for (const result of results) {
       const row = document.createElement('li'); row.textContent = `Allegro ID: ${result.id} — ${result.message}`;
       row.dataset.state = result.state; get('update-results').append(row);
+      if (result.state === 'error' && /Brak jednoznacznego powiązania oferty z produktem Sellnexo/i.test(result.message)) {
+        const link = document.createElement('button'); link.type = 'button'; link.className = 'al-button'; link.textContent = 'Powiąż z produktem Sellnexo'; link.onclick = () => onLinkSource(result.id); row.append(' ', link);
+      }
     }
     get('check-updates').hidden = !results.some(result => result.state === 'pending');
     sessionStorage.setItem(key, JSON.stringify(results));

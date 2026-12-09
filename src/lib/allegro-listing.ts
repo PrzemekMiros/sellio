@@ -16,6 +16,7 @@ export function initAllegroListing() {
   const field = (name: string) => get<HTMLInputElement | HTMLSelectElement>(name);
   let stores: AllegroStore[] = [], store: AllegroStore | undefined;
   let products: Product[] = [], drafts = new Map<string, AllegroDraft>();
+  const listedProductIds = new Set<string>(), draftProductIds = new Set<string>(), checkedSignatures = new Set<string>(), checkingSignatures = new Set<string>();
   let selected = new Set<string>(), editing: AllegroDraft[] = [];
   let pendingEditorIds: string[] = [];
   let allegroSettings: AllegroSettings | null = null, settingsBusy = false;
@@ -114,6 +115,7 @@ export function initAllegroListing() {
     wrapper.append(thumbnail(product), details); return wrapper;
   }
   function isAllegroListed(product: Product) {
+    if (listedProductIds.has(String(product.id))) return true;
     if (product.allegro_offer_id || product.allegroOfferId || product.allegro_listed === true || product.is_allegro_listed === true) return true;
     const offers = Array.isArray(product.allegro_offers) ? product.allegro_offers : Array.isArray(product.allegroOffers) ? product.allegroOffers : [];
     return offers.some((offer: Product) => offer?.id && !['draft', 'ended', 'inactive'].includes(String(offer.status || '').toLowerCase()));
@@ -158,13 +160,20 @@ export function initAllegroListing() {
       const id = String(product.id), row = document.createElement('tr'), checkCell = document.createElement('td'), check = document.createElement('input');
       check.type = 'checkbox'; check.disabled = busy; check.checked = selected.has(id); check.setAttribute('aria-label', `Zaznacz ${product.name}`); row.classList.toggle('is-selected', check.checked);
       check.addEventListener('change', () => { if (check.checked) selected.add(id); else selected.delete(id); row.classList.toggle('is-selected', check.checked); updateSelection(); }); checkCell.append(check);
-      const nameCell = document.createElement('td'); nameCell.append(catalogIdentity(product, isAllegroListed(product)));
+      const nameCell = document.createElement('td'); nameCell.append(catalogIdentity(product, false));
+      const listed = isAllegroListed(product), listingCell = document.createElement('td');
+      const signature = String(product.sku || '');
+      const isDraft = !listed && draftProductIds.has(id);
+      const statusLabel = listed ? '✓ Wystawiony' : isDraft ? '◷ Szkic' : !allegroConnected ? 'Połącz konto' : !signature ? 'Brak indeksu' : checkedSignatures.has(signature) ? '— Brak oferty' : 'Sprawdzanie…';
+      const statusBadge = text('span', statusLabel, `al-listing-status${listed ? ' is-listed' : isDraft ? ' is-draft' : ''}`);
+      statusBadge.setAttribute('aria-label', listed ? 'Produkt ma aktywną ofertę na Allegro' : isDraft ? 'Produkt ma szkic oferty na Allegro' : 'Produkt nie ma aktywnej oferty na Allegro'); listingCell.append(statusBadge);
       const price = product.price != null && product.price !== '' && Number.isFinite(Number(product.price)) ? `${Number(product.price).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${product.currency || 'PLN'}` : '-';
       const actionCell = document.createElement('td'), action = button('Formularz wystawiania »', () => openEditor([id]), 'al-button al-row-action');
       action.setAttribute('aria-label', 'Formularz wystawiania'); actionCell.append(action);
-      row.append(checkCell, text('td', id), nameCell, text('td', product.stock_quantity == null ? (stockKind(product) === 'available' ? 'Dostępny' : '-') : `${product.stock_quantity} szt.`), text('td', price), actionCell);
+      row.append(checkCell, nameCell, listingCell, text('td', product.stock_quantity == null ? (stockKind(product) === 'available' ? 'Dostępny' : '-') : `${product.stock_quantity} szt.`), text('td', price), actionCell);
       get('products').append(row);
     }
+    void refreshListedStatus();
     get('total').textContent = String(products.length); get('draft-count').textContent = String(products.filter(p => drafts.has(String(p.id))).length);
     get('results').textContent = busy ? 'Ładowanie produktów…' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
     get('page-label').textContent = `${page} z ${pages}`;
@@ -175,10 +184,37 @@ export function initAllegroListing() {
     get<HTMLAnchorElement>('empty-import').hidden = loadFailed || products.length > 0;
     updateSelection();
   }
+  async function refreshListedStatus() {
+    if (!allegroConnected || isLocalPreview()) return;
+    const visible = visibleProducts();
+    const productsToCheck = visible.filter(product => product.sku && !checkedSignatures.has(String(product.sku)) && !checkingSignatures.has(String(product.sku)));
+    if (!productsToCheck.length) return;
+    for (const product of productsToCheck) checkingSignatures.add(String(product.sku));
+    try {
+      const offersByStatus = await Promise.all(['ACTIVE', 'INACTIVE'].map(async status => {
+        const params = new URLSearchParams({ status });
+        for (const product of productsToCheck) params.append('external.id', String(product.sku));
+        const response = await authenticatedFetch(`/v1/admin/allegro/offers?${params}`);
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data?.offers)) throw new Error('Nie udało się sprawdzić statusu ofert Allegro.');
+        return { status, offers: data.offers as Product[] };
+      }));
+      const matchedActive = new Set(offersByStatus.find(item => item.status === 'ACTIVE')!.offers.map(offer => String(offer.external?.id || offer.externalId || '').trim().toLocaleLowerCase('pl')).filter(Boolean));
+      const matchedDrafts = new Set(offersByStatus.find(item => item.status === 'INACTIVE')!.offers.map(offer => String(offer.external?.id || offer.externalId || '').trim().toLocaleLowerCase('pl')).filter(Boolean));
+      for (const product of productsToCheck) {
+        const sku = String(product.sku).trim().toLocaleLowerCase('pl');
+        checkedSignatures.add(String(product.sku));
+        if (matchedActive.has(sku)) listedProductIds.add(String(product.id));
+        else if (matchedDrafts.has(sku)) draftProductIds.add(String(product.id));
+      }
+      render();
+    } catch (error) { feedback((error as Error).message, true); }
+    finally { for (const product of productsToCheck) checkingSignatures.delete(String(product.sku)); }
+  }
   async function loadCatalog() {
     if (busy) return;
     busy = true; get<HTMLButtonElement>('refresh').disabled = true; get<HTMLSelectElement>('store').disabled = true;
-    products = []; drafts.clear(); selected.clear(); page = 1; loadFailed = false; render(); feedback('Ładowanie produktów i zapisanych szkiców…');
+    products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('Ładowanie produktów i zapisanych szkiców…');
     retryBatch = null; get('batch-report').hidden = true;
     try {
       if (!store) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
@@ -749,6 +785,7 @@ export function initAllegroListing() {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
+    render();
     const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' - odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
     get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
     get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
