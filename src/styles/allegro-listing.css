@@ -295,12 +295,17 @@
 .al-start-date input { accent-color: var(--accent); }
 .al-common-check { flex-direction: row !important; align-items: center; margin: 24px 0 8px; padding-top: 22px; border-top: 1px solid var(--border); }
 .al-listing [data-editor] .al-common button { margin-top: 20px; }
-.al-listing [data-editor] .al-editor-footer { position: static; max-width: 1500px; margin: 24px auto 0; min-height: 66px; padding: 16px; border: 1px solid var(--border); border-radius: 5px; color: var(--text); background: var(--surface); box-shadow: none; }
+.al-listing [data-editor] { padding-bottom: 112px; }
+.al-listing [data-editor] .al-editor-footer { position: fixed; left: var(--sidebar-width); right: 0; bottom: 0; max-width: none; margin: 0; min-height: 66px; padding: 16px max(16px, calc((100% - 1500px) / 2)); border: 1px solid var(--border); border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--text); background: var(--surface); box-shadow: 0 -8px 24px color-mix(in srgb, var(--black) 12%, transparent); z-index: 30; }
 .al-listing [data-editor] .al-editor-footer p { color: var(--muted); }
 .al-listing [data-editor] .al-editor-footer .al-button { border-color: color-mix(in srgb, var(--ink) 65%, var(--paper)); color: var(--text); background: color-mix(in srgb, var(--ink) 80%, var(--paper)); }
 .al-listing [data-editor] .al-editor-footer .al-primary { min-width: 150px; border-radius: 22px; border-color: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); background: var(--accent); }
 .al-footer-progress { display: flex; flex-direction: column; gap: 4px; }
 .al-footer-progress span { color: var(--muted); font-size: 10px; }
+@media (max-width:900px) {
+  .al-listing [data-editor] { padding-bottom: 176px; }
+  .al-listing [data-editor] .al-editor-footer { left: 0; right: 0; }
+}
 
 /* The offer editor follows the active Sellio theme instead of forcing dark mode. */
 :root[data-theme=light] .al-listing [data-editor] { background: var(--page-background); }
@@ -371,7 +376,8 @@
   .al-listing [data-editor] .al-common { margin-top: 28px; }
   .al-listing [data-editor] .al-common .al-button { max-width: 100%; white-space: normal; }
   .al-common-body { padding: 18px 12px 26px; }
-  .al-listing [data-editor] .al-editor-footer { position: static; min-height: 0; margin-top: 18px; padding: 14px; border: 1px solid var(--border); border-radius: 5px; }
+  .al-listing [data-editor] { padding-bottom: 176px; }
+  .al-listing [data-editor] .al-editor-footer { left: 0; right: 0; position: fixed; min-height: 0; margin: 0; padding: 14px; border: 1px solid var(--border); border-bottom: 0; border-radius: 5px 5px 0 0; }
   .al-listing [data-editor] .al-actions { width: 100%; }
   .al-listing [data-editor] .al-actions .al-button { flex: 1; }
 }
