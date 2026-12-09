@@ -10,6 +10,10 @@ import '../styles/orders-list.css';
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
+  <div class="orders-loading" data-orders-loading role="status" aria-live="polite">
+    <span class="orders-loading-title">Pobieram zamówienia…</span>
+    <span class="orders-loading-row"></span><span class="orders-loading-row"></span><span class="orders-loading-row"></span>
+  </div>
   <div class="orders-result" data-orders-result hidden>
     <div class="orders-result-meta"><p data-orders-count></p></div>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
@@ -58,6 +62,11 @@ import '../styles/orders-list.css';
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
   .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
   .orders-result { margin: 0; }
+  .orders-loading { display: grid; gap: 12px; padding: 22px 18px 26px; color: var(--muted); font-size: .78rem; }
+  .orders-loading-row { display: block; height: 42px; border: 1px solid var(--border); border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.2s ease-in-out infinite; }
+  .orders-loading[hidden] { display: none; }
+  @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .orders-loading-row { animation: none; } }
   .orders-result-meta { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; }
   .orders-result-meta p { margin: 0; color: var(--muted); font-size: .75rem; }
   .orders-pagination { display: flex; }
@@ -114,6 +123,7 @@ import '../styles/orders-list.css';
   import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
+  const loading = section.querySelector<HTMLElement>('[data-orders-loading]')!;
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
   const body = section.querySelector<HTMLTableSectionElement>('[data-orders-body]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
@@ -247,7 +257,7 @@ import '../styles/orders-list.css';
     }
   }
   async function load() {
-    result.hidden = true; feedback.textContent = 'Pobieram zamówienia…';
+    result.hidden = true; loading.hidden = false; feedback.textContent = '';
     try {
         const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
       const results = await Promise.allSettled(configs.map(async config => {
@@ -276,6 +286,7 @@ import '../styles/orders-list.css';
       const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
+    finally { loading.hidden = true; }
   }
   async function initialize() {
     orderStores = await loadOrderStores();
@@ -300,5 +311,10 @@ import '../styles/orders-list.css';
     updateSelectionToggle();
   });
   storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
-  initialize().catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; });
+  // Give the browser one paint for the page shell and the table skeleton before
+  // starting store, Allegro and shop API requests.
+  const start = () => { void initialize().catch(error => { loading.hidden = true; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; }); };
+  const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(start, { timeout: 800 });
+  else setTimeout(start, 0);
 </script>
