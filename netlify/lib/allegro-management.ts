@@ -95,10 +95,25 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
   if (!id) {
     const query = new URLSearchParams({ limit: '50', offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
     const phrase = (url.searchParams.get('phrase') || '').trim().slice(0, 100);
-    if (phrase) query.set(/^\d+$/.test(phrase) ? 'offer.id' : 'name', phrase);
+    const signatures = url.searchParams.getAll('external.id').map(value => value.trim()).filter(value => value && value.length <= 100).slice(0, 100);
+    if (phrase && /^\d+$/.test(phrase)) query.set('offer.id', phrase);
+    for (const signature of signatures) query.append('external.id', signature);
     const status = url.searchParams.get('status') || '';
     if (['ACTIVE', 'INACTIVE', 'ENDED', 'ACTIVATING'].includes(status)) query.set('publication.status', status);
-    const result = await read(await service.api(account, `/sale/offers?${query}`));
+    let result: any;
+    if (phrase) {
+      // Allegro searches title/offer ID and seller signature (external.id) separately.
+      const byName = new URLSearchParams(query);
+      if (!/^\d+$/.test(phrase)) byName.set('name', phrase);
+      const bySignature = new URLSearchParams(query); bySignature.set('external.id', phrase);
+      const [named, signed] = await Promise.all([
+        service.api(account, `/sale/offers?${byName}`).then(read),
+        service.api(account, `/sale/offers?${bySignature}`).then(read),
+      ]);
+      const offers = new Map<string, any>();
+      for (const offer of [...(named.offers || []), ...(signed.offers || [])]) offers.set(String(offer.id), offer);
+      result = { ...named, offers: [...offers.values()], totalCount: (named.totalCount || 0) + (signed.totalCount || 0) };
+    } else result = await read(await service.api(account, `/sale/offers?${query}`));
     if (url.searchParams.get('counts') === 'true') {
       const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
         try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
