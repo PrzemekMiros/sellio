@@ -8,15 +8,13 @@ const editorTabs = [
 ];
 ---
 <section class="wordpress-products" aria-labelledby="wordpress-products-title">
-  <div class="products-heading">
-    <div><span class="eyebrow">KATALOG PRODUKTÓW</span><h2 id="wordpress-products-title">Lista produktów</h2><p>Produkty ze wszystkich połączonych kanałów sprzedaży w jednym miejscu.</p></div>
-    <label class="products-store-picker">Magazyn<select data-products-store aria-label="Wybierz magazyn"><option value="">Pobieranie magazynów…</option></select></label>
-  </div>
+  <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
   <form data-products-form hidden><input name="backend_url" type="hidden" /><input name="store_id" type="hidden" /></form>
   <p class="integration-feedback" role="status" data-products-feedback></p>
   <div class="products-result" data-products-result hidden>
     <div class="products-list-toolbar">
       <label class="products-search"><span class="sr-only">Filtruj produkty</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search /></label>
+      <label class="products-store-picker">Magazyn<select data-products-store aria-label="Wybierz magazyn"><option value="">Pobieranie magazynów…</option></select></label>
       <label class="products-sort">Sortowanie<select data-products-sort><option value="default">Domyślne</option><option value="name">Nazwa A–Z</option><option value="price-desc">Cena: od najwyższej</option><option value="stock-desc">Stan: od najwyższego</option></select></label>
     </div>
     <div class="products-bulkbar">
