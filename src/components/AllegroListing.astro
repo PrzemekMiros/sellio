@@ -10,12 +10,13 @@ import '../styles/allegro-listing.css';
   <section data-catalog>
     <div class="al-catalog-top">
       <div class="al-card al-source">
-        <div class="al-source-heading"><div><span class="al-eyebrow">ŹRÓDŁO DANYCH</span><strong>Wybierz katalog produktów</strong><p>Wskaż magazyn i zawęź listę do wybranej kategorii.</p></div><span class="al-source-status" aria-hidden="true"><Icon name="check" size={15} /></span></div>
-        <label><span>Katalog produktów</span><select data-store aria-label="Katalog" disabled><option>Ładowanie katalogów…</option></select></label>
-        <label><span>Kategoria produktów</span><select data-category aria-label="Kategoria"><option value="">Pokaż wszystkie produkty</option></select></label>
+        <div class="al-source-fields">
+          <label><span>Katalog produktów</span><select data-store aria-label="Katalog" disabled><option>Ładowanie katalogów…</option></select></label>
+          <label><span>Kategoria produktów</span><select data-category aria-label="Kategoria"><option value="">Pokaż wszystkie produkty</option></select></label>
+        </div>
       </div>
       <details class="al-card al-filter-panel" open>
-        <summary><span class="al-filter-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></span><span class="al-filter-summary-copy"><span>Filtrowanie listy produktów</span><small>Znajdź produkty po danych katalogowych i stanie magazynowym.</small></span><span class="al-chevron" aria-hidden="true">⌄</span></summary>
+        <summary><span class="al-filter-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></span><span class="al-filter-summary-copy"><span>Filtrowanie produktów</span></span><span class="al-chevron" aria-hidden="true">⌄</span></summary>
         <div class="al-filter-body">
           <label class="al-filter-field al-search" for="al-product-search">Szukaj produktu<input id="al-product-search" data-search type="search" autocomplete="off" placeholder="Nazwa, SKU, EAN lub ID produktu" /><small>Wyszukiwanie działa po nazwie, SKU, EAN i ID.</small></label>
           <label class="al-filter-field al-stock-filter" for="al-stock-filter">Dostępność<select id="al-stock-filter" data-stock><option value="">Każdy stan</option><option value="available">Dostępne</option><option value="empty">Brak w magazynie</option><option value="unknown">Nieokreślony stan</option></select></label>
