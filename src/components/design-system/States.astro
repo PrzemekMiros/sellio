@@ -1,0 +1,36 @@
+---
+import Section from './Section.astro';
+import DataSkeleton from '../DataSkeleton.astro';
+import Icon from '../Icon.astro';
+const groups = [
+  ['Zamówienia WooCommerce', [['pending','Oczekuje'],['on-hold','Wstrzymane'],['processing','W realizacji'],['completed','Zrealizowane'],['cancelled','Anulowane'],['refunded','Zwrócone'],['failed','Nieudane']]],
+  ['Realizacja Allegro', [['NEW','Nowe'],['PROCESSING','W realizacji'],['READY_FOR_SHIPMENT','Gotowe do wysyłki'],['READY_FOR_PICKUP','Gotowe do odbioru'],['SENT','Wysłane'],['PICKED_UP','Odebrane'],['CANCELLED','Anulowane'],['SUSPENDED','Wstrzymane'],['RETURNED','Zwrócone']]],
+  ['Oferty Allegro', [['ACTIVE','Aktywna'],['ENDED','Zakończona'],['ACTIVATING','W trakcie aktywacji'],['INACTIVE','Nieaktywna']]],
+];
+---
+<Section id="states" title="Karty, statusy i komunikaty" source="ModulePage · IntegrationOverview · WordpressOrders · AllegroOffers · LoadingIndicator · DataSkeleton">
+  <div class="ds-grid ds-grid-three">
+    <article class="ds-box"><Icon name="bag" /><h3>Zamówienia</h3><strong class="ds-metric">128</strong><small>Przykładowy wskaźnik · ostatnie 30 dni</small></article>
+    <article class="ds-box"><Icon name="chart" /><h3>Sprzedaż</h3><span class="ds-dots" role="status" aria-label="Ładowanie wartości"><i></i><i></i><i></i></span><small>Animowane metric-value</small></article>
+    <article class="ds-box"><Icon name="plug" /><h3>WooCommerce</h3><span class="ds-badge" data-tone="success">Połączono</span><p class="ds-note">Sklep demonstracyjny · synchronizacja dzisiaj, 12:45</p><button type="button" data-ds-open="ds-connection">Ustawienia połączenia</button></article>
+  </div>
+  <div class="ds-grid ds-spaced">{groups.map(([name, statuses]) => <article class="ds-box"><h3>{name}</h3><div class="ds-stack">{(statuses as string[][]).map(([code,label]) => <div class="ds-row ds-between"><span class="ds-badge">{label}</span><code>{code}</code></div>)}</div></article>)}
+    <article class="ds-box"><h3>Inne stany i oznaczenia</h3><div class="ds-row">{['Szkic','Opublikowany','Prywatny','W magazynie','Brak w magazynie','Zaimportowano','Pominięto','Właściciel','Administrator','Współpracownik','Zaproszony'].map(label => <span class="ds-badge">{label}</span>)}</div><p class="ds-note">PrestaShop udostępnia własne nazwy statusów. Nieznany kod: „Status ze sklepu: 12”. Brak daty płatności oznacza brak potwierdzenia, nie automatycznie brak zapłaty.</p></article>
+  </div>
+  <div class="ds-grid ds-spaced">{[['success','check','Zapisano zmiany','Dane zostały zaktualizowane.'],['warning','info','Częściowy sukces','4 z 5 pozycji zapisane. Jedna wymaga ponowienia.'],['danger','close','Nie udało się pobrać danych','Sprawdź połączenie i spróbuj ponownie.'],['info','info','Podgląd lokalny','Połączenia z prawdziwym sklepem są wyłączone.']].map(([tone, icon, title, copy]) => <div class="ds-notice" data-tone={tone}><Icon name={icon} /><div><strong>{title}</strong><p>{copy}</p></div></div>)}</div>
+  <div class="ds-grid ds-spaced">
+    <article class="ds-box ds-empty"><Icon name="inbox" size={32} /><h3>Brak produktów</h3><p>Połącz sklep, aby zaimportować katalog.</p><button type="button" data-ds-open="ds-connection">Dodaj połączenie</button></article>
+    <article class="ds-box ds-empty"><Icon name="shield" size={32} /><h3>Brak uprawnień</h3><p>Ta czynność jest dostępna dla administratora.</p><button type="button" disabled>Zaproś użytkownika</button></article>
+  </div>
+</Section>
+<Section id="loading" title="Ładowanie i postęp" source="DataSkeleton.astro (wspólny komponent) · loader nawigacji AdminLayout · postęp importu i AI">
+  <div class="ds-box"><div class="ds-demo-loader" aria-hidden="true"><i></i></div><p class="ds-note">Pasek nawigacji — pokazany tylko w tym przykładzie. Pobieranie danych ma osobny skeleton.</p></div>
+  <div class="ds-list ds-spaced">
+    <div class="ds-toolbar"><input type="search" aria-label="Filtr przy skeletonie" placeholder="Filtruj produkty po nazwie lub SKU" disabled /><select aria-label="Magazyny podczas ładowania" disabled><option>Wszystkie magazyny</option></select></div>
+    <div class="ds-bulkbar"><label class="ds-check"><input type="checkbox" disabled />Zaznacz wszystko</label><button type="button" disabled>Akcje</button><small>0 zaznaczonych</small></div>
+    <div class="ds-table-scroll"><table><thead><tr><th>Nazwa, SKU, ID</th><th>Stan</th><th>Cena</th><th>Integracje</th></tr></thead></table></div>
+    <DataSkeleton label="Ładowanie produktów…" />
+  </div>
+  <div class="ds-grid ds-spaced"><article class="ds-box"><h3>Postęp określony</h3><label>Import produktów · 60 ze 100<progress value="60" max="100">60%</progress></label></article><article class="ds-box"><h3>Postęp nieokreślony</h3><label>Przygotowywanie danych…<progress>W toku</progress></label></article></div>
+  <p class="ds-note">Jeden komunikat na operację. Nagłówki i pasek narzędzi nie znikają przy ładowaniu. Animacje respektują prefers-reduced-motion.</p>
+</Section>

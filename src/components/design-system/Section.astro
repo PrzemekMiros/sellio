@@ -1,0 +1,8 @@
+---
+interface Props { id: string; title: string; source: string }
+const { id, title, source } = Astro.props;
+---
+<section class="ds-section" id={`ds-${id}`} aria-labelledby={`ds-title-${id}`}>
+  <header class="ds-section-heading"><h2 id={`ds-title-${id}`}>{title}</h2><p>{source}</p></header>
+  <slot />
+</section>

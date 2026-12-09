@@ -1,0 +1,23 @@
+---
+import Section from './Section.astro';
+import Icon from '../Icon.astro';
+---
+<Section id="editors" title="Edytory, media i szablony" source="WordpressProducts · rich-description-editor · AllegroTemplates · AIDescriptionSettings">
+  <div class="ds-box" data-ds-editor>
+    <div class="ds-row ds-between"><h3>Opis produktu</h3><div class="ds-row" role="group" aria-label="Tryb edytora demonstracyjnego"><button type="button" data-ds-mode="visual" aria-pressed="true">Wizualny</button><button type="button" data-ds-mode="html" aria-pressed="false">HTML</button></div></div>
+    <div class="ds-row ds-editor-toolbar" role="group" aria-label="Formatowanie opisu">
+      {['P','H2','H3'].map(tag => <button type="button" data-ds-block={tag.toLowerCase()} aria-label={tag==='P' ? 'Akapit' : `Nagłówek ${tag}`}>{tag}</button>)}
+      <button type="button" data-ds-command="bold" aria-label="Pogrubienie"><b>B</b></button><button type="button" data-ds-command="italic" aria-label="Kursywa"><i>I</i></button>
+      <button type="button" data-ds-command="insertUnorderedList">• Lista</button><button type="button" data-ds-command="insertOrderedList">1. Lista</button>
+    </div>
+    <div contenteditable="true" role="textbox" aria-label="Opis demonstracyjny — wizualny" aria-multiline="true" class="ds-editor-visual" data-ds-visual><h3>Plecak miejski</h3><p>Przykładowy opis produktu. Zaznacz tekst i wypróbuj formatowanie.</p></div>
+    <textarea rows="7" aria-label="Opis demonstracyjny — HTML" data-ds-html hidden></textarea>
+    <p class="ds-note">Edytor demonstracyjny obsługuje akapity, nagłówki, wyróżnienia i listy. Przy przełączeniu na widok wizualny usuwa inne znaczniki oraz atrybuty.</p>
+  </div>
+  <div class="ds-grid ds-spaced">
+    <article class="ds-box"><h3>Media</h3><div class="ds-media"><div class="ds-photo"><Icon name="box" size={48} /><small>Brak zdjęcia</small></div><div><span class="ds-badge">Zdjęcie główne</span><p class="ds-note">Miniatura, stan pusty i wybór pliku.</p></div></div><label>Dodaj zdjęcie demonstracyjne<input type="file" accept="image/png,image/jpeg,image/webp" data-ds-file /><small data-ds-file-name>Plik pozostaje na Twoim urządzeniu; nie jest wysyłany.</small></label></article>
+    <article class="ds-box"><h3>Parametry i warianty</h3><details open><summary>Rozmiar M · czarny</summary><dl class="ds-definition"><dt>SKU</dt><dd>SNX-001-M</dd><dt>Stan</dt><dd>12 szt.</dd><dt>Waga</dt><dd>0,45 kg</dd></dl></details><details><summary>Rozmiar L · czarny</summary><dl class="ds-definition"><dt>SKU</dt><dd>SNX-001-L</dd><dt>Stan</dt><dd>8 szt.</dd></dl></details><p class="ds-note">Relacja: produkt nadrzędny → warianty. Jednostki i pola tylko do odczytu pozostają widoczne.</p></article>
+    <article class="ds-box"><h3>Biblioteka promptów AI</h3><details open><summary>Opis sprzedażowy</summary><label>Prompt<textarea rows="4" maxlength="20000" data-ds-prompt>Opisz produkt na podstawie jego parametrów. Nie dodawaj niepotwierdzonych informacji.</textarea></label><small data-ds-prompt-count></small></details><button type="button" data-ds-message="Demo: w systemie ten przycisk uruchamia generowanie opisu. Tutaj nie wywołujemy modelu AI."><Icon name="bolt" size={16} />Generuj opis (demo)</button><p class="ds-note">Klucz API jest polem chronionym. Generator pojedynczy i zbiorczy korzystają z promptu, podglądu wyniku i komunikatu postępu.</p></article>
+    <article class="ds-box"><h3>Budowanie szablonu Allegro</h3><div class="ds-row"><button type="button" data-ds-add-section="Tekst">+ Tekst</button><button type="button" data-ds-add-section="Zdjęcie">+ Zdjęcie</button><button type="button" data-ds-add-section="Dane produktu">+ Dane produktu</button></div><div class="ds-stack ds-spaced" data-ds-template-sections><div class="ds-template-row"><Icon name="file" size={16} /><span>Tekst · [nazwa_oferty]</span><button type="button" data-ds-remove-section aria-label="Usuń sekcję Tekst">×</button></div></div><p class="ds-note">Dodawanie i usuwanie sekcji działa tylko w tym przykładzie. Szablon w module Allegro obsługuje również układ dwóch kolumn i podgląd oferty.</p></article>
+  </div>
+</Section>

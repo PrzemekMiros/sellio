@@ -1,0 +1,26 @@
+---
+import Section from './Section.astro';
+import Icon from '../Icon.astro';
+const tabs = ['Produkt','Sprzedaż i magazyn','Informacje','Media','Warianty','Relacje'];
+---
+<Section id="navigation" title="Nawigacja i menu" source="SidebarNav · AccountMenu · ThemeToggle · product-editor.css · HelpOverview">
+  <div class="ds-grid">
+    <nav class="ds-box ds-nav-preview" aria-label="Przykład menu bocznego">
+      <a href="#ds-tables"><Icon name="bag" />Zamówienia</a>
+      <details open><summary><Icon name="settings" />Ustawienia</summary><a href="#ds-workflows">Dane konta</a><a href="#ds-foundations" class="ds-current" aria-current="location">Design system <span aria-hidden="true">●</span></a></details>
+      <a href="#ds-states"><Icon name="info" />Pomoc i kontakt</a>
+    </nav>
+    <div class="ds-stack">
+      <nav class="ds-row" aria-label="Przykładowa ścieżka"><a href="#ds-navigation">Ustawienia</a><span aria-hidden="true">/</span><span aria-current="page">Design system</span></nav>
+      <div class="ds-row"><button type="button" popovertarget="ds-account-menu" class="ds-inline"><span class="ds-avatar">AK</span>Anna Kowalska <span aria-hidden="true">⌄</span></button><span class="ds-badge">Administrator</span></div>
+      <div id="ds-account-menu" popover class="ds-popover"><strong>Konto demonstracyjne</strong><a href="#ds-workflows">Dane konta i zespół</a><button type="button" data-ds-message="Przykład wylogowania — sesja pozostaje aktywna."><Icon name="logout" size={16} />Wyloguj (demo)</button></div>
+      <details class="ds-box"><summary>Jak działa synchronizacja?</summary><p>Wzorzec akordeonu z Pomocy i importu produktów. Klawisze Enter lub Spacja rozwijają sekcję bez opuszczania strony.</p></details>
+      <div class="ds-row"><span class="ds-badge"><Icon name="clock" size={14} />W przygotowaniu</span><small>Oznaczenie modułu bez wdrożonej funkcji.</small></div>
+    </div>
+  </div>
+  <div class="ds-spaced" data-ds-tabs>
+    <div class="ds-tabs" role="tablist" aria-label="Przykładowe zakładki edytora">{tabs.map((tab,i) => <button type="button" role="tab" id={`ds-tab-${i}`} aria-controls={`ds-panel-${i}`} aria-selected={i===0 ? 'true':'false'} tabindex={i===0 ? 0:-1}>{tab}{i===4 && <span class="ds-badge">2</span>}</button>)}</div>
+    {tabs.map((tab,i) => <div class="ds-box" role="tabpanel" id={`ds-panel-${i}`} aria-labelledby={`ds-tab-${i}`} hidden={i!==0} tabindex="0"><strong>{tab}</strong><p>{['Dane podstawowe, SKU, EAN i producent.','Ceny, podatki, stany i lokalizacja w magazynie.','Opisy wizualne i HTML oraz parametry.','Galeria produktu i dodawanie zdjęć.','Atrybuty i powiązane warianty produktu.','Kategorie oraz powiązania ze sklepem źródłowym.'][i]}</p></div>)}
+  </div>
+  <p class="ds-note">Zakładki: strzałki ← →, Home i End. Menu: zamknięcie klawiszem Escape. Linki przykładu prowadzą wyłącznie do sekcji katalogu.</p>
+</Section>

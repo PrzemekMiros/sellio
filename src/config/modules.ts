@@ -19,6 +19,8 @@ export type Module = { name: string; slug: string; icon: string; description: st
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
+completedModuleSlugs.add('ustawienia/dane-konta');
+completedModuleSlugs.add('ustawienia/design-system');
 
 function page(name: string, slug: string, icon: string, description: string, group = ''): Module {
   return { name, slug, icon, description, group, href: `/admin${slug ? `/${slug}` : ''}` };
@@ -62,7 +64,10 @@ export const navigation: NavigationItem[] = [
   link('Analityka', 'analityka', 'chart', 'Analiza sprzedaży, zamówień i wyników według kanału.'),
   link('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.'),
   link('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.'),
-  link('Ustawienia', 'ustawienia', 'settings', 'Dane konta, bezpieczeństwo i standard interfejsu Sellnexo.'),
+  submenu('Ustawienia', 'ustawienia', 'settings', [
+    ['Dane konta', 'dane-konta', 'Dane konta i bezpieczeństwo.'],
+    ['Design system', 'design-system', 'Standard interfejsu Sellnexo.'],
+  ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),

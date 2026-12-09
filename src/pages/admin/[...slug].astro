@@ -5,6 +5,7 @@ import Icon from '../../components/Icon.astro';
 import { modules } from '../../config/modules';
 export function getStaticPaths() { return modules.map(module => ({ params: { slug: module.slug || undefined }, props: { module } })); }
 const { module } = Astro.props;
+if (module.slug === 'ustawienia') return Astro.redirect('/admin/ustawienia/dane-konta');
 const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Zamówienia czekające na obsługę' }, { key: 'shipping', name: 'Do wysłania', icon: 'truck', detail: 'Opłacone zamówienia w realizacji' }, { key: 'errors', name: 'Błędy synchronizacji', icon: 'activity', detail: 'Sklepy, z których nie pobrano danych' }];
 ---
 <AdminLayout module={module}>

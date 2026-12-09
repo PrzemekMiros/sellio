@@ -1,0 +1,33 @@
+---
+import Section from './Section.astro';
+import Icon from '../Icon.astro';
+---
+<Section id="tables" title="Listy, tabele i operacje zbiorcze" source="WordpressProducts · WordpressOrders · AllegroListing · AllegroOffers · wspólne tokeny --list-*">
+  <p class="ds-note">Działają wyszukiwanie, magazyn, sortowanie, paginacja i zaznaczanie. Dane są przykładowe. Zmiana filtra czyści wybór; zmiana strony go zachowuje.</p>
+  <div class="ds-list" data-ds-table>
+    <div class="ds-toolbar">
+      <label class="ds-search"><span class="sr-only">Filtruj produkty demonstracyjne</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-ds-search /></label>
+      <select aria-label="Magazyn demonstracyjny" data-ds-store><option value="">Wszystkie magazyny</option><option>WooCommerce</option><option>PrestaShop</option></select>
+      <select aria-label="Sortowanie demonstracyjne" data-ds-sort><option value="name">Nazwa A–Z</option><option value="price">Cena: od najwyższej</option><option value="stock">Stan: od najwyższego</option></select>
+    </div>
+    <div class="ds-bulkbar">
+      <label class="ds-check"><input type="checkbox" data-ds-select-page />Zaznacz wszystko na stronie</label>
+      <button type="button" data-ds-bulk disabled>Edycja zbiorcza</button>
+      <span data-ds-selected role="status">0 zaznaczonych</span>
+      <button type="button" class="ds-quiet" data-ds-select-filtered>Zaznacz wszystkie wyniki</button>
+      <label class="ds-inline">Na stronę<select data-ds-per-page><option>3</option><option>5</option><option>10</option></select></label>
+    </div>
+    <div class="ds-table-scroll" tabindex="0" role="region" aria-label="Tabela przykładowych produktów"><table>
+      <caption class="sr-only">Katalog demonstracyjny produktów</caption>
+      <thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col"><span class="sr-only">Zdjęcie</span></th><th scope="col">Nazwa, SKU, ID</th><th scope="col">Stan</th><th scope="col">Cena</th><th scope="col">Integracje</th><th scope="col"><span class="sr-only">Akcje</span></th></tr></thead>
+      <tbody data-ds-rows></tbody>
+    </table></div>
+    <div class="ds-pagination"><span data-ds-count></span><button type="button" data-ds-prev aria-label="Poprzednia strona produktów">‹</button><span data-ds-page></span><button type="button" data-ds-next aria-label="Następna strona produktów">›</button></div>
+  </div>
+  <div class="ds-box ds-spaced" data-ds-batch-result hidden><h3>Wynik operacji demonstracyjnej</h3><p data-ds-batch-summary role="status"></p><ul data-ds-batch-items></ul><button type="button" data-ds-retry>Ponów tylko błędy</button></div>
+  <dialog id="ds-batch-dialog" aria-labelledby="ds-batch-title"><form method="dialog"><h2 id="ds-batch-title">Potwierdź edycję zbiorczą</h2><p data-ds-batch-confirm></p><p class="ds-note">Symulacja: pierwszy przebieg pokaże także błąd jednej pozycji. Nie wysyłamy zapytań do sklepów.</p><div class="ds-row"><button value="cancel" autofocus>Anuluj</button><button value="apply" class="button button-primary">Uruchom demo</button></div></form></dialog>
+  <div class="ds-grid ds-spaced">
+    <article class="ds-box"><h3>Zamówienia i oferty</h3><div class="ds-table-scroll" tabindex="0" role="region" aria-label="Przykład zamówienia"><table><thead><tr><th scope="col">Zamówienie</th><th scope="col">Status</th><th scope="col">Wartość</th></tr></thead><tbody><tr><td><strong>#1042</strong><small>Allegro · 09.12.2026</small></td><td><span class="ds-badge" data-tone="info">W realizacji</span></td><td class="ds-number">249,90 zł</td></tr></tbody></table></div><p class="ds-note">Wspólna typografia nagłówków, wyrównanie liczb i stany wierszy. Pełne dane są w oknie szczegółów.</p></article>
+    <article class="ds-box"><h3>Akcje wiersza</h3><div class="ds-row"><button type="button" popovertarget="ds-row-menu"><Icon name="menu" size={16} />Akcje produktu</button><button type="button" data-ds-open="ds-details">Otwórz szczegóły</button></div><div id="ds-row-menu" popover class="ds-popover">{['Edytuj','Powiązania','Rezerwacje','Dostawy','Historia','Duplikuj','Usuń'].map(action => <button type="button" data-ds-message={`${action}: przykład akcji wiersza, bez zmiany katalogu.`}>{action}</button>)}</div><p class="ds-note">Menu kontekstowe produktu oraz popover akcji zbiorczych. Dostępność działania zależy od danych i uprawnień.</p></article>
+  </div>
+</Section>
