@@ -67,7 +67,16 @@ export function initOfferManager() {
       countsNeeded = true;
       lock(false);
       await load();
-      message.textContent = `Wysłano do publikacji: ${activated}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 3).join('; ')}` : ''}`;
+      message.replaceChildren(document.createTextNode(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 3).join('; ')}` : ''}`));
+      if (failures.some(error => /Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(error))) {
+        const note = document.createElement('span');
+        note.textContent = ' Ta blokada wynika z ustawień konta Allegro. ';
+        const help = document.createElement('a');
+        help.href = 'https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9';
+        help.target = '_blank'; help.rel = 'noopener noreferrer';
+        help.textContent = 'Sprawdź, jak potwierdzić Warunki Ochrony Marek.';
+        message.append(note, help);
+      }
     } finally { lock(false); }
   }
 
