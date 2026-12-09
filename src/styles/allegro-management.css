@@ -39,7 +39,7 @@
 [data-repair-products] { display: grid; gap: .375rem; max-height: 10rem; overflow: auto; }
 .ao .ao-repair-popup { width: min(68rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.25rem, 3vw, 2rem); }
 .ao .ao-repair-popup form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.ao .ao-repair-popup form > h2,.ao .ao-repair-popup form > p,.ao .ao-repair-description,.ao .ao-repair-field:has([data-repair-products]),.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
+.ao .ao-repair-popup form > h2,.ao .ao-repair-popup form > p,.ao .ao-repair-description,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
 .ao .ao-repair-description { gap: .5rem; }
 .ao-rich-editor { overflow: hidden; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent); }
 .ao-rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
