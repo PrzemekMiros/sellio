@@ -9,6 +9,7 @@ import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
+import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
@@ -498,6 +499,18 @@ export default async (request: Request) => {
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć połączenia Allegro. Spróbuj ponownie.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
+  }
+  if (url.pathname === '/v1/admin/allegro/orders' || url.pathname === '/v1/admin/allegro/orders/import') {
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (url.pathname.endsWith('/import')) {
+        if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+        return json(await importAllegroOrders(service, accountId));
+      }
+      if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+      return json(await listAllegroOrders(accountId));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać zamówień Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
   }
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
     try {

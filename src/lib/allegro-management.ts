@@ -8,6 +8,8 @@ export function initOfferManager() {
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const filters = get<HTMLFormElement>('filters');
+  const phraseInput = get<HTMLInputElement>('offers-search');
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let offset = 0, busy = false, countsNeeded = true;
   const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
   const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
@@ -100,6 +102,10 @@ export function initOfferManager() {
   }
 
   window.addEventListener('beforeunload', event => { if (busy) event.preventDefault(); });
+  phraseInput.addEventListener('input', () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { if (!busy) { offset = 0; countsNeeded = true; void load(); } }, 300);
+  });
   filters.onsubmit = event => { event.preventDefault(); if (!busy) { offset = 0; countsNeeded = true; void load(); } };
   root.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(tab => tab.onclick = () => {
     if (busy) return;

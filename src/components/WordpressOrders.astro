@@ -128,7 +128,7 @@ import '../styles/orders-list.css';
   const requestedOrder = () => new URLSearchParams(location.search).get('order');
   const requestedStore = () => new URLSearchParams(location.search).get('store');
   let selectedOrder: Record<string, any> | null = null;
-  type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop'; name: string };
+  type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
   let selectedConfig: OrderConfig | null = null;
   let orderStores: OrderStore[] = [];
   function updateSelectionToggle() {
@@ -140,15 +140,17 @@ import '../styles/orders-list.css';
   }
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
-  const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider === 'prestashop' ? 'prestashop' : 'woocommerce', name: store.name });
+  const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider, name: store.name });
   function connections(): OrderConfig[] {
     const selected = orderStores.find(item => item.id === storeSelect.value);
     return selected ? [toConfig(selected)] : orderStores.map(toConfig);
   }
   const wooStatuses: [string, string][] = [['pending', 'Oczekuje'], ['on-hold', 'Wstrzymane'], ['processing', 'W realizacji'], ['completed', 'Zrealizowane'], ['cancelled', 'Anulowane'], ['refunded', 'Zwrócone'], ['failed', 'Nieudane']];
+  const allegroStatuses: [string, string][] = [['NEW', 'Nowe'], ['PROCESSING', 'W realizacji'], ['READY_FOR_SHIPMENT', 'Gotowe do wysyłki'], ['READY_FOR_PICKUP', 'Gotowe do odbioru'], ['SENT', 'Wysłane'], ['PICKED_UP', 'Odebrane'], ['CANCELLED', 'Anulowane'], ['SUSPENDED', 'Wstrzymane'], ['RETURNED', 'Zwrócone']];
   const statusCache = new Map<string, [string, string][]>();
   async function loadStatuses(config: OrderConfig): Promise<[string, string][]> {
     if (config.provider === 'woocommerce') return wooStatuses;
+    if (config.provider === 'allegro') return allegroStatuses;
     const cached = statusCache.get(config.storeId); if (cached) return cached;
     const response = await authenticatedFetch(`${config.backendUrl.replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(config.storeId)}/order-statuses`);
     const data = await response.json();
@@ -211,9 +213,10 @@ import '../styles/orders-list.css';
     await updateStatus(selectedConfig, selectedOrder, detailStatus.value, detailSave, detailFeedback);
   });
   async function updateStatus(config: OrderConfig, order: Record<string, any>, status: string, button: HTMLButtonElement, message = feedback) {
-    const platform = config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
+    const platform = config.provider === 'allegro' ? 'Allegro' : config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
     button.disabled = true; message.textContent = isLocalPreview() ? 'Zapisuję status lokalnie…' : `Zapisuję status w ${platform}…`;
     try {
+      if (config.provider === 'allegro') throw new Error('Status zamówienia Allegro zmieniaj w Centrum Sprzedaży Allegro.');
       const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
       const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać statusu.');
@@ -229,8 +232,8 @@ import '../styles/orders-list.css';
       const itemCount = items.reduce((sum: number, item: Record<string, any>) => sum + Number(item.quantity || 0), 0);
       const statusCell = document.createElement('td'); statusCell.className = 'order-status-cell'; const select = document.createElement('select'); select.className = 'order-status-select';
       select.dataset.orderId = String(order.id); select.dataset.storeId = config.storeId; select.setAttribute('aria-label', `Status zamówienia ${order.number || order.id}`); statusOptions(select, order.status, statuses);
-      statusCell.append(select); const shipping = document.createElement('span'); shipping.className = 'order-shipping'; shipping.textContent = order.shipping_method || 'Brak danych o wysyłce'; statusCell.append(shipping);
-      const actionCell = document.createElement('td'); const save = document.createElement('button'); save.type = 'button'; save.className = 'order-save-button'; save.textContent = 'Zapisz'; save.addEventListener('click', () => updateStatus(config, order, select.value, save)); actionCell.append(save);
+      select.disabled = config.provider === 'allegro'; statusCell.append(select); const shipping = document.createElement('span'); shipping.className = 'order-shipping'; shipping.textContent = order.shipping_method || 'Brak danych o wysyłce'; statusCell.append(shipping);
+      const actionCell = document.createElement('td'); const save = document.createElement('button'); save.type = 'button'; save.className = 'order-save-button'; save.textContent = 'Zapisz'; save.disabled = config.provider === 'allegro'; if (config.provider === 'allegro') save.title = 'Status Allegro zmieniaj w Centrum Sprzedaży Allegro'; save.addEventListener('click', () => updateStatus(config, order, select.value, save)); actionCell.append(save);
       const selectCell = document.createElement('td'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'order-select'; checkbox.setAttribute('aria-label', `Zaznacz zamówienie ${order.number || order.id}`); checkbox.addEventListener('change', updateSelectionToggle); selectCell.append(checkbox);
       const numberCell = document.createElement('td'); numberCell.className = 'order-number-cell'; const open = document.createElement('button'); open.type = 'button'; open.className = 'product-name-button'; open.textContent = String(order.number || order.id); open.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`); open.addEventListener('click', () => openOrder(order, config)); numberCell.append(open);
       const itemsCell = document.createElement('td'); itemsCell.className = 'order-items'; if (items.length) { items.slice(0, 2).forEach((item: Record<string, any>) => { const line = document.createElement('strong'); line.textContent = `${item.quantity || 1}× ${item.name || 'Produkt'}`; itemsCell.append(line); }); if (items.length > 2) { const more = document.createElement('small'); more.textContent = `oraz ${items.length - 2} więcej`; itemsCell.append(more); } } else { const empty = document.createElement('small'); empty.textContent = `${itemCount} pozycji`; itemsCell.append(empty); }
@@ -238,7 +241,7 @@ import '../styles/orders-list.css';
       const datesCell = document.createElement('td'); datesCell.className = 'order-dates'; const created = document.createElement('span'); created.className = 'order-created-date'; created.textContent = displayDate(order.created_at); const modified = document.createElement('small'); modified.textContent = displayDate(order.modified_at || order.created_at); datesCell.append(created, modified);
       const customerCell = document.createElement('td'); customerCell.className = 'order-customer';
       const customerName = document.createElement('span'); customerName.textContent = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.billing?.company || 'Brak danych klienta';
-      const source = document.createElement('small'); source.textContent = `${config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`;
+      const source = document.createElement('small'); source.textContent = `${config.provider === 'allegro' ? 'Allegro' : config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`;
       customerCell.append(customerName, source);
       statusCell.append(save); save.setAttribute('aria-label', `Zapisz status zamówienia ${order.number || order.id}`);
       const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, amountCell, statusCell, datesCell); body.append(row);
@@ -247,11 +250,16 @@ import '../styles/orders-list.css';
   async function load() {
     result.hidden = true; feedback.textContent = 'Pobieram zamówienia…';
     try {
-      const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie WooCommerce lub PrestaShop w zakładce Integracje.');
-      const loaded = await Promise.all(configs.map(async config => {
-        const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
-        const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-        const response = await getWithTransientRetry(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`);
+        const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
+        const loaded = await Promise.all(configs.map(async config => {
+          const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
+          if (config.provider === 'allegro') {
+            const imported = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/allegro/orders/import`, { method: 'POST' });
+            const importData = await imported.json(); if (!imported.ok) throw new Error(importData.error || 'Nie udało się zaimportować zamówień Allegro.');
+          }
+          const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+          const endpoint = config.provider === 'allegro' ? `/v1/admin/allegro/orders` : `/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`;
+          const response = await getWithTransientRetry(`${String(config.backendUrl).replace(/\/$/, '')}${endpoint}`);
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Nie udało się pobrać zamówień (HTTP ${response.status}).`);
         return { config, statuses, orders: Array.isArray(data.orders) ? data.orders : [], total: Number(data.total || 0) };
       }));
@@ -263,13 +271,19 @@ import '../styles/orders-list.css';
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
       if (requested && !dialog.open) openOrder(requested.order, requested.config, false);
       const config = configs.length === 1 ? configs[0] : null;
-      feedback.textContent = orders.length ? '' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak odebranych zamówień we wszystkich sklepach.';
+      feedback.textContent = orders.length ? '' : config?.provider === 'allegro' ? 'Brak zamówień Allegro w ostatnim imporcie.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak odebranych zamówień we wszystkich sklepach.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
   }
   async function initialize() {
-    orderStores = await loadOrderStores(); storeSelect.replaceChildren();
+    orderStores = await loadOrderStores();
+    try {
+      const response = await authenticatedFetch('/v1/admin/allegro/status');
+      const status = await response.json();
+      if (response.ok && status.connected && status.account?.id) orderStores.push({ id: `allegro:${status.account.id}`, external_id: status.account.id, provider: 'allegro', name: status.account.login || 'Konto Allegro', site_url: 'https://allegro.pl', credentials: { backend_url: location.origin } });
+    } catch { /* Allegro is optional; the shop order list remains available. */ }
+    storeSelect.replaceChildren();
     storeSelect.add(new Option('Wszystkie sklepy', '', true, true));
-    for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
+    for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'allegro' ? 'Allegro' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
     const deepLinkedStore = orderStores.find(store => store.external_id === requestedStore());
     if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
     await load();

@@ -9,7 +9,7 @@ export type WordpressStore = {
   credentials: { backend_url: string; inventory_sync?: Record<string, unknown> };
 };
 
-export type OrderStore = WordpressStore & { provider: 'woocommerce' | 'prestashop' };
+export type OrderStore = WordpressStore & { provider: 'woocommerce' | 'prestashop' | 'allegro' };
 
 const HIDDEN_DUPLICATE_ORDER_STORE_IDS = new Set([
   '55963a29-fb18-48d6-bc74-6da746d11b92',
