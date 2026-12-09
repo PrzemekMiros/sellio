@@ -25,6 +25,16 @@
   --radius-dialog: 12px;
   --text-small: .875rem;
   --focus-width: 3px;
+  /* Shared product, order and marketplace list primitives. */
+  --list-font: .875rem;
+  --list-label: .75rem;
+  --list-radius: 10px;
+  --list-control-radius: 7px;
+  --list-toolbar-padding: 16px;
+  --list-cell-padding: 12px 16px;
+  --list-header: color-mix(in srgb, var(--surface) 96%, var(--text));
+  --list-hover: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  --list-selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 :root[data-theme="light"] {
   color-scheme: light;

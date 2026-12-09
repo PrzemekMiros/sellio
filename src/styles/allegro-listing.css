@@ -28,9 +28,9 @@
 .al-notice a { margin-left: auto; white-space: nowrap; font-size: 12px; color: color-mix(in srgb, var(--accent) 70%, var(--text)); font-weight: 600; }
 .al-card { border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 18px; }
 .al-source { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; padding: 18px; gap: 20px; }
-.al-listing label { display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 600; }
-.al-listing :is(input:not([type=checkbox]),select,textarea) { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: inherit; padding: 10px; font: inherit; font-size: 13px; font-weight: 400; }
-.al-listing select { min-height: 38px; }
+.al-listing label { display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: var(--list-label); font-weight: 600; }
+.al-listing :is(input:not([type=checkbox]),select,textarea) { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: var(--list-control-radius); background: var(--surface); color: var(--text); padding: 10px; font: inherit; font-size: var(--list-font); font-weight: 400; }
+.al-listing select { min-height: var(--control-height); }
 .al-listing select:disabled { background: color-mix(in srgb, var(--surface) 93%, var(--muted)); }
 .al-listing input[type=checkbox] { accent-color: color-mix(in srgb, var(--accent) 85%, var(--ink)); width: 16px; height: 16px; cursor: pointer; }
 .al-source-note { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
@@ -48,7 +48,7 @@
 .al-table-tools select { width: auto; min-height: 30px; padding: 6px; font-size: 11px; }
 .al-table-scroll { overflow-x: auto; position: relative; }
 .al-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
-.al-table th { padding: 11px 16px; border-block: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 93%, var(--muted)); font-size: 10px; text-transform: uppercase; letter-spacing: .45px; color: var(--muted); font-weight: 600; }
+.al-table th { padding: 11px 16px; border-block: 1px solid var(--border); background: var(--list-header); font-size: var(--list-label); text-transform: none; letter-spacing: normal; color: var(--muted); font-weight: 600; }
 .al-table td { padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .al-table th:first-child,.al-table td:first-child { width: 38px; padding-right: 0; }
 .al-table tr.is-selected { background: color-mix(in srgb,var(--surface) 94%,color-mix(in srgb, var(--accent) 90%, var(--paper))); }
@@ -106,8 +106,9 @@
 .al-source { grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; padding: 16px 18px; background: transparent; }
 .al-source-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .al-source label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-items: stretch; gap: 5px; color: inherit; font-size: 11px; }
-.al-source label > span { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
-.al-source select { width: 100%; min-width: 0; min-height: 42px; padding-inline: 11px; font-size: 13px; background: color-mix(in srgb, var(--surface) 82%, var(--paper)); }
+.al-source label > span { color: var(--muted); font-size: var(--list-label); font-weight: 600; letter-spacing: normal; text-transform: none; }
+.al-listing label, .al-listing label > span { text-transform: none; font-variant: normal; }
+.al-source select { width: 100%; min-width: 0; min-height: 42px; padding-inline: 11px; font-size: var(--list-font); background: var(--surface); }
 .al-filter-panel { overflow: hidden; box-shadow: none; }
 .al-filter-panel > summary { min-height: 60px; padding: 0 18px; display: flex; align-items: center; gap: 10px; list-style: none; font-size: 14px; font-weight: 500; cursor: pointer; }
 .al-filter-panel > summary::-webkit-details-marker { display: none; }
@@ -129,7 +130,7 @@
 .al-account-field { min-width: 0; }
 .al-account-field .al-source-note { margin-top: 7px; }
 .al-account-field .al-source-note svg { width: 15px; height: 15px; }
-.al-catalog-card { overflow: hidden; border: 0; box-shadow: 0 10px 24px color-mix(in srgb, var(--black) 7%, transparent); }
+.al-catalog-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--list-radius); box-shadow: none; }
 .al-catalog-card > .al-catalog-top { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0; border-bottom: 1px solid var(--border); }
 .al-catalog-top > .al-source { grid-column: 1 / 3; grid-row: 1; align-self: start; z-index: 1; }
 .al-catalog-top > .al-filter-panel { grid-column: 1 / -1; grid-row: 1; min-width: 0; border: 0; }
@@ -144,7 +145,7 @@
   .al-catalog-top > .al-filter-panel > summary { margin-left: 0; min-height: 60px; }
   .al-catalog-top .al-filter-body { grid-template-columns: minmax(0, 1fr); }
 }
-.al-catalog-toolbar { min-height: 92px; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 18px 16px; border-bottom: 1px solid var(--border); }
+.al-catalog-toolbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); }
 .al-toolbar-left,
 .al-toolbar-right { display: flex; align-items: center; gap: 0; }
 .al-toolbar-right { align-self: flex-start; gap: 12px; padding-top: 3px; color: var(--muted); white-space: nowrap; }
@@ -161,8 +162,8 @@
 .al-sort select { width: 40px; min-height: 34px; padding: 0; border: 0; color: transparent; background: transparent; cursor: pointer; }
 .al-sort select option { color: initial; }
 .al-table { table-layout: auto; }
-.al-table th { height: 60px; padding: 12px 10px; background: transparent; border-top: 0; font-size: 10px; color: inherit; }
-.al-table td { height: 57px; padding: 9px 10px; font-size: 13px; }
+.al-table th { height: 44px; padding: var(--list-cell-padding); background: var(--list-header); border-top: 0; font-size: var(--list-label); color: var(--muted); }
+.al-table td { height: 57px; padding: var(--list-cell-padding); font-size: var(--list-font); }
 .al-table th:first-child,
 .al-table td:first-child { width: 42px; padding-left: 12px; padding-right: 4px; }
 .al-table th:nth-child(2),
@@ -175,11 +176,11 @@
 .al-table td:nth-child(5) { width: 125px; }
 .al-table th:last-child,
 .al-table td:last-child { width: 225px; text-align: right; padding-right: 14px; }
-.al-table tbody tr:hover { background: color-mix(in srgb, var(--surface) 93%, var(--accent)); }
-.al-table tr.is-selected { background: color-mix(in srgb, var(--surface) 88%, var(--accent)); }
+.al-table tbody tr:hover { background: var(--list-hover); }
+.al-table tr.is-selected { background: var(--list-selected); }
 .al-catalog-product { min-width: 280px; max-width: 780px; }
-.al-catalog-product strong { display: flex; align-items: center; gap: 8px; white-space: normal; line-height: 1.3; font-size: 13px; font-weight: 500; }
-.al-catalog-product small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; white-space: normal; }
+.al-catalog-product strong { display: flex; align-items: center; gap: 8px; white-space: normal; line-height: 1.3; font-size: var(--list-font); font-weight: 600; }
+.al-catalog-product small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--list-label); white-space: normal; }
 .al-draft-mark { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 4px; background: color-mix(in srgb, var(--surface) 75%, var(--accent)); color: var(--accent); font-size: 10px; }
 .al-listing-status { display: inline-flex; align-items: center; padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 11px; white-space: nowrap; }
 .al-listing-status.is-listed { border-color: color-mix(in srgb, #16804a 35%, var(--border)); background: color-mix(in srgb, #16804a 10%, var(--surface)); color: #16804a; font-weight: 600; }

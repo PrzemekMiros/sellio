@@ -1,11 +1,11 @@
 .ao { display: grid; gap: 0; min-width: 0; }
 .ao-status-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--border); }
-.ao-status-tabs button { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; min-height: 2rem; padding: .5rem 1.5rem; border: 0; border-right: 1px solid var(--border); border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: 13px; cursor: pointer; }
+.ao-status-tabs button { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; min-height: var(--control-height); padding: .5rem 1.5rem; border: 0; border-right: 1px solid var(--border); border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: var(--list-font); font-weight: 600; cursor: pointer; }
 .ao-status-tabs button[aria-pressed=true] { border-bottom-color: var(--accent); color: var(--text); background: var(--surface); }
 .ao-status-tabs span { min-width: 2rem; border: 1px solid var(--border); border-radius: 1rem; padding: .125rem .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .ao-status-tabs button[aria-pressed=true] span { border-color: var(--accent); }
-.ao-board { background: var(--surface); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 .5rem .5rem; overflow: hidden; min-width: 0; }
-.ao-searchbar,.ao-table-tools { padding: 1rem; border-bottom: 1px solid var(--border); }
+.ao-board { background: var(--surface); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--list-radius) var(--list-radius); overflow: hidden; min-width: 0; }
+.ao-searchbar,.ao-table-tools { padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); }
 .ao .ao-searchbar label { max-width: 26rem; margin-right: auto; }
 .ao .ao-searchbar .ao-offer-search { position: relative; display: block; flex: 1; padding: 0; color: inherit; font-size: inherit; font-weight: inherit; }
 .ao .ao-offer-search > span:not(.sr-only) { position: absolute; top: 50%; left: 14px; color: var(--muted); font-size: 22px; transform: translateY(-55%); }
@@ -16,18 +16,18 @@
 .ao-pagination { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .ao [data-list-message] { padding: .75rem 1rem; font-size: .8rem; }
 .ao-table-scroll { overflow-x: auto; }
-.ao-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .8125rem; }
-.ao-table th { font-size: .6875rem; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 1rem .75rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.ao-table td { padding: .625rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.ao-table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--list-font); }
+.ao-table th { font-size: var(--list-label); text-transform: none; color: var(--muted); font-weight: 600; padding: var(--list-cell-padding); background: var(--list-header); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ao-table td { padding: var(--list-cell-padding); border-bottom: 1px solid var(--border); vertical-align: middle; }
 .ao-table tr:last-child td { border-bottom: 0; }
-.ao-table tbody tr:hover,.ao-table tr.is-selected { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.ao-table tbody tr:hover,.ao-table tr.is-selected { background: var(--list-hover); }
 .ao-table .ao-title-cell { min-width: 16rem; width: 100%; }
 .ao-table img,.ao-no-image { width: 3.5rem; height: 3.5rem; object-fit: contain; border-radius: .25rem; border: 1px solid var(--border); }
 .ao-no-image { display: grid; place-items: center; color: var(--muted); }
 .ao .ao-offer-title { display: block; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
 .ao .ao-offer-title:hover,.ao .ao-offer-title:focus-visible { color: var(--accent); text-decoration: underline; }
 
-.ao-table small { display: block; color: var(--muted); font-size: .6875rem; margin-top: .375rem; }
+.ao-table small { display: block; color: var(--muted); font-size: var(--list-label); margin-top: .375rem; }
 .ao-table td:not(.ao-title-cell) { white-space: nowrap; }
 .ao-price { display: inline-block; border: 1px solid var(--border); padding: .375rem .5rem; border-radius: .25rem; font-variant-numeric: tabular-nums; }
 .ao-status { display: inline-flex; gap: .375rem; align-items: center; font-size: .75rem; }
