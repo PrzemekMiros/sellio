@@ -4,7 +4,7 @@ import '../styles/orders-list.css';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <div class="orders-commandbar">
-    <div class="orders-command-group" aria-label="Działania na zamówieniach"><button type="button" aria-label="Zaznacz zamówienia">☑</button><button type="button" aria-label="Oznacz jako ważne">☆</button><button type="button" aria-label="Wiadomości">✉</button><button type="button" aria-label="Dokumenty">▤</button><button type="button" aria-label="Drukuj">▣</button><button type="button" class="is-primary" aria-label="Wysyłka">♧</button></div>
+    <label class="products-select-all"><input type="checkbox" data-products-select-all /><span>Zaznacz wszystko</span></label>
     <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
     <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
@@ -49,12 +49,11 @@ import '../styles/orders-list.css';
   }
   .orders-page-header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--border); }
   .orders-page-header h2 { margin: 0; font-size: 1rem; }
-  .orders-filter-button, .orders-command-group button, .orders-refresh-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
+  .orders-filter-button, .orders-refresh-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
   .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
   .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); background: var(--surface); }
-  .orders-command-group { display: flex; gap: 4px; }
-  .orders-command-group button { min-width: 42px; padding: 0 10px; font-size: .85rem; }
-  .orders-command-group button.is-primary { border-color: var(--accent); color: var(--ink); background: var(--accent); }
+  .orders-commandbar .products-select-all { display: inline-flex; min-width: 0; align-items: center; gap: var(--space-2); font-weight: 650; cursor: pointer; }
+  .orders-commandbar .products-select-all input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
   .orders-store-picker { margin-left: auto; }
   .orders-store-picker select { min-width: 220px; min-height: var(--control-height); padding: 0 32px 0 11px; border: 1px solid var(--border); border-radius: var(--list-control-radius); color: var(--text); background: var(--surface); }
   .orders-refresh-button { padding: 0 13px; font-size: .75rem; font-weight: 700; }
@@ -116,7 +115,7 @@ import '../styles/orders-list.css';
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
   .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-command-group { width: 100%; overflow-x: auto; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-result-meta { align-items: flex-start; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-result-meta { align-items: flex-start; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
@@ -128,7 +127,7 @@ import '../styles/orders-list.css';
   const body = section.querySelector<HTMLTableSectionElement>('[data-orders-body]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
   const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
-  const selectionToggle = section.querySelector<HTMLButtonElement>('.orders-command-group button:first-child')!;
+  const selectionToggle = section.querySelector<HTMLInputElement>('[data-products-select-all]')!;
   const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
@@ -144,8 +143,8 @@ import '../styles/orders-list.css';
     const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
     const allSelected = checkboxes.length > 0 && checkboxes.every(checkbox => checkbox.checked);
     selectionToggle.disabled = checkboxes.length === 0;
-    selectionToggle.setAttribute('aria-pressed', String(allSelected));
-    selectionToggle.setAttribute('aria-label', allSelected ? 'Odznacz zamówienia' : 'Zaznacz zamówienia');
+    selectionToggle.checked = allSelected;
+    selectionToggle.indeterminate = checkboxes.some(checkbox => checkbox.checked) && !allSelected;
   }
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
@@ -303,8 +302,8 @@ import '../styles/orders-list.css';
     await load();
   }
   selectionToggle.disabled = true;
-  selectionToggle.setAttribute('aria-pressed', 'false');
-  selectionToggle.addEventListener('click', () => {
+  selectionToggle.checked = false;
+  selectionToggle.addEventListener('change', () => {
     const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
     const selectAll = !checkboxes.every(checkbox => checkbox.checked);
     for (const checkbox of checkboxes) checkbox.checked = selectAll;
