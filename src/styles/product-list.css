@@ -43,7 +43,7 @@
   border-bottom: 1px solid var(--border);
   font-size: .8125rem;
 }
-.products-select-all { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 650; cursor: pointer; }
+.products-select-all { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 650; font-size: .8125rem; cursor: pointer; }
 .products-select-all input,
 .products-check-column input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 .products-selected { color: var(--muted); }
