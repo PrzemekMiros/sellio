@@ -76,7 +76,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const offer = data.managedAllegroOffers?.find(item => item.id === repair[1]);
     if (!offer || offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można poprawiać tylko szkic oferty.' }, { status: 409 });
     const input = JSON.parse(String(init.body || '{}'));
-    offer.description = { sections: [{ items: [{ type: 'TEXT', content: input.description }] }] };
+    if ('description' in input || 'images' in input) return Response.json({ error: 'Nieprawidłowe pola poprawy szkicu.' }, { status: 400 });
     if (offer.productSet?.[0]) {
       const set = offer.productSet[0]; set.responsibleProducer = { type: 'NAME', name: input.responsibleProducerName };
       set.safetyInformation = { type: 'TEXT', description: input.safetyInformation };

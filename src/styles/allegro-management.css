@@ -43,24 +43,12 @@
 [data-repair-products] { display: grid; gap: .375rem; max-height: 10rem; overflow: auto; }
 .ao .ao-update-popup.ao-repair-popup { width: min(90rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.25rem, 3vw, 2rem); }
 .ao .ao-repair-popup form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.ao .ao-repair-popup form > .ao-repair-header,.ao .ao-repair-popup form > p,.ao .ao-repair-description,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
+.ao .ao-repair-popup form > .ao-repair-header,.ao .ao-repair-popup form > p,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
 .ao-repair-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .ao-repair-header h2 { margin: 0; }
 .ao .ao-repair-close { display: grid; place-items: center; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--text); background: var(--surface); font: inherit; font-size: 1.65rem; line-height: 1; cursor: pointer; }
 .ao .ao-repair-close:hover,.ao .ao-repair-close:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
-.ao .ao-repair-description { gap: .5rem; }
-.ao-rich-editor { overflow: hidden; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent); }
-.ao-rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
-.ao-rich-toolbar button { min-width: 2.25rem; min-height: 2.15rem; padding: .4rem .65rem; border: 1px solid transparent; border-radius: .4rem; color: var(--text); background: transparent; font: inherit; font-size: .75rem; cursor: pointer; }
-.ao-rich-toolbar button:hover,.ao-rich-toolbar button:focus-visible { border-color: var(--border); background: var(--surface); outline: none; }
-.ao-rich-visual,.ao-rich-editor textarea { width: 100%; min-height: 22rem; max-height: 55vh; overflow: auto; box-sizing: border-box; padding: 1rem 1.15rem; color: var(--text); background: var(--surface); font-size: .9rem; line-height: 1.7; }
-.ao-rich-visual:focus-visible,.ao-rich-editor textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ao-rich-visual:empty::before { content: 'Wpisz lub wklej opis produktu…'; color: var(--muted); pointer-events: none; }
-.ao-rich-visual h2,.ao-rich-visual h3 { margin: 1.25rem 0 .5rem; line-height: 1.3; }
-.ao-rich-visual p,.ao-rich-visual li { color: var(--text); font-weight: 400; }
-.ao-rich-visual p { margin: .55rem 0; }
-.ao-rich-visual ul,.ao-rich-visual ol { padding-left: 1.5rem; }
-@media(max-width: 640px) { .ao .ao-repair-popup form { grid-template-columns: minmax(0, 1fr); } .ao .ao-repair-popup form > * { grid-column: 1; } .ao-rich-visual,.ao-rich-editor textarea { min-height: 16rem; } }
+@media(max-width: 640px) { .ao .ao-repair-popup form { grid-template-columns: minmax(0, 1fr); } .ao .ao-repair-popup form > * { grid-column: 1; } }
 .ao-status[data-state=ACTIVE]::before { background: var(--accent); }
 .ao .ao-source-note { margin-top: .75rem; font-size: .75rem; }
 .ao-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }

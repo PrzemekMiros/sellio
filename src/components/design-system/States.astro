@@ -2,7 +2,7 @@
 import Section from './Section.astro';
 import DataSkeleton from '../DataSkeleton.astro';
 import Icon from '../Icon.astro';
-const groups = [
+const groups: [string, string[][]][] = [
   ['Zamówienia WooCommerce', [['pending','Oczekuje'],['on-hold','Wstrzymane'],['processing','W realizacji'],['completed','Zrealizowane'],['cancelled','Anulowane'],['refunded','Zwrócone'],['failed','Nieudane']]],
   ['Realizacja Allegro', [['NEW','Nowe'],['PROCESSING','W realizacji'],['READY_FOR_SHIPMENT','Gotowe do wysyłki'],['READY_FOR_PICKUP','Gotowe do odbioru'],['SENT','Wysłane'],['PICKED_UP','Odebrane'],['CANCELLED','Anulowane'],['SUSPENDED','Wstrzymane'],['RETURNED','Zwrócone']]],
   ['Oferty Allegro', [['ACTIVE','Aktywna'],['ENDED','Zakończona'],['ACTIVATING','W trakcie aktywacji'],['INACTIVE','Nieaktywna']]],

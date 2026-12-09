@@ -19,8 +19,8 @@ export async function activateAllegroOffer(service: AllegroOAuth, account: strin
   return { pending: false };
 }
 export async function repairAllegroOffer(service: AllegroOAuth, account: string, id: string, raw: any) {
-  if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['description', 'manufacturerPart', 'responsibleProducerName', 'safetyInformation', 'productId', 'productCategoryId', 'version'].includes(key))) fail('Nieprawidłowe pola poprawy szkicu.');
-  for (const [key, max] of [['description', 20000], ['manufacturerPart', 200], ['responsibleProducerName', 50], ['safetyInformation', 5000], ['productId', 100], ['productCategoryId', 30]] as const) {
+  if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['manufacturerPart', 'responsibleProducerName', 'safetyInformation', 'productId', 'productCategoryId', 'version'].includes(key))) fail('Nieprawidłowe pola poprawy szkicu.');
+  for (const [key, max] of [['manufacturerPart', 200], ['responsibleProducerName', 50], ['safetyInformation', 5000], ['productId', 100], ['productCategoryId', 30]] as const) {
     if (typeof raw[key] !== 'string' || raw[key].length > max) fail(`Nieprawidłowa wartość pola ${key}.`);
   }
   const current = await read(await service.api(account, `/sale/product-offers/${id}`));
@@ -29,8 +29,6 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   const sets = current.productSet;
   if (!Array.isArray(sets) || sets.length !== 1 || !sets[0]?.product) throw new AllegroError('Ta oferta nie ma obsługiwanego produktu. Otwórz ją w Sales Center Allegro.', 400);
   const set = { ...sets[0] }, product = { ...set.product };
-  if (!raw.description.trim()) fail('Opis oferty nie może być pusty.');
-  const updatedContent = contentPatch({ images: current.images, description: { sections: [{ items: [{ type: 'TEXT', content: raw.description }] }] } });
   const { loadAllegroParameters } = await import('./allegro-catalog.ts');
   const categoryId = String(current.category?.id || '');
   const definitions = await loadAllegroParameters(service, account, categoryId);
@@ -55,7 +53,7 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   set.product = product;
   set.responsibleProducer = { type: 'NAME', name: raw.responsibleProducerName.trim() };
   set.safetyInformation = { type: 'TEXT', description: raw.safetyInformation.trim() };
-  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ ...updatedContent, productSet: [set] }) });
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ productSet: [set] }) });
   if (response.status === 202) {
     const location = response.headers.get('location') || '';
     const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));

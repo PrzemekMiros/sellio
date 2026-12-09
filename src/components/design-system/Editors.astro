@@ -9,10 +9,12 @@ import Icon from '../Icon.astro';
       {['P','H2','H3'].map(tag => <button type="button" data-ds-block={tag.toLowerCase()} aria-label={tag==='P' ? 'Akapit' : `Nagłówek ${tag}`}>{tag}</button>)}
       <button type="button" data-ds-command="bold" aria-label="Pogrubienie"><b>B</b></button><button type="button" data-ds-command="italic" aria-label="Kursywa"><i>I</i></button>
       <button type="button" data-ds-command="insertUnorderedList">• Lista</button><button type="button" data-ds-command="insertOrderedList">1. Lista</button>
+      <button type="button" data-ds-link-toggle aria-expanded="false" aria-controls="ds-editor-link">Link</button>
     </div>
+    <div id="ds-editor-link" class="ds-row" hidden><label>Adres odnośnika<input type="url" placeholder="https://example.com" data-ds-link-url /></label><button type="button" data-ds-insert-link>Wstaw link</button><small data-ds-link-error role="status"></small></div>
     <div contenteditable="true" role="textbox" aria-label="Opis demonstracyjny — wizualny" aria-multiline="true" class="ds-editor-visual" data-ds-visual><h3>Plecak miejski</h3><p>Przykładowy opis produktu. Zaznacz tekst i wypróbuj formatowanie.</p></div>
     <textarea rows="7" aria-label="Opis demonstracyjny — HTML" data-ds-html hidden></textarea>
-    <p class="ds-note">Edytor demonstracyjny obsługuje akapity, nagłówki, wyróżnienia i listy. Przy przełączeniu na widok wizualny usuwa inne znaczniki oraz atrybuty.</p>
+    <p class="ds-note">Edytor demonstracyjny obsługuje akapity, nagłówki, wyróżnienia, listy i linki HTTP(S). Przy przełączeniu na widok wizualny usuwa inne znaczniki oraz niebezpieczne atrybuty.</p>
   </div>
   <div class="ds-grid ds-spaced">
     <article class="ds-box"><h3>Media</h3><div class="ds-media"><div class="ds-photo"><Icon name="box" size={48} /><small>Brak zdjęcia</small></div><div><span class="ds-badge">Zdjęcie główne</span><p class="ds-note">Miniatura, stan pusty i wybór pliku.</p></div></div><label>Dodaj zdjęcie demonstracyjne<input type="file" accept="image/png,image/jpeg,image/webp" data-ds-file /><small data-ds-file-name>Plik pozostaje na Twoim urządzeniu; nie jest wysyłany.</small></label></article>

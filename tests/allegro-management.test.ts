@@ -1,9 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contentPatch, contentVersion, manageOffers } from '../netlify/lib/allegro-management.ts';
+import { contentPatch, contentVersion, manageOffers, repairAllegroOffer } from '../netlify/lib/allegro-management.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
 import { normalizeAllegroText, normalizeAllegroDescription } from '../src/lib/allegro-description.ts';
 const content = { images: ['https://example.com/a.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Opis</h2><p><b>Treść</b></p>' }] }] } };
+const repairFields = { manufacturerPart: 'Producent', responsibleProducerName: 'Firma', safetyInformation: 'Informacja', productId: '', productCategoryId: '' };
+test('repair updates only product metadata without validating or rewriting description/images', async () => {
+  for (const existingContent of [content, { images: [], description: null }]) {
+    const current = { ...existingContent, publication: { status: 'INACTIVE' }, category: { id: '123' }, productSet: [{ product: { id: 'product-1', parameters: [] } }] };
+    const calls: any[] = [];
+    const service = { api: async (...args: any[]) => {
+      calls.push(args);
+      if (args[1].endsWith('/parameters')) return Response.json({ parameters: [{ id: 'manufacturer', name: 'Producent części', type: 'string' }] });
+      if (args[2]?.method === 'PATCH') return Response.json({ id: '123' });
+      return Response.json(current);
+    } } as unknown as AllegroOAuth;
+    assert.deepEqual(await repairAllegroOffer(service, 'owner', '123', { ...repairFields, version: contentVersion(current) }), { pending: false });
+    const writes = calls.filter(call => call[2]?.method === 'PATCH');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0][0], 'owner');
+    const patch = JSON.parse(writes[0][2].body);
+    assert.deepEqual(Object.keys(patch), ['productSet']);
+    assert.deepEqual(patch.productSet[0].product.parameters, [{ id: 'manufacturer', values: ['Producent'] }]);
+    assert.equal(patch.productSet[0].safetyInformation.description, 'Informacja');
+  }
+});
+test('repair rejects removed description and image fields before contacting Allegro', async () => {
+  const service = { api: async () => { assert.fail('Unexpected provider request'); } } as unknown as AllegroOAuth;
+  for (const field of ['description','images']) {
+    await assert.rejects(repairAllegroOffer(service, 'owner', '123', { ...repairFields, [field]: 'new value', version: 'v1' }), /Nieprawidłowe pola/);
+  }
+});
 test('only content fields allowed; preserve HTML, reject unsafe tags, missing images and duplicates', () => {
   assert.deepEqual(contentPatch(content), content);
   assert.throws(() => contentPatch({ ...content, productSet: [] }));
