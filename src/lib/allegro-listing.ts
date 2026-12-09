@@ -14,6 +14,8 @@ export function initAllegroListing() {
   if (!isLocalPreview()) root.querySelector<HTMLDetailsElement>('.al-filter-panel')?.removeAttribute('open');
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const field = (name: string) => get<HTMLInputElement | HTMLSelectElement>(name);
+  // The catalog picker is optional; the simplified view selects its store automatically.
+  const storePicker = root.querySelector<HTMLSelectElement>('[data-store]');
   let stores: AllegroStore[] = [], store: AllegroStore | undefined;
   let products: Product[] = [], drafts = new Map<string, AllegroDraft>();
   const listedProductIds = new Set<string>(), activatingProductIds = new Set<string>(), draftProductIds = new Set<string>(), checkedSignatures = new Set<string>(), checkingSignatures = new Set<string>();
@@ -215,7 +217,7 @@ export function initAllegroListing() {
   async function loadCatalog() {
     if (busy) return;
     get('data-skeleton').hidden = false;
-    busy = true; get<HTMLButtonElement>('refresh').disabled = true; get<HTMLSelectElement>('store').disabled = true;
+    busy = true; get<HTMLButtonElement>('refresh').disabled = true; if (storePicker) storePicker.disabled = true;
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
@@ -234,7 +236,7 @@ export function initAllegroListing() {
       products = collected; drafts = new Map(saved.drafts.map((draft: AllegroDraft) => [draft.productId, draft]));
       feedback('');
     } catch (error) { loadFailed = true; root!.querySelector<HTMLDetailsElement>('.al-filter-panel')!.open = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
-    finally { get('data-skeleton').hidden = true; busy = false; get<HTMLButtonElement>('refresh').disabled = false; get<HTMLSelectElement>('store').disabled = !stores.length; render(); }
+    finally { get('data-skeleton').hidden = true; busy = false; get<HTMLButtonElement>('refresh').disabled = false; if (storePicker) storePicker.disabled = !stores.length; render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
     return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
@@ -740,7 +742,7 @@ export function initAllegroListing() {
   get('reset').addEventListener('click', () => { for (const name of ['search', 'stock']) field(name).value = ''; page = 1; render(); });
   get('prev').addEventListener('click', () => { page--; render(); }); get('next').addEventListener('click', () => { page++; render(); });
   get('refresh').addEventListener('click', () => { if (!stores.length) void initialize(); else void loadCatalog(); });
-  field('store').addEventListener('change', () => { store = stores.find(item => item.id === field('store').value); void loadCatalog(); });
+  storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker.value); void loadCatalog(); });
   window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
   async function initialize() {
     get('data-skeleton').hidden = false;
@@ -763,19 +765,21 @@ export function initAllegroListing() {
         if (!current || entry.id === productStore?.id) catalogs.set(key, entry);
       }
       stores = [...catalogs.values()]; store = stores.find(entry => entry.id === productStore?.id) || stores[0];
-      const select = get<HTMLSelectElement>('store'); select.replaceChildren();
-      if (!stores.length) select.add(new Option('Brak połączonych magazynów', ''));
-      for (const entry of stores) {
-        const provider = entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
-        const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
-        const date = entry.created_at ? new Date(entry.created_at) : null;
-        const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';
-        const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
-        select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
+      if (storePicker) {
+        const select = storePicker; select.replaceChildren();
+        if (!stores.length) select.add(new Option('Brak połączonych magazynów', ''));
+        for (const entry of stores) {
+          const provider = entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
+          const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
+          const date = entry.created_at ? new Date(entry.created_at) : null;
+          const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';
+          const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
+          select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
+        }
+        select.value = store?.id || '';
       }
-      select.value = store?.id || '';
       await loadCatalog();
-    } catch (error) { loadFailed = true; feedback((error as Error).message, true); get<HTMLSelectElement>('store').replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
+    } catch (error) { loadFailed = true; feedback((error as Error).message, true); storePicker?.replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
     finally { get('data-skeleton').hidden = true; render(); }
   }
   void initialize();

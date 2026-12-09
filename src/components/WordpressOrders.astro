@@ -62,7 +62,7 @@ import '../styles/orders-list.css';
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
   .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
   .orders-result { margin: 0; }
-  .orders-loading { display: grid; gap: 12px; padding: 34px 18px 26px; color: var(--muted); font-size: .78rem; }
+  .wordpress-orders > .orders-loading { display: grid; gap: 12px; padding: calc(var(--space-8) * 2) 18px 26px; color: var(--muted); font-size: .78rem; }
   .orders-loading-row { display: block; height: 42px; border: 1px solid var(--border); border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.2s ease-in-out infinite; }
   .orders-loading[hidden] { display: none; }
   @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
