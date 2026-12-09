@@ -298,6 +298,41 @@ export default async (request: Request) => {
       return json(await searchAllegroProducts(service, accountId, url.searchParams.get('phrase') || '', url.searchParams.get('mode') || ''));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać produktów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
   }
+  const offerSourceLink = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source-link$/);
+  if (offerSourceLink) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const input = await request.json() as { sku?: unknown };
+      if (typeof input.sku !== 'string' || !input.sku.trim() || input.sku.trim().length > 100) return json({ error: 'Wpisz dokładne SKU produktu Sellnexo.' }, 400);
+      const sku = input.sku.trim().toLocaleLowerCase('pl');
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const status = await service.status(accountId);
+      if (!status.account?.id) return json({ error: 'Połącz konto Allegro, aby przypisać ofertę.' }, 409);
+      const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSourceLink[1]}`);
+      if (!offerResponse.ok) return json({ error: 'Nie udało się potwierdzić oferty na połączonym koncie Allegro.' }, 502);
+      const storeEntries = await listBlobEntries('store:');
+      const candidates: Array<{ storeId: string; productId: string }> = [];
+      const checkedStores = new Set<string>();
+      for (const entry of storeEntries) {
+        const storeId = entry.key.slice('store:'.length);
+        if (!storeId || checkedStores.has(storeId) || !await findOwned(storeId, user.id, getMembers)) continue;
+        checkedStores.add(storeId);
+        for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
+          const productId = productEntry.key.slice(`product:${storeId}:`.length);
+          const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
+          if (!product) continue;
+          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+          const source = { ...product, ...overrides };
+          if (String(source.sku || '').trim().toLocaleLowerCase('pl') === sku) candidates.push({ storeId, productId });
+        }
+      }
+      if (candidates.length !== 1) return json({ error: candidates.length ? `SKU pasuje do ${candidates.length} produktów. Użyj SKU unikalnego dla właściwego produktu.` : `Nie znaleziono produktu Sellnexo o SKU „${input.sku.trim()}”. Sprawdź SKU w katalogu produktów.` }, 409);
+      const { storeId, productId } = candidates[0];
+      await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSourceLink[1]}`, { offerId: offerSourceLink[1], sellerId: status.account.id, storeId, productId, linkedAt: new Date().toISOString() });
+      return json({ linked: true, storeId, productId });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się powiązać oferty z produktem.' }, error instanceof AllegroError ? error.status : 503); }
+  }
   const offerSource = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source$/);
   if (offerSource) {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -305,7 +340,23 @@ export default async (request: Request) => {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const status = await service.status(accountId);
-      // Only a publication receipt establishes identity; never guess by title or SKU.
+      const explicitLinks: Array<{ storeId: string; productId: string }> = [];
+      for (const ownerId of await getMembers()) {
+        const link = await blobs.get(`allegro-offer-source:${ownerId}:${offerSource[1]}`, { type: 'json' }) as any;
+        if (!link || link.offerId !== offerSource[1] || link.sellerId !== status.account?.id) continue;
+        if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ storeId: link.storeId, productId: link.productId });
+      }
+      if (explicitLinks.length > 1) return json({ error: 'Do oferty zapisano kilka powiązań. Nie zmieniono opisu.' }, 409);
+      if (explicitLinks.length === 1) {
+        const { storeId, productId } = explicitLinks[0];
+        const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+        if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
+        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+        const source = { ...product, ...overrides };
+        const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
+        return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
+      }
+      // Automatic identity requires a publication receipt; manual SKU links are handled above.
       const matches: Array<{ storeId: string; productId: string }> = [];
       for (const ownerId of await getMembers()) {
         const prefix = `allegro-publication:${ownerId}:`;

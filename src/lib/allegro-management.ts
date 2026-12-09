@@ -11,13 +11,29 @@ export function initOfferManager() {
   let offset = 0, busy = false, countsNeeded = true;
   const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
   const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
-  const updates = createContentUpdates(root, api, lock, () => busy);
+  const updates = createContentUpdates(root, api, lock, () => busy, id => void linkSource(id));
   async function api(path = '', init?: RequestInit) {
-    const endpoint = path.startsWith('/catalog/') ? `/v1/admin/allegro${path}` : `/v1/admin/allegro/offers${path}`;
+    const endpoint = path.startsWith('/catalog/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
     const response = await authenticatedFetch(`${endpoint}`, init);
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error || 'Nie udało się pobrać danych Allegro.'), { status: response.status });
     return data;
+  }
+
+  async function linkSource(id: string) {
+    if (busy) return;
+    try {
+      const current = await api(`/${id}`);
+      const sku = window.prompt('Wpisz dokładne SKU produktu Sellnexo, który odpowiada tej ofercie. Powiązanie zostanie zapisane tylko wtedy, gdy SKU wskazuje jeden produkt.', current.external?.id || '');
+      if (sku == null || !sku.trim()) return;
+      lock(true);
+      await api(`/${id}/source-link`, { method: 'POST', body: JSON.stringify({ sku: sku.trim() }) });
+      lock(false);
+      await updates.update([id]);
+    } catch (error) {
+      lock(false);
+      get('list-message').textContent = (error as Error).message;
+    }
   }
 
   function lock(value: boolean) {
