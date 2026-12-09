@@ -1,6 +1,7 @@
 import { authenticatedFetch } from './auth';
 import { createOfferTable } from './allegro-offer-table';
 import { createContentUpdates } from './allegro-content-updates';
+import { createOfferRepair } from './allegro-offer-repair';
 
 export function initOfferManager() {
   const root = document.querySelector<HTMLElement>('[data-offer-manager]');
@@ -8,10 +9,12 @@ export function initOfferManager() {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const filters = get<HTMLFormElement>('filters');
   let offset = 0, busy = false, countsNeeded = true;
-  const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids));
+  const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
+  const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
   const updates = createContentUpdates(root, api, lock, () => busy);
   async function api(path = '', init?: RequestInit) {
-    const response = await authenticatedFetch(`/v1/admin/allegro/offers${path}`, init);
+    const endpoint = path.startsWith('/catalog/') ? `/v1/admin/allegro${path}` : `/v1/admin/allegro/offers${path}`;
+    const response = await authenticatedFetch(`${endpoint}`, init);
     const data = await response.json();
     if (!response.ok) throw Object.assign(new Error(data.error || 'Nie udało się pobrać danych Allegro.'), { status: response.status });
     return data;

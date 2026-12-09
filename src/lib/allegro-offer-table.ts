@@ -1,4 +1,4 @@
-export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void, onActivate: (ids: string[]) => void) {
+export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void, onActivate: (ids: string[]) => void, onRepair: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   let locked = false;
   let rows: any[] = [], selected = new Set<string>();
@@ -40,7 +40,9 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
       const price = offer.sellingMode?.price;
       cell(node('span', price?.amount == null ? '—' : `${Number(price.amount).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${price.currency || ''}`, 'ao-price'));
       const status = offer.publication?.status;
-      const badge = node('span', ({ ACTIVE: 'Trwająca', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'W kolejce' } as Record<string, string>)[status] || 'Nieznany', 'ao-status'); badge.dataset.state = status; cell(badge);
+      const statusCell = cell(node('span', ({ ACTIVE: 'Trwająca', ENDED: 'Zakończona', INACTIVE: 'Szkic', ACTIVATING: 'W kolejce' } as Record<string, string>)[status] || 'Nieznany', 'ao-status'));
+      statusCell.querySelector<HTMLElement>('.ao-status')!.dataset.state = status;
+      if (status === 'INACTIVE') { const repair = node('button', 'Popraw szkic', 'al-button') as HTMLButtonElement; repair.type = 'button'; repair.onclick = () => onRepair(String(offer.id)); statusCell.append(repair); }
       const duration = cell(node('span', offer.publication?.startedAt ? `Od ${date(offer.publication.startedAt)}` : 'Nie rozpoczęto'));
       duration.append(node('small', offer.publication?.endedAt ? `Do ${date(offer.publication.endedAt)}` : 'Brak daty zakończenia'));
       get('offers').append(tr);

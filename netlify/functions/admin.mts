@@ -7,7 +7,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { activateAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
@@ -335,6 +335,16 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await activateAllegroOffer(service, accountId, activateOffer[1]));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);
+  if (repairOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const body = await request.json();
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await repairAllegroOffer(service, accountId, repairOffer[1], body));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się zapisać poprawek szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const managedOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d{1,30})(?:\/operations\/([a-zA-Z0-9-]{1,100}))?)?$/);
   if (managedOffer) {

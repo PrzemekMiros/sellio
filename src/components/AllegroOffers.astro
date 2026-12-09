@@ -46,6 +46,18 @@ import '../styles/allegro-management.css';
       <button class="al-button al-primary" type="button" data-update-dismiss autofocus>Rozumiem</button>
     </div>
   </dialog>
+  <dialog class="ao-update-popup ao-repair-popup" data-repair-popup aria-labelledby="ao-repair-title">
+    <form data-repair-form>
+      <h2 id="ao-repair-title">Popraw szkic oferty</h2>
+      <p data-repair-message role="status" aria-live="polite"></p>
+      <label class="ao-repair-field">Opis oferty<textarea name="description" rows="8" maxlength="40000" placeholder="Popraw opis. Usuń prośby o kontakt, e-mail, telefon i zakup poza Allegro."></textarea></label>
+      <label class="ao-repair-field">Producent części<input name="manufacturerPart" maxlength="100" placeholder="Wartość parametru wymagana przez kategorię" /></label>
+      <label class="ao-repair-field">Producent odpowiedzialny (GPSR)<input name="responsibleProducerName" maxlength="50" placeholder="Nazwa producenta zapisana na koncie Allegro" /></label>
+      <label class="ao-repair-field">Informacja o bezpieczeństwie<textarea name="safetyInformation" rows="4" maxlength="5000" placeholder="Wymagana informacja dotycząca bezpieczeństwa produktu"></textarea></label>
+      <fieldset class="ao-repair-field"><legend>Powiązanie z produktem Allegro</legend><div class="ao-repair-search"><input name="productPhrase" type="search" placeholder="Wpisz nazwę produktu lub EAN" /><button class="al-button" type="button" data-repair-search>Szukaj</button></div><div data-repair-products></div><input name="productId" type="hidden" /><input name="productCategoryId" type="hidden" /><small data-repair-selected>Nie zmieniono produktu.</small></fieldset>
+      <div class="ao-popup-actions"><button class="al-button" type="button" data-repair-cancel>Anuluj</button><button class="al-button al-primary" type="submit" data-repair-save>Zapisz poprawki</button></div>
+    </form>
+  </dialog>
 </section>
 <script>
   import { initOfferManager } from '../lib/allegro-management';

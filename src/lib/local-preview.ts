@@ -71,6 +71,25 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     if (offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można wystawić tylko szkic oferty.' }, { status: 409 });
     offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
   }
+  const repair = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/repair$/);
+  if (repair && method === 'POST') {
+    const offer = data.managedAllegroOffers?.find(item => item.id === repair[1]);
+    if (!offer || offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można poprawiać tylko szkic oferty.' }, { status: 409 });
+    const input = JSON.parse(String(init.body || '{}'));
+    offer.description = { sections: [{ items: [{ type: 'TEXT', content: input.description }] }] };
+    if (offer.productSet?.[0]) {
+      const set = offer.productSet[0]; set.responsibleProducer = { type: 'NAME', name: input.responsibleProducerName };
+      set.safetyInformation = { type: 'TEXT', description: input.safetyInformation };
+      set.product ||= {}; if (input.productId) set.product.id = input.productId;
+      const part = set.product.parameters?.find((item: any) => /producent części/i.test(item.name || ''));
+      if (part) part.values = [input.manufacturerPart]; else (set.product.parameters ||= []).push({ id: 'preview-manufacturer-part', name: 'Producent części', values: [input.manufacturerPart] });
+    }
+    save(data); return Response.json({ pending: false });
+  }
+  if (method === 'GET' && url.pathname === '/v1/admin/allegro/catalog/products') {
+    const phrase = (url.searchParams.get('phrase') || '').toLocaleLowerCase('pl');
+    return Response.json({ products: (data.allegroProducts || []).filter(product => product.name.toLocaleLowerCase('pl').includes(phrase)) });
+  }
   const managed = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d+))?$/);
   if (managed) {
     const offers = data.managedAllegroOffers || [];

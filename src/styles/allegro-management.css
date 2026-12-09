@@ -29,6 +29,14 @@
 .ao-price { display: inline-block; border: 1px solid var(--border); padding: .375rem .5rem; border-radius: .25rem; font-variant-numeric: tabular-nums; }
 .ao-status { display: inline-flex; gap: .375rem; align-items: center; font-size: .75rem; }
 .ao-status::before { content: ''; width: .375rem; height: .375rem; border-radius: 50%; background: var(--muted); }
+.ao-status + .al-button { margin-left: .5rem; }
+.ao-repair-popup form { display: grid; gap: .75rem; }
+.ao-repair-field { display: grid; gap: .375rem; min-width: 0; font-size: .8125rem; font-weight: 600; }
+.ao-repair-field input,.ao-repair-field textarea { width: 100%; box-sizing: border-box; }
+.ao-repair-field small { color: var(--muted); font-weight: 400; }
+.ao-repair-search { display: flex; gap: .5rem; }
+.ao-repair-search input { flex: 1; min-width: 0; }
+[data-repair-products] { display: grid; gap: .375rem; max-height: 10rem; overflow: auto; }
 .ao-status[data-state=ACTIVE]::before { background: var(--accent); }
 .ao .ao-source-note { margin-top: .75rem; font-size: .75rem; }
 .ao-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; }
