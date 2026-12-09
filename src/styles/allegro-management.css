@@ -1,6 +1,6 @@
 .ao { display: grid; gap: 0; min-width: 0; }
 .ao-status-tabs { display: flex; overflow-x: auto; border-bottom: 1px solid var(--border); }
-.ao-status-tabs button { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; min-height: 4rem; padding: 1rem 1.5rem; border: 0; border-right: 1px solid var(--border); border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.ao-status-tabs button { flex-shrink: 0; display: flex; align-items: center; gap: .75rem; min-height: 2rem; padding: .5rem 1.5rem; border: 0; border-right: 1px solid var(--border); border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: 13px; cursor: pointer; }
 .ao-status-tabs button[aria-pressed=true] { border-bottom-color: var(--accent); color: var(--text); background: var(--surface); }
 .ao-status-tabs span { min-width: 2rem; border: 1px solid var(--border); border-radius: 1rem; padding: .125rem .5rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .ao-status-tabs button[aria-pressed=true] span { border-color: var(--accent); }
