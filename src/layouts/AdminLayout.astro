@@ -35,7 +35,9 @@ const { module } = Astro.props;
     .page-shell { view-transition-name: admin-content; }
     #sidebar { view-transition-name: admin-sidebar; }
     ::view-transition-group(admin-sidebar) { animation: none; z-index: 1; }
-    ::view-transition-old(admin-sidebar) { display: none; }
+    /* The outgoing snapshot is also shown while the new document is still
+       loading. Hiding it leaves an empty sidebar during that interval. */
+    ::view-transition-old(admin-sidebar),
     ::view-transition-new(admin-sidebar) { animation: none; opacity: 1; mix-blend-mode: normal; }
     ::view-transition-group(admin-content) { animation-duration: .15s; z-index: 0; }
     @media (prefers-reduced-motion: reduce) {

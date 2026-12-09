@@ -52,7 +52,7 @@ test('Integrations keeps the static sidebar visible while authentication is pend
   });
   await page.locator('#sidebar a[href="/admin/integracje"]').click();
   await expect(page).toHaveURL('/admin/integracje');
-  expect(heldAuthentication).toBe(true);
+  await expect.poll(() => heldAuthentication).toBe(true);
   await expect(page.locator('body')).toHaveClass(/auth-pending/);
   await expect(page.locator('#sidebar')).toBeVisible();
   await expect(page.locator('.page-shell')).toBeHidden();
