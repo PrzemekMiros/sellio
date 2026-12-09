@@ -62,6 +62,7 @@ export const navigation: NavigationItem[] = [
   link('Analityka', 'analityka', 'chart', 'Analiza sprzedaży, zamówień i wyników według kanału.'),
   link('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.'),
   link('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.'),
+  link('Ustawienia', 'ustawienia', 'settings', 'Dane konta, bezpieczeństwo i standard interfejsu Sellnexo.'),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),

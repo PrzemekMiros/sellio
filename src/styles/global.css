@@ -1304,3 +1304,8 @@ h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 .integration-empty { padding: 26px !important; color: color-mix(in srgb, var(--ink) 25%, var(--paper)); text-align: center !important; }
 .ebay-node strong { color: color-mix(in srgb, var(--danger) 95%, var(--ink)); }
 .ebay-type { background: color-mix(in srgb, var(--danger) 75%, var(--ink)); }
+
+/* Wszystkie karty administracyjne korzystają ze wspólnego promienia kart. */
+:root :is(.wordpress-products, .wordpress-orders, .products-table-wrap, .orders-table-wrap, .welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .integration-overview, .integration-settings, .integration-choice, .catalog-center, .catalog-accordion, .sync-accordion, .information-card, .ai-settings, .ai-generation, .associations-card, .al-card, .al-catalog-card, .ao-board, .ao-update-results, .at-workspace, .at-section-card, .at-library, .at-builder) {
+  border-radius: var(--radius-card) !important;
+}

@@ -20,7 +20,7 @@ export function initAllegroListing() {
   let selected = new Set<string>(), editing: AllegroDraft[] = [];
   let pendingEditorIds: string[] = [];
   let allegroSettings: AllegroSettings | null = null, settingsBusy = false;
-  let page = 1, view = 'all', busy = false, dirty = false, loadFailed = false, allegroConnected = false;
+  let page = 1, busy = false, dirty = false, loadFailed = false, allegroConnected = false;
   let retryBatch: { action: string; ids: string[] } | null = null;
   const parameterRequests = new Map<string, Promise<AllegroParameterDefinition[]>>();
   let offerTemplates: AllegroTemplate[] = [], templateLoadError = '';
@@ -132,11 +132,9 @@ export function initAllegroListing() {
   const stockKind = (product: Product) => product.stock_status === 'outofstock' || product.stock_quantity === 0 ? 'empty' : Number(product.stock_quantity) > 0 || product.stock_status === 'instock' ? 'available' : 'unknown';
   function filtered() {
     const query = field('search').value.trim().toLocaleLowerCase('pl');
-    const category = field('category').value, stock = field('stock').value;
+    const stock = field('stock').value;
     return products.filter(product => (!query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query))
-      && (!category || (product.categories || []).some((item: Product) => String(item.id) === category))
-      && (!stock || stockKind(product) === stock) && (view !== 'drafts' || drafts.has(String(product.id))))
-      .sort((a, b) => field('sort').value === 'price-asc' ? Number(a.price || 0) - Number(b.price || 0) : field('sort').value === 'price-desc' ? Number(b.price || 0) - Number(a.price || 0) : field('sort').value === 'stock' ? Number(b.stock_quantity || 0) - Number(a.stock_quantity || 0) : String(a.name).localeCompare(String(b.name), 'pl'));
+      && (!stock || stockKind(product) === stock));
   }
   function visibleProducts() { const size = Number(field('page-size').value); return filtered().slice((page - 1) * size, page * size); }
   function updateSelection() {
@@ -150,7 +148,7 @@ export function initAllegroListing() {
     const saved = [...selected].filter(id => drafts.has(id)).length;
     get('selection-note').textContent = selected.size ? `Zapisane szkice: ${saved}. Poza bieżącymi filtrami: ${selected.size - matching}. Akcja obejmie wszystkie zaznaczone produkty.` : 'Zaznacz produkty na stronie lub wszystkie wyniki wyszukiwania.';
     const visible = visibleProducts(); const checked = visible.filter(item => selected.has(String(item.id))).length;
-    const all = get<HTMLInputElement>('select-page'); all.checked = visible.length > 0 && checked === visible.length; all.indeterminate = checked > 0 && checked < visible.length; all.disabled = !visible.length || busy;
+    const all = get<HTMLInputElement>('products-select-all'); all.checked = visible.length > 0 && checked === visible.length; all.indeterminate = checked > 0 && checked < visible.length; all.disabled = !visible.length || busy;
   }
   function render() {
     const items = filtered(), size = Number(field('page-size').value), pages = Math.max(1, Math.ceil(items.length / size));
@@ -165,7 +163,7 @@ export function initAllegroListing() {
       const signature = String(product.sku || '');
       const isActivating = !listed && activatingProductIds.has(id);
       const isDraft = !listed && !isActivating && draftProductIds.has(id);
-      const statusLabel = listed ? '✓ Wystawiony' : isActivating ? '◷ W kolejce' : isDraft ? '◷ Szkic' : !allegroConnected ? 'Połącz konto' : !signature ? 'Brak indeksu' : checkedSignatures.has(signature) ? '— Brak oferty' : 'Sprawdzanie…';
+      const statusLabel = listed ? '✓ Wystawiony' : isActivating ? '◷ W kolejce' : isDraft ? '◷ Szkic' : !allegroConnected ? 'Połącz konto' : !signature ? 'Brak indeksu' : checkedSignatures.has(signature) ? 'Brak oferty' : 'Sprawdzanie…';
       const statusBadge = text('span', statusLabel, `al-listing-status${listed ? ' is-listed' : isActivating ? ' is-activating' : isDraft ? ' is-draft' : ''}`);
       statusBadge.setAttribute('aria-label', listed ? 'Produkt ma aktywną ofertę na Allegro' : isActivating ? 'Oferta produktu jest w kolejce Allegro' : isDraft ? 'Produkt ma szkic oferty na Allegro' : 'Produkt nie ma aktywnej oferty na Allegro'); listingCell.append(statusBadge);
       const price = product.price != null && product.price !== '' && Number.isFinite(Number(product.price)) ? `${Number(product.price).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${product.currency || 'PLN'}` : '-';
@@ -175,12 +173,12 @@ export function initAllegroListing() {
       get('products').append(row);
     }
     void refreshListedStatus();
-    get('total').textContent = String(products.length); get('draft-count').textContent = String(products.filter(p => drafts.has(String(p.id))).length);
+    get('total').textContent = String(products.length);
     get('results').textContent = !get('data-skeleton').hidden ? '' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
     get('page-label').textContent = `${page} z ${pages}`;
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
     get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
-    get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : view === 'drafts' ? 'Brak szkiców dla tych filtrów' : 'Nie znaleziono produktów';
+    get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : 'Nie znaleziono produktów';
     get('empty-description').textContent = loadFailed ? 'Sprawdź komunikat powyżej i kliknij „Odśwież”. Błąd odczytu nie oznacza braku zaimportowanych produktów.' : !store ? 'Dodaj połączenie WooCommerce w Integracjach, aby przygotowywać oferty.' : !products.length ? (stores.length > 1 ? 'Wybierz inne połączenie w polu „Magazyn”. Produkty mogą być zapisane pod innym połączeniem tego samego sklepu.' : 'Zaimportuj produkty ze sklepu, a następnie wróć do wystawiania.') : 'Zmień filtry lub przygotuj nowy szkic z listy produktów.';
     get<HTMLAnchorElement>('empty-import').hidden = loadFailed || products.length > 0;
     updateSelection();
@@ -234,10 +232,6 @@ export function initAllegroListing() {
       const saved = await api(base());
       if (!Array.isArray(saved.drafts)) throw new Error('Nie udało się odczytać zapisanych szkiców.');
       products = collected; drafts = new Map(saved.drafts.map((draft: AllegroDraft) => [draft.productId, draft]));
-      const categories = new Map<string, string>();
-      for (const product of products) for (const category of product.categories || []) categories.set(String(category.id), String(category.name));
-      const select = get<HTMLSelectElement>('category'); select.replaceChildren(new Option('Pokaż wszystkie produkty', ''));
-      for (const [id, name] of [...categories].sort((a, b) => a[1].localeCompare(b[1], 'pl'))) select.add(new Option(name, id));
       feedback('');
     } catch (error) { loadFailed = true; root!.querySelector<HTMLDetailsElement>('.al-filter-panel')!.open = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
     finally { get('data-skeleton').hidden = true; busy = false; get<HTMLButtonElement>('refresh').disabled = false; get<HTMLSelectElement>('store').disabled = !stores.length; render(); }
@@ -741,10 +735,9 @@ export function initAllegroListing() {
   get('retry-batch').addEventListener('click', () => { if (retryBatch) void runBatch(retryBatch.action, [...retryBatch.ids]); });
   get('select-filtered').addEventListener('click', () => { for (const product of filtered()) selected.add(String(product.id)); render(); });
   get('clear-selection').addEventListener('click', () => { selected.clear(); render(); });
-  get<HTMLInputElement>('select-page').addEventListener('change', event => { for (const product of visibleProducts()) { if ((event.target as HTMLInputElement).checked) selected.add(String(product.id)); else selected.delete(String(product.id)); } render(); });
-  for (const name of ['search', 'category', 'stock', 'sort', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
-  get('reset').addEventListener('click', () => { for (const name of ['search', 'category', 'stock']) field(name).value = ''; page = 1; render(); });
-  root.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(tab => tab.addEventListener('click', () => { view = tab.dataset.view!; page = 1; root.querySelectorAll('[data-view]').forEach(item => item.setAttribute('aria-pressed', String(item === tab))); render(); }));
+  get<HTMLInputElement>('products-select-all').addEventListener('change', event => { for (const product of visibleProducts()) { if ((event.target as HTMLInputElement).checked) selected.add(String(product.id)); else selected.delete(String(product.id)); } render(); });
+  for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
+  get('reset').addEventListener('click', () => { for (const name of ['search', 'stock']) field(name).value = ''; page = 1; render(); });
   get('prev').addEventListener('click', () => { page--; render(); }); get('next').addEventListener('click', () => { page++; render(); });
   get('refresh').addEventListener('click', () => { if (!stores.length) void initialize(); else void loadCatalog(); });
   field('store').addEventListener('change', () => { store = stores.find(item => item.id === field('store').value); void loadCatalog(); });

@@ -1,0 +1,66 @@
+---
+import Icon from './Icon.astro';
+---
+<section class="design-system" aria-labelledby="design-system-title">
+  <header class="design-system-header">
+    <div>
+      <span class="eyebrow">STANDARD INTERFEJSU</span>
+      <h2 id="design-system-title">Design system</h2>
+      <p>Wspólne zasady wizualne panelu Sellnexo: typografia, kolory, odstępy, komponenty i stany interfejsu.</p>
+    </div>
+    <span class="design-system-version">Sellnexo UI · v1</span>
+  </header>
+
+  <div class="design-system-grid">
+    <section class="design-card design-tokens" aria-labelledby="design-tokens-title">
+      <div class="design-card-heading"><div><span class="design-kicker">01</span><h3 id="design-tokens-title">Tokeny kolorów</h3></div><Icon name="settings" size={18} /></div>
+      <div class="color-token-list">
+        <div><span class="color-swatch color-swatch-surface"></span><span><strong>Surface</strong><small>--surface · karty i panele</small></span></div>
+        <div><span class="color-swatch color-swatch-paper"></span><span><strong>Paper</strong><small>--paper · tło aplikacji</small></span></div>
+        <div><span class="color-swatch color-swatch-accent"></span><span><strong>Accent</strong><small>--accent · akcje i focus</small></span></div>
+        <div><span class="color-swatch color-swatch-muted"></span><span><strong>Muted</strong><small>--muted · opisy pomocnicze</small></span></div>
+        <div><span class="color-swatch color-swatch-danger"></span><span><strong>Danger</strong><small>--danger · działania destrukcyjne</small></span></div>
+      </div>
+    </section>
+
+    <section class="design-card typography-card" aria-labelledby="typography-title">
+      <div class="design-card-heading"><div><span class="design-kicker">02</span><h3 id="typography-title">Typografia</h3></div><Icon name="file" size={18} /></div>
+      <div class="type-samples"><div><span class="type-label">H1 · strona</span><strong class="type-h1">Panel sprzedaży</strong></div><div><span class="type-label">H2 · sekcja</span><strong class="type-h2">Lista zamówień</strong></div><div><span class="type-label">Body · treść</span><p>Krótki opis pomaga szybko zrozumieć kontekst i kolejne działanie.</p></div><div><span class="type-label">Small · pomocniczy</span><small>Ostatnia synchronizacja: dzisiaj, 12:45</small></div></div>
+    </section>
+
+    <section class="design-card" aria-labelledby="buttons-title">
+      <div class="design-card-heading"><div><span class="design-kicker">03</span><h3 id="buttons-title">Przyciski i akcje</h3></div><Icon name="bolt" size={18} /></div>
+      <div class="component-row"><button class="button button-primary" type="button">Główna akcja</button><button class="button" type="button">Drugorzędna</button><button class="button button-quiet" type="button">Cicha akcja</button><button class="button button-danger" type="button">Usuń</button></div>
+      <div class="component-row"><button class="icon-button" type="button" aria-label="Edytuj"><Icon name="edit" size={17} /></button><button class="icon-button" type="button" aria-label="Ustawienia"><Icon name="settings" size={17} /></button><button class="button" type="button" disabled>Nieaktywna</button></div>
+    </section>
+
+    <section class="design-card" aria-labelledby="forms-title">
+      <div class="design-card-heading"><div><span class="design-kicker">04</span><h3 id="forms-title">Formularze</h3></div><Icon name="edit" size={18} /></div>
+      <div class="form-samples"><label>Adres e-mail<input type="email" value="kontakt@sellnexo.pl" /></label><label>Status<select><option>Aktywny</option><option>Szkic</option></select></label><label class="form-sample-wide">Opis pomocniczy<textarea rows="2" placeholder="Wpisz krótką informację…"></textarea></label></div>
+    </section>
+
+    <section class="design-card design-card-wide" aria-labelledby="cards-title">
+      <div class="design-card-heading"><div><span class="design-kicker">05</span><h3 id="cards-title">Karty i statusy</h3></div><Icon name="layout" size={18} /></div>
+      <div class="mini-card-row"><article class="mini-card"><span class="mini-card-icon"><Icon name="bag" size={17} /></span><div><strong>Zamówienia</strong><small>Ostatnie 30 dni</small></div><b>128</b></article><article class="mini-card"><span class="mini-card-icon is-accent"><Icon name="check" size={17} /></span><div><strong>Synchronizacja</strong><small>Wszystko działa poprawnie</small></div><span class="status-pill status-success">Gotowe</span></article><article class="mini-card"><span class="mini-card-icon is-warning"><Icon name="clock" size={17} /></span><div><strong>Import danych</strong><small>Wymaga uwagi</small></div><span class="status-pill status-warning">W toku</span></article></div>
+    </section>
+
+    <section class="design-card design-card-wide" aria-labelledby="table-title">
+      <div class="design-card-heading"><div><span class="design-kicker">06</span><h3 id="table-title">Tabela danych</h3></div><Icon name="chart" size={18} /></div>
+      <div class="design-table-wrap"><table><thead><tr><th>Produkt</th><th>Status</th><th>Aktualizacja</th><th>Akcja</th></tr></thead><tbody><tr><td><strong>Plecak miejski</strong><small>SKU: PLE-001</small></td><td><span class="status-pill status-success">Aktywny</span></td><td>12 min temu</td><td><button class="table-action" type="button">Otwórz</button></td></tr><tr><td><strong>Kurtka outdoor</strong><small>SKU: KUR-014</small></td><td><span class="status-pill status-warning">Oczekuje</span></td><td>W trakcie</td><td><button class="table-action" type="button">Sprawdź</button></td></tr></tbody></table></div>
+    </section>
+
+    <section class="design-card" aria-labelledby="icons-title">
+      <div class="design-card-heading"><div><span class="design-kicker">07</span><h3 id="icons-title">Ikony</h3></div><Icon name="info" size={18} /></div>
+      <div class="icon-grid">{['dashboard','bag','box','tag','truck','plug','chart','settings','users','info','check','clock'].map(name => <span title={name}><Icon name={name} size={20} /></span>)}</div>
+    </section>
+
+    <section class="design-card" aria-labelledby="states-title">
+      <div class="design-card-heading"><div><span class="design-kicker">08</span><h3 id="states-title">Stany interfejsu</h3></div><Icon name="activity" size={18} /></div>
+      <div class="state-list"><div class="state-line"><span class="state-dot is-success"></span><span><strong>Sukces</strong><small>Operacja zakończona poprawnie</small></span></div><div class="state-line"><span class="state-dot is-warning"></span><span><strong>Ostrzeżenie</strong><small>Sprawdź dane przed zapisaniem</small></span></div><div class="state-line"><span class="state-dot is-danger"></span><span><strong>Błąd</strong><small>Nie udało się wykonać operacji</small></span></div></div>
+    </section>
+  </div>
+</section>
+<style>
+  .design-system{margin-top:28px;color:var(--text)}.design-system-header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:22px}.design-system-header h2{margin:5px 0 7px;font-size:1.35rem}.design-system-header p{max-width:680px;margin:0;color:var(--muted);line-height:1.6}.design-system-version{padding:7px 10px;border:1px solid var(--border);border-radius:999px;color:var(--muted);font-size:.7rem;font-weight:700;white-space:nowrap}.design-system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.design-card{min-width:0;padding:20px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}.design-card-wide{grid-column:1/-1}.design-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.design-card-heading h3{margin:3px 0 0;font-size:.95rem}.design-card-heading>svg{color:var(--muted)}.design-kicker,.type-label{display:block;color:var(--accent);font-size:.65rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}.color-token-list{display:grid;gap:10px}.color-token-list>div{display:flex;align-items:center;gap:10px}.color-token-list strong,.color-token-list small,.type-samples strong,.type-samples small{display:block}.color-token-list small{margin-top:2px;color:var(--muted);font-size:.7rem}.color-swatch{display:block;width:28px;height:28px;flex:0 0 auto;border:1px solid var(--border);border-radius:var(--radius-card)}.color-swatch-surface{background:var(--surface)}.color-swatch-paper{background:var(--paper)}.color-swatch-accent{background:var(--accent)}.color-swatch-muted{background:var(--muted)}.color-swatch-danger{background:var(--danger)}.type-samples{display:grid;gap:13px}.type-h1{font-size:1.5rem;letter-spacing:-.04em}.type-h2{font-size:1.1rem}.type-samples p{margin:3px 0 0;color:var(--text);line-height:1.55}.type-samples small{margin-top:3px;color:var(--muted)}.component-row{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}.button-danger{border-color:var(--danger);color:var(--text);background:color-mix(in srgb,var(--danger) 12%,var(--surface))}.button-quiet{border-color:transparent;background:transparent}.icon-button{display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid var(--border);border-radius:var(--radius-control);color:var(--text);background:var(--surface);cursor:pointer}.form-samples{display:grid;grid-template-columns:1fr 1fr;gap:14px}.form-samples label{display:grid;gap:7px;font-size:.75rem;font-weight:700}.form-samples input,.form-samples select,.form-samples textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:var(--radius-control);color:var(--text);background:var(--surface);font:inherit;font-size:.8rem}.form-sample-wide{grid-column:1/-1}.mini-card-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mini-card{display:flex;align-items:center;gap:10px;min-width:0;padding:14px;border:1px solid var(--border);border-radius:var(--radius-card);background:color-mix(in srgb,var(--surface) 96%,var(--text))}.mini-card>div{min-width:0;flex:1}.mini-card strong,.mini-card small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini-card small{margin-top:3px;color:var(--muted);font-size:.68rem}.mini-card>b{font-size:1.05rem}.mini-card-icon{display:grid;place-items:center;width:32px;height:32px;flex:0 0 auto;border-radius:var(--radius-control);color:var(--muted);background:color-mix(in srgb,var(--muted) 12%,transparent)}.mini-card-icon.is-accent{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.mini-card-icon.is-warning{color:var(--warning);background:color-mix(in srgb,var(--warning) 12%,transparent)}.status-pill{display:inline-flex;align-items:center;padding:4px 8px;border:1px solid var(--border);border-radius:999px;font-size:.64rem;font-weight:750;white-space:nowrap}.status-success{color:var(--success);border-color:color-mix(in srgb,var(--success) 35%,var(--border))}.status-warning{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 35%,var(--border))}.design-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:var(--radius-card)}.design-table-wrap table{width:100%;border-collapse:collapse;font-size:.78rem}.design-table-wrap th,.design-table-wrap td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}.design-table-wrap th{color:var(--muted);background:var(--list-header);font-size:.68rem;font-weight:650}.design-table-wrap tr:last-child td{border-bottom:0}.design-table-wrap td small{display:block;margin-top:3px;color:var(--muted);font-size:.68rem}.table-action{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-control);color:var(--text);background:transparent;font:inherit;font-size:.68rem;cursor:pointer}.icon-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.icon-grid span{display:grid;place-items:center;min-height:44px;border:1px solid var(--border);border-radius:var(--radius-control);color:var(--muted);background:color-mix(in srgb,var(--surface) 96%,var(--text))}.state-list{display:grid;gap:12px}.state-line{display:flex;align-items:flex-start;gap:10px}.state-line strong,.state-line small{display:block}.state-line small{margin-top:3px;color:var(--muted);font-size:.7rem}.state-dot{width:9px;height:9px;margin-top:4px;flex:0 0 auto;border-radius:50%;background:var(--muted)}.state-dot.is-success{background:var(--success)}.state-dot.is-warning{background:var(--warning)}.state-dot.is-danger{background:var(--danger)}
+  @media(max-width:760px){.design-system-header{flex-direction:column;gap:10px}.design-system-grid{grid-template-columns:1fr}.design-card-wide{grid-column:auto}.mini-card-row{grid-template-columns:1fr}.form-samples{grid-template-columns:1fr}.form-sample-wide{grid-column:auto}.icon-grid{grid-template-columns:repeat(4,1fr)}}
+</style>

@@ -13,6 +13,7 @@ import PrestashopIntegration from './PrestashopIntegration.astro';
 import WordpressProducts from './WordpressProducts.astro';
 import WordpressOrders from './WordpressOrders.astro';
 import AccountSettings from './AccountSettings.astro';
+import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
 import AIDescriptionSettings from './AIDescriptionSettings.astro';
 import AllegroTemplates from './AllegroTemplates.astro';
@@ -37,4 +38,5 @@ const { module } = Astro.props;
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
 {module.slug === 'model-opisow-ai' && <AIDescriptionSettings />}
 {module.slug === 'ustawienia' && <AccountSettings />}
+{module.slug === 'ustawienia' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}
