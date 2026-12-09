@@ -140,6 +140,7 @@ const editorTabs = [
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
         <p class="sr-only">Galeria zdjęć produktu zaimportowanych z WooCommerce.</p>
+        <div class="product-media-toolbar"><label class="button product-media-upload" data-media-upload-label>Dodaj zdjęcia<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-media-upload hidden /></label><p data-media-feedback role="status" aria-live="polite">Możesz dodać maksymalnie 16 zdjęć. Zmiany galerii zapisz przyciskiem „Zapisz”.</p></div>
         <div class="product-editor-gallery" data-editor-media></div>
       </section>
       <section class="product-editor-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants" data-editor-panel="variants" hidden>
@@ -248,6 +249,8 @@ const editorTabs = [
   const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
   const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
   let editorProduct: Record<string, any> | null = null;
+  let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
+  let editorMediaDirty = false;
   const aiDialog = document.querySelector<HTMLDialogElement>('[data-ai-description-dialog]')!;
   const aiGenerationFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-generation-feedback]')!;
   const aiPrompt = aiDialog.querySelector<HTMLTextAreaElement>('[data-ai-prompt]')!;
@@ -405,17 +408,26 @@ const editorTabs = [
       variantsTarget.append(list);
     } else { const empty = document.createElement('p'); empty.className = 'product-editor-empty'; empty.textContent = product.type === 'variable' ? 'Brak wariantów w aktualnie załadowanym katalogu.' : product.type === 'variation' ? 'Ten produkt jest wariantem. Produkt nadrzędny znajdziesz w zakładce Relacje.' : 'Ten produkt nie ma załadowanych wariantów.'; variantsTarget.append(empty); }
     const gallery = editor.querySelector<HTMLElement>('[data-editor-media]')!; gallery.replaceChildren();
-    const images: Array<{ url: string; alt?: string }> = (Array.isArray(product.images) ? product.images : []).flatMap((image: Record<string, any>) => {
-      try { const url = new URL(image.url); return ['https:', 'http:'].includes(url.protocol) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '' }] : []; } catch { return []; }
+    if (!editorMediaDirty) editorImages = (Array.isArray(product.images) ? product.images : []).flatMap((image: Record<string, any>) => {
+      try { const url = new URL(image.url); return ['https:', 'http:'].includes(url.protocol) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '', ...(image.id != null ? { id: String(image.id) } : {}), ...(image.uploaded === true ? { uploaded: true } : {}) }] : []; } catch { return []; }
     }).slice(0, 16);
+    const uploadInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
+    const uploadLabel = editor.querySelector<HTMLElement>('[data-media-upload-label]')!;
+    const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
+    const canUpload = editorConnection?.provider === 'wordpress';
+    uploadLabel.hidden = !canUpload;
+    mediaFeedback.textContent = canUpload ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Zapisz zmiany przyciskiem „Zapisz”.` : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
+    uploadInput.disabled = !canUpload || editorImages.length >= 16;
     for (let index = 0; index < 16; index++) {
       const slot = document.createElement('div'); slot.className = 'product-media-slot';
       const number = document.createElement('span'); number.className = 'product-media-number'; number.textContent = String(index + 1); slot.append(number);
-      const image = images[index];
+      const image = editorImages[index];
       if (image) {
         slot.classList.add('has-image'); const img = document.createElement('img'); const source = document.createElement('span');
         img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} - zdjęcie ${index + 1}`; img.loading = 'lazy';
-        source.className = 'product-media-source'; source.textContent = 'zewnętrzne'; slot.append(img, source);
+      source.className = 'product-media-source'; source.textContent = (image as any).uploaded ? 'wgrane' : 'zewnętrzne';
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'product-media-remove'; remove.dataset.mediaRemove = String(index); remove.setAttribute('aria-label', `Usuń zdjęcie ${index + 1}`); remove.textContent = 'Usuń';
+        slot.append(img, source, remove);
       }
       gallery.append(slot);
     }
@@ -712,6 +724,7 @@ const editorTabs = [
   editorName.addEventListener('input', updateNameCount);
   function openEditor(product: Record<string, any>, initialTab = 'product') {
     editorProduct = product;
+    editorMediaDirty = false;
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
     editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
@@ -742,6 +755,39 @@ const editorTabs = [
     renderProductDetails(product); selectTab(initialTab);
     editor.showModal();
   }
+  const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;
+  const mediaInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
+  const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
+  mediaGallery.addEventListener('click', event => {
+    const remove = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-media-remove]');
+    if (!remove || !editorProduct) return;
+    const index = Number(remove.dataset.mediaRemove);
+    if (!Number.isInteger(index) || index < 0 || index >= editorImages.length) return;
+    editorImages.splice(index, 1); editorMediaDirty = true; renderProductDetails(editorProduct);
+    mediaFeedback.textContent = 'Zdjęcie usunięto z galerii. Kliknij „Zapisz”, aby zachować zmiany.';
+  });
+  mediaInput.addEventListener('change', async () => {
+    if (!editorProduct || !editorConnection) return;
+    const files = Array.from(mediaInput.files || []); mediaInput.value = '';
+    if (files.length > 16 - editorImages.length) { mediaFeedback.textContent = `Możesz dodać jeszcze ${16 - editorImages.length} zdjęć.`; return; }
+    const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+    const saved = editorConnection, productId = String(editorProduct.id);
+    mediaInput.disabled = true;
+    try {
+      for (const file of files) {
+        if (!allowed.has(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Wybierz JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.');
+        mediaFeedback.textContent = `Wgrywanie zdjęcia ${editorImages.length + 1} z ${editorImages.length + files.length}…`;
+        const body = new FormData(); body.append('file', file, file.name);
+        const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/wordpress/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(productId)}/media`, { method: 'POST', body });
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się wgrać zdjęcia.');
+        editorImages.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
+        editorMediaDirty = true;
+        renderProductDetails(editorProduct);
+      }
+      mediaFeedback.textContent = 'Zdjęcia wgrano. Kliknij „Zapisz”, aby dodać je do galerii produktu.';
+    } catch (error) { mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
+    finally { mediaInput.disabled = editorConnection?.provider !== 'wordpress' || editorImages.length >= 16; }
+  });
   const openAdjacentProduct = (direction: number) => {
     if (!editorProduct) return;
     const navigationProducts = filteredProducts();
@@ -768,6 +814,7 @@ const editorTabs = [
     const values = new FormData(editorForm); const id = String(values.get('id')); const payload: Record<string, unknown> = {};
     for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description']) payload[field] = values.get(field) || null;
     payload.price = payload.sale_price || payload.regular_price;
+    if (editorMediaDirty) payload.images = editorImages;
     if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -777,6 +824,7 @@ const editorTabs = [
         Object.defineProperty(data.product, '__sellioConnection', { value: saved, configurable: true });
         products[index] = data.product; editorProduct = data.product;
       }
+      editorMediaDirty = false;
       renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.';
     } catch (error) { editorFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; }
   });

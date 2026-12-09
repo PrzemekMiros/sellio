@@ -91,7 +91,7 @@ async function resolveSharedAccountId<T extends { status(id: string): Promise<{ 
   }
   return userId;
 }
-const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description'] as const;
+const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description', 'images'] as const;
 
 class CSVSchemaRequiredError extends Error {
   code = 'CSV_SCHEMA_REQUIRED';
@@ -144,7 +144,19 @@ function productUpdate(input: Record<string, unknown>) {
   for (const field of editableProductFields) {
     if (!(field in input)) continue;
     const value = input[field];
-    if (field === 'stock_quantity') {
+    if (field === 'images') {
+      if (!Array.isArray(value) || value.length > 16) throw new Error('Galeria może zawierać maksymalnie 16 zdjęć.');
+      const seen = new Set<string>();
+      update.images = value.map((image: any) => {
+        if (!image || typeof image !== 'object' || typeof image.url !== 'string' || image.url.length > 2048) throw new Error('Nieprawidłowe zdjęcie w galerii.');
+        let url: URL; try { url = new URL(image.url); } catch { throw new Error('Zdjęcie musi mieć poprawny adres URL.'); }
+        if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || seen.has(url.href)) throw new Error('Zdjęcia muszą mieć unikalne, poprawne adresy URL.');
+        seen.add(url.href);
+        if (image.alt !== undefined && (typeof image.alt !== 'string' || image.alt.length > 500)) throw new Error('Tekst alternatywny zdjęcia może mieć maksymalnie 500 znaków.');
+        if (image.uploaded !== undefined && typeof image.uploaded !== 'boolean') throw new Error('Nieprawidłowe źródło zdjęcia.');
+        return { ...(image.id != null ? { id: String(image.id).slice(0, 100) } : {}), url: url.href, ...(image.alt ? { alt: image.alt } : {}), ...(image.uploaded ? { uploaded: true } : {}) };
+      });
+    } else if (field === 'stock_quantity') {
       if (value !== null && (!Number.isInteger(value) || Number(value) < 0)) throw new Error('Stan magazynowy musi być liczbą całkowitą nie mniejszą od zera.');
       update[field] = value;
     } else if (field === 'status') {
@@ -781,6 +793,29 @@ export default async (request: Request) => {
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
   const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products\/([^/]+)$/);
+  const mediaUploadMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/products\/([^/]+)\/media$/);
+  if (mediaUploadMatch) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    const connection = await findOwned(mediaUploadMatch[1], user.id, getMembers);
+    if (!connection) return json({ error: 'Nie znaleziono połączonego sklepu.' }, 404);
+    if (connection.metadata.platform && connection.metadata.platform !== 'wordpress') return json({ error: 'Wgrywanie zdjęć jest dostępne dla WooCommerce.' }, 400);
+    const productId = decodeURIComponent(mediaUploadMatch[2]);
+    if (!await blobs.get(`product:${mediaUploadMatch[1]}:${productId}`, { type: 'json' })) return json({ error: 'Nie znaleziono produktu.' }, 404);
+    try {
+      const input = await request.formData();
+      const file = input.get('file');
+      if (!file || typeof file === 'string' || !('arrayBuffer' in file)) return json({ error: 'Wybierz zdjęcie do wgrania.' }, 400);
+      const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      if (!allowedTypes.has(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) return json({ error: 'Dozwolone są pliki JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.' }, 400);
+      const catalogToken = String(connection.metadata.catalog_token || '');
+      const siteUrl = validUrl(connection.metadata.site_url);
+      const upload = new FormData(); upload.append('file', new File([await file.arrayBuffer()], file.name, { type: file.type }));
+      const response = await fetch(`${siteUrl}/wp-json/sellio/v1/media`, { method: 'POST', headers: { 'X-Sellio-Catalog-Token': catalogToken }, body: upload, signal: AbortSignal.timeout(30_000) });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.id !== 'number' || typeof data?.url !== 'string') return json({ error: data?.message || data?.error || 'Sklep nie przyjął zdjęcia. Sprawdź aktualność wtyczki Sellio Connector.' }, response.status >= 400 && response.status < 500 ? response.status : 502);
+      return json({ id: String(data.id), url: data.url, alt: typeof data.alt === 'string' ? data.alt : '' }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się przesłać zdjęcia do sklepu.' }, 502); }
+  }
   if (productMatch) {
     const current = await findOwned(productMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const productId = decodeURIComponent(productMatch[2]);
