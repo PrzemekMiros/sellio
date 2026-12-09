@@ -228,6 +228,7 @@ const editorTabs = [
   const result = document.querySelector<HTMLElement>('[data-products-result]')!;
   const skeleton = document.querySelector<HTMLElement>('[data-data-skeleton]')!;
   const tableWrap = document.querySelector<HTMLElement>('[data-products-table-wrap]')!;
+  tableWrap.hidden = false;
   const body = document.querySelector<HTMLTableSectionElement>('[data-products-body]')!;
   const count = document.querySelector<HTMLElement>('[data-products-count]')!;
   const search = document.querySelector<HTMLInputElement>('[data-products-search]')!;
@@ -370,6 +371,15 @@ const editorTabs = [
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
     const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
     const toolbar = container.querySelector<HTMLElement>('.rich-editor-toolbar')!;
+    if (!toolbar.querySelector('[data-editor-value="p"]')) {
+      const paragraphButton = document.createElement('button');
+      paragraphButton.type = 'button';
+      paragraphButton.dataset.editorCommand = 'formatBlock';
+      paragraphButton.dataset.editorValue = 'p';
+      paragraphButton.setAttribute('aria-label', 'Akapit (<p>)');
+      paragraphButton.textContent = 'P';
+      toolbar.prepend(paragraphButton);
+    }
     visual.addEventListener('input', () => syncRichEditor(container, 'visual'));
     html.addEventListener('input', () => syncRichEditor(container, 'html'));
     container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.addEventListener('click', () => {
@@ -685,7 +695,7 @@ const editorTabs = [
     return { products: catalog, total: Number(data.total) || catalog.length };
   }
   async function loadCatalog(connections: CatalogConnection[]) {
-    skeleton.hidden = false; tableWrap.hidden = true; feedback.textContent = '';
+    skeleton.hidden = false; tableWrap.hidden = false; feedback.textContent = '';
     try {
       const settled = await Promise.allSettled(connections.map(fetchCatalog));
       const catalogs = settled.filter((entry): entry is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchCatalog>>> => entry.status === 'fulfilled').map(entry => entry.value);
@@ -697,7 +707,7 @@ const editorTabs = [
     finally { skeleton.hidden = true; }
   }
   form.addEventListener('submit', async event => {
-    event.preventDefault(); skeleton.hidden = false; tableWrap.hidden = true; feedback.textContent = '';
+    event.preventDefault(); skeleton.hidden = false; tableWrap.hidden = false; feedback.textContent = '';
     if (currentConnection) await loadCatalog([currentConnection]);
   });
   search.addEventListener('input', () => { currentPage = 1; renderProducts(); });
@@ -859,7 +869,7 @@ const editorTabs = [
     } catch (error) { editorFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; }
   });
   const activateStore = (store: CatalogStore) => {
-    currentConnection = connectionFrom(store); localStorage.setItem('sellio-products-store-id', store.id); products = []; selectedProducts.clear(); skeleton.hidden = false; tableWrap.hidden = true;
+    currentConnection = connectionFrom(store); localStorage.setItem('sellio-products-store-id', store.id); products = []; selectedProducts.clear(); skeleton.hidden = false; tableWrap.hidden = false;
     (form.elements.namedItem('backend_url') as HTMLInputElement).value = currentConnection.backend_url;
     (form.elements.namedItem('store_id') as HTMLInputElement).value = currentConnection.store_id; form.requestSubmit();
   };

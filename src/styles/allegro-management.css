@@ -15,6 +15,7 @@
 .ao [data-selected-count],.ao-pagination { font-size: .75rem; color: var(--muted); }
 .ao-pagination { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
 .ao [data-list-message] { padding: .75rem 1rem; font-size: .8rem; }
+.ao [data-list-message]:empty { display: none; }
 .ao-table-scroll { overflow-x: auto; }
 .ao-table { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--list-font); }
 .ao-table th { font-size: var(--list-label); text-transform: none; color: var(--muted); font-weight: 600; padding: var(--list-cell-padding); background: var(--list-header); border-bottom: 1px solid var(--border); white-space: nowrap; }
