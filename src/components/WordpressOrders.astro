@@ -3,7 +3,6 @@ import '../styles/product-editor.css';
 import '../styles/orders-list.css';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
-  <header class="orders-page-header"><h2 id="wordpress-orders-title">Wszystkie zamówienia</h2><button type="button" class="orders-filter-button"><span aria-hidden="true">☰</span>Filtrowanie zamówień <span aria-hidden="true">⌄</span></button></header>
   <div class="orders-commandbar">
     <div class="orders-command-group" aria-label="Działania na zamówieniach"><button type="button" aria-label="Zaznacz zamówienia">☑</button><button type="button" aria-label="Oznacz jako ważne">☆</button><button type="button" aria-label="Wiadomości">✉</button><button type="button" aria-label="Dokumenty">▤</button><button type="button" aria-label="Drukuj">▣</button><button type="button" class="is-primary" aria-label="Wysyłka">♧</button></div>
     <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
@@ -251,7 +250,7 @@ import '../styles/orders-list.css';
     result.hidden = true; feedback.textContent = 'Pobieram zamówienia…';
     try {
         const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
-        const loaded = await Promise.all(configs.map(async config => {
+      const results = await Promise.allSettled(configs.map(async config => {
           const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
           if (config.provider === 'allegro') {
             const imported = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/allegro/orders/import`, { method: 'POST' });
@@ -263,6 +262,9 @@ import '../styles/orders-list.css';
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Nie udało się pobrać zamówień (HTTP ${response.status}).`);
         return { config, statuses, orders: Array.isArray(data.orders) ? data.orders : [], total: Number(data.total || 0) };
       }));
+      const loaded = results.filter((result): result is PromiseFulfilledResult<{ config: OrderConfig; statuses: [string, string][]; orders: Record<string, any>[]; total: number }> => result.status === 'fulfilled').map(result => result.value);
+      const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+      if (!loaded.length && failures.length) throw failures[0].reason instanceof Error ? failures[0].reason : new Error('Nie udało się pobrać zamówień.');
       const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
       body.replaceChildren(); for (const item of orders) render([item.order], item.config, item.statuses);
       updateSelectionToggle();
@@ -271,7 +273,8 @@ import '../styles/orders-list.css';
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
       if (requested && !dialog.open) openOrder(requested.order, requested.config, false);
       const config = configs.length === 1 ? configs[0] : null;
-      feedback.textContent = orders.length ? '' : config?.provider === 'allegro' ? 'Brak zamówień Allegro w ostatnim imporcie.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak odebranych zamówień we wszystkich sklepach.';
+      const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
+      feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
   }
   async function initialize() {

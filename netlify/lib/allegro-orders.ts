@@ -47,6 +47,10 @@ export function normalizeAllegroOrder(order: AllegroOrder) {
   };
 }
 
+export function checkoutFormIdFromEvent(event: Record<string, any>) {
+  return text(event?.checkoutForm?.id || event?.order?.checkoutForm?.id);
+}
+
 async function save(accountId: string, order: AllegroOrder) {
   if (!order?.id) throw new AllegroError('Allegro zwróciło zamówienie bez identyfikatora.', 502);
   await ordersStore.setJSON(`${orderPrefix(accountId)}${order.id}`, normalizeAllegroOrder(order));
@@ -67,7 +71,9 @@ export async function listAllegroOrders(accountId: string) {
 export async function importAllegroOrders(service: AllegroOAuth, accountId: string) {
   let imported = 0, events = 0;
   const sync = await ordersStore.get(syncKey(accountId), { type: 'json' }) as SyncState | null;
-  const recent = await service.api(accountId, '/order/checkout-forms?limit=100&sort=-updatedAt');
+  // Allegro does not support sort=-updatedAt on this resource. The API returns
+  // the current checkout forms and the event stream below fills in changes.
+  const recent = await service.api(accountId, '/order/checkout-forms?limit=100');
   const recentData = await recent.json().catch(() => null);
   if (!recent.ok || !Array.isArray(recentData?.checkoutForms)) throw new AllegroError(`Nie udało się pobrać zamówień Allegro (HTTP ${recent.status}).`, recent.status === 403 ? 403 : 502, 'profile_rejected', recent.status);
   for (const order of recentData.checkoutForms) { await save(accountId, order); imported++; }
@@ -78,12 +84,13 @@ export async function importAllegroOrders(service: AllegroOAuth, accountId: stri
   if (!eventResponse.ok || !Array.isArray(eventData?.events)) throw new AllegroError(`Nie udało się pobrać zmian zamówień Allegro (HTTP ${eventResponse.status}).`, eventResponse.status === 403 ? 403 : 502, 'profile_rejected', eventResponse.status);
   let lastEventId = sync?.eventId;
   for (const event of eventData.events) {
-    const id = text(event?.order?.checkoutForm?.id);
+    const id = checkoutFormIdFromEvent(event);
+    lastEventId = text(event?.id) || lastEventId;
     if (!id) continue;
     const detail = await service.api(accountId, `/order/checkout-forms/${encodeURIComponent(id)}`);
     const order = await detail.json().catch(() => null);
     if (!detail.ok || !order?.id) continue;
-    await save(accountId, order); events++; lastEventId = text(event.id) || lastEventId;
+    await save(accountId, order); events++;
   }
   await ordersStore.setJSON(syncKey(accountId), { eventId: lastEventId, importedAt: new Date().toISOString() } satisfies SyncState);
   return { imported, events, ...(await listAllegroOrders(accountId)) };

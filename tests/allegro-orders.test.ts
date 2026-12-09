@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeAllegroOrder } from '../netlify/lib/allegro-orders.ts';
+import { checkoutFormIdFromEvent, normalizeAllegroOrder } from '../netlify/lib/allegro-orders.ts';
 
 test('normalizes an Allegro checkout form for the shared orders list', () => {
   const order = normalizeAllegroOrder({
@@ -19,4 +19,12 @@ test('normalizes an Allegro checkout form for the shared orders list', () => {
   assert.equal(order.items[0].sku, 'SKU-1');
   assert.ok(order.shipping);
   assert.equal(order.shipping.address_1, 'Długa 1');
+});
+
+test('reads the checkout form id from the Allegro event shape', () => {
+  assert.equal(checkoutFormIdFromEvent({ id: 'event-1', checkoutForm: { id: 'order-1' } }), 'order-1');
+});
+
+test('returns no checkout form id for an unrelated Allegro event', () => {
+  assert.equal(checkoutFormIdFromEvent({ id: 'event-1', type: 'FULFILLMENT_STATUS_CHANGED' }), '');
 });
