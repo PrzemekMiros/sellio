@@ -7,6 +7,9 @@
 .ao-board { background: var(--surface); border: 1px solid var(--border); border-top: 0; border-radius: 0 0 .5rem .5rem; overflow: hidden; min-width: 0; }
 .ao-searchbar,.ao-table-tools { padding: 1rem; border-bottom: 1px solid var(--border); }
 .ao .ao-searchbar label { max-width: 26rem; margin-right: auto; }
+.ao .ao-searchbar .ao-offer-search { position: relative; display: block; flex: 1; padding: 0; color: inherit; font-size: inherit; font-weight: inherit; }
+.ao .ao-offer-search > span:not(.sr-only) { position: absolute; top: 50%; left: 14px; color: var(--muted); font-size: 22px; transform: translateY(-55%); }
+.ao .ao-offer-search input { width: 100%; min-height: var(--control-height); padding: 9px 14px 9px 42px; border: 1px solid var(--border); border-radius: var(--radius-compact); color: inherit; background: var(--surface); font: inherit; font-size: .875rem; }
 .ao .ao-table-tools { align-items: center; gap: .75rem; }
 .ao .ao-select-all { flex: 0 0 auto; min-width: 0; flex-direction: row; align-items: center; }
 .ao [data-selected-count],.ao-pagination { font-size: .75rem; color: var(--muted); }
@@ -37,9 +40,13 @@
 .ao-repair-search { display: flex; gap: .5rem; }
 .ao-repair-search input { flex: 1; min-width: 0; }
 [data-repair-products] { display: grid; gap: .375rem; max-height: 10rem; overflow: auto; }
-.ao .ao-repair-popup { width: min(68rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.25rem, 3vw, 2rem); }
+.ao .ao-update-popup.ao-repair-popup { width: min(90rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.25rem, 3vw, 2rem); }
 .ao .ao-repair-popup form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.ao .ao-repair-popup form > h2,.ao .ao-repair-popup form > p,.ao .ao-repair-description,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
+.ao .ao-repair-popup form > .ao-repair-header,.ao .ao-repair-popup form > p,.ao .ao-repair-description,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
+.ao-repair-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.ao-repair-header h2 { margin: 0; }
+.ao .ao-repair-close { display: grid; place-items: center; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--border); border-radius: 50%; color: var(--text); background: var(--surface); font: inherit; font-size: 1.65rem; line-height: 1; cursor: pointer; }
+.ao .ao-repair-close:hover,.ao .ao-repair-close:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
 .ao .ao-repair-description { gap: .5rem; }
 .ao-rich-editor { overflow: hidden; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent); }
 .ao-rich-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 92%, var(--text)); }

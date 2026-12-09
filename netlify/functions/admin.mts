@@ -264,8 +264,19 @@ export default async (request: Request) => {
       try {
         const product = normalizeCSVProduct(row.product);
         const id = hash(product.sku);
-        const saved = await blobs.setJSON(`product:${csvImport[1]}:${id}`, csvCatalogProduct(product, id), { onlyIfNew: true });
-        return { row: row.row, sku: product.sku, status: saved.modified ? 'imported' : 'skipped', message: saved.modified ? 'Dodano produkt.' : 'SKU już istnieje w tym magazynie. Pozostawiono dotychczasowe dane.' };
+        const key = `product:${csvImport[1]}:${id}`;
+        const saved = await blobs.setJSON(key, csvCatalogProduct(product, id), { onlyIfNew: true });
+        if (saved.modified) return { row: row.row, sku: product.sku, status: 'imported', message: 'Dodano produkt.' };
+        // Re-import adds missing gallery images without replacing edited product fields or manually added images.
+        const existing = await blobs.get(key, { type: 'json' }) as any;
+        const currentImages = Array.isArray(existing?.images) ? existing.images : [];
+        const urls = new Set(currentImages.map((image: any) => typeof image === 'string' ? image : image?.url || image?.src).filter((value: any) => typeof value === 'string'));
+        const mergedImages = [...currentImages, ...csvCatalogProduct(product, id).images.filter(image => !urls.has(image.url))];
+        if (mergedImages.length > currentImages.length) {
+          await blobs.setJSON(key, { ...existing, images: mergedImages });
+          return { row: row.row, sku: product.sku, status: 'imported', message: 'Uzupelniono galerie o brakujace zdjecia.' };
+        }
+        return { row: row.row, sku: product.sku, status: 'skipped', message: 'SKU juz istnieje w tym magazynie. Pozostawiono dotychczasowe dane.' };
       } catch (error) { return { row: row.row, status: 'error', message: error instanceof Error ? error.message : 'Nie udało się zapisać produktu.' }; }
     });
     return json({ results });

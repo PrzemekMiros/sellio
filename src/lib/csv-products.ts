@@ -15,7 +15,9 @@ export function normalizeCSVProduct(input: Record<string, unknown>): CSVProduct 
   const stock = field('stock_quantity', 20);
   if (stock && (!/^\d+$/.test(stock) || !Number.isSafeInteger(Number(stock)))) throw new Error('Stan musi być nieujemną liczbą całkowitą.');
   const imageSource = field('image', 20000);
-  const images = [...new Set(imageSource.split(/\s*,\s*(?=https?:\/\/)/i).map(value => value.trim()).filter(Boolean))];
+  const imageList = Array.isArray(input.images) ? input.images.map(value => String(value).trim()) : [];
+  if (imageList.length > 100 || imageList.some(value => value.length > 2048)) throw new Error('Image gallery exceeds allowed limits.');
+  const images = [...new Set([...imageSource.split(/\s*,\s*(?=https?:\/\/)/i), ...imageList].map(value => value.trim()).filter(Boolean))];
   for (const image of images) { let url: URL; try { url = new URL(image); } catch { throw new Error('Image URL must be valid HTTPS.'); } if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Images must use public HTTPS URLs.'); }
   return { sku, name, regular_price: price ? Number(price).toFixed(2) : null, stock_quantity: stock ? Number(stock) : null, description: field('description', 20000), short_description: field('short_description', 5000), ean: field('ean', 20), image: images[0] || '', images };
 }

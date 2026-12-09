@@ -61,6 +61,7 @@ export function createOfferRepair(root: HTMLElement, api: (path?: string, init?:
   const safety = (set: any) => set?.safetyInformation?.description || '';
   function setMessage(message: string) { get('repair-message').textContent = message; }
   get('repair-cancel').onclick = () => dialog.close();
+  get('repair-close').onclick = () => dialog.close();
   get('repair-search').onclick = () => void searchProducts();
   async function searchProducts() {
     const phrase = field('productPhrase').value.trim();

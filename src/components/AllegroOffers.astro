@@ -12,7 +12,7 @@ import '../styles/allegro-management.css';
   </div>
   <div class="ao-board">
     <form data-filters class="ao-toolbar ao-searchbar">
-      <label>Nazwa, numer oferty lub indeks / sygnatura<input name="phrase" type="search" placeholder="Szukaj po nazwie, numerze, indeksie lub sygnaturze…" /></label>
+      <label class="products-search ao-offer-search"><span class="sr-only">Filtruj oferty</span><span aria-hidden="true">⌕</span><input name="phrase" type="search" placeholder="Filtruj produkty po nazwie lub SKU" /></label>
       <input type="hidden" name="status" value="" />
       <button class="al-button" type="submit">Szukaj / odśwież</button>
     </form>
@@ -48,7 +48,7 @@ import '../styles/allegro-management.css';
   </dialog>
   <dialog class="ao-update-popup ao-repair-popup" data-repair-popup aria-labelledby="ao-repair-title">
     <form data-repair-form>
-      <h2 id="ao-repair-title">Popraw szkic oferty</h2>
+      <div class="ao-repair-header"><h2 id="ao-repair-title">Popraw szkic oferty</h2><button class="ao-repair-close" type="button" data-repair-close aria-label="Zamknij okno">×</button></div>
       <p data-repair-message role="status" aria-live="polite"></p>
       <div class="ao-repair-field ao-repair-description"><label for="ao-repair-description">Opis oferty</label><div class="ao-rich-editor"><div class="ao-rich-toolbar" role="toolbar" aria-label="Formatowanie opisu"><button type="button" data-repair-command="formatBlock" data-repair-value="h2" aria-label="Nagłówek 2">H2</button><button type="button" data-repair-command="formatBlock" data-repair-value="h3" aria-label="Nagłówek 3">H3</button><button type="button" data-repair-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-repair-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-repair-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-repair-html-toggle>Pokaż HTML</button></div><div id="ao-repair-description" class="ao-rich-visual" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Edytor opisu oferty" data-repair-visual></div><textarea name="description" rows="12" maxlength="20000" aria-label="Opis oferty w HTML" data-repair-html hidden></textarea></div><small>Formatuj tekst przyciskami lub wpisz HTML. Usuń prośby o kontakt oraz zakup poza Allegro.</small></div>
       <label class="ao-repair-field">Producent części<input name="manufacturerPart" maxlength="100" placeholder="Wartość parametru wymagana przez kategorię" /></label>
