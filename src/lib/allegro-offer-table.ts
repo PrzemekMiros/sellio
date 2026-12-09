@@ -31,7 +31,9 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
       checkbox.onchange = () => { if (checkbox.checked) selected.add(offer.id); else selected.delete(offer.id); selection(); }; cell(checkbox);
       const imageCell = cell();
       if (offer.primaryImage?.url) { const image = document.createElement('img'); image.src = offer.primaryImage.url; image.alt = ''; image.loading = 'lazy'; imageCell.append(image); } else imageCell.append(node('span', '—', 'ao-no-image'));
-      const title = node('span', offer.name, 'ao-offer-title');
+      const title = node('a', offer.name, 'ao-offer-title') as HTMLAnchorElement;
+      title.href = `https://allegro.pl/oferta/${encodeURIComponent(String(offer.id))}`;
+      title.target = '_blank'; title.rel = 'noopener noreferrer';
       const titleCell = cell(title); titleCell.className = 'ao-title-cell'; titleCell.append(node('small', `Allegro ID: ${offer.id}${offer.external?.id ? ` · Sygnatura: ${offer.external.id}` : ''}`));
       const stock = cell(node('span', offer.stock?.available == null ? '—' : `${offer.stock.available} szt.`));
       if (offer.stock?.sold != null) stock.append(node('small', `${offer.stock.sold} sprzedanych`));
