@@ -11,11 +11,10 @@ type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: Allegr
 export function initAllegroListing() {
   const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
   if (!root) return;
-  if (!isLocalPreview()) root.querySelector<HTMLDetailsElement>('.al-filter-panel')?.removeAttribute('open');
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
-  const field = (name: string) => get<HTMLInputElement | HTMLSelectElement>(name);
-  // The catalog picker is optional; the simplified view selects its store automatically.
-  const storePicker = root.querySelector<HTMLSelectElement>('[data-store]');
+  const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-${name === 'search' ? 'products-search' : name === 'sort' ? 'products-sort' : name}]`)!;
+  // The shared products toolbar owns the catalog selection and filtering controls.
+  const storePicker = root.querySelector<HTMLSelectElement>('[data-products-store]');
   let stores: AllegroStore[] = [], store: AllegroStore | undefined;
   let products: Product[] = [], drafts = new Map<string, AllegroDraft>();
   const listedProductIds = new Set<string>(), activatingProductIds = new Set<string>(), draftProductIds = new Set<string>(), checkedSignatures = new Set<string>(), checkingSignatures = new Set<string>();
@@ -134,9 +133,12 @@ export function initAllegroListing() {
   const stockKind = (product: Product) => product.stock_status === 'outofstock' || product.stock_quantity === 0 ? 'empty' : Number(product.stock_quantity) > 0 || product.stock_status === 'instock' ? 'available' : 'unknown';
   function filtered() {
     const query = field('search').value.trim().toLocaleLowerCase('pl');
-    const stock = field('stock').value;
-    return products.filter(product => (!query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query))
-      && (!stock || stockKind(product) === stock));
+    const result = products.filter(product => !query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query));
+    const sort = field('sort').value;
+    if (sort === 'name') result.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pl', { sensitivity: 'base' }));
+    if (sort === 'price-desc') result.sort((a, b) => Number(b.price ?? 0) - Number(a.price ?? 0));
+    if (sort === 'stock-desc') result.sort((a, b) => Number(b.stock_quantity ?? 0) - Number(a.stock_quantity ?? 0));
+    return result;
   }
   function visibleProducts() { const size = Number(field('page-size').value); return filtered().slice((page - 1) * size, page * size); }
   function updateSelection() {
@@ -217,7 +219,7 @@ export function initAllegroListing() {
   async function loadCatalog() {
     if (busy) return;
     get('data-skeleton').hidden = false;
-    busy = true; get<HTMLButtonElement>('refresh').disabled = true; if (storePicker) storePicker.disabled = true;
+    busy = true; if (storePicker) storePicker.disabled = true;
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
@@ -235,8 +237,8 @@ export function initAllegroListing() {
       if (!Array.isArray(saved.drafts)) throw new Error('Nie udało się odczytać zapisanych szkiców.');
       products = collected; drafts = new Map(saved.drafts.map((draft: AllegroDraft) => [draft.productId, draft]));
       feedback('');
-    } catch (error) { loadFailed = true; root!.querySelector<HTMLDetailsElement>('.al-filter-panel')!.open = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
-    finally { get('data-skeleton').hidden = true; busy = false; get<HTMLButtonElement>('refresh').disabled = false; if (storePicker) storePicker.disabled = !stores.length; render(); }
+    } catch (error) { loadFailed = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
+    finally { get('data-skeleton').hidden = true; busy = false; if (storePicker) storePicker.disabled = !stores.length; render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
     return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
@@ -545,7 +547,7 @@ export function initAllegroListing() {
   }
   function backToCatalog(force = false) {
     if (!force && dirty && !window.confirm('Wrócić do listy bez zapisania zmian? Zapisane wcześniej szkice pozostaną dostępne.')) return;
-    dirty = false; get('catalog').hidden = false; get('editor').hidden = true; root!.querySelector('[data-step="editor"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="catalog"]')!.setAttribute('aria-current', 'step'); render(); get<HTMLButtonElement>('refresh').focus();
+    dirty = false; get('catalog').hidden = false; get('editor').hidden = true; root!.querySelector('[data-step="editor"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="catalog"]')!.setAttribute('aria-current', 'step'); render(); field('search').focus();
   }
   const clearFieldIssue = (control: HTMLElement) => {
     control.closest('label')?.classList.remove('al-field-missing');
@@ -738,11 +740,9 @@ export function initAllegroListing() {
   get('select-filtered').addEventListener('click', () => { for (const product of filtered()) selected.add(String(product.id)); render(); });
   get('clear-selection').addEventListener('click', () => { selected.clear(); render(); });
   get<HTMLInputElement>('products-select-all').addEventListener('change', event => { for (const product of visibleProducts()) { if ((event.target as HTMLInputElement).checked) selected.add(String(product.id)); else selected.delete(String(product.id)); } render(); });
-  for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
-  get('reset').addEventListener('click', () => { for (const name of ['search', 'stock']) field(name).value = ''; page = 1; render(); });
+  for (const name of ['search', 'sort', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
   get('prev').addEventListener('click', () => { page--; render(); }); get('next').addEventListener('click', () => { page++; render(); });
-  get('refresh').addEventListener('click', () => { if (!stores.length) void initialize(); else void loadCatalog(); });
-  storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker.value); void loadCatalog(); });
+  storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker.value) || stores[0]; void loadCatalog(); });
   window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
   async function initialize() {
     get('data-skeleton').hidden = false;
@@ -767,7 +767,8 @@ export function initAllegroListing() {
       stores = [...catalogs.values()]; store = stores.find(entry => entry.id === productStore?.id) || stores[0];
       if (storePicker) {
         const select = storePicker; select.replaceChildren();
-        if (!stores.length) select.add(new Option('Brak połączonych magazynów', ''));
+        select.add(new Option('Wszystkie magazyny', ''));
+        if (!stores.length) select.options[0].textContent = 'Brak połączonych magazynów';
         for (const entry of stores) {
           const provider = entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
           const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
@@ -776,7 +777,7 @@ export function initAllegroListing() {
           const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
           select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
         }
-        select.value = store?.id || '';
+        select.value = '';
       }
       await loadCatalog();
     } catch (error) { loadFailed = true; feedback((error as Error).message, true); storePicker?.replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
@@ -789,9 +790,7 @@ export function initAllegroListing() {
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
     render();
-    const label = status.connected && status.account ? `${status.account.login}${status.reconnect ? ' - odnów połączenie' : ' · Allegro.pl'}` : 'Połącz konto w Integracjach';
-    get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option(label, status.account?.id || ''));
     get('editor-account').textContent = status.account?.login ? `(Konto ${status.account.login})` : '';
     if (allegroConnected) await loadSettings();
-  }).catch(() => get<HTMLSelectElement>('allegro-account-select').replaceChildren(new Option('Sprawdź połączenie w Integracjach', '')));
+  }).catch(() => { get('editor-account').textContent = ''; });
 }

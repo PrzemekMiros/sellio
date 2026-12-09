@@ -492,7 +492,7 @@ test('Allegro connected account persists in UI, API checks and disconnect errors
   await page.reload();
   await expect(page.locator('[data-allegro-login]')).toHaveText('Konto: Firma-testowa');
   await page.goto('/admin/allegro/wystawianie');
-  await expect(page.locator('[data-allegro-account-select]')).toContainText('Firma-testowa · Allegro.pl');
+  await expect(page.locator('[data-allegro-account-select]')).toHaveCount(0);
 });
 
 test('Allegro retains edits after a failed server save and restores a successful draft', async ({ page }) => {
@@ -530,7 +530,6 @@ test('Allegro does not offer new edits when existing drafts failed to load', asy
   await expect(page.locator('[data-products] tr')).toHaveCount(0);
   await expect(page.locator('[data-empty-title]')).toHaveText('Nie udało się wczytać magazynu');
   await expect(page.locator('[data-empty-import]')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Odśwież', exact: true })).toBeEnabled();
 });
 
 test('Allegro retries a transient catalog gateway error without requiring a page reload', async ({ page }) => {
@@ -563,14 +562,14 @@ test('Allegro collapses duplicate records for the same WooCommerce catalog and u
   await page.goto('/admin/produkty/lista');
   await expect(page.locator('[data-products-body] tr')).toHaveCount(20);
   await page.goto('/admin/allegro/wystawianie');
-  await expect(page.locator('[data-store]')).toHaveValue(current.id);
+  await expect(page.locator('[data-products-store]')).toHaveValue('');
   await expect(page.locator('[data-products] tr')).toHaveCount(20);
   await expect(page.locator('[data-total]')).toHaveText('20');
   await expect(page.locator('[data-empty]')).toBeHidden();
-  await expect(page.locator('[data-store] option:checked')).toContainText('WooCommerce · Sklep WooCommerce');
-  await expect(page.locator('[data-store] option')).toHaveCount(1);
+  await expect(page.locator('[data-products-store] option:checked')).toContainText('Wszystkie magazyny');
+  await expect(page.locator('[data-products-store] option')).toHaveCount(2);
   await page.reload();
-  await expect(page.locator('[data-store]')).toHaveValue(current.id);
+  await expect(page.locator('[data-products-store]')).toHaveValue('');
   await expect(page.locator('[data-products] tr')).toHaveCount(20);
 });
 
@@ -587,9 +586,9 @@ test('Allegro listing can load products from a PrestaShop catalog', async ({ pag
   await page.route('**/v1/admin/prestashop/stores/ps_test/products?**', route => route.fulfill({ json: { products: [{ id: '501', name: 'Produkt z PrestaShop', price: '49.00', stock_quantity: 3 }], total: 1 } }));
   await page.route('**/v1/admin/allegro/stores/*/drafts', route => route.fulfill({ json: { drafts: [] } }));
   await page.goto('/admin/allegro/wystawianie');
-  await expect(page.locator('[data-store] option')).toHaveCount(2);
-  await page.locator('[data-store]').selectOption(presta.id);
-  await expect(page.locator('[data-store] option:checked')).toContainText('PrestaShop · Presta store');
+  await expect(page.locator('[data-products-store] option')).toHaveCount(3);
+  await page.locator('[data-products-store]').selectOption(presta.id);
+  await expect(page.locator('[data-products-store] option:checked')).toContainText('PrestaShop · Presta store');
   await expect(page.locator('[data-products]')).toContainText('Produkt z PrestaShop');
 });
 
@@ -608,12 +607,11 @@ test('Allegro bulk save spans filtered pages, preserves drafts and retries only 
     return route.fulfill({ json: { draft: saved.get(id) } });
   });
   await page.goto('/admin/allegro/wystawianie');
-  await page.locator('.al-filter-panel > summary').click();
-  await page.getByLabel('Szukaj produktu').fill('Batch');
+  await page.getByPlaceholder('Filtruj produkty po nazwie lub SKU').fill('Batch');
   await page.locator('[data-select-filtered]').evaluate((button: HTMLButtonElement) => button.click());
   await expect(page.locator('[data-selected]')).toHaveText('Zaznaczono: 30');
   await page.locator('[data-run-batch]').evaluate((button: HTMLButtonElement) => button.click());
-  await expect(page.locator('[data-store]')).toBeDisabled();
+  await expect(page.locator('[data-products-store]')).toBeDisabled();
   await expect(page.locator('[data-batch-summary]')).toContainText('Zapisano: 28. Pominięto: 1. Błędy: 1.');
   expect(calls).toHaveLength(29); expect(calls).not.toContain('1'); expect(calls).not.toContain('31');
   expect(saved.get('1').title).toBe('Custom draft title');

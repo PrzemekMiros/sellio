@@ -22,7 +22,7 @@ test('orders loading label keeps its lower position on desktop and mobile', asyn
           visibleLabels: [...document.querySelectorAll('.orders-loading-title')].filter(el => el.getBoundingClientRect().height > 0).length,
         };
       });
-      expect(positions.inset).toBeCloseTo(64, 0);
+      expect(positions.inset).toBeCloseTo(34, 0);
       expect(positions.rowGap).toBeCloseTo(12, 0);
       expect(positions.visibleLabels).toBe(1);
       await expect(page.locator('.orders-commandbar')).toBeVisible();

@@ -2,6 +2,7 @@
 import DataSkeleton from './DataSkeleton.astro';
 import Icon from './Icon.astro';
 import '../styles/allegro-listing.css';
+import '../styles/product-list.css';
 ---
 <div class="al-listing" data-allegro-listing>
   <header class="al-heading"><div><div class="al-kicker"><img src="/brands/allegro.ico" width="20" height="20" alt="" /> ALLEGRO <span>/</span> SPRZEDAŻ</div><h1>Wystawianie</h1><p>Wybierz produkty z magazynu i przygotuj oferty Allegro.</p></div><a class="al-button" href="/admin/produkty/import-eksport"><Icon name="box" size={16} />Importuj produkty</a></header>
@@ -10,20 +11,10 @@ import '../styles/allegro-listing.css';
   <p class="al-feedback" data-feedback role="status" aria-live="polite"></p>
   <section data-catalog>
     <div class="al-card al-catalog-card">
-    <div class="al-catalog-top">
-      <div class="al-source">
-        <div class="al-source-fields">
-        </div>
-      </div>
-      <details class="al-filter-panel" open>
-        <summary><span class="al-filter-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg></span><span class="al-filter-summary-copy"><span>Filtrowanie produktów</span></span><span class="al-chevron" aria-hidden="true">⌄</span></summary>
-        <div class="al-filter-body">
-          <label class="al-filter-field al-search" for="al-product-search">Szukaj produktu<input id="al-product-search" data-search type="search" autocomplete="off" placeholder="Nazwa, SKU, EAN lub ID produktu" /><small>Wyszukiwanie działa po nazwie, SKU, EAN i ID.</small></label>
-          <label class="al-filter-field al-stock-filter" for="al-stock-filter">Dostępność<select id="al-stock-filter" data-stock><option value="">Każdy stan</option><option value="available">Dostępne</option><option value="empty">Brak w magazynie</option><option value="unknown">Nieokreślony stan</option></select></label>
-          <label class="al-filter-field al-account-field" for="al-allegro-account">Konto Allegro<select id="al-allegro-account" data-allegro-account-select disabled aria-describedby="al-account-note"><option>Sprawdzanie konta…</option></select><span class="al-source-note" id="al-account-note"><Icon name="shield" size={17} /><span>Szkice zapisujesz na swoim koncie Sellio.</span></span></label>
-          <div class="al-filter-actions"><button class="al-button" data-refresh type="button"><Icon name="activity" size={16} />Odśwież</button><button class="al-button al-reset" type="button" data-reset>Wyczyść filtry</button></div>
-        </div>
-      </details>
+    <div class="products-list-toolbar">
+      <label class="products-search"><span class="sr-only">Filtruj produkty</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search /></label>
+      <label class="products-store-picker"><select data-products-store aria-label="Wybierz magazyn"><option value="" selected>Wszystkie magazyny</option></select></label>
+      <label class="products-sort"><select data-products-sort aria-label="Sortowanie"><option value="default">Domyślne</option><option value="name">Nazwa A–Z</option><option value="price-desc">Cena: od najwyższej</option><option value="stock-desc">Stan: od najwyższego</option></select></label>
     </div>
       <div class="al-catalog-toolbar">
         <div class="al-toolbar-left">

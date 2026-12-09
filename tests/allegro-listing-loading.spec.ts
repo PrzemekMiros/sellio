@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('listing finishes loading without the removed catalog picker, preserves drafts and refreshes', async ({ page }) => {
+test('listing finishes loading with the products toolbar and preserves drafts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror',error => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
@@ -13,9 +13,9 @@ test('listing finishes loading without the removed catalog picker, preserves dra
   await expect(page.locator('[data-products] tr')).toHaveCount(1, {timeout:3000});
   await expect(page.locator('[data-data-skeleton]')).toBeHidden();
   expect(Date.now()-start).toBeLessThan(4000);
-  await expect(page.locator('[data-store]')).toHaveCount(0);
-  await page.locator('[data-refresh]').click();
-  await expect(page.locator('[data-data-skeleton]')).toBeHidden();
+  await expect(page.locator('[data-products-search]')).toBeVisible();
+  await expect(page.locator('[data-products-store]')).toBeVisible();
+  await expect(page.locator('[data-products-sort]')).toBeVisible();
   await expect(page.locator('[data-products]')).toContainText('Produkt testowy');
   await page.getByRole('button',{name:'Formularz wystawiania',exact:true}).click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Zapisany tytuł szkicu');
@@ -40,7 +40,6 @@ for (const scenario of ['empty','registry-error','drafts-error']) {
     await page.goto('/admin/allegro/wystawianie/');
     await expect(page.locator('[data-data-skeleton]')).toBeHidden({timeout:3000});
     await expect(page.locator('[data-feedback]')).toContainText(scenario==='empty' ? 'Dodaj magazyn' : scenario==='registry-error' ? 'Nie udało się potwierdzić' : 'Test drafts failure');
-    await expect(page.locator('[data-refresh]')).toBeEnabled();
     expect(errors).toEqual([]);
   });
 }

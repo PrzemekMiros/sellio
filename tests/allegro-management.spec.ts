@@ -66,7 +66,7 @@ test('counts, pagination, filters and CSV remain available', async ({ page }) =>
   await expect(page.locator('[data-offers] tr')).toHaveCount(3);
   await page.getByRole('button', { name: 'Zakończone' }).click();
   await expect(page.locator('[data-offers] tr')).toHaveCount(2);
-  await page.getByLabel('Zaznacz stronę').check();
+  await page.getByLabel('Zaznacz wszystko').check();
   await expect(page.locator('[data-selected-count]')).toHaveText('Wybrano: 2');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Eksportuj CSV' }).click();

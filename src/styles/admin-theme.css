@@ -12,7 +12,7 @@
 .brand-symbol { color: var(--ink); width: 37px; height: 38px; line-height: 32px; }
 .workspace { display: none; }
 .sidebar nav { padding: 0 12px 24px; }
-.nav-link { min-height: 49px; margin: 5px 0; padding: 13px 16px; gap: 15px; font-size: 14px; color: color-mix(in srgb, var(--black) 10%, var(--paper)); border-radius: 25px; }
+.nav-link { min-height: 32px; margin: 0; padding: 13px 16px; gap: 15px; font-size: 14px; color: color-mix(in srgb, var(--black) 10%, var(--paper)); border-radius: 25px; }
 .nav-link svg { width: 20px; height: 20px; }
 .nav-link.active { color: var(--accent); background: var(--ink); font-weight: 500; }
 .nav-link:hover { background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
