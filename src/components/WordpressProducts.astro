@@ -12,7 +12,7 @@ const editorTabs = [
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
   <form data-products-form hidden><input name="backend_url" type="hidden" /><input name="store_id" type="hidden" /></form>
   <p class="integration-feedback" role="status" data-products-feedback></p>
-  <DataSkeleton label="Pobieranie produktów…" />
+  <DataSkeleton label="Ładowanie produktów…" />
   <div class="products-result" data-products-result hidden>
     <div class="products-list-toolbar">
       <label class="products-search"><span class="sr-only">Filtruj produkty</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search /></label>
@@ -684,7 +684,7 @@ const editorTabs = [
   }
   async function loadCatalog(connections: CatalogConnection[]) {
     document.querySelector<HTMLElement>('[data-data-skeleton]')!.hidden = false;
-    result.hidden = true; feedback.textContent = 'Pobieram produkty…';
+    result.hidden = true; feedback.textContent = '';
     try {
       const settled = await Promise.allSettled(connections.map(fetchCatalog));
       const catalogs = settled.filter((entry): entry is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchCatalog>>> => entry.status === 'fulfilled').map(entry => entry.value);
@@ -696,7 +696,7 @@ const editorTabs = [
     finally { document.querySelector<HTMLElement>('[data-data-skeleton]')!.hidden = true; }
   }
   form.addEventListener('submit', async event => {
-    event.preventDefault(); result.hidden = true; feedback.textContent = 'Pobieram produkty…';
+    event.preventDefault(); result.hidden = true; feedback.textContent = '';
     if (currentConnection) await loadCatalog([currentConnection]);
   });
   search.addEventListener('input', () => { currentPage = 1; renderProducts(); });

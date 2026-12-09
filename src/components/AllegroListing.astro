@@ -13,7 +13,7 @@ import '../styles/allegro-listing.css';
     <div class="al-catalog-top">
       <div class="al-source">
         <div class="al-source-fields">
-          <label><span>Katalog produktów</span><select data-store aria-label="Katalog" disabled><option>Ładowanie katalogów…</option></select></label>
+          <label><span>Katalog produktów</span><select data-store aria-label="Katalog" disabled><option>—</option></select></label>
           <label><span>Kategoria produktów</span><select data-category aria-label="Kategoria"><option value="">Pokaż wszystkie produkty</option></select></label>
         </div>
       </div>
@@ -33,10 +33,10 @@ import '../styles/allegro-listing.css';
           <div class="al-views" aria-label="Widok produktów"><button type="button" data-view="all" aria-pressed="true">WSZYSTKIE</button><button type="button" data-view="drafts" aria-pressed="false" aria-label="Zapisane szkice Sellnexo"><span aria-hidden="true">ZAPISANE SZKICE</span><span data-draft-count>0</span></button></div>
           <label class="al-sort"><span>Sortowanie</span><select data-sort aria-label="Sortuj"><option value="name">Nazwa A–Z</option><option value="price-asc">Cena rosnąco</option><option value="price-desc">Cena malejąco</option><option value="stock">Stan malejąco</option></select></label>
         </div>
-        <div class="al-toolbar-right"><span data-results>Ładowanie produktów…</span><span class="sr-only" data-total>0</span><span class="al-toolbar-divider" aria-hidden="true"></span><label>Strona:<span data-page-label>1 z 1</span></label></div>
+        <div class="al-toolbar-right"><span data-results></span><span class="sr-only" data-total>0</span><span class="al-toolbar-divider" aria-hidden="true"></span><label>Strona:<span data-page-label>1 z 1</span></label></div>
       </div>
       <div class="al-table-scroll"><table class="al-table"><thead><tr><th><span class="sr-only">Zaznacz</span></th><th>NAZWA PRODUKTU</th><th>STATUS ALLEGRO</th><th>STAN</th><th>CENA</th><th>WYSTAW</th></tr></thead><tbody data-products></tbody></table></div>
-      <DataSkeleton label="Pobieranie produktów i szkiców…" />
+      <DataSkeleton label="Ładowanie produktów i szkiców…" />
       <div class="al-empty" data-empty hidden><Icon name="inbox" size={35} /><h3 data-empty-title>Brak produktów</h3><p data-empty-description></p><a data-empty-import href="/admin/produkty/import-eksport">Przejdź do importu produktów →</a></div>
       <div class="al-pagination"><label>Produktów na stronę<select data-page-size aria-label="Na stronie"><option>25</option><option>50</option><option>100</option></select></label><div><button class="al-button" type="button" data-prev aria-label="Poprzednia strona">←</button><button class="al-button" type="button" data-next aria-label="Następna strona">→</button></div></div>
     </div>

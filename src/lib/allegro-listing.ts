@@ -176,7 +176,7 @@ export function initAllegroListing() {
     }
     void refreshListedStatus();
     get('total').textContent = String(products.length); get('draft-count').textContent = String(products.filter(p => drafts.has(String(p.id))).length);
-    get('results').textContent = busy ? 'Ładowanie produktów…' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
+    get('results').textContent = !get('data-skeleton').hidden ? '' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
     get('page-label').textContent = `${page} z ${pages}`;
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
     get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
@@ -218,7 +218,7 @@ export function initAllegroListing() {
     if (busy) return;
     get('data-skeleton').hidden = false;
     busy = true; get<HTMLButtonElement>('refresh').disabled = true; get<HTMLSelectElement>('store').disabled = true;
-    products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('Ładowanie produktów i zapisanych szkiców…');
+    products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
       if (!store) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }

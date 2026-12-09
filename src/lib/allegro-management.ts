@@ -47,7 +47,7 @@ export function initOfferManager() {
     if (busy) return;
     get('data-skeleton').hidden = false;
     const query = new URLSearchParams(new FormData(filters) as any); query.set('offset', String(offset));
-    lock(true); table.render([]); get('page').textContent = ''; get('list-message').textContent = 'Pobieranie ofert z Allegro…';
+    lock(true); table.render([]); get('page').textContent = ''; get('list-message').textContent = '';
     root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = true);
     get<HTMLButtonElement>('prev').disabled = true; get<HTMLButtonElement>('next').disabled = true;
     try {

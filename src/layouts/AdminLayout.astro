@@ -30,11 +30,14 @@ const { module } = Astro.props;
     body.auth-pending > :not([data-page-loading]):not(#sidebar) { visibility: hidden; }
     body.auth-pending > [data-page-loading] { display: block; }
     @view-transition { navigation: auto; }
+    /* Fade only the content, never the full viewport behind the fixed sidebar. */
+    :root { view-transition-name: none; }
+    .page-shell { view-transition-name: admin-content; }
     #sidebar { view-transition-name: admin-sidebar; }
-    ::view-transition-group(admin-sidebar) { animation: none; }
+    ::view-transition-group(admin-sidebar) { animation: none; z-index: 1; }
     ::view-transition-old(admin-sidebar) { display: none; }
     ::view-transition-new(admin-sidebar) { animation: none; opacity: 1; mix-blend-mode: normal; }
-    ::view-transition-group(root) { animation-duration: .15s; }
+    ::view-transition-group(admin-content) { animation-duration: .15s; z-index: 0; }
     @media (prefers-reduced-motion: reduce) {
       ::view-transition-group(*) { animation-duration: 0s; }
     }
