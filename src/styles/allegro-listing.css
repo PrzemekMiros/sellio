@@ -148,9 +148,12 @@
 .al-catalog-toolbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); }
 .al-toolbar-left,
 .al-toolbar-right { display: flex; align-items: center; gap: 0; }
+.al-listing .products-search input { padding: 9px 14px 9px 42px; }
+.al-toolbar-left .products-select-all { flex-direction: row; align-items: center; gap: 8px; white-space: nowrap; }
 .al-toolbar-right { align-self: flex-start; gap: 12px; padding-top: 3px; color: var(--muted); white-space: nowrap; }
-.al-toolbar-right label { flex-direction: row; align-items: center; gap: 10px; font-size: 12px; }
-.al-toolbar-right [data-page-label] { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 5px; color: inherit; font-size: 13px; font-weight: 500; }
+.al-toolbar-right label { flex-direction: row; align-items: center; gap: 10px; font-size: 12px; white-space: nowrap; }
+.al-toolbar-right select { min-height: 40px; width: 82px; padding: 0 28px 0 11px; border: 1px solid var(--border); border-radius: 5px; color: inherit; background: var(--surface); font: inherit; }
+.al-toolbar-right .al-button { min-width: 40px; min-height: 40px; padding: 0 10px; font-size: 20px; }
 .al-toolbar-divider { width: 1px; height: 20px; background: var(--border); }
 .al-select-page { min-height: 36px; padding: 0 12px; display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; border: 1px solid var(--border); border-radius: 5px 0 0 5px; color: inherit !important; font-size: 11px !important; cursor: pointer; }
 .al-views { padding: 0; gap: 0; border: 0; }

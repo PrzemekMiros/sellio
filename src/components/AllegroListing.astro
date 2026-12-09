@@ -20,12 +20,11 @@ import '../styles/product-list.css';
         <div class="al-toolbar-left">
           <label class="products-select-all"><input type="checkbox" data-products-select-all /><span>Zaznacz wszystko</span></label>
         </div>
-        <div class="al-toolbar-right"><span data-results></span><span class="sr-only" data-total>0</span><span class="al-toolbar-divider" aria-hidden="true"></span><label>Strona:<span data-page-label>1 z 1</span></label></div>
+        <div class="al-toolbar-right"><span data-results></span><span class="sr-only" data-total>0</span><label>Na stronę<select data-page-size aria-label="Na stronę"><option>25</option><option selected>50</option><option>100</option></select></label><button class="al-button" type="button" data-prev aria-label="Poprzednia strona">‹</button><button class="al-button" type="button" data-next aria-label="Następna strona">›</button></div>
       </div>
       <div class="al-table-scroll"><table class="al-table"><thead><tr><th><span class="sr-only">Zaznacz</span></th><th>Nazwa produktu</th><th>Status Allegro</th><th>Stan</th><th>Cena</th><th>Wystaw</th></tr></thead><tbody data-products></tbody></table></div>
       <DataSkeleton label="Ładowanie produktów i szkiców…" />
       <div class="al-empty" data-empty hidden><Icon name="inbox" size={35} /><h3 data-empty-title>Brak produktów</h3><p data-empty-description></p><a data-empty-import href="/admin/produkty/import-eksport">Przejdź do importu produktów →</a></div>
-      <div class="al-pagination"><label>Produktów na stronę<select data-page-size aria-label="Na stronie"><option>25</option><option>50</option><option>100</option></select></label><div><button class="al-button" type="button" data-prev aria-label="Poprzednia strona">←</button><button class="al-button" type="button" data-next aria-label="Następna strona">→</button></div></div>
     </div>
     <div class="al-selection-state" hidden>
       <div class="al-selection-summary"><strong data-selected>Zaznaczono: 0</strong><button type="button" class="al-link" data-select-filtered>Zaznacz wszystkie wyniki</button><button type="button" class="al-link" data-clear-selection>Odznacz wszystkie</button><small data-selection-note></small></div>

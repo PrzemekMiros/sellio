@@ -178,8 +178,7 @@ export function initAllegroListing() {
     }
     void refreshListedStatus();
     get('total').textContent = String(products.length);
-    get('results').textContent = !get('data-skeleton').hidden ? '' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
-    get('page-label').textContent = `${page} z ${pages}`;
+    get('results').textContent = !get('data-skeleton').hidden ? '' : `${items.length} produktów`;
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
     get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
     get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : 'Nie znaleziono produktów';

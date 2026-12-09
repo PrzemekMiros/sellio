@@ -10,7 +10,8 @@ export function initOfferManager() {
   const filters = get<HTMLFormElement>('filters');
   const phraseInput = get<HTMLInputElement>('offers-search');
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let offset = 0, busy = false, countsNeeded = true;
+  let offset = 0, pageSize = 50, busy = false, countsNeeded = true;
+  const pageSizeSelect = get<HTMLSelectElement>('offers-page-size');
   const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
   const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
   const updates = createContentUpdates(root, api, lock, () => busy, id => void linkSource(id));
@@ -42,12 +43,13 @@ export function initOfferManager() {
     busy = value; table.lock(value); root!.setAttribute('aria-busy', String(value));
     filters.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input,button').forEach(node => node.disabled = value);
     get<HTMLButtonElement>('check-updates').disabled = value;
+    pageSizeSelect.disabled = value;
   }
   async function load() {
     if (busy) return;
     get('data-skeleton').hidden = false;
-    const query = new URLSearchParams(new FormData(filters) as any); query.set('offset', String(offset));
-    lock(true); table.render([]); get('page').textContent = ''; get('list-message').textContent = '';
+    const query = new URLSearchParams(new FormData(filters) as any); query.set('offset', String(offset)); query.set('limit', String(pageSize));
+    lock(true); table.render([]); get('list-message').textContent = '';
     root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = true);
     get<HTMLButtonElement>('prev').disabled = true; get<HTMLButtonElement>('next').disabled = true;
     try {
@@ -58,9 +60,9 @@ export function initOfferManager() {
       if (data.statusCounts) { root!.querySelectorAll<HTMLElement>('[data-count]').forEach(badge => badge.textContent = data.statusCounts[badge.dataset.count!] == null ? '—' : String(data.statusCounts[badge.dataset.count!])); countsNeeded = false; }
       get('list-message').textContent = data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.';
       const total = typeof data.totalCount === 'number' ? data.totalCount : null;
-      get('page').textContent = `${data.offers.length ? offset + 1 : 0}–${offset + data.offers.length}${total == null ? '' : ` z ${total}`} · Strona ${offset / 50 + 1}${total == null ? '' : ` z ${Math.max(1, Math.ceil(total / 50))}`}`;
+      get('offers-total').textContent = `${total == null ? data.offers.length : total} ofert`;
       get<HTMLButtonElement>('prev').disabled = offset === 0;
-      get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < 50 : offset + data.offers.length >= total;
+      get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < pageSize : offset + data.offers.length >= total;
     } catch (error) { get('list-message').textContent = (error as Error).message; }
     finally { get('data-skeleton').hidden = true; lock(false); root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = false); }
   }
@@ -108,13 +110,19 @@ export function initOfferManager() {
     searchTimer = setTimeout(() => { if (!busy) { offset = 0; countsNeeded = true; void load(); } }, 300);
   });
   filters.onsubmit = event => { event.preventDefault(); if (!busy) { offset = 0; countsNeeded = true; void load(); } };
+  pageSizeSelect.addEventListener('change', () => {
+    if (busy) return;
+    pageSize = Number(pageSizeSelect.value) || 50;
+    offset = 0;
+    void load();
+  });
   root.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(tab => tab.onclick = () => {
     if (busy) return;
     filters.querySelector<HTMLInputElement>('[name=status]')!.value = tab.dataset.status || '';
     root.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(other => other.setAttribute('aria-pressed', String(other === tab)));
     offset = 0; void load();
   });
-  get('prev').onclick = () => { if (!busy) { offset = Math.max(0, offset - 50); void load(); } };
-  get('next').onclick = () => { if (!busy) { offset += 50; void load(); } };
+  get('prev').onclick = () => { if (!busy) { offset = Math.max(0, offset - pageSize); void load(); } };
+  get('next').onclick = () => { if (!busy) { offset += pageSize; void load(); } };
   void load();
 }

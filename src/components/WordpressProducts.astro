@@ -703,8 +703,12 @@ const editorTabs = [
       const failures = settled.filter((entry): entry is PromiseRejectedResult => entry.status === 'rejected');
       if (!catalogs.length && failures.length) throw failures[0].reason;
       products = catalogs.flatMap(catalog => catalog.products); catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0); currentPage = 1; selectedProducts.clear(); renderProducts();
-      tableWrap.hidden = false; feedback.textContent = failures.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} - spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
-    } catch (error) { tableWrap.hidden = false; feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
+      tableWrap.hidden = false; feedback.textContent = failures.length && !products.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} - spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
+    } catch (error) {
+      tableWrap.hidden = false;
+      if (products.length) feedback.textContent = '';
+      else feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.';
+    }
     finally { skeleton.hidden = true; }
   }
   form.addEventListener('submit', async event => {
@@ -879,5 +883,5 @@ const editorTabs = [
   };
   const activateAllStores = () => { currentConnection = null; localStorage.removeItem('sellio-products-store-id'); void loadCatalog(stores.map(connectionFrom)); };
   storeSelect.addEventListener('change', () => { const store = stores.find(item => item.id === storeSelect.value); if (store) activateStore(store); else activateAllStores(); });
-  loadStores().then(async () => { if (stores.length) await loadCatalog(stores.map(connectionFrom)); else feedback.textContent = 'Najpierw połącz sklep lub wgraj CSV przez integrację Produkty bez sklepu.'; }).catch(error => { tableWrap.hidden = false; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; }).finally(() => { skeleton.hidden = true; });
+  loadStores().then(async () => { if (stores.length) await loadCatalog(stores.map(connectionFrom)); else feedback.textContent = 'Najpierw połącz sklep lub wgraj CSV przez integrację Produkty bez sklepu.'; }).catch(error => { tableWrap.hidden = false; if (products.length) feedback.textContent = ''; else feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; }).finally(() => { skeleton.hidden = true; });
 </script>

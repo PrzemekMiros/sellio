@@ -97,7 +97,9 @@ async function read(response: Response) {
 export async function manageOffers(service: AllegroOAuth, account: string, request: Request, id?: string, operation?: string) {
   const url = new URL(request.url);
   if (!id) {
-    const query = new URLSearchParams({ limit: '50', offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
+    const requestedLimit = Number(url.searchParams.get('limit')) || 50;
+    const limit = Math.min(100, Math.max(1, Math.floor(requestedLimit)));
+    const query = new URLSearchParams({ limit: String(limit), offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
     const phrase = (url.searchParams.get('phrase') || '').trim().slice(0, 100);
     const signatures = url.searchParams.getAll('external.id').map(value => value.trim()).filter(value => value && value.length <= 100).slice(0, 100);
     if (phrase && /^\d+$/.test(phrase)) query.set('offer.id', phrase);
