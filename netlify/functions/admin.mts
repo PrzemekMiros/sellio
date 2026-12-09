@@ -7,7 +7,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { manageOffers, contentPatch } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
@@ -326,6 +326,15 @@ export default async (request: Request) => {
       const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
       return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
+  if (activateOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await activateAllegroOffer(service, accountId, activateOffer[1]));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const managedOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d{1,30})(?:\/operations\/([a-zA-Z0-9-]{1,100}))?)?$/);
   if (managedOffer) {

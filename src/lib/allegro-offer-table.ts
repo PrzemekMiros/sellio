@@ -1,4 +1,4 @@
-export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void) {
+export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) => void, onActivate: (ids: string[]) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   let locked = false;
   let rows: any[] = [], selected = new Set<string>();
@@ -6,11 +6,13 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
   function selection() {
     get('selected-count').textContent = `Wybrano: ${selected.size}`;
     get<HTMLButtonElement>('update-selected').disabled = locked || selected.size === 0;
+    get<HTMLButtonElement>('activate-selected').disabled = locked || !rows.some(row => selected.has(row.id) && row.publication?.status === 'INACTIVE');
     get<HTMLButtonElement>('export').disabled = !rows.length;
     const all = get<HTMLInputElement>('select-all'); all.disabled = locked || !rows.length; all.checked = !!rows.length && selected.size === rows.length; all.indeterminate = selected.size > 0 && selected.size < rows.length;
     root.querySelectorAll<HTMLInputElement>('[data-select-offer]').forEach(input => { input.disabled = locked; input.checked = selected.has(input.value); input.closest('tr')?.classList.toggle('is-selected', input.checked); });
   }
   get('update-selected').onclick = () => { if (!locked && selected.size) onUpdate([...selected]); };
+  get('activate-selected').onclick = () => { if (!locked && selected.size) onActivate(rows.filter(row => selected.has(row.id) && row.publication?.status === 'INACTIVE').map(row => row.id)); };
   get<HTMLInputElement>('select-all').onchange = event => { selected = new Set((event.target as HTMLInputElement).checked ? rows.map(row => row.id) : []); selection(); };
   get('export').onclick = () => {
     const values = rows.filter(row => !selected.size || selected.has(row.id));

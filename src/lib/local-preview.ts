@@ -64,6 +64,13 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const { normalizeAllegroDescription } = await import('./allegro-description');
     return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }) });
   }
+  const activation = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/activate$/);
+  if (activation && method === 'POST') {
+    const offer = data.managedAllegroOffers?.find(item => item.id === activation[1]);
+    if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });
+    if (offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można wystawić tylko szkic oferty.' }, { status: 409 });
+    offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
+  }
   const managed = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d+))?$/);
   if (managed) {
     const offers = data.managedAllegroOffers || [];

@@ -4,6 +4,20 @@ import { normalizeAllegroDescription } from '../../src/lib/allegro-description.t
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string) {
+  const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
+  const current = await read(currentResponse);
+  if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ publication: { status: 'ACTIVE' } }) });
+  if (response.status === 202) {
+    const location = response.headers.get('location') || '';
+    const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));
+    if (!match) throw new AllegroError('Allegro przyjęło publikację, ale nie podało identyfikatora operacji. Sprawdź status oferty przed ponowną próbą.', 502);
+    return { pending: true, operation: match[1] };
+  }
+  await read(response);
+  return { pending: false };
+}
 export function contentPatch(raw: any) {
   if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['images', 'description', 'version'].includes(key))) fail('Nieprawidłowe pola aktualizacji.');
   const images = raw.images;

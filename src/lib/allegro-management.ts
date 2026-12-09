@@ -8,7 +8,7 @@ export function initOfferManager() {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const filters = get<HTMLFormElement>('filters');
   let offset = 0, busy = false, countsNeeded = true;
-  const table = createOfferTable(root, ids => void updates.update(ids));
+  const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids));
   const updates = createContentUpdates(root, api, lock, () => busy);
   async function api(path = '', init?: RequestInit) {
     const response = await authenticatedFetch(`/v1/admin/allegro/offers${path}`, init);
@@ -41,6 +41,34 @@ export function initOfferManager() {
       get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < 50 : offset + data.offers.length >= total;
     } catch (error) { get('list-message').textContent = (error as Error).message; }
     finally { lock(false); root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = false); }
+  }
+
+  async function activate(ids: string[]) {
+    if (busy || !ids.length) return;
+    lock(true);
+    const message = get('list-message');
+    let activated = 0;
+    const failures: string[] = [];
+    try {
+      for (const id of ids) {
+        message.textContent = `Wystawianie szkiców… ${activated + failures.length + 1} z ${ids.length}`;
+        try {
+          const result = await api(`/${id}/activate`, { method: 'POST' });
+          if (result.pending && result.operation) {
+            for (let attempt = 0; attempt < 8; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 1000));
+              const status = await api(`/${id}/operations/${result.operation}`);
+              if (!status.pending) break;
+            }
+          }
+          activated++;
+        } catch (error) { failures.push(`${id}: ${(error as Error).message}`); }
+      }
+      countsNeeded = true;
+      lock(false);
+      await load();
+      message.textContent = `Wysłano do publikacji: ${activated}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 3).join('; ')}` : ''}`;
+    } finally { lock(false); }
   }
 
   window.addEventListener('beforeunload', event => { if (busy) event.preventDefault(); });
