@@ -11,12 +11,11 @@
 </style>
 <script is:inline>
   (() => {
-    let pending = 0;
     let navigating = false;
     let timer;
     const render = () => {
       const indicator = document.querySelector('[data-page-loading]');
-      if (indicator) indicator.hidden = !(pending > 0 || navigating);
+      if (indicator) indicator.hidden = !navigating;
     };
     const stopNavigation = () => { navigating = false; clearTimeout(timer); render(); };
     const startNavigation = () => {
@@ -24,8 +23,7 @@
       // Restore the indicator if a navigation is cancelled or intercepted elsewhere.
       timer = setTimeout(stopNavigation, 15000);
     };
-    window.addEventListener('sellio:loading-start', () => { pending++; render(); });
-    window.addEventListener('sellio:loading-end', () => { pending = Math.max(0, pending - 1); render(); });
+    // Data requests have local loading states; this bar represents navigation only.
     document.addEventListener('click', event => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -35,7 +33,7 @@
       if (url.pathname === location.pathname && url.search === location.search) return;
       queueMicrotask(() => { if (!event.defaultPrevented) startNavigation(); });
     });
-    window.addEventListener('pageshow', event => { if (event.persisted) pending = 0; stopNavigation(); });
+    window.addEventListener('pageshow', stopNavigation);
     // Also compatible with Astro client navigation if it is enabled in the future.
     document.addEventListener('astro:before-preparation', startNavigation);
     document.addEventListener('astro:page-load', stopNavigation);

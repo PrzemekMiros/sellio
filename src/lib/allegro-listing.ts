@@ -179,7 +179,7 @@ export function initAllegroListing() {
     get('results').textContent = busy ? 'Ładowanie produktów…' : `${Math.min(items.length, page * size)} z ${items.length} pozycji`;
     get('page-label').textContent = `${page} z ${pages}`;
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
-    get('empty').hidden = busy || items.length > 0;
+    get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
     get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : view === 'drafts' ? 'Brak szkiców dla tych filtrów' : 'Nie znaleziono produktów';
     get('empty-description').textContent = loadFailed ? 'Sprawdź komunikat powyżej i kliknij „Odśwież”. Błąd odczytu nie oznacza braku zaimportowanych produktów.' : !store ? 'Dodaj połączenie WooCommerce w Integracjach, aby przygotowywać oferty.' : !products.length ? (stores.length > 1 ? 'Wybierz inne połączenie w polu „Magazyn”. Produkty mogą być zapisane pod innym połączeniem tego samego sklepu.' : 'Zaimportuj produkty ze sklepu, a następnie wróć do wystawiania.') : 'Zmień filtry lub przygotuj nowy szkic z listy produktów.';
     get<HTMLAnchorElement>('empty-import').hidden = loadFailed || products.length > 0;
@@ -216,6 +216,7 @@ export function initAllegroListing() {
   }
   async function loadCatalog() {
     if (busy) return;
+    get('data-skeleton').hidden = false;
     busy = true; get<HTMLButtonElement>('refresh').disabled = true; get<HTMLSelectElement>('store').disabled = true;
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('Ładowanie produktów i zapisanych szkiców…');
     retryBatch = null; get('batch-report').hidden = true;
@@ -239,7 +240,7 @@ export function initAllegroListing() {
       for (const [id, name] of [...categories].sort((a, b) => a[1].localeCompare(b[1], 'pl'))) select.add(new Option(name, id));
       feedback('');
     } catch (error) { loadFailed = true; root!.querySelector<HTMLDetailsElement>('.al-filter-panel')!.open = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
-    finally { busy = false; get<HTMLButtonElement>('refresh').disabled = false; get<HTMLSelectElement>('store').disabled = !stores.length; render(); }
+    finally { get('data-skeleton').hidden = true; busy = false; get<HTMLButtonElement>('refresh').disabled = false; get<HTMLSelectElement>('store').disabled = !stores.length; render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
     return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
@@ -749,6 +750,7 @@ export function initAllegroListing() {
   field('store').addEventListener('change', () => { store = stores.find(item => item.id === field('store').value); void loadCatalog(); });
   window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
   async function initialize() {
+    get('data-skeleton').hidden = false;
     try {
       // Use the same connection as Products and Import/Export, not the first name match.
       const response = await authenticatedFetch('/v1/admin/integrations/stores');
@@ -781,6 +783,7 @@ export function initAllegroListing() {
       select.value = store?.id || '';
       await loadCatalog();
     } catch (error) { loadFailed = true; feedback((error as Error).message, true); get<HTMLSelectElement>('store').replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
+    finally { get('data-skeleton').hidden = true; render(); }
   }
   void initialize();
   void loadOfferTemplates();

@@ -1,4 +1,5 @@
 ---
+import DataSkeleton from './DataSkeleton.astro';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
@@ -11,6 +12,7 @@ const editorTabs = [
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
   <form data-products-form hidden><input name="backend_url" type="hidden" /><input name="store_id" type="hidden" /></form>
   <p class="integration-feedback" role="status" data-products-feedback></p>
+  <DataSkeleton label="Pobieranie produktów…" />
   <div class="products-result" data-products-result hidden>
     <div class="products-list-toolbar">
       <label class="products-search"><span class="sr-only">Filtruj produkty</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search /></label>
@@ -681,6 +683,7 @@ const editorTabs = [
     return { products: catalog, total: Number(data.total) || catalog.length };
   }
   async function loadCatalog(connections: CatalogConnection[]) {
+    document.querySelector<HTMLElement>('[data-data-skeleton]')!.hidden = false;
     result.hidden = true; feedback.textContent = 'Pobieram produkty…';
     try {
       const settled = await Promise.allSettled(connections.map(fetchCatalog));
@@ -690,6 +693,7 @@ const editorTabs = [
       products = catalogs.flatMap(catalog => catalog.products); catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0); currentPage = 1; selectedProducts.clear(); renderProducts();
       result.hidden = false; feedback.textContent = failures.length ? `Wyświetlono dostępne produkty. Nie udało się odczytać ${failures.length} ${failures.length === 1 ? 'sklepu' : 'sklepów'} - spróbuj odświeżyć katalog.` : products.length ? '' : 'Produkty nie zostały jeszcze zaimportowane. Otwórz Integracje i utwórz połączenie ponownie albo przejdź do Import/Eksport.';
     } catch (error) { feedback.textContent = error instanceof TypeError ? 'Nie można połączyć się z backendem. Sprawdź adres połączenia w Integracjach.' : error instanceof Error ? error.message : 'Wystąpił nieznany błąd.'; }
+    finally { document.querySelector<HTMLElement>('[data-data-skeleton]')!.hidden = true; }
   }
   form.addEventListener('submit', async event => {
     event.preventDefault(); result.hidden = true; feedback.textContent = 'Pobieram produkty…';
@@ -860,5 +864,5 @@ const editorTabs = [
   };
   const activateAllStores = () => { currentConnection = null; localStorage.removeItem('sellio-products-store-id'); void loadCatalog(stores.map(connectionFrom)); };
   storeSelect.addEventListener('change', () => { const store = stores.find(item => item.id === storeSelect.value); if (store) activateStore(store); else activateAllStores(); });
-  loadStores().then(() => { if (stores.length) activateAllStores(); else feedback.textContent = 'Najpierw połącz sklep lub wgraj CSV przez integrację Produkty bez sklepu.'; }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; });
+  loadStores().then(async () => { if (stores.length) await loadCatalog(stores.map(connectionFrom)); else feedback.textContent = 'Najpierw połącz sklep lub wgraj CSV przez integrację Produkty bez sklepu.'; }).catch(error => { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; }).finally(() => { document.querySelector<HTMLElement>('[data-data-skeleton]')!.hidden = true; });
 </script>

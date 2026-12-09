@@ -45,6 +45,7 @@ export function initOfferManager() {
   }
   async function load() {
     if (busy) return;
+    get('data-skeleton').hidden = false;
     const query = new URLSearchParams(new FormData(filters) as any); query.set('offset', String(offset));
     lock(true); table.render([]); get('page').textContent = ''; get('list-message').textContent = 'Pobieranie ofert z Allegro…';
     root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = true);
@@ -61,7 +62,7 @@ export function initOfferManager() {
       get<HTMLButtonElement>('prev').disabled = offset === 0;
       get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < 50 : offset + data.offers.length >= total;
     } catch (error) { get('list-message').textContent = (error as Error).message; }
-    finally { lock(false); root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = false); }
+    finally { get('data-skeleton').hidden = true; lock(false); root!.querySelectorAll<HTMLButtonElement>('[data-status]').forEach(button => button.disabled = false); }
   }
 
   async function activate(ids: string[]) {

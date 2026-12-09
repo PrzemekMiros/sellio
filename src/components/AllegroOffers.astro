@@ -1,4 +1,5 @@
 ---
+import DataSkeleton from './DataSkeleton.astro';
 import '../styles/allegro-listing.css';
 import '../styles/allegro-management.css';
 ---
@@ -25,6 +26,7 @@ import '../styles/allegro-management.css';
       <nav class="ao-pagination" aria-label="Strony ofert"><span data-page></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
     <p data-list-message role="status" aria-live="polite"></p>
+    <DataSkeleton label="Pobieranie ofert z Allegro…" />
     <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
       <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th></tr></thead><tbody data-offers></tbody></table>
     </div>

@@ -72,9 +72,7 @@ test('navigation keeps the sidebar usable and replaces the overlay with a top ba
   await expect(page.locator('#sidebar')).toHaveCSS('width', '80px');
 
   await page.evaluate(() => window.dispatchEvent(new Event('sellio:loading-start')));
-  await expect(page.locator('[data-page-loading]')).toBeVisible();
-  await expect(page.locator('[data-page-loading]')).toHaveCSS('height', '3px');
-  await expect(page.locator('[data-page-loading]')).toHaveCSS('pointer-events', 'none');
+  await expect(page.locator('[data-page-loading]')).toBeHidden();
   await expect(page.locator('#sidebar')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('sellio:loading-end')));
   await expect(page.locator('[data-page-loading]')).toBeHidden();

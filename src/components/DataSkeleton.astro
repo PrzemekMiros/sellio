@@ -1,0 +1,18 @@
+---
+interface Props { label: string }
+const { label } = Astro.props;
+---
+<div class="data-skeleton" data-data-skeleton role="status" aria-live="polite">
+  <span>{label}</span>
+  <div aria-hidden="true">{Array.from({ length: 5 }, () => <div class="skeleton-row"><i></i><i></i><i></i><i></i></div>)}</div>
+</div>
+<style>
+  .data-skeleton { padding: 20px; color: var(--muted); font-size: .8rem; }
+  .data-skeleton[hidden] { display: none; }
+  .skeleton-row { display: grid; grid-template-columns: 44px minmax(80px, 1fr) 12% 12%; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  i { display: block; height: 16px; border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, var(--surface)); animation: pulse 1.4s ease-in-out infinite alternate; }
+  i:first-child { height: 40px; }
+  @keyframes pulse { to { opacity: .4; } }
+  @media (prefers-reduced-motion: reduce) { i { animation: none; } }
+  @media (max-width: 480px) { .skeleton-row { gap: 10px; } }
+</style>

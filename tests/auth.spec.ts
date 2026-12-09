@@ -7,6 +7,42 @@ function session(expired = false) {
   return { access_token: token, refresh_token: expired ? 'old-refresh' : 'new-refresh', expires_at: exp, expires_in: 3600, token_type: 'bearer', user };
 }
 const store = { id: 'store-row', external_id: 'wp_test', name: 'Test store', site_url: 'https://shop.example.com', credentials: { backend_url: 'http://localhost:4323' } };
+for (const path of ['/admin/allegro/oferty/', '/admin/allegro/wystawianie/', '/admin/produkty/lista/']) {
+  for (const fail of [false, true]) {
+    test(`local skeleton separates navigation from API ${path} error=${fail}`, async ({ page }) => {
+      await setup(page);
+      await page.unroute('**/v1/admin/wordpress/stores/wp_test/products?**');
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      let held = 0;
+      await page.route('**/v1/admin/**', async route => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/v1/admin/integrations/stores') return route.fulfill({ json: [{ ...store, provider: 'woocommerce' }] });
+        if (url.pathname === '/v1/admin/allegro/status') return route.fulfill({ json: { connected: false } });
+        if (url.pathname.endsWith('/templates')) return route.fulfill({ json: { templates: [] } });
+        if (url.pathname.endsWith('/drafts')) return route.fulfill({ json: { drafts: [] } });
+        held++;
+        await gate;
+        return route.fulfill({ status: fail ? 400 : 200, json: fail ? { error: 'Testowy błąd danych' } : { offers: [], products: [], total: 0, totalCount: 0 } });
+      });
+      const errors: string[] = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(path);
+      await expect.poll(() => held).toBeGreaterThan(0);
+      await expect(page.locator('.page-shell')).toBeVisible();
+      await expect(page.locator('[data-data-skeleton]')).toBeVisible();
+      await expect(page.locator('[data-page-loading]')).toBeHidden();
+      await page.locator('.theme-toggle').click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await page.screenshot({ path: `test-results/skeleton-${path.split('/').filter(Boolean).join('-')}-${fail}.png` });
+      release();
+      await expect(page.locator('[data-data-skeleton]')).toBeHidden();
+      if (fail) await expect(page.locator('main')).toContainText('Testowy błąd danych');
+      await expect(page.locator('[data-page-loading]')).toBeHidden();
+      expect(errors).toEqual([]);
+    });
+  }
+}
 test('integration picker keeps light cards and scrolls inside the viewport', async ({ page }) => {
   await setup(page);
   await page.goto('/admin/integracje');
