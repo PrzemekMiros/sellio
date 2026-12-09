@@ -28,7 +28,7 @@
 .al-notice a { margin-left: auto; white-space: nowrap; font-size: 12px; color: color-mix(in srgb, var(--accent) 70%, var(--text)); font-weight: 600; }
 .al-card { border: 1px solid var(--border); border-radius: 9px; background: var(--surface); margin-bottom: 18px; }
 .al-source { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; padding: 18px; gap: 20px; }
-.al-listing label { display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: var(--list-label); font-weight: 600; }
+.al-listing label { display: flex; flex-direction: column; gap: 7px; color: var(--muted); font-size: var(--list-label); font-weight: 650; }
 .al-listing :is(input:not([type=checkbox]),select,textarea) { width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: var(--list-control-radius); background: var(--surface); color: var(--text); padding: 10px; font: inherit; font-size: var(--list-font); font-weight: 400; }
 .al-listing select { min-height: var(--control-height); }
 .al-listing select:disabled { background: color-mix(in srgb, var(--surface) 93%, var(--muted)); }
