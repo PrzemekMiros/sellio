@@ -24,6 +24,10 @@
     document.addEventListener('DOMContentLoaded', () => {
       requestAnimationFrame(() => requestAnimationFrame(hide));
     }, { once: true });
+    document.addEventListener('astro:before-preparation', show);
+    document.addEventListener('astro:page-load', () => {
+      requestAnimationFrame(() => requestAnimationFrame(hide));
+    });
     window.addEventListener('pageshow', hide);
     window.addEventListener('pagehide', hide);
     document.addEventListener('click', event => {

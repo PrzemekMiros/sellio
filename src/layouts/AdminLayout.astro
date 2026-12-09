@@ -9,8 +9,7 @@ import '../styles/admin-buttons.css';
 import '../styles/admin-dark.css';
 import ThemeToggle from '../components/ThemeToggle.astro';
 import AccountMenu from '../components/AccountMenu.astro';
-import PageLoaderHead from '../components/landing/PageLoaderHead.astro';
-import PageLoader from '../components/landing/PageLoader.astro';
+import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
 import SidebarNav from '../components/SidebarNav.astro';
@@ -19,7 +18,7 @@ const { module } = Astro.props;
 ---
 <!doctype html>
 <html lang="pl" data-theme="light">
-  <head><meta charset="UTF-8" /><PageLoaderHead />
+  <head><meta charset="UTF-8" />
     <meta name="robots" content="noindex, nofollow" />
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
@@ -27,11 +26,21 @@ const { module } = Astro.props;
     </script>
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/png" href="/favicon.png" /></head>
   <style is:inline>
-    body.auth-pending > :not(.page-loader) { visibility: hidden; }
-    body.auth-pending > .page-loader { opacity: 1; visibility: visible; pointer-events: auto; }
+    /* The sidebar contains only static navigation; account data stays in the guarded shell. */
+    body.auth-pending > :not([data-page-loading]):not(#sidebar) { visibility: hidden; }
+    body.auth-pending > [data-page-loading] { display: block; }
+    @view-transition { navigation: auto; }
+    #sidebar { view-transition-name: admin-sidebar; }
+    ::view-transition-group(admin-sidebar) { animation: none; }
+    ::view-transition-old(admin-sidebar) { display: none; }
+    ::view-transition-new(admin-sidebar) { animation: none; opacity: 1; mix-blend-mode: normal; }
+    ::view-transition-group(root) { animation-duration: .15s; }
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(*) { animation-duration: 0s; }
+    }
   </style>
   <body class="auth-pending admin-panel">
-    <PageLoader />
+    <LoadingIndicator />
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
@@ -40,6 +49,42 @@ const { module } = Astro.props;
       <SidebarNav module={module} />
       <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
     </aside>
+    <script is:inline>
+      // Restore before the next page paints, not after authentication or hydration.
+      (() => {
+        const sidebar = document.getElementById('sidebar');
+        if (!sidebar) return;
+        const key = 'sellnexo-sidebar-navigation';
+        const groups = sidebar.querySelectorAll('details[data-nav-group]');
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+          if (saved && typeof saved.groups === 'object' && saved.groups) {
+            groups.forEach(group => {
+              const open = saved.groups[group.dataset.navGroup];
+              if (typeof open === 'boolean') group.open = open;
+              // Direct links should also reveal their active navigation item.
+              if (group.querySelector('[aria-current="page"]')) group.open = true;
+            });
+            if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;
+          }
+        } catch { /* Navigation still works if browser storage is unavailable. */ }
+        const save = () => {
+          try {
+            sessionStorage.setItem(key, JSON.stringify({
+              groups: Object.fromEntries(Array.from(groups, group => [group.dataset.navGroup, group.open])),
+              scrollTop: sidebar.scrollTop,
+            }));
+          } catch { /* Storage is optional. */ }
+        };
+        groups.forEach(group => group.addEventListener('toggle', save));
+        sidebar.addEventListener('scroll', save, { passive: true });
+        // Save synchronously before following a link, including links outside the menu.
+        document.addEventListener('click', event => {
+          if (event.target instanceof Element && event.target.closest('a[href]')) save();
+        }, { capture: true });
+        window.addEventListener('pagehide', save);
+      })();
+    </script>
     <div class="page-shell">
       <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><div class="topbar-right"><span class="prototype-badge"><span></span>Wersja demonstracyjna</span><ThemeToggle /><span class="topbar-divider"></span><span class="topbar-user-name" data-user-name>Moja przestrzeń</span><AccountMenu /></div></header>
       <main id="main" tabindex="-1"><slot /></main>
@@ -90,6 +135,7 @@ const { module } = Astro.props;
       mobile.addEventListener('change', () => toggleMenu(false, false));
       sidebar.inert = mobile.matches;
       setCollapsed(document.documentElement.dataset.sidebar === 'collapsed');
+
     </script>
     <script>
       import { authClient, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
@@ -110,7 +156,7 @@ const { module } = Astro.props;
         if (error) throw error;
         if (!data.session) { location.replace('/logowanie'); return; }
         const { data: account, error: accountError } = await client.auth.getUser();
-        if (accountError || !account.user || !avatar || !nameTarget) return;
+        if (accountError || !account.user || !avatar || !nameTarget) { location.replace('/logowanie'); return; }
         const user = account.user;
         const metadata = user.user_metadata || {};
         const name: string = metadata.full_name || [metadata.given_name, metadata.family_name].filter(Boolean).join(' ') || user.email || 'Moja przestrzeń';
@@ -119,7 +165,7 @@ const { module } = Astro.props;
         if (metadata.avatar_url || metadata.picture) { const image = document.createElement('img'); image.src = metadata.avatar_url || metadata.picture; image.alt = ''; image.referrerPolicy = 'no-referrer'; avatar.replaceChildren(image); }
         document.body.classList.remove('auth-pending');
       }
-      loadAccount().catch(() => { if (nameTarget) nameTarget.textContent = 'Nie udało się odnowić sesji. Odśwież stronę.'; });
+      loadAccount().catch(() => { location.replace('/logowanie'); });
     </script>
   </body>
 </html>

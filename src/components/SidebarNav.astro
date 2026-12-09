@@ -7,7 +7,7 @@ const { module } = Astro.props;
 <nav aria-label="Nawigacja główna">
   {navigation.map((item, index) => <>
     {item.section && item.section !== navigation[index - 1]?.section && <p class="nav-label marketplace-label">{item.section}</p>}
-    {item.children ? <details class="nav-disclosure" open={item.children.some(child => child.href === module.href)}>
+    {item.children ? <details class="nav-disclosure" data-nav-group={item.children[0].slug.split('/')[0]} open={item.children.some(child => child.href === module.href)}>
       <summary title={item.name} class:list={['nav-link', { 'parent-active': item.children.some(child => child.href === module.href), 'is-preparing': item.children.every(child => !completedModuleSlugs.has(child.slug)) }]}><Icon name={item.icon} /><span>{item.name}</span><span class="nav-chevron"><Icon name="chevron" size={14} /></span></summary>
       <div class="nav-children">{item.children.map(child => <a href={child.href} title={child.name} class:list={['nav-link', { active: child.href === module.href, 'is-preparing': !completedModuleSlugs.has(child.slug) }]} aria-current={child.href === module.href ? 'page' : undefined}>{child.name}</a>)}</div>
     </details> : item.module && <a href={item.module.href} title={item.name} class:list={['nav-link', { active: item.module.href === module.href, 'is-preparing': !completedModuleSlugs.has(item.module.slug) }]} aria-current={item.module.href === module.href ? 'page' : undefined}><Icon name={item.icon} /><span>{item.name}</span>{item.module.href === module.href && <span class="active-dot"></span>}</a>}
