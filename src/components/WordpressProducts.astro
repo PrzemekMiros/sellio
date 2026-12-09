@@ -479,6 +479,7 @@ const editorTabs = [
     bulkActionsMenu.hidePopover();
     bulkActionsTrigger.focus();
     if (item.dataset.productsBulkAction === 'Generuj opisy z AI' && selectedProducts.size) { void openBulkAI(); return; }
+    if (item.dataset.productsBulkAction === 'Usuń produkty') { void deleteSelectedProducts(); return; }
     feedback.textContent = selectedProducts.size
       ? `„${item.dataset.productsBulkAction}” - obsługa zbiorcza tej akcji nie jest jeszcze dostępna.`
       : 'Najpierw zaznacz produkty, dla których chcesz wykonać akcję.';
@@ -593,6 +594,32 @@ const editorTabs = [
       products = products.filter(item => String(item.id) !== String(product.id)); selectedProducts.delete(selectionKey(product)); catalogTotal = Math.max(0, catalogTotal - 1); renderProducts();
       feedback.textContent = `Usunięto „${name}” z katalogu Sellio. Produkt w ${saved.label} nie został zmieniony.`;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się usunąć produktu.'; }
+  }
+  async function deleteSelectedProducts() {
+    const selected = products.filter(product => selectedProducts.has(selectionKey(product)));
+    if (!selected.length) { feedback.textContent = 'Zaznacz produkty, które chcesz usunąć.'; return; }
+    const storesSummary = [...new Set(selected.map(product => ((product.__sellioConnection as CatalogConnection | undefined) || currentConnection)?.label).filter(Boolean))].join(', ');
+    if (!confirm(`Usunąć ${selected.length} ${selected.length === 1 ? 'produkt' : 'produktów'} z katalogu Sellio${storesSummary ? ` (${storesSummary})` : ''}?\n\nProdukty pozostaną w sklepach źródłowych i mogą wrócić przy kolejnym imporcie.`)) return;
+    const deleted = new Set<string>(), failures: string[] = [];
+    for (let start = 0; start < selected.length; start += 5) {
+      const batch = selected.slice(start, start + 5);
+      await Promise.all(batch.map(async product => {
+        const key = selectionKey(product), saved = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
+        if (!saved) { failures.push(`${product.name || product.id}: brak danych połączenia.`); return; }
+        try {
+          const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(String(product.id))}`, { method: 'DELETE' });
+          const data = await response.json().catch(() => null);
+          if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+          deleted.add(key);
+        } catch (error) { failures.push(`${product.name || product.id}: ${error instanceof Error ? error.message : 'błąd usuwania'}`); }
+      }));
+      feedback.textContent = `Usuwanie produktów… ${Math.min(start + batch.length, selected.length)} z ${selected.length}.`;
+    }
+    products = products.filter(product => !deleted.has(selectionKey(product)));
+    deleted.forEach(key => selectedProducts.delete(key));
+    catalogTotal = Math.max(0, catalogTotal - deleted.size);
+    renderProducts();
+    feedback.textContent = `Usunięto z Sellio: ${deleted.size}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 5).join('; ')}` : ''}`;
   }
   function associationCell(value: unknown, className = '') {
     const item = document.createElement('td'); item.className = className; item.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return item;
