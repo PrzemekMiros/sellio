@@ -4,11 +4,16 @@ import { normalizeAllegroDescription } from '../../src/lib/allegro-description.t
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
-export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string) {
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: () => Promise<string>) {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
   const current = await read(currentResponse);
   if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
-  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ publication: { status: 'ACTIVE' } }) });
+  const savedDescription = await loadDescription();
+  let description;
+  try { description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: savedDescription }] }] }); }
+  catch (error) { throw new AllegroError(`Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}`, 400); }
+  // Send the latest saved description together with activation, so Allegro never validates the stale draft text.
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ description, publication: { status: 'ACTIVE' } }) });
   if (response.status === 202) {
     const location = response.headers.get('location') || '';
     const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));

@@ -374,6 +374,35 @@ test('invalid Allegro publication does not leave a lock and repeated requests re
   }
 });
 const publicationKey = 'allegro-publication:owner-1:wp_own:product-1';
+for (const scenario of ['receipt', 'explicit', 'sku', 'missing', 'ambiguous', 'foreign', 'wrong-seller', 'empty-description'] as const) {
+  test(`save product then activate draft with current description: ${scenario}`, async t => {
+    const writes: any[] = [];
+    t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+    t.mock.method(AllegroOAuth.prototype, 'api', async (_account: string, path: string, init?: RequestInit) => {
+      assert.equal(path, '/sale/product-offers/123');
+      if (init?.method === 'PATCH') { writes.push(JSON.parse(String(init.body))); return Response.json({ id: '123' }); }
+      return Response.json({ id: '123', publication: { status: 'INACTIVE' }, external: { id: scenario === 'sku' ? 'OWN-SKU' : '' }, description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Gwarancja: 24 miesiące</p>' }] }] } });
+    });
+    records.set('store:wp_own', connection());
+    records.set('product:wp_own:product-1', { id: 'product-1', sku: 'OWN-SKU', description: '<p>Gwarancja: 24 miesiące</p>', images: [] });
+    const description = scenario === 'empty-description' ? '' : '<p>Aktualny opis bez warunków gwarancji.</p>';
+    const saved = await handler(request('/wp_own/products/product-1', 'PATCH', { description }));
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).product.description, description || null);
+    assert.equal(writes.length, 0);
+    if (scenario === 'explicit') records.set('allegro-offer-source:owner-1:123', { offerId: '123', sellerId: 'seller-1', storeId: 'wp_own', productId: 'product-1' });
+    else if (scenario !== 'sku') records.set(publicationKey, { offerId: '123', sellerId: scenario === 'wrong-seller' ? 'other-seller' : 'seller-1' });
+    if (scenario === 'missing') records.delete('product:wp_own:product-1');
+    if (scenario === 'foreign') records.set('store:wp_own', connection('foreign-owner'));
+    if (scenario === 'ambiguous') records.set('allegro-publication:owner-1:wp_own:product-2', { offerId: '123', sellerId: 'seller-1' });
+    const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/activate', { method: 'POST', headers: { Authorization: 'Bearer test-session' } }));
+    const result = await response.json();
+    const valid = ['receipt', 'explicit', 'sku'].includes(scenario);
+    assert.equal(response.status, valid ? 200 : scenario === 'missing' ? 404 : scenario === 'empty-description' ? 400 : 409, JSON.stringify(result));
+    assert.equal(writes.length, valid ? 1 : 0);
+    if (valid) assert.deepEqual(writes[0], { description: { sections: [{ items: [{ type: 'TEXT', content: description }] }] }, publication: { status: 'ACTIVE' } });
+  });
+}
 for (const scenario of ['valid', 'foreign', 'wrong-seller', 'missing', 'ambiguous'] as const) {
   test(`offer update source resolves exact owned product: ${scenario}`, async t => {
     t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));

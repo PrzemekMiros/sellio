@@ -382,66 +382,68 @@ export default async (request: Request) => {
       return json({ linked: true, storeId, productId });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się powiązać oferty z produktem.' }, error instanceof AllegroError ? error.status : 503); }
   }
+  const resolveOfferSource = async (service: AllegroOAuth, accountId: string, offerId: string) => {
+    const status = await service.status(accountId);
+    const explicitLinks: Array<{ storeId: string; productId: string }> = [];
+    for (const ownerId of await getMembers()) {
+      const link = await blobs.get(`allegro-offer-source:${ownerId}:${offerId}`, { type: 'json' }) as any;
+      if (!link || link.offerId !== offerId || link.sellerId !== status.account?.id) continue;
+      if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ storeId: link.storeId, productId: link.productId });
+    }
+    if (explicitLinks.length > 1) throw new AllegroError('Do oferty zapisano kilka powiązań. Nie zmieniono opisu.', 409);
+    if (explicitLinks.length === 1) {
+      const { storeId, productId } = explicitLinks[0];
+      const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+      if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
+      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+      const source = { ...product, ...overrides };
+      return source;
+    }
+    let offerSku = '';
+    try {
+      const offerResponse = await service.api(accountId, `/sale/product-offers/${offerId}`);
+      if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
+    } catch { /* Continue to the publication receipt lookup when Allegro identity is unavailable. */ }
+    if (offerSku) {
+      const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
+      if (skuMatches.length > 1) throw new AllegroError(`Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.`, 409);
+      if (skuMatches.length === 1) {
+        const { storeId, productId } = skuMatches[0];
+        await blobs.setJSON(`allegro-offer-source:${user.id}:${offerId}`, { offerId, sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
+        const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+        if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
+        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+        const source = { ...product, ...overrides };
+        return source;
+      }
+    }
+    // Automatic identity requires a publication receipt; manual SKU links are handled above.
+    const matches: Array<{ storeId: string; productId: string }> = [];
+    for (const ownerId of await getMembers()) {
+      const prefix = `allegro-publication:${ownerId}:`;
+      for (const entry of await listBlobEntries(prefix)) {
+        const receipt = await blobs.get(entry.key, { type: 'json' }) as any;
+        if (String(receipt?.offerId) !== offerId) continue;
+        if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
+        const [storeId, productId] = entry.key.slice(prefix.length).split(':');
+        if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
+      }
+    }
+    if (matches.length !== 1) throw new AllegroError('Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.', 409);
+    const { storeId, productId } = matches[0];
+    const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+    if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
+    const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+    const source = { ...product, ...overrides };
+    return source;
+  };
   const offerSource = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source$/);
   if (offerSource) {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      const status = await service.status(accountId);
-      const explicitLinks: Array<{ storeId: string; productId: string }> = [];
-      for (const ownerId of await getMembers()) {
-        const link = await blobs.get(`allegro-offer-source:${ownerId}:${offerSource[1]}`, { type: 'json' }) as any;
-        if (!link || link.offerId !== offerSource[1] || link.sellerId !== status.account?.id) continue;
-        if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ storeId: link.storeId, productId: link.productId });
-      }
-      if (explicitLinks.length > 1) return json({ error: 'Do oferty zapisano kilka powiązań. Nie zmieniono opisu.' }, 409);
-      if (explicitLinks.length === 1) {
-        const { storeId, productId } = explicitLinks[0];
-        const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
-        if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
-        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-        const source = { ...product, ...overrides };
-        const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
-        return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
-      }
-      let offerSku = '';
-      try {
-        const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSource[1]}`);
-        if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
-      } catch { /* Continue to the publication receipt lookup when Allegro identity is unavailable. */ }
-      if (offerSku) {
-        const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
-        if (skuMatches.length > 1) return json({ error: `Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.` }, 409);
-        if (skuMatches.length === 1) {
-          const { storeId, productId } = skuMatches[0];
-          await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSource[1]}`, { offerId: offerSource[1], sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
-          const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
-          if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
-          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-          const source = { ...product, ...overrides };
-          const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
-          return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
-        }
-      }
-      // Automatic identity requires a publication receipt; manual SKU links are handled above.
-      const matches: Array<{ storeId: string; productId: string }> = [];
-      for (const ownerId of await getMembers()) {
-        const prefix = `allegro-publication:${ownerId}:`;
-        for (const entry of await listBlobEntries(prefix)) {
-          const receipt = await blobs.get(entry.key, { type: 'json' }) as any;
-          if (String(receipt?.offerId) !== offerSource[1]) continue;
-          if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
-          const [storeId, productId] = entry.key.slice(prefix.length).split(':');
-          if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
-        }
-      }
-      if (matches.length !== 1) return json({ error: 'Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.' }, 409);
-      const { storeId, productId } = matches[0];
-      const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
-      if (!product) return json({ error: 'Powiązany produkt został usunięty z Sellnexo.' }, 404);
-      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-      const source = { ...product, ...overrides };
+      const source = await resolveOfferSource(service, accountId, offerSource[1]);
       const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
       return json(contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }));
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
@@ -452,7 +454,10 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      return json(await activateAllegroOffer(service, accountId, activateOffer[1]));
+      return json(await activateAllegroOffer(service, accountId, activateOffer[1], async () => {
+        const source = await resolveOfferSource(service, accountId, activateOffer[1]);
+        return source.description || source.short_description || '';
+      }));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);

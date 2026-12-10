@@ -69,6 +69,11 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const offer = data.managedAllegroOffers?.find(item => item.id === activation[1]);
     if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });
     if (offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można wystawić tylko szkic oferty.' }, { status: 409 });
+    const product = data.products.find(item => String(item.id) === offer.sourceProductId);
+    if (!product) return Response.json({ error: 'Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.' }, { status: 409 });
+    const { normalizeAllegroDescription } = await import('./allegro-description');
+    try { offer.description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }); }
+    catch (error) { return Response.json({ error: `Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}` }, { status: 400 }); }
     offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
   }
   const repair = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/repair$/);

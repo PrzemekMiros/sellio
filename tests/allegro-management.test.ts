@@ -1,10 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contentPatch, contentVersion, manageOffers, repairAllegroOffer } from '../netlify/lib/allegro-management.ts';
+import { activateAllegroOffer, contentPatch, contentVersion, manageOffers, repairAllegroOffer } from '../netlify/lib/allegro-management.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
 import { normalizeAllegroText, normalizeAllegroDescription } from '../src/lib/allegro-description.ts';
 const content = { images: ['https://example.com/a.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Opis</h2><p><b>Treść</b></p>' }] }] } };
 const repairFields = { manufacturerPart: 'Producent', responsibleProducerName: 'Firma', safetyInformation: 'Informacja', productId: '', productCategoryId: '' };
+
+for (const outcome of ['success', 'pending', 'rejected', 'timeout'] as const) {
+  test(`activation sends saved description and publication in one write: ${outcome}`, async () => {
+    const writes: any[] = [];
+    const service = { api: async (account: string, path: string, init?: RequestInit) => {
+      assert.equal(account, 'owner');
+      assert.equal(path, '/sale/product-offers/123');
+      if (!init) return Response.json({ ...content, publication: { status: 'INACTIVE' } });
+      writes.push(JSON.parse(String(init.body)));
+      if (outcome === 'timeout') throw new Error('timeout');
+      if (outcome === 'rejected') return Response.json({ errors: [{ userMessage: 'Opis odrzucony' }] }, { status: 422 });
+      if (outcome === 'pending') return new Response(null, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/123/operations/op-1' } });
+      return Response.json({ id: '123' });
+    } } as unknown as AllegroOAuth;
+    const run = () => activateAllegroOffer(service, 'owner', '123', async () => '<p>Nowy zapisany opis</p>');
+    if (outcome === 'timeout' || outcome === 'rejected') await assert.rejects(run, /timeout|Opis odrzucony/);
+    else assert.deepEqual(await run(), outcome === 'pending' ? { pending: true, operation: 'op-1' } : { pending: false });
+    assert.deepEqual(writes, [{ description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Nowy zapisany opis</p>' }] }] }, publication: { status: 'ACTIVE' } }]);
+  });
+}
+
+test('activation rejects active offers before loading source or writing', async () => {
+  const service = { api: async (_: string, __: string, init?: RequestInit) => {
+    assert.equal(init, undefined);
+    return Response.json({ publication: { status: 'ACTIVE' } });
+  } } as unknown as AllegroOAuth;
+  await assert.rejects(activateAllegroOffer(service, 'owner', '123', async () => { assert.fail('Unexpected source read'); }), /tylko szkic/);
+});
+
+for (const description of ['', '<script>alert(1)</script>', 'x'.repeat(41000)]) {
+  test(`invalid saved description blocks activation (${description.length} characters)`, async () => {
+    const service = { api: async (_: string, __: string, init?: RequestInit) => {
+      assert.equal(init, undefined);
+      return Response.json({ publication: { status: 'INACTIVE' } });
+    } } as unknown as AllegroOAuth;
+    await assert.rejects(activateAllegroOffer(service, 'owner', '123', async () => description), /Popraw opis produktu/);
+  });
+}
 test('repair updates only product metadata without validating or rewriting description/images', async () => {
   for (const existingContent of [content, { images: [], description: null }]) {
     const current = { ...existingContent, publication: { status: 'INACTIVE' }, category: { id: '123' }, productSet: [{ product: { id: 'product-1', parameters: [] } }] };
