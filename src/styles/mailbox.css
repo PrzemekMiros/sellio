@@ -34,8 +34,11 @@
 .mailbox-page [hidden] { display:none !important; }
 .page-shell:has(.mailbox-page) { position:relative; }
 .mailbox-loading { position:absolute; z-index:10; top:72px; left:0; right:0; height:2px; padding:0; overflow:hidden; background:var(--border); }
+.mailbox-loading::after { content:""; position:absolute; inset:0; width:32%; background:var(--accent); animation:mailbox-progress 1.6s ease-in-out infinite; }
 .mailbox-loading label { display:block; width:100%; height:100%; font-size:0; }
-.mailbox-loading progress { display:block; width:100%; height:2px; border:0; accent-color:var(--accent); }
+.mailbox-loading progress { position:absolute; width:1px; height:1px; opacity:0; accent-color:var(--accent); }
+@keyframes mailbox-progress { from { transform:translateX(-110%); } to { transform:translateX(330%); } }
+@media(prefers-reduced-motion:reduce) { .mailbox-loading::after { width:100%; animation:none; } }
 @media(max-width:900px) { .mailbox-loading { top:66px; } }
 .mailbox-page { gap:12px; }
 .mailbox-heading { padding:0 0 8px; border:0; background:transparent; }
