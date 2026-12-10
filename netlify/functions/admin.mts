@@ -13,7 +13,7 @@ import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
-import { getMailbox, listMailboxMessages, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -271,7 +271,9 @@ export default async (request: Request) => {
       if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
       const input = await request.json() as Record<string, unknown>;
       if (input.action === 'test') { const mailbox = await getMailbox(user.id); if (!mailbox) return json({ error: 'Najpierw zapisz konfigurację skrzynki.' }, 400); await testMailbox(mailbox); return json({ ok: true, message: 'Połączenie z serwerem IMAP działa.' }); }
-      if (input.action === 'messages') return json(await listMailboxMessages(user.id));
+      if (input.action === 'folders') return json(await listMailboxFolders(user.id));
+      if (input.action === 'messages') return json(await listMailboxMessages(user.id, String(input.folder || 'INBOX')));
+      if (input.action === 'message') return json(await readMailboxMessage(user.id, String(input.id || ''), String(input.folder || 'INBOX')));
       const mailbox = await saveMailbox(user.id, input as any); await testMailbox(await getMailbox(user.id) as any); return json({ mailbox }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
   }

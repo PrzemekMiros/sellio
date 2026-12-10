@@ -151,6 +151,7 @@
 .products-result > .ao-pagination { display: flex; align-items: center; gap: .5rem; min-height: 58px; padding: 8px var(--list-toolbar-padding); border-bottom: 1px solid var(--border); font-size: .75rem; color: var(--muted); }
 .products-result > .ao-pagination span { margin-right: auto; }
 .products-result > .ao-pagination button { min-width: 40px; min-height: 40px; padding: 0 10px; }
+.products-result > .ao-pagination .ao-current-tab { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); font-weight: 650; white-space: nowrap; }
 
 :root[data-theme="dark"] .products-search input,
 :root[data-theme="dark"] .products-store-picker select,

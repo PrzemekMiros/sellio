@@ -28,6 +28,7 @@ html[data-theme=light] .ao .products-actions-menu .products-action-delete { colo
 .ao .ao-pagination label { display: flex; flex: 0 0 auto; min-width: 0; flex-direction: row; align-items: center; gap: .5rem; white-space: nowrap; }
 .ao .ao-pagination select { min-height: 40px; width: 82px; padding: 0 28px 0 11px; border: 1px solid var(--border); border-radius: 5px; color: inherit; background: var(--surface); font: inherit; }
 .ao .ao-pagination .al-button { min-width: 40px; min-height: 40px; padding: 0 10px; font-size: 20px; }
+.ao-current-tab { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); font-weight: 650; white-space: nowrap; }
 .ao [data-list-message] { padding: .75rem 1rem; font-size: .8rem; }
 .ao [data-list-message]:empty { display: none; }
 .ao-table-scroll { overflow-x: auto; }

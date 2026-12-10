@@ -154,6 +154,7 @@
 .al-toolbar-right label { flex-direction: row; align-items: center; gap: 10px; font-size: 12px; white-space: nowrap; }
 .al-toolbar-right select { min-height: 40px; width: 82px; padding: 0 28px 0 11px; border: 1px solid var(--border); border-radius: 5px; color: inherit; background: var(--surface); font: inherit; }
 .al-toolbar-right .al-button { min-width: 40px; min-height: 40px; padding: 0 10px; font-size: 20px; }
+.al-toolbar-right .ao-current-tab { display: inline-flex; align-items: center; justify-content: center; width: 40px; min-width: 40px; min-height: 40px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--text); font-weight: 650; white-space: nowrap; }
 .al-toolbar-divider { width: 1px; height: 20px; background: var(--border); }
 .al-select-page { min-height: 36px; padding: 0 12px; display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; border: 1px solid var(--border); border-radius: 5px 0 0 5px; color: inherit !important; font-size: 11px !important; cursor: pointer; }
 .al-views { padding: 0; gap: 0; border: 0; }

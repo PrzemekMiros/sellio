@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { simpleParser } from 'mailparser';
 import { ImapFlow } from 'imapflow';
 import { getStore } from './app-store.ts';
 
@@ -28,4 +29,36 @@ export async function saveMailbox(userId: string, input: Partial<StoredMailbox>)
 }
 export async function removeMailbox(userId: string) { await store.delete(idFor(userId)); }
 export async function testMailbox(mailbox: StoredMailbox) { const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, socketTimeout: 10_000 }); try { await client.connect(); client.logout(); } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się połączyć z IMAP: ${error.message}` : 'Nie udało się połączyć ze skrzynką.'); } }
-export async function listMailboxMessages(userId: string) { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, socketTimeout: 15_000 }); try { await client.connect(); const lock = await client.getMailboxLock('INBOX'); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.logout(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
+export async function listMailboxMessages(userId: string, folder = 'INBOX') { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, socketTimeout: 15_000 }); try { await client.connect(); const lock = await client.getMailboxLock(folder, { readOnly: true }); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; if (total > 0) for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.logout(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
+
+export async function listMailboxFolders(userId: string) {
+  const mailbox = await getMailbox(userId);
+  if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
+  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  try {
+    await client.connect();
+    const labels: Record<string, string> = { '\\Sent': 'Wysłane', '\\Drafts': 'Szkice', '\\Trash': 'Kosz', '\\Junk': 'Spam', '\\Archive': 'Archiwum' };
+    const folders = (await client.list()).filter(item => !item.flags.has('\\Noselect')).map(item => ({ path: item.path, name: item.path.toUpperCase() === 'INBOX' ? 'Odebrane' : labels[item.specialUse || ''] || item.name }));
+    return { folders };
+  } finally { client.close(); }
+}
+
+export async function readMailboxMessage(userId: string, id: string, folder = 'INBOX') {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error('Nieprawidłowy identyfikator wiadomości.');
+  const mailbox = await getMailbox(userId);
+  if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
+  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  try {
+    await client.connect();
+    const lock = await client.getMailboxLock(folder, { readOnly: true });
+    try {
+      const meta = await client.fetchOne(id, { size: true }, { uid: true });
+      if (!meta) throw new Error('Wiadomość nie jest już dostępna w tym folderze.');
+      if (meta.size == null || meta.size > 5 * 1024 * 1024) throw new Error('Wiadomość przekracza limit podglądu 5 MB lub nie można ustalić jej rozmiaru. Otwórz ją w poczcie dostawcy.');
+      const message = await client.fetchOne(id, { source: true }, { uid: true });
+      if (!message || !message.source) throw new Error('Nie udało się odczytać wiadomości.');
+      const parsed = await simpleParser(message.source, { skipHtmlToText: false, skipTextToHtml: true });
+      return { text: parsed.text || '', to: Array.isArray(parsed.to) ? parsed.to.map(item => item.text).join(', ') : parsed.to?.text || '', attachments: parsed.attachments.map(item => ({ filename: item.filename || 'Załącznik', size: item.size })) };
+    } finally { lock.release(); }
+  } finally { client.close(); }
+}

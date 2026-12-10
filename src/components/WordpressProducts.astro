@@ -251,6 +251,7 @@ const editorTabs = [
   const pageLabel = document.querySelector<HTMLElement>('[data-page]')!;
   const previousPage = document.querySelector<HTMLButtonElement>('[data-prev]')!;
   const nextPage = document.querySelector<HTMLButtonElement>('[data-next]')!;
+  const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Liczba produktów w aktualnej liście'); currentTab.textContent = '0'; previousPage.after(currentTab);
   const rowMenu = document.querySelector<HTMLElement>('[data-product-row-menu]')!;
   const rowMenuItems = Array.from(rowMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
   const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
@@ -784,6 +785,7 @@ const editorTabs = [
     const firstItem = filtered.length ? (currentPage - 1) * size + 1 : 0;
     const lastItem = Math.min(currentPage * size, filtered.length);
     pageLabel.textContent = `${firstItem}–${lastItem} z ${filtered.length} · Strona ${currentPage} z ${pageCount}`;
+    currentTab.textContent = String(filtered.length);
     previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;
   }
   const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
