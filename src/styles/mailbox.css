@@ -1,6 +1,36 @@
 .mailbox-page { display:grid; gap:18px; color:var(--text); }.mailbox-heading,.mailbox-toolbar { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:22px; border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); }.mailbox-heading h1 { margin:4px 0 6px; }.mailbox-heading p,.mailbox-toolbar small { margin:0; color:var(--muted); }.mailbox-toolbar small { display:block; margin-top:4px; }.mailbox-empty { display:grid; justify-items:center; gap:10px; padding:70px 22px; border:1px dashed var(--border); border-radius:var(--radius-card); text-align:center; }.mailbox-empty > span { font-size:42px; color:var(--accent); }.mailbox-empty h2,.mailbox-empty p { margin:0; }.mailbox-empty p { max-width:540px; color:var(--muted); }.mailbox-list { display:grid; gap:8px; }.mailbox-message { display:grid; grid-template-columns:1fr auto; gap:4px 16px; padding:16px 18px; border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); }.mailbox-message small,.mailbox-message time { color:var(--muted); font-size:.75rem; }.mailbox-message p { grid-column:1/-1; margin:4px 0 0; font-weight:650; }.mailbox-message[data-unread=true] { border-left:3px solid var(--accent); }.mailbox-dialog { width:min(720px,calc(100vw - 32px)); max-width:none; padding:0; border:1px solid var(--border); border-radius:var(--radius-dialog); color:var(--text); background:var(--surface); }.mailbox-dialog::backdrop { background:color-mix(in srgb,var(--black) 55%,transparent); }.mailbox-dialog header,.mailbox-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:20px 24px; border-bottom:1px solid var(--border); }.mailbox-dialog header h2,.mailbox-dialog header p { margin:0; }.mailbox-dialog header p { margin-top:5px; color:var(--muted); font-size:.8rem; }.mailbox-dialog footer { justify-content:flex-end; border-top:1px solid var(--border); border-bottom:0; }.mailbox-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:24px; }.mailbox-form-grid label { display:grid; gap:6px; font-size:.8rem; font-weight:650; }.mailbox-form-grid input,.mailbox-form-grid select { min-height:40px; padding:8px 10px; border:1px solid var(--border); border-radius:var(--radius-control); color:inherit; background:var(--surface); font:inherit; }.mailbox-security-note { margin:0 24px; padding:12px; color:var(--muted); background:var(--list-header); border-radius:var(--radius-control); font-size:.8rem; }.mailbox-dialog-feedback { margin:14px 24px 0; }.mailbox-dialog .icon-button { border:0; background:transparent; font-size:24px; }.mailbox-dialog [data-mailbox-dialog-feedback]:empty { display:none; }@media(max-width:640px){.mailbox-heading,.mailbox-toolbar{align-items:stretch;flex-direction:column}.mailbox-form-grid{grid-template-columns:1fr;padding:18px}.mailbox-dialog header,.mailbox-dialog footer{padding:16px 18px}}
 
 /* Three-column mail workspace using the admin theme tokens. */
+.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog {
+  scrollbar-width:thin;
+  scrollbar-color:var(--muted) transparent;
+}
+.mailbox-sidebar::-webkit-scrollbar,.mailbox-folders::-webkit-scrollbar,.mailbox-list::-webkit-scrollbar,.mailbox-reader::-webkit-scrollbar,.mailbox-dialog::-webkit-scrollbar {
+  width:6px;
+  height:6px;
+}
+.mailbox-sidebar::-webkit-scrollbar-track,.mailbox-folders::-webkit-scrollbar-track,.mailbox-list::-webkit-scrollbar-track,.mailbox-reader::-webkit-scrollbar-track,.mailbox-dialog::-webkit-scrollbar-track {
+  background:transparent;
+}
+.mailbox-sidebar::-webkit-scrollbar-thumb,.mailbox-folders::-webkit-scrollbar-thumb,.mailbox-list::-webkit-scrollbar-thumb,.mailbox-reader::-webkit-scrollbar-thumb,.mailbox-dialog::-webkit-scrollbar-thumb {
+  background:var(--muted);
+  border-radius:var(--radius-control);
+}
+/* Use the explicit 6px track where supported; keep native thin bars in Firefox. */
+@supports selector(::-webkit-scrollbar) {
+  :is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog) {
+    scrollbar-width:auto;
+    scrollbar-color:auto;
+  }
+}
+:is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog)::-webkit-scrollbar-button {
+  display:none;
+  width:0;
+  height:0;
+}
+:is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog)::-webkit-scrollbar-corner {
+  background:transparent;
+}
 .mailbox-page [hidden] { display:none !important; }
 .mailbox-loading { height:3px; background:var(--border); overflow:hidden; }
 .mailbox-loading > span { display:block; height:100%; width:30%; background:var(--accent); animation:mailbox-progress 2s ease-in-out infinite; }
