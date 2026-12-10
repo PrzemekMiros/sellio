@@ -41,7 +41,6 @@
 .mailbox-page .integration-feedback:empty { display:none; }
 .mailbox-workspace { display:grid; grid-template-columns:220px minmax(260px,330px) minmax(0,1fr); min-height:640px; height:calc(100dvh - 140px); border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); overflow:hidden; }
 .mailbox-sidebar { display:flex; flex-direction:column; gap:24px; padding:24px 16px; border-right:1px solid var(--border); overflow:auto; }
-.mailbox-account { display:flex; align-items:center; gap:10px; min-width:0; }
 .mailbox-account > div { min-width:0; }
 .mailbox-account strong,.mailbox-account small { display:block; overflow-wrap:anywhere; font-size:.75rem; }
 .mailbox-account small { color:var(--muted); margin-top:5px; }
