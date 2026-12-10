@@ -4,11 +4,11 @@ import { normalizeAllegroDescription } from '../../src/lib/allegro-description.t
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
-export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: () => Promise<string>) {
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string>) {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
   const current = await read(currentResponse);
   if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
-  const savedDescription = await loadDescription();
+  const savedDescription = await loadDescription(current);
   let description;
   try { description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: savedDescription }] }] }); }
   catch (error) { throw new AllegroError(`Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}`, 400); }

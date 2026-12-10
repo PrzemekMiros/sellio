@@ -2,6 +2,7 @@ import { authenticatedFetch } from './auth';
 import { createOfferTable } from './allegro-offer-table';
 import { createContentUpdates } from './allegro-content-updates';
 import { createOfferRepair } from './allegro-offer-repair';
+import { readAllegroResponse } from './allegro-response';
 
 export function initOfferManager() {
   const root = document.querySelector<HTMLElement>('[data-offer-manager]');
@@ -18,9 +19,7 @@ export function initOfferManager() {
   async function api(path = '', init?: RequestInit) {
     const endpoint = path.startsWith('/catalog/') || path.startsWith('/categories/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
     const response = await authenticatedFetch(`${endpoint}`, init);
-    const data = await response.json();
-    if (!response.ok) throw Object.assign(new Error(data.error || 'Nie udało się pobrać danych Allegro.'), { status: response.status });
-    return data;
+    return readAllegroResponse(response, !!init?.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()));
   }
 
   async function linkSource(id: string) {

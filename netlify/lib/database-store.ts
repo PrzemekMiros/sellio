@@ -33,6 +33,27 @@ export class DatabaseStore {
     if (!row) return null;
     return options?.type === 'json' ? row.data : JSON.stringify(row.data);
   }
+  async getMany(keys: string[]): Promise<Map<string, any>> {
+    const result = new Map<string, any>();
+    const unique = [...new Set(keys)];
+    for (let start = 0; start < unique.length; start += 50) {
+      const batch = unique.slice(start, start + 50);
+      let offset = 0;
+      for (;;) {
+        const response = await databaseRequest(this.query({
+          record_key: `in.(${batch.map(key => JSON.stringify(key)).join(',')})`,
+          select: 'record_key,payload', order: 'record_key.asc', limit: '50', offset: String(offset),
+        }), {}, this.fetcher);
+        const rows = await response.json() as Array<{ record_key: string; payload: any }>;
+        if (!Array.isArray(rows)) throw new Error('Magazyn Supabase zwrócił nieprawidłową listę rekordów.');
+        if (!rows.length) break;
+        for (const row of rows) result.set(row.record_key, row.payload);
+        offset += rows.length;
+        if (offset >= batch.length) break;
+      }
+    }
+    return result;
+  }
   async setJSON(key: string, value: unknown, options: WriteOptions = {}) {
     if (options.onlyIfNew && options.onlyIfMatch) throw new Error('Sprzeczne warunki zapisu.');
     const response = await databaseRequest('rpc/write_app_record', {

@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 
 const records = new Map<string, any>();
 const stores: any[] = [];
+const singleReads: string[] = [];
+const batchReads: string[][] = [];
 let failDatabase = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
-  get: async (key: string) => records.get(key) ?? null,
+  get: async (key: string) => { singleReads.push(key); return records.get(key) ?? null; },
+  getMany: async (keys: string[]) => { batchReads.push(keys); return new Map(keys.filter(key => records.has(key)).map(key => [key, records.get(key)])); },
   getWithMetadata: async (key: string) => records.has(key) ? { data: records.get(key), etag: JSON.stringify(records.get(key)) } : null,
   setJSON: async (key: string, value: unknown, options?: { onlyIfNew?: boolean; onlyIfMatch?: string }) => {
     if (options?.onlyIfNew && records.has(key)) return { modified: false };
@@ -24,6 +27,7 @@ const { default: handler } = await import('../netlify/functions/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
 
 beforeEach(() => {
+  singleReads.length = 0; batchReads.length = 0;
   records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
@@ -374,6 +378,26 @@ test('invalid Allegro publication does not leave a lock and repeated requests re
   }
 });
 const publicationKey = 'allegro-publication:owner-1:wp_own:product-1';
+for (const mode of ['receipt', 'sku', 'ambiguous'] as const) {
+  test(`large catalog source resolution avoids individual product scans: ${mode}`, async t => {
+    t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+    t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({ external: { id: 'TARGET' } }));
+    records.set('store:wp_own', connection());
+    records.set('store:foreign', connection('foreign-owner'));
+    records.set('product:foreign:1', { sku: 'TARGET' });
+    for (let index = 0; index < 1200; index++) records.set(`product:wp_own:${index}`, { sku: `SKU-${index}`, description: '<p>Stary opis</p>', images: ['https://example.com/image.jpg'] });
+    records.set('product-override:wp_own:1199', { sku: 'TARGET', description: '<p>Nowy opis</p>' });
+    if (mode === 'receipt') records.set('allegro-publication:owner-1:wp_own:1199', { offerId: '123', sellerId: 'seller-1' });
+    if (mode === 'ambiguous') records.set('product-override:wp_own:0', { sku: 'TARGET' });
+    const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/source', { headers: { Authorization: 'Bearer test-session' } }));
+    assert.equal(response.status, mode === 'ambiguous' ? 409 : 200);
+    if (mode !== 'ambiguous') assert.equal((await response.json()).description.sections[0].items[0].content, '<p>Nowy opis</p>');
+    assert.ok(singleReads.filter(key => /^product(?:-override)?:/.test(key)).length <= 2);
+    assert.ok(!batchReads.flat().some(key => key.startsWith('product:foreign:')));
+    if (mode === 'receipt') assert.ok(!batchReads.flat().some(key => key.startsWith('product:')));
+    else assert.ok(batchReads.length <= 14, `Too many catalog batches: ${batchReads.length}`);
+  });
+}
 for (const scenario of ['receipt', 'explicit', 'sku', 'missing', 'ambiguous', 'foreign', 'wrong-seller', 'empty-description'] as const) {
   test(`save product then activate draft with current description: ${scenario}`, async t => {
     const writes: any[] = [];

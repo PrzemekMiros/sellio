@@ -86,15 +86,23 @@ async function findProductsBySku(sku: string, userId: string, getMembers: () => 
   const normalizedSku = sku.trim().toLocaleLowerCase('pl');
   if (!normalizedSku) return [];
   const members = new Set(await getMembers()), matches: Array<{ storeId: string; productId: string }> = [];
-  for (const entry of await listBlobEntries('store:')) {
-    const storeId = entry.key.slice('store:'.length), connection = await find(storeId);
+  members.add(userId);
+  const storeEntries = await listBlobEntries('store:');
+  const connections = await blobs.getMany(storeEntries.map(entry => entry.key));
+  for (const entry of storeEntries) {
+    const storeId = entry.key.slice('store:'.length), connection = connections.get(entry.key);
     if (!connection?.owner_id || !members.has(connection.owner_id)) continue;
-    for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
-      const productId = productEntry.key.slice(`product:${storeId}:`.length);
-      const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
-      if (!product) continue;
-      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-      if (String({ ...product, ...overrides }.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku) matches.push({ storeId, productId });
+    const entries = await listBlobEntries(`product:${storeId}:`);
+    for (let start = 0; start < entries.length; start += 100) {
+      const batch = entries.slice(start, start + 100);
+      const values = await blobs.getMany(batch.flatMap(({ key }) => [key, `product-override:${storeId}:${key.slice(`product:${storeId}:`.length)}`]));
+      for (const productEntry of batch) {
+        const productId = productEntry.key.slice(`product:${storeId}:`.length);
+        const product = values.get(productEntry.key);
+        if (!product) continue;
+        const overrides = values.get(`product-override:${storeId}:${productId}`);
+        if (String({ ...product, ...overrides }.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku) matches.push({ storeId, productId });
+      }
     }
   }
   return matches;
@@ -360,29 +368,14 @@ export default async (request: Request) => {
       if (!status.account?.id) return json({ error: 'Połącz konto Allegro, aby przypisać ofertę.' }, 409);
       const offerResponse = await service.api(accountId, `/sale/product-offers/${offerSourceLink[1]}`);
       if (!offerResponse.ok) return json({ error: 'Nie udało się potwierdzić oferty na połączonym koncie Allegro.' }, 502);
-      const storeEntries = await listBlobEntries('store:');
-      const candidates: Array<{ storeId: string; productId: string }> = [];
-      const checkedStores = new Set<string>();
-      for (const entry of storeEntries) {
-        const storeId = entry.key.slice('store:'.length);
-        if (!storeId || checkedStores.has(storeId) || !await findOwned(storeId, user.id, getMembers)) continue;
-        checkedStores.add(storeId);
-        for (const productEntry of await listBlobEntries(`product:${storeId}:`)) {
-          const productId = productEntry.key.slice(`product:${storeId}:`.length);
-          const product = await blobs.get(productEntry.key, { type: 'json' }) as any;
-          if (!product) continue;
-          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-          const source = { ...product, ...overrides };
-          if (String(source.sku || '').trim().toLocaleLowerCase('pl') === sku) candidates.push({ storeId, productId });
-        }
-      }
+      const candidates = await findProductsBySku(sku, user.id, getMembers);
       if (candidates.length !== 1) return json({ error: candidates.length ? `SKU pasuje do ${candidates.length} produktów. Użyj SKU unikalnego dla właściwego produktu.` : `Nie znaleziono produktu Sellnexo o SKU „${input.sku.trim()}”. Sprawdź SKU w katalogu produktów.` }, 409);
       const { storeId, productId } = candidates[0];
       await blobs.setJSON(`allegro-offer-source:${user.id}:${offerSourceLink[1]}`, { offerId: offerSourceLink[1], sellerId: status.account.id, storeId, productId, linkedAt: new Date().toISOString() });
       return json({ linked: true, storeId, productId });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się powiązać oferty z produktem.' }, error instanceof AllegroError ? error.status : 503); }
   }
-  const resolveOfferSource = async (service: AllegroOAuth, accountId: string, offerId: string) => {
+  const resolveOfferSource = async (service: AllegroOAuth, accountId: string, offerId: string, knownOffer?: { external?: { id?: string } }) => {
     const status = await service.status(accountId);
     const explicitLinks: Array<{ storeId: string; productId: string }> = [];
     for (const ownerId of await getMembers()) {
@@ -399,34 +392,38 @@ export default async (request: Request) => {
       const source = { ...product, ...overrides };
       return source;
     }
-    let offerSku = '';
-    try {
-      const offerResponse = await service.api(accountId, `/sale/product-offers/${offerId}`);
-      if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
-    } catch { /* Continue to the publication receipt lookup when Allegro identity is unavailable. */ }
-    if (offerSku) {
-      const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
-      if (skuMatches.length > 1) throw new AllegroError(`Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.`, 409);
-      if (skuMatches.length === 1) {
-        const { storeId, productId } = skuMatches[0];
-        await blobs.setJSON(`allegro-offer-source:${user.id}:${offerId}`, { offerId, sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
-        const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
-        if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
-        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-        const source = { ...product, ...overrides };
-        return source;
-      }
-    }
-    // Automatic identity requires a publication receipt; manual SKU links are handled above.
+    // A publication receipt identifies the exact product without scanning its entire catalog.
     const matches: Array<{ storeId: string; productId: string }> = [];
     for (const ownerId of await getMembers()) {
       const prefix = `allegro-publication:${ownerId}:`;
-      for (const entry of await listBlobEntries(prefix)) {
-        const receipt = await blobs.get(entry.key, { type: 'json' }) as any;
+      const entries = await listBlobEntries(prefix);
+      const receipts = await blobs.getMany(entries.map(entry => entry.key));
+      for (const entry of entries) {
+        const receipt = receipts.get(entry.key);
         if (String(receipt?.offerId) !== offerId) continue;
         if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
         const [storeId, productId] = entry.key.slice(prefix.length).split(':');
         if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
+      }
+    }
+    if (!matches.length) {
+      let offerSku = typeof knownOffer?.external?.id === 'string' ? knownOffer.external.id.trim() : '';
+      if (!knownOffer) try {
+        const offerResponse = await service.api(accountId, `/sale/product-offers/${offerId}`);
+        if (offerResponse.ok) { const offer = await offerResponse.json().catch(() => null); offerSku = typeof offer?.external?.id === 'string' ? offer.external.id.trim() : ''; }
+      } catch { /* Missing identity is reported below; never guess a source product. */ }
+      if (offerSku) {
+        const skuMatches = await findProductsBySku(offerSku, user.id, getMembers);
+        if (skuMatches.length > 1) throw new AllegroError(`Sygnatura oferty „${offerSku}” pasuje do ${skuMatches.length} produktów Sellnexo. Użyj ręcznego powiązania, aby wybrać właściwy.`, 409);
+        if (skuMatches.length === 1) {
+          const { storeId, productId } = skuMatches[0];
+          await blobs.setJSON(`allegro-offer-source:${user.id}:${offerId}`, { offerId, sellerId: status.account?.id, storeId, productId, linkedAt: new Date().toISOString(), matchedBy: 'external.id' });
+          const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
+          if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
+          const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+          const source = { ...product, ...overrides };
+          return source;
+        }
       }
     }
     if (matches.length !== 1) throw new AllegroError('Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.', 409);
@@ -454,8 +451,8 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      return json(await activateAllegroOffer(service, accountId, activateOffer[1], async () => {
-        const source = await resolveOfferSource(service, accountId, activateOffer[1]);
+      return json(await activateAllegroOffer(service, accountId, activateOffer[1], async current => {
+        const source = await resolveOfferSource(service, accountId, activateOffer[1], current);
         return source.description || source.short_description || '';
       }));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }

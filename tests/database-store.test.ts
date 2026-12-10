@@ -31,6 +31,39 @@ test('database errors never silently become empty records', async () => {
   await assert.rejects(store.get('settings:user', { type: 'json' }), /HTTP 503/);
 });
 
+test('batch reads preserve namespace, quote keys and paginate below the server row cap', async () => {
+  process.env.SUPABASE_URL = 'https://database.example.com';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
+  const keys = ['product:store:a,b', 'product:store:quote"', 'product:store:back\\slash', ...Array.from({ length: 205 }, (_, i) => `product:store:${i}`)];
+  let requests = 0;
+  const store = new DatabaseStore('sellio-connector', async input => {
+    requests++;
+    const url = new URL(String(input));
+    assert.equal(url.searchParams.get('namespace'), 'eq.sellio-connector');
+    assert.equal(url.searchParams.get('select'), 'record_key,payload');
+    assert.equal(url.searchParams.get('order'), 'record_key.asc');
+    const filter = url.searchParams.get('record_key')!;
+    const batch = JSON.parse(`[${filter.slice(4, -1)}]`) as string[];
+    assert.ok(batch.length <= 100);
+    const offset = Number(url.searchParams.get('offset'));
+    return Response.json(batch.filter(key => key !== 'missing').sort().slice(offset, offset + 30).map(record_key => ({ record_key, payload: { id: record_key } })));
+  });
+  const result = await store.getMany([...keys, 'missing', keys[0]]);
+  assert.equal(result.size, keys.length);
+  for (const key of keys) assert.deepEqual(result.get(key), { id: key });
+  assert.ok(requests < 15, `Expected batch reads, got ${requests}`);
+  const previous = requests;
+  assert.equal((await store.getMany([])).size, 0);
+  assert.equal(requests, previous);
+});
+
+test('batch read failure rejects instead of returning incomplete products', async () => {
+  process.env.SUPABASE_URL = 'https://database.example.com';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
+  const store = new DatabaseStore('sellio-connector', async () => new Response('unavailable', { status: 503 }));
+  await assert.rejects(store.getMany(['product:store:1']), /HTTP 503/);
+});
+
 test('SQL storage, atomic locks, namespace isolation, RLS, pagination and rollback', { skip: !process.env.PGLITE_MODULE }, async () => {
   const { PGlite } = await import(process.env.PGLITE_MODULE!);
   const db = new PGlite();
