@@ -19,8 +19,12 @@ import '../styles/allegro-management.css';
     </form>
     <div class="ao-toolbar ao-table-tools">
       <label class="ao-select-all"><input type="checkbox" data-select-all /> Zaznacz wszystko</label>
-      <button type="button" class="al-button" data-update-selected disabled>Zaktualizuj</button>
-      <button type="button" class="al-button al-primary" data-activate-selected disabled>Wystaw zaznaczone szkice</button>
+      <button type="button" class="products-actions-trigger" popovertarget="products-actions-menu">Akcje <span aria-hidden="true">⌄</span></button>
+      <div id="products-actions-menu" class="products-actions-menu" popover="auto" aria-label="Akcje dla zaznaczonych ofert">
+        <button type="button" data-update-selected disabled>Zaktualizuj</button>
+        <button type="button" data-activate-selected disabled>Wystaw szkice</button>
+        <button type="button" class="products-action-delete" data-delete-selected>Usuń</button>
+      </div>
       <button type="button" class="al-button" data-export disabled>Eksportuj CSV</button>
       <span data-selected-count>Wybrano: 0</span>
       <nav class="ao-pagination" aria-label="Strony ofert"><span data-offers-total>0 ofert</span><label>Na stronę<select data-offers-page-size aria-label="Na stronę"><option>25</option><option selected>50</option><option>100</option></select></label><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
@@ -43,6 +47,8 @@ import '../styles/allegro-management.css';
     <div class="ao-popup-mark" aria-hidden="true">s<span>.</span></div>
     <h2 id="ao-update-title" data-update-title>Aktualizacja ofert</h2>
     <p id="ao-update-summary" data-update-summary></p>
+    <p class="ao-popup-progress" data-update-live-progress role="status" aria-live="polite" hidden></p>
+    <ul class="ao-popup-results" data-update-popup-results hidden></ul>
     <p class="ao-popup-note">Szczegółowe wyniki znajdziesz pod tabelą ofert.</p>
     <div class="ao-popup-actions">
       <button class="al-button" type="button" data-update-details>Zobacz szczegóły</button>

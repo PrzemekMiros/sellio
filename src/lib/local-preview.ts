@@ -62,7 +62,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const product = data.products.find(item => String(item.id) === offer?.sourceProductId);
     if (!product) return Response.json({ error: 'Brak powiązania oferty z produktem Sellnexo.' }, { status: 409 });
     const { normalizeAllegroDescription } = await import('./allegro-description');
-    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }) });
+    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }), productName: product.name || '' });
   }
   const activation = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/activate$/);
   if (activation && method === 'POST') {

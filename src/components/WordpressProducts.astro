@@ -161,6 +161,17 @@ const editorTabs = [
     </div>
   </form>
 </dialog>
+<dialog class="ai-description-dialog" data-product-save-popup aria-labelledby="product-save-title">
+  <div class="ai-description-header"><div><h2 id="product-save-title">Zapisywanie produktu</h2><p data-product-save-summary></p></div></div>
+  <div class="bulk-ai-content">
+    <section class="bulk-ai-progress-section" aria-label="Postęp zapisywania produktu">
+      <div class="bulk-ai-progress-heading"><p role="status" aria-live="polite" data-product-save-status>Przygotowywanie zapisu…</p><span data-product-save-count>0 / 1</span></div>
+      <progress data-product-save-progress value="0" max="1" aria-label="Postęp zapisywania produktu"></progress>
+    </section>
+    <ul class="bulk-ai-results" data-product-save-results></ul>
+  </div>
+  <div class="ai-description-footer"><button class="button button-primary" type="button" data-product-save-close disabled>Gotowe</button></div>
+</dialog>
 <dialog class="ai-description-dialog" data-bulk-ai-dialog aria-labelledby="bulk-ai-title">
   <div class="ai-description-header"><div><h2 id="bulk-ai-title">Generuj opisy z AI</h2><p data-bulk-ai-summary></p></div><button class="icon-button" type="button" data-bulk-ai-close aria-label="Zamknij generowanie zbiorcze">×</button></div>
   <div class="bulk-ai-content">
@@ -247,6 +258,13 @@ const editorTabs = [
   const editorTitle = document.querySelector<HTMLElement>('[data-editor-title]')!;
   const editorId = document.querySelector<HTMLElement>('[data-editor-id]')!;
   const editorFeedback = document.querySelector<HTMLElement>('[data-editor-feedback]')!;
+  const productSavePopup = document.querySelector<HTMLDialogElement>('[data-product-save-popup]')!;
+  const productSaveSummary = productSavePopup.querySelector<HTMLElement>('[data-product-save-summary]')!;
+  const productSaveStatus = productSavePopup.querySelector<HTMLElement>('[data-product-save-status]')!;
+  const productSaveCount = productSavePopup.querySelector<HTMLElement>('[data-product-save-count]')!;
+  const productSaveProgress = productSavePopup.querySelector<HTMLProgressElement>('[data-product-save-progress]')!;
+  const productSaveResults = productSavePopup.querySelector<HTMLElement>('[data-product-save-results]')!;
+  const productSaveClose = productSavePopup.querySelector<HTMLButtonElement>('[data-product-save-close]')!;
   const editorPrevious = document.querySelector<HTMLButtonElement>('[data-editor-previous]')!;
   const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
   const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
@@ -849,6 +867,20 @@ const editorTabs = [
   editorNext.addEventListener('click', () => openAdjacentProduct(1));
   document.querySelector<HTMLElement>('[data-editor-cancel]')!.addEventListener('click', () => editor.close());
   document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const id = String(editorProduct.id); await deleteProduct(editorProduct); if (!products.some(product => String(product.id) === id)) editor.close(); });
+  const openProductSavePopup = (name: string) => {
+    productSaveSummary.textContent = `Produkt: ${name}`;
+    productSaveStatus.textContent = 'Zapisywanie zmian…'; productSaveCount.textContent = '0 / 1'; productSaveProgress.value = 0;
+    productSaveResults.replaceChildren(); productSaveClose.disabled = true;
+    if (!productSavePopup.open) productSavePopup.showModal();
+  };
+  const finishProductSavePopup = (name: string, error?: string) => {
+    productSaveProgress.value = 1; productSaveCount.textContent = '1 / 1';
+    productSaveStatus.textContent = error ? 'Nie udało się zapisać zmian.' : 'Zapis zakończony.';
+    productSaveSummary.textContent = error ? `Produkt: ${name} — zapis wymaga poprawy.` : `Produkt: ${name} — zmiany zostały zapisane.`;
+    const item = document.createElement('li'); item.dataset.state = error ? 'error' : 'done'; item.textContent = error || 'Zmiany produktu zapisano w połączonym sklepie.'; productSaveResults.append(item);
+    productSaveClose.disabled = false;
+  };
+  productSaveClose.addEventListener('click', () => productSavePopup.close());
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
@@ -859,11 +891,12 @@ const editorTabs = [
     }
     editorFeedback.textContent = 'Zapisuję zmiany…';
     const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
-    const values = new FormData(editorForm); const id = String(values.get('id')); const payload: Record<string, unknown> = {};
+    const values = new FormData(editorForm); const id = String(values.get('id')); const productName = String(values.get('name') || editorProduct?.name || 'Produkt'); const payload: Record<string, unknown> = {};
     for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description']) payload[field] = values.get(field) || null;
     payload.price = payload.sale_price || payload.regular_price;
     if (editorMediaDirty) payload.images = editorImages;
     if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
+    openProductSavePopup(productName);
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać produktu.');

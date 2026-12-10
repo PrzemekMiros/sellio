@@ -49,5 +49,5 @@ export function createOfferTable(root: HTMLElement, onUpdate: (ids: string[]) =>
     }
     selection();
   }
-  return { render, lock(value: boolean) { locked = value; selection(); } };
+  return { render, getRow(id: string) { return rows.find(row => String(row.id) === id); }, lock(value: boolean) { locked = value; selection(); } };
 }

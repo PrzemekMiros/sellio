@@ -17,9 +17,12 @@ test('selection updates source content, continues after missing link, and remove
   await page.goto('/admin/allegro/oferty/');
   await expect(page.locator('[data-offers] tr')).toHaveCount(50);
   await expect(page.locator('.ao-edit, [data-editor], [data-edit-selected]')).toHaveCount(0);
+  const actions = page.getByRole('button', { name: /Akcje/ });
+  await actions.click();
   const update = page.getByRole('button', { name: 'Zaktualizuj', exact: true });
   await expect(update).toBeDisabled();
   for (const index of [0, 1, 2]) await page.locator('[data-select-offer]').nth(index).check();
+  await actions.click();
   await expect(update).toBeEnabled();
   page.once('dialog', dialog => dialog.dismiss());
   await update.click();
@@ -41,7 +44,7 @@ test('selection updates source content, continues after missing link, and remove
   await page.screenshot({ path: 'test-results/allegro-update-popup-dark.png' });
   await page.keyboard.press('Escape');
   await expect(popup).not.toBeVisible();
-  await expect(update).toBeFocused();
+  await expect(actions).toBeVisible();
   expect(await page.locator('[data-results-panel]').evaluate(node => !!(node.compareDocumentPosition(document.querySelector('.ao-board')!) & Node.DOCUMENT_POSITION_PRECEDING))).toBeTruthy();
   const offers = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers);
   expect(offers[0].images).toEqual(['https://example.com/new.jpg']);
@@ -80,6 +83,7 @@ test('an uncertain write is never automatically repeated', async ({ page }) => {
   await expect(page.locator('[data-update-results]')).toContainText('Przerwano oczekiwanie');
   await page.locator('[data-select-offer]').first().check();
   page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: /Akcje/ }).click();
   await page.getByRole('button', { name: 'Zaktualizuj', exact: true }).click();
   const offer = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers[0]);
   expect(offer.images).toEqual(['https://example.com/old.jpg']);

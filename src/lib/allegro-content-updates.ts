@@ -1,8 +1,11 @@
-type Result = { id: string; message: string; state: 'sending' | 'done' | 'error' | 'pending' | 'unknown'; operation?: string };
+type Result = { id: string; name?: string; message: string; state: 'sending' | 'done' | 'error' | 'pending' | 'unknown'; operation?: string };
 export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean, onLinkSource: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const key = 'allegro-content-updates-v1';
   const popup = get<HTMLDialogElement>('update-popup');
+  const liveProgress = get<HTMLElement>('update-live-progress');
+  const popupResults = get<HTMLUListElement>('update-popup-results');
+  let liveResults: Result[] = [];
   let returnFocus: HTMLElement | null = null;
   get('update-dismiss').onclick = () => popup.close();
   popup.addEventListener('close', () => returnFocus?.focus({ preventScroll: true }));
@@ -23,6 +26,29 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     ].filter(Boolean).join(' ');
     popup.showModal();
   }
+  function renderPopupResults(items: Result[]) {
+    popupResults.replaceChildren();
+    for (const result of items) {
+      const row = document.createElement('li');
+      row.dataset.state = result.state;
+      row.textContent = `${result.name || `Oferta ${result.id}`} · Allegro ID: ${result.id} — ${result.message}`;
+      popupResults.append(row);
+    }
+    popupResults.hidden = !items.length;
+  }
+  function startProgress(title: string, total: number) {
+    liveResults = [];
+    get('update-title').textContent = title;
+    get('update-summary').textContent = 'Przygotowywanie operacji…';
+    liveProgress.hidden = false; liveProgress.textContent = `Przetworzono 0 z ${total}.`;
+    popupResults.hidden = false; popup.showModal();
+  }
+  function updateProgress(completed: number, total: number, result: Result) {
+    const index = liveResults.findIndex(item => item.id === result.id);
+    if (index >= 0) liveResults[index] = result; else liveResults.push(result);
+    liveProgress.textContent = `Przetworzono ${completed} z ${total}. Aktualnie: ${result.name || `Oferta ${result.id}`}`;
+    renderPopupResults(liveResults);
+  }
   let results: Result[] = [];
   try { const saved = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(saved)) results = saved; } catch {}
   results.forEach(result => { if (result.state === 'sending') { result.state = 'unknown'; result.message = 'Przerwano oczekiwanie. Sprawdź ofertę w Sales Center przed kolejną aktualizacją.'; } });
@@ -30,7 +56,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     get('results-panel').hidden = !results.length;
     get('update-results').replaceChildren();
     for (const result of results) {
-      const row = document.createElement('li'); row.textContent = `Allegro ID: ${result.id} — ${result.message}`;
+      const row = document.createElement('li'); row.textContent = `${result.name || `Oferta ${result.id}`} · Allegro ID: ${result.id} — ${result.message}`;
       row.dataset.state = result.state; get('update-results').append(row);
       if (result.state === 'error' && /Brak jednoznacznego powiązania oferty z produktem Sellnexo/i.test(result.message)) {
         const link = document.createElement('button'); link.type = 'button'; link.className = 'al-button'; link.textContent = 'Powiąż z produktem Sellnexo'; link.onclick = () => onLinkSource(result.id); row.append(' ', link);
@@ -39,35 +65,38 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     get('check-updates').hidden = !results.some(result => result.state === 'pending');
     sessionStorage.setItem(key, JSON.stringify(results));
   }
-  async function update(ids: string[]) {
+  async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined) {
     if (isBusy() || !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`)) return;
     returnFocus = get('update-selected');
     lock(true);
+    startProgress('Aktualizacja ofert', ids.length);
     let completed = 0;
     try {
       for (const id of ids) {
         const previous = results.find(item => item.id === id);
         if (previous && ['pending', 'unknown', 'sending'].includes(previous.state)) { completed++; continue; }
         results = results.filter(item => item.id !== id);
-        const result: Result = { id, state: 'sending', message: 'Pobieranie produktu i oferty…' };
+        const result: Result = { id, name: nameForId(id), state: 'sending', message: 'Pobieranie produktu i oferty…' };
         results.push(result); render();
         let writeStarted = false;
         try {
           const content = await api(`/${id}/source`);
+          const { productName, ...offerContent } = content;
+          result.name = productName || undefined;
           const current = await api(`/${id}`);
           result.message = 'Wysyłanie aktualizacji…'; render(); writeStarted = true;
-          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify({ ...content, version: current.version }) });
+          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify({ ...offerContent, version: current.version }) });
           if (saved.pending) { result.state = 'pending'; result.operation = saved.operation; result.message = 'Przyjęto aktualizację. Oczekuje na potwierdzenie Allegro.'; }
           else { result.state = 'done'; result.message = 'Zaktualizowano opis i zdjęcia.'; }
         } catch (error) {
           result.state = writeStarted && ![400, 403, 404, 409, 422].includes((error as any).status) ? 'unknown' : 'error';
           result.message = (error as Error).message + (result.state === 'unknown' ? ' Wynik niepewny — sprawdź ofertę w Sales Center. Nie ponawiamy zapisu.' : '');
         }
-        completed++; get('update-progress').textContent = `Przetworzono ${completed} z ${ids.length} ofert.`; render();
+        completed++; get('update-progress').textContent = `Przetworzono ${completed} z ${ids.length} ofert.`; updateProgress(completed, ids.length, result); render();
       }
       get('update-progress').textContent = `Zakończono przetwarzanie. Liczba ofert: ${ids.length}. Oferty oczekujące lub z niepewnym wynikiem nie są wysyłane ponownie.`;
     } finally { lock(false); }
-    showSummary(ids);
+    liveProgress.hidden = true; showSummary(ids); renderPopupResults(results.filter(result => ids.includes(result.id)));
   }
   get('check-updates').onclick = async () => {
     if (isBusy()) return; lock(true);
@@ -88,5 +117,5 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     if (checkedIds.length) showSummary(checkedIds);
   };
   render();
-  return { update };
+  return { update, startProgress, updateProgress, finishProgress: (summary?: string) => { liveProgress.hidden = true; if (summary) get('update-summary').textContent = summary; } };
 }

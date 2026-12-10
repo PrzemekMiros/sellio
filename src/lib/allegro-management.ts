@@ -13,9 +13,9 @@ export function initOfferManager() {
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let offset = 0, pageSize = 50, busy = false, countsNeeded = true;
   const pageSizeSelect = get<HTMLSelectElement>('offers-page-size');
-  const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
-  const table = createOfferTable(root, ids => void updates.update(ids), ids => void activate(ids), id => void repair.open(id));
   const updates = createContentUpdates(root, api, lock, () => busy, id => void linkSource(id));
+  const repair = createOfferRepair(root, api, lock, () => busy, () => { countsNeeded = true; void load(); });
+  const table = createOfferTable(root, ids => void updates.update(ids, id => table.getRow(id)?.name), ids => void activate(ids), id => void repair.open(id));
   async function api(path = '', init?: RequestInit) {
     const endpoint = path.startsWith('/catalog/') || path.startsWith('/categories/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
     const response = await authenticatedFetch(`${endpoint}`, init);
@@ -69,6 +69,7 @@ export function initOfferManager() {
   async function activate(ids: string[]) {
     if (busy || !ids.length) return;
     lock(true);
+    updates.startProgress('Wystawianie szkiców', ids.length);
     const message = get('list-message');
     let activated = 0;
     const failures: string[] = [];
@@ -76,6 +77,8 @@ export function initOfferManager() {
       for (const id of ids) {
         message.textContent = `Wystawianie szkiców… ${activated + failures.length + 1} z ${ids.length}`;
         try {
+          const row = table.getRow(id);
+          const name = row?.name || undefined;
           const result = await api(`/${id}/activate`, { method: 'POST' });
           if (result.pending && result.operation) {
             for (let attempt = 0; attempt < 8; attempt++) {
@@ -85,7 +88,8 @@ export function initOfferManager() {
             }
           }
           activated++;
-        } catch (error) { failures.push(`${id}: ${(error as Error).message}`); }
+          updates.updateProgress(activated + failures.length, ids.length, { id, name, state: 'done', message: 'Wystawiono szkic.' });
+        } catch (error) { failures.push(`${id}: ${(error as Error).message}`); updates.updateProgress(activated + failures.length, ids.length, { id, state: 'error', message: (error as Error).message }); }
       }
       countsNeeded = true;
       lock(false);
@@ -100,7 +104,7 @@ export function initOfferManager() {
         help.textContent = 'Sprawdź, jak potwierdzić Warunki Ochrony Marek.';
         message.append(note, help);
       }
-    } finally { lock(false); }
+    } finally { updates.finishProgress(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}.`); lock(false); }
   }
 
   window.addEventListener('beforeunload', event => { if (busy) event.preventDefault(); });
