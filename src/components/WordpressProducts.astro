@@ -906,8 +906,8 @@ const editorTabs = [
         products[index] = data.product; editorProduct = data.product;
       }
       editorMediaDirty = false;
-      renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.';
-    } catch (error) { editorFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; }
+      renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
+    } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });
   const activateStore = (store: CatalogStore) => {
     currentConnection = connectionFrom(store); localStorage.setItem('sellio-products-store-id', store.id); products = []; selectedProducts.clear(); skeleton.hidden = false; tableWrap.hidden = false;
