@@ -33,8 +33,8 @@ const editorTabs = [
       <nav class="ao-pagination" aria-label="Strony produktów"><span class="sr-only" data-page aria-live="polite"></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
 
+    <div class="products-table-wrap" data-products-table-wrap><table><thead><tr><th class="products-check-column"><span class="sr-only">Wybór</span></th><th class="products-image-column"><span class="sr-only">Zdjęcie</span></th><th>Nazwa, SKU, ID</th><th>Stan</th><th>Cena</th><th>Integracje</th><th class="products-actions-column"><span class="sr-only">Akcje</span></th></tr></thead><tbody data-products-body></tbody></table></div>
     <DataSkeleton label="Ładowanie produktów…" />
-    <div class="products-table-wrap" data-products-table-wrap hidden><table><thead><tr><th class="products-check-column"><span class="sr-only">Wybór</span></th><th class="products-image-column"><span class="sr-only">Zdjęcie</span></th><th>Nazwa, SKU, ID</th><th>Stan</th><th>Cena</th><th>Integracje</th><th class="products-actions-column"><span class="sr-only">Akcje</span></th></tr></thead><tbody data-products-body></tbody></table></div>
   </div>
 </section>
 <div class="product-row-menu" id="product-row-menu" role="menu" aria-label="Akcje produktu" data-product-row-menu hidden>
@@ -251,7 +251,7 @@ const editorTabs = [
   const pageLabel = document.querySelector<HTMLElement>('[data-page]')!;
   const previousPage = document.querySelector<HTMLButtonElement>('[data-prev]')!;
   const nextPage = document.querySelector<HTMLButtonElement>('[data-next]')!;
-  const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Liczba produktów w aktualnej liście'); currentTab.textContent = '0'; previousPage.after(currentTab);
+  const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Aktualna strona'); currentTab.textContent = '1'; previousPage.after(currentTab);
   const rowMenu = document.querySelector<HTMLElement>('[data-product-row-menu]')!;
   const rowMenuItems = Array.from(rowMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
   const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
@@ -785,7 +785,7 @@ const editorTabs = [
     const firstItem = filtered.length ? (currentPage - 1) * size + 1 : 0;
     const lastItem = Math.min(currentPage * size, filtered.length);
     pageLabel.textContent = `${firstItem}–${lastItem} z ${filtered.length} · Strona ${currentPage} z ${pageCount}`;
-    currentTab.textContent = String(filtered.length);
+    currentTab.textContent = String(currentPage);
     previousPage.disabled = currentPage <= 1; nextPage.disabled = currentPage >= pageCount;
   }
   const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };

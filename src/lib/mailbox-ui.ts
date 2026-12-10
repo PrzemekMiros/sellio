@@ -8,6 +8,14 @@ export function initMailbox() {
   const form = get<HTMLFormElement>('mailbox-form'), dialog = get<HTMLDialogElement>('mailbox-dialog');
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!;
+  const refresh = get<HTMLButtonElement>('mailbox-refresh');
+  let loading = 0;
+  function setLoading(active: boolean) {
+    loading = Math.max(0, loading + (active ? 1 : -1));
+    get('mailbox-loading').hidden = loading === 0;
+    root!.setAttribute('aria-busy', String(loading > 0));
+    if (refresh) refresh.disabled = loading > 0 || !configured;
+  }
   let messages: Message[] = [], selected = '', folder = 'INBOX', configured = false, revision = 0;
   let presets: Record<string, { imapHost: string; smtpHost: string }> = {};
   const errorText = (error: unknown) => error instanceof Error ? error.message : 'Nie udało się połączyć ze skrzynką.';
@@ -66,17 +74,19 @@ export function initMailbox() {
   }
   async function loadMessages() {
     resetReader(); const expected = revision;
-    get<HTMLButtonElement>('mailbox-refresh').disabled = true;
-    get('mailbox-feedback').textContent = 'Pobieranie wiadomości…';
-    messages = []; render(); get('mailbox-empty').textContent = 'Ładowanie wiadomości…';
+    setLoading(true);
+    get('mailbox-feedback').textContent = '';
+    messages = []; render(); get('mailbox-empty').hidden = true;
     try {
       const data = await request({ action: 'messages', folder });
       if (expected !== revision) return;
       messages = data.messages || []; render(); get('mailbox-feedback').textContent = '';
     } catch (error) { if (expected === revision) { get('mailbox-feedback').textContent = errorText(error); get('mailbox-empty').textContent = 'Nie udało się pobrać wiadomości. Kliknij „Odśwież”.'; } }
-    finally { get<HTMLButtonElement>('mailbox-refresh').disabled = !configured; }
+    finally { setLoading(false); }
   }
   async function load() {
+    setLoading(true);
+    get('mailbox-feedback').textContent = '';
     try {
       const data = await request(); presets = data.providers || {};
       if (!data.mailbox) { get('mailbox-feedback').textContent = ''; setProvider(); return; }
@@ -86,7 +96,7 @@ export function initMailbox() {
       get('mailbox-address').textContent = data.mailbox.email;
       get('mailbox-provider').textContent = data.mailbox.provider.toUpperCase();
       get('settings-label').textContent = 'Ustawienia skrzynki';
-      get<HTMLButtonElement>('mailbox-refresh').disabled = false;
+      if (refresh) refresh.disabled = false;
       const folders = await request({ action: 'folders' });
       get('mailbox-folders').replaceChildren();
       for (const entry of folders.folders) {
@@ -101,6 +111,7 @@ export function initMailbox() {
       }
       await loadMessages();
     } catch (error) { get('mailbox-feedback').textContent = errorText(error); }
+    finally { setLoading(false); }
   }
   function setProvider() {
     const preset = presets[field('provider').value]; if (!preset) return;
@@ -111,7 +122,7 @@ export function initMailbox() {
   get('reader-back').onclick = () => { resetReader(); render(); };
   field('provider').addEventListener('change', setProvider);
   get('mailbox-search').addEventListener('input', render); get('unread-only').addEventListener('change', render);
-  get('mailbox-refresh').onclick = () => void load();
+  if (refresh) refresh.onclick = () => void load();
   form.addEventListener('submit', async event => {
     event.preventDefault(); submit.disabled = true; form.setAttribute('aria-busy', 'true');
     get('mailbox-dialog-feedback').textContent = 'Zapisywanie i sprawdzanie połączenia…';

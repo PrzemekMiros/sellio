@@ -12,7 +12,7 @@ export function initAllegroListing() {
   const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
-  const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Liczba produktów w aktualnej liście'); currentTab.textContent = '0'; get('prev').after(currentTab);
+  const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Aktualna strona'); currentTab.textContent = '1'; get('prev').after(currentTab);
   const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-${name === 'search' ? 'products-search' : name === 'sort' ? 'products-sort' : name}]`)!;
   // The shared products toolbar owns the catalog selection and filtering controls.
   const storePicker = root.querySelector<HTMLSelectElement>('[data-products-store]');
@@ -180,7 +180,7 @@ export function initAllegroListing() {
     void refreshListedStatus();
     get('total').textContent = String(products.length);
     get('results').textContent = !get('data-skeleton').hidden ? '' : `${items.length} produktów`;
-    currentTab.textContent = String(items.length);
+    currentTab.textContent = String(page);
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
     get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
     get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : 'Nie znaleziono produktów';

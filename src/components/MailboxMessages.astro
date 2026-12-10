@@ -3,7 +3,8 @@ import Icon from './Icon.astro';
 import '../styles/mailbox.css';
 ---
 <section class="mailbox-page" data-mailbox-page aria-labelledby="mailbox-title">
-  <p class="integration-feedback" role="status" aria-live="polite" data-mailbox-feedback>Ładowanie skrzynki…</p>
+  <div class="mailbox-loading" data-mailbox-loading role="progressbar" aria-label="Ładowanie skrzynki"><span></span></div>
+  <p class="integration-feedback" role="status" aria-live="polite" data-mailbox-feedback></p>
   <div class="mailbox-workspace">
     <aside class="mailbox-sidebar" aria-label="Skrzynka i foldery">
       <div class="mailbox-account"><span class="mailbox-avatar"><Icon name="inbox" /></span><div><strong data-mailbox-address>Twoja skrzynka</strong><small data-mailbox-provider>Podłącz pocztę do Sellnexo</small></div></div>

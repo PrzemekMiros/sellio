@@ -70,7 +70,7 @@ export function initOfferManager() {
       get('list-message').textContent = data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.';
       const total = typeof data.totalCount === 'number' ? data.totalCount : null;
       get('offers-total').textContent = `${total == null ? data.offers.length : total} ofert`;
-      get('current-tab').textContent = String(total == null ? data.offers.length : total);
+      get('current-tab').textContent = String(Math.floor(offset / pageSize) + 1);
       get<HTMLButtonElement>('prev').disabled = offset === 0;
       get<HTMLButtonElement>('next').disabled = total == null ? data.offers.length < pageSize : offset + data.offers.length >= total;
     } catch (error) { get('list-message').textContent = (error as Error).message; }

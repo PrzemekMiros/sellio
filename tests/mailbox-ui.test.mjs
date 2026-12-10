@@ -18,6 +18,7 @@ test('mailbox folders, search, safe reader, errors and responsive layout', async
     const source = (await readFile('src/lib/mailbox-ui.ts', 'utf8')).replace("import { authenticatedFetch } from './auth';", 'const authenticatedFetch = window.mailboxFetch;').replace('export function', 'function');
     await page.evaluate(() => {
       window.mailboxFetch = async (_url, init) => {
+        await new Promise(resolve => setTimeout(resolve, 100));
         const input = init?.body ? JSON.parse(init.body) : {};
         if (!input.action && init?.method === 'POST') return Response.json({ error: 'Nieprawidłowe hasło do skrzynki.' }, { status: 400 });
         if (!input.action) return Response.json({ mailbox: { email: 'demo@example.test', provider: 'ovh' }, providers: {} });
@@ -30,7 +31,9 @@ test('mailbox folders, search, safe reader, errors and responsive layout', async
       };
     });
     await page.addScriptTag({ content: ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText + '\ninitMailbox();' });
+    assert.equal(await page.locator('[data-mailbox-loading]').isVisible(), true);
     await page.waitForSelector('.mailbox-message');
+    assert.equal(await page.locator('[data-mailbox-loading]').isVisible(), false);
     assert.equal(await page.locator('.mailbox-message').count(), 2);
     await page.locator('[data-unread-only]').check();
     assert.equal(await page.locator('.mailbox-message').count(), 1);
