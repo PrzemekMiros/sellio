@@ -25,7 +25,9 @@
     "@netlify/blobs": "^11.1.9",
     "@netlify/functions": "^6.1.1",
     "@supabase/supabase-js": "^2.119.2",
-    "astro": "^7.4.13"
+    "astro": "^7.4.13",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.4"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",

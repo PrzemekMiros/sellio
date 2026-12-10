@@ -15,6 +15,7 @@ import WordpressOrders from './WordpressOrders.astro';
 import AccountSettings from './AccountSettings.astro';
 import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
+import MailboxMessages from './MailboxMessages.astro';
 import AIDescriptionSettings from './AIDescriptionSettings.astro';
 import AllegroTemplates from './AllegroTemplates.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
@@ -40,3 +41,4 @@ const { module } = Astro.props;
 {module.slug === 'ustawienia/dane-konta' && <AccountSettings />}
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}
+{module.slug === 'wiadomosci' && <MailboxMessages />}

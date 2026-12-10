@@ -13,6 +13,7 @@ import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
+import { getMailbox, listMailboxMessages, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -263,6 +264,17 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/mailbox') {
+    try {
+      if (request.method === 'GET') { const mailbox = await getMailbox(user.id); return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers }); }
+      if (request.method === 'DELETE') { await removeMailbox(user.id); return json({ deleted: true }); }
+      if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+      const input = await request.json() as Record<string, unknown>;
+      if (input.action === 'test') { const mailbox = await getMailbox(user.id); if (!mailbox) return json({ error: 'Najpierw zapisz konfigurację skrzynki.' }, 400); await testMailbox(mailbox); return json({ ok: true, message: 'Połączenie z serwerem IMAP działa.' }); }
+      if (input.action === 'messages') return json(await listMailboxMessages(user.id));
+      const mailbox = await saveMailbox(user.id, input as any); await testMailbox(await getMailbox(user.id) as any); return json({ mailbox }, 201);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
+  }
   if (request.method === 'POST' && url.pathname === '/v1/admin/csv/stores') {
     try {
       const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');

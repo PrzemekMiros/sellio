@@ -19,6 +19,7 @@ export type Module = { name: string; slug: string; icon: string; description: st
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
+completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('ustawienia/dane-konta');
 completedModuleSlugs.add('ustawienia/design-system');
 
@@ -41,6 +42,7 @@ const marketplaceEntries: [string, string, string][] = [
 ];
 
 export const navigation: NavigationItem[] = [
+  link('Wiadomości', 'wiadomosci', 'mail', 'Poczta z podłączonych skrzynek użytkownika.'),
   link('Strona główna', '', 'dashboard', 'Podsumowanie sprzedaży, zamówień i wysyłek w jednym miejscu.'),
   submenu('Zamówienia', 'zamowienia', 'bag', [
     ['Lista zamówień', 'lista', 'Zamówienia z kanałów sprzedaży, ich statusy i operacje zbiorcze.'],
