@@ -30,7 +30,7 @@ const editorTabs = [
       <span class="products-spacer"></span>
       <p data-products-count></p>
       <label class="products-per-page">Na stronę<select data-products-per-page><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option></select></label>
-      <nav class="ao-pagination" aria-label="Strony produktów"><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
+      <nav class="ao-pagination" aria-label="Strony produktów"><span class="sr-only" data-page aria-live="polite"></span><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
 
     <DataSkeleton label="Ładowanie produktów…" />

@@ -13,7 +13,7 @@ test('magazyny pokazują tylko aktywne sklepy, bez starego Offroad', async ({ pa
   ` }));
   await page.goto('/admin/produkty/lista');
   const select = page.getByRole('combobox', { name: 'Wybierz magazyn' });
-  await expect(select.locator('option')).toHaveText(['Wszystkie sklepy', 'PrestaShop · Sklep Presta Shop']);
+  await expect(select.locator('option')).toHaveText(['Wszystkie magazyny', 'PrestaShop · Sklep Presta Shop']);
   await select.selectOption('presta');
   await expect(select).toHaveValue('presta');
 });
