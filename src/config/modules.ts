@@ -42,8 +42,8 @@ const marketplaceEntries: [string, string, string][] = [
 ];
 
 export const navigation: NavigationItem[] = [
-  link('Wiadomości', 'wiadomosci', 'mail', 'Poczta z podłączonych skrzynek użytkownika.'),
   link('Strona główna', '', 'dashboard', 'Podsumowanie sprzedaży, zamówień i wysyłek w jednym miejscu.'),
+  link('Wiadomości', 'wiadomosci', 'mail', 'Poczta z podłączonych skrzynek użytkownika.'),
   submenu('Zamówienia', 'zamowienia', 'bag', [
     ['Lista zamówień', 'lista', 'Zamówienia z kanałów sprzedaży, ich statusy i operacje zbiorcze.'],
     ['Faktury', 'faktury', 'Faktury, korekty i statusy dokumentów sprzedaży.'],
