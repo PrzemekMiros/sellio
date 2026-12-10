@@ -8,6 +8,16 @@ export function initOfferManager() {
   const root = document.querySelector<HTMLElement>('[data-offer-manager]');
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
+  const actionsMenu = root.querySelector<HTMLElement>('#products-actions-menu');
+  const actionsTrigger = root.querySelector<HTMLButtonElement>('.products-actions-trigger');
+  if (actionsMenu && actionsTrigger) {
+    actionsMenu.addEventListener('beforetoggle', event => {
+      if ((event as ToggleEvent).newState !== 'open') return;
+      const rect = actionsTrigger.getBoundingClientRect();
+      actionsMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 296))}px`;
+      actionsMenu.style.top = `${Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 300))}px`;
+    });
+  }
   const filters = get<HTMLFormElement>('filters');
   const phraseInput = get<HTMLInputElement>('offers-search');
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
