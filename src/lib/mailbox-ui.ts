@@ -65,7 +65,17 @@ export function initMailbox() {
       const data = await request({ action: 'message', folder, id: message.id });
       if (ticket !== revision) return;
       get('message-to').textContent = data.to ? 'Do: ' + data.to : '';
-      get('message-body').textContent = data.text || 'Wiadomość nie zawiera treści tekstowej.';
+      const body = get('message-body'); body.replaceChildren();
+      if (data.html) {
+        const template = document.createElement('template'); template.innerHTML = data.html;
+        template.content.querySelectorAll('script,style,link,meta,iframe,object,embed,form,img,video,audio,source').forEach(node => node.remove());
+        template.content.querySelectorAll('*').forEach(node => Array.from(node.attributes).forEach(attribute => {
+          if (/^on/i.test(attribute.name) || attribute.name === 'style') node.removeAttribute(attribute.name);
+          if (attribute.name === 'href' && !/^(https?:|mailto:|tel:)/i.test(attribute.value.trim())) node.removeAttribute(attribute.name);
+        }));
+        body.append(template.content.cloneNode(true));
+      }
+      if (!body.textContent?.trim()) body.textContent = data.text || 'Wiadomość nie zawiera treści.';
       for (const attachment of data.attachments || []) {
         const item = document.createElement('li'); item.textContent = attachment.filename + ' · ' + Math.ceil(attachment.size / 1024) + ' KB';
         get('message-attachments').append(item);

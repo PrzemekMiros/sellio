@@ -58,7 +58,7 @@ export async function readMailboxMessage(userId: string, id: string, folder = 'I
       const message = await client.fetchOne(id, { source: true }, { uid: true });
       if (!message || !message.source) throw new Error('Nie udało się odczytać wiadomości.');
       const parsed = await simpleParser(message.source, { skipHtmlToText: false, skipTextToHtml: true });
-      return { text: parsed.text || '', to: Array.isArray(parsed.to) ? parsed.to.map(item => item.text).join(', ') : parsed.to?.text || '', attachments: parsed.attachments.map(item => ({ filename: item.filename || 'Załącznik', size: item.size })) };
+      return { text: parsed.text || '', html: typeof parsed.html === 'string' ? parsed.html : '', to: Array.isArray(parsed.to) ? parsed.to.map(item => item.text).join(', ') : parsed.to?.text || '', attachments: parsed.attachments.map(item => ({ filename: item.filename || 'Załącznik', size: item.size })) };
     } finally { lock.release(); }
   } finally { client.close(); }
 }
