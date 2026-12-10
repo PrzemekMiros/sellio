@@ -5,6 +5,22 @@ export function initDesignCatalog() {
   const root=document.querySelector<HTMLElement>('[data-design-catalog]');
   if (!root || root.dataset.initialized) return;
   root.dataset.initialized='true';
+  const catalogTabs=Array.from(root.querySelectorAll<HTMLAnchorElement>('.ds-catalog-nav [role=tab]'));
+  const catalogSections=catalogTabs.map(tab => root.querySelector<HTMLElement>(tab.getAttribute('href') || '')).filter((section): section is HTMLElement => !!section);
+  const selectCatalogTab=(tab: HTMLAnchorElement, updateHash=true) => {
+    catalogTabs.forEach(item => { const active=item===tab; item.setAttribute('aria-selected',String(active)); item.tabIndex=active ? 0 : -1; });
+    catalogSections.forEach(section => { section.hidden=section.id !== tab.getAttribute('aria-controls'); });
+    if (updateHash) history.replaceState(null,'',tab.hash);
+  };
+  catalogTabs.forEach((tab,index) => {
+    tab.addEventListener('click',event => { event.preventDefault(); selectCatalogTab(tab); });
+    tab.addEventListener('keydown',event => {
+      const next=event.key==='ArrowRight' ? (index+1)%catalogTabs.length : event.key==='ArrowLeft' ? (index-1+catalogTabs.length)%catalogTabs.length : event.key==='Home' ? 0 : event.key==='End' ? catalogTabs.length-1 : -1;
+      if (next<0) return; event.preventDefault(); selectCatalogTab(catalogTabs[next]); catalogTabs[next].focus();
+    });
+  });
+  const initialTab=catalogTabs.find(tab => tab.hash===location.hash) || catalogTabs[0];
+  if (initialTab) selectCatalogTab(initialTab,false);
   root.addEventListener('submit',event => {
     // Prevent implicit Enter submissions in all preview-only forms.
     if ((event.target as HTMLFormElement).method !== 'dialog') event.preventDefault();

@@ -30,10 +30,10 @@ import '../styles/allegro-management.css';
       <nav class="ao-pagination" aria-label="Strony ofert"><span data-offers-total>0 ofert</span><label>Na stronę<select data-offers-page-size aria-label="Na stronę"><option>25</option><option selected>50</option><option>100</option></select></label><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
     </div>
     <p data-list-message role="status" aria-live="polite"></p>
-    <DataSkeleton label="Ładowanie ofert Allegro…" />
     <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
       <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th></tr></thead><tbody data-offers></tbody></table>
     </div>
+    <DataSkeleton label="Ładowanie ofert Allegro…" />
   </div>
   <p class="ao-source-note">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian.</p>
   <p class="ao-source-note">„Wystaw zaznaczone szkice” automatycznie używa aktualnego opisu zapisanego w powiązanym produkcie Sellnexo.</p>

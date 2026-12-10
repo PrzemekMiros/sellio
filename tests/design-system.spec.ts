@@ -6,6 +6,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('catalog inventory and table selection across pages, filters and batch retry', async ({ page }) => {
+  await page.getByRole('tab',{name:'Tabele',exact:true}).click();
   await expect(page.locator('.ds-section')).toHaveCount(11);
   await expect(page.locator('.ds-icons > div')).toHaveCount(31);
   await page.locator('[data-ds-select-page]').check();
@@ -30,12 +31,14 @@ test('catalog inventory and table selection across pages, filters and batch retr
 });
 
 test('keyboard tabs and modal confirmation restore focus and reset', async ({ page }) => {
+  await page.getByRole('tab',{name:'Nawigacja',exact:true}).click();
   const first=page.getByRole('tab',{name:'Produkt',exact:true});
   await first.focus(); await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab',{name:'Sprzedaż i magazyn'})).toBeFocused();
   await expect(page.getByRole('tabpanel')).toContainText('Ceny, podatki');
   await page.keyboard.press('End');
   await expect(page.getByRole('tab',{name:'Relacje'})).toBeFocused();
+  await page.getByRole('tab',{name:'Okna dialogowe',exact:true}).click();
   const opener=page.getByRole('button',{name:'Potwierdzenie usunięcia',exact:true});
   await opener.click();
   await expect(page.locator('#ds-confirm')).toBeVisible();
@@ -49,6 +52,7 @@ test('keyboard tabs and modal confirmation restore focus and reset', async ({ pa
 });
 
 test('editor sanitizes HTML, counts prompt and handles template sections', async ({ page }) => {
+  await page.getByRole('tab',{name:'Edytory',exact:true}).click();
   await page.locator('[data-ds-mode=html]').click();
   await page.locator('[data-ds-html]').fill('<p onclick="alert(1)">Test</p><script>alert(1)</script><img src=x onerror=alert(1)><h2>Tytuł</h2>');
   await page.locator('[data-ds-mode=visual]').click();
@@ -70,9 +74,11 @@ test('editor sanitizes HTML, counts prompt and handles template sections', async
 });
 
 test('local interactions do not make mutation requests', async ({ page }) => {
+  await page.getByRole('tab',{name:'Formularze',exact:true}).click();
   const mutations: string[]=[];
   page.on('request',request => { if (!['GET','HEAD','OPTIONS'].includes(request.method())) mutations.push(request.url()); });
   await page.locator('#ds-controls').getByRole('button',{name:'Zapisz',exact:true}).click();
+  await page.getByRole('tab',{name:'Okna dialogowe',exact:true}).click();
   await page.locator('#ds-dialogs').getByRole('button',{name:'Formularz połączenia'}).click();
   await page.locator('#ds-connection').getByRole('button',{name:'Sprawdź formularz'}).click();
   await expect(page.locator('[data-ds-toast]')).toContainText('Połączenie nie zostało zapisane');
@@ -103,6 +109,7 @@ test('catalog reinitializes once after sidebar navigation', async ({ page }) => 
     await expect(page.locator('[data-design-catalog]')).toHaveCount(0);
     await page.locator('#sidebar').getByRole('link',{name:'Design system',exact:true}).click();
     await expect(page.locator('[data-design-catalog]')).toHaveAttribute('data-initialized','true');
+    await page.getByRole('tab',{name:'Edytory',exact:true}).click();
     await page.getByRole('button',{name:'+ Zdjęcie',exact:true}).click();
     await expect(page.locator('.ds-template-row')).toHaveCount(2);
   }

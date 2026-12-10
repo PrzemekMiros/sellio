@@ -17,7 +17,7 @@ const sections = [
 ---
 <section class="ds-catalog" data-design-catalog aria-label="Katalog elementów panelu">
   <div class="ds-catalog-meta"><span class="ds-badge">Sellnexo UI · katalog komponentów</span><small>Interaktywne przykłady · bez zapisu danych</small></div>
-  <nav class="ds-catalog-nav" aria-label="Sekcje design systemu">{sections.map(([id,label]) => <a href={`#ds-${id}`}>{label}</a>)}</nav>
+  <nav class="ds-catalog-nav" role="tablist" aria-label="Sekcje design systemu">{sections.map(([id,label], index) => <a href={`#ds-${id}`} role="tab" aria-selected={index === 0 ? 'true' : 'false'} aria-controls={`ds-${id}`} tabindex={index === 0 ? 0 : -1}>{label}</a>)}</nav>
   <Foundations />
   <Controls />
   <Navigation />
