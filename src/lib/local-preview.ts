@@ -100,11 +100,12 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const offers = data.managedAllegroOffers || [];
     if (!managed[1]) {
       const phrase = (url.searchParams.get('phrase') || '').toLowerCase(), status = url.searchParams.get('status');
-      const filtered = offers.filter(offer => (!phrase || offer.name.toLowerCase().includes(phrase) || offer.id === phrase) && (!status || offer.publication.status === status));
+      const isErrored = (offer: any) => Array.isArray(offer.validation?.errors) && offer.validation.errors.length > 0;
+      const filtered = offers.filter(offer => (!phrase || offer.name.toLowerCase().includes(phrase) || offer.id === phrase) && (!status || (status === 'ERROR' ? isErrored(offer) : offer.publication.status === status)));
       const offset = Number(url.searchParams.get('offset')) || 0;
       const requestedLimit = Number(url.searchParams.get('limit')) || 50;
       const limit = Math.min(100, Math.max(1, Math.floor(requestedLimit)));
-      return Response.json({ offers: filtered.slice(offset, offset + limit), totalCount: filtered.length, statusCounts: Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])) });
+      return Response.json({ offers: filtered.slice(offset, offset + limit), totalCount: filtered.length, statusCounts: { ...Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])), ERROR: offers.filter(isErrored).length } });
     }
     const offer = offers.find(offer => offer.id === managed[1]);
     if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });

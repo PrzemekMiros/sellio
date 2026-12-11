@@ -46,7 +46,8 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   if (!raw.manufacturerPart.trim()) throw new AllegroError('Uzupełnij parametr „Producent części”.', 400);
   if (!raw.responsibleProducerName.trim()) throw new AllegroError('Podaj producenta odpowiedzialnego zgodnie z danymi GPSR zapisanymi na koncie Allegro.', 400);
   if (!raw.safetyInformation.trim()) throw new AllegroError('Uzupełnij informację o bezpieczeństwie produktu.', 400);
-  if (raw.productId.trim() && raw.productCategoryId !== categoryId) throw new AllegroError('Wybrany produkt jest z innej kategorii. Wybierz produkt zgodny z kategorią oferty.', 422);
+  if (!raw.productId.trim()) throw new AllegroError('Wybierz produkt z katalogu Allegro i połącz go z ofertą.', 400);
+  if (raw.productCategoryId !== categoryId) throw new AllegroError('Wybrany produkt jest z innej kategorii. Wybierz produkt zgodny z kategorią oferty.', 422);
   const parameters = Array.isArray(sourceProduct.parameters) ? sourceProduct.parameters.map((item: any) => ({
     ...(item.id ? { id: item.id } : {}),
     ...(Array.isArray(item.values) ? { values: item.values } : {}),
@@ -62,11 +63,10 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   }
   if (index >= 0) parameters[index] = requiredParameter; else parameters.push(requiredParameter);
   const product: Record<string, unknown> = {
-    ...(sourceProduct.id ? { id: sourceProduct.id } : {}),
+    id: raw.productId.trim(),
     ...(sourceProduct.idType ? { idType: sourceProduct.idType } : {}),
     parameters,
   };
-  if (raw.productId.trim()) product.id = raw.productId.trim();
   const set: Record<string, unknown> = {
     product,
     ...(sourceSet.quantity ? { quantity: sourceSet.quantity } : {}),
@@ -125,6 +125,15 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
     if (phrase && /^\d+$/.test(phrase)) query.set('offer.id', phrase);
     for (const signature of signatures) query.append('external.id', signature);
     const status = url.searchParams.get('status') || '';
+    if (status === 'ERROR') {
+      const errored = await listOffersWithValidationErrors(service, account);
+      const phraseLower = phrase.toLocaleLowerCase('pl');
+      const matches = errored.filter((offer: any) => !phrase || `${offer.name || ''} ${offer.id || ''} ${offer.external?.id || ''}`.toLocaleLowerCase('pl').includes(phraseLower));
+      const offset = Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)));
+      const result: any = { offers: matches.slice(offset, offset + limit), totalCount: matches.length };
+      if (url.searchParams.get('counts') === 'true') result.statusCounts = await getOfferStatusCounts(service, account, errored.length);
+      return result;
+    }
     if (['ACTIVE', 'INACTIVE', 'ENDED', 'ACTIVATING'].includes(status)) query.set('publication.status', status);
     let result: any;
     if (phrase) {
@@ -145,7 +154,7 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
         try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
         catch { return [status, null]; }
       }));
-      result.statusCounts = Object.fromEntries(counts);
+      result.statusCounts = { ...Object.fromEntries(counts), ERROR: await listOffersWithValidationErrors(service, account).then(offers => offers.length).catch(() => null) };
     }
     return result;
   }
@@ -173,4 +182,36 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
   }
   await read(response);
   return { pending: false };
+}
+
+const validationErrorCache = new Map<string, { expiresAt: number; offers: any[] }>();
+async function listOffersWithValidationErrors(service: AllegroOAuth, account: string): Promise<any[]> {
+  const cached = validationErrorCache.get(account);
+  if (cached && cached.expiresAt > Date.now()) return cached.offers;
+  const candidates: any[] = [];
+  for (let offset = 0; offset < 100000; offset += 100) {
+    const page = await read(await service.api(account, `/sale/offers?limit=100&offset=${offset}&publication.status=INACTIVE`));
+    candidates.push(...(Array.isArray(page.offers) ? page.offers : []));
+    if (!page.offers?.length || candidates.length >= (page.totalCount || 0)) break;
+  }
+  const errored: any[] = [];
+  for (let i = 0; i < candidates.length; i += 5) {
+    const batch = await Promise.all(candidates.slice(i, i + 5).map(async offer => {
+      try {
+        const detail = await read(await service.api(account, `/sale/product-offers/${encodeURIComponent(String(offer.id))}`));
+        return Array.isArray(detail.validation?.errors) && detail.validation.errors.length ? { ...offer, validation: detail.validation } : null;
+      } catch { return null; }
+    }));
+    errored.push(...batch.filter(Boolean));
+  }
+  validationErrorCache.set(account, { expiresAt: Date.now() + 30_000, offers: errored });
+  return errored;
+}
+
+async function getOfferStatusCounts(service: AllegroOAuth, account: string, errorCount: number) {
+  const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
+    try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
+    catch { return [status, null]; }
+  }));
+  return { ...Object.fromEntries(counts), ERROR: errorCount };
 }
