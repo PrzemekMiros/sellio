@@ -66,7 +66,7 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
     card.querySelector<HTMLElement>('[data-metric-status]')!.textContent = status;
     if (detail) card.querySelector<HTMLElement>('.metric-detail')!.textContent = detail;
   };
-  const endpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/orders`;
+  const endpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}${store.provider === 'allegro' ? '/v1/admin/allegro/orders' : `/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/orders`}`;
   const statusesEndpoint = (store: OrderStore) => `${String(store.credentials.backend_url).replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(store.external_id)}/order-statuses`;
   async function fetchDashboardData(url: string) {
     let lastStatus = 0, lastData: any = null;
@@ -101,7 +101,7 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
       main.append(element('span', 'recent-order-number', `#${order.number || order.id}`), element('span', 'recent-order-customer', customerName(order)));
       const total = element('strong', 'recent-order-total', formatMoney(order));
       const meta = element('span', 'recent-order-meta', ''), source = element('span', 'recent-order-source', '');
-      source.append(element('span', 'recent-order-channel', store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'), element('span', 'recent-order-store', store.name));
+      source.append(element('span', 'recent-order-channel', store.provider === 'prestashop' ? 'PrestaShop' : store.provider === 'allegro' ? 'Allegro' : 'WooCommerce'), element('span', 'recent-order-store', store.name));
       const rawStatus = normalizedStatus(order), statusLabel = statuses[rawStatus] || statusNames[rawStatus] || (rawStatus ? `Status ${rawStatus}` : 'Brak statusu');
       const status = element('span', 'recent-order-status', statusLabel); status.dataset.tone = statusTone(rawStatus, statusLabel);
       const date = orderDate(order), time = element('time', 'recent-order-time', displayDate(date)); if (!Number.isNaN(date.getTime())) time.setAttribute('datetime', date.toISOString());
@@ -122,6 +122,11 @@ const metrics = [{ key: 'new', name: 'Nowe zamówienia', icon: 'bag', detail: 'Z
     if (!grid) return;
     try {
       const stores = await loadOrderStores();
+      try {
+        const allegroResponse = await authenticatedFetch('/v1/admin/allegro/status');
+        const allegro = await allegroResponse.json().catch(() => null);
+        if (allegroResponse.ok && allegro?.connected && allegro.account?.id) stores.push({ id: `allegro:${allegro.account.id}`, external_id: String(allegro.account.id), provider: 'allegro', name: allegro.account.login || 'Konto Allegro', site_url: 'https://allegro.pl', credentials: { backend_url: location.origin } });
+      } catch { /* Allegro is optional; the shop orders remain available. */ }
       if (!stores.length) {
         setMetric('new', 0, 'Brak połączonych sklepów');
         setMetric('shipping', 0, 'Brak połączonych sklepów');

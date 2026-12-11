@@ -197,7 +197,7 @@
   .products-select-all span { display: none; }
 }
 
-.products-actions-trigger { display: inline-flex; min-width: 178px; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 13px; border: 1px solid var(--border, color-mix(in srgb, var(--ink) 75%, var(--paper))); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.products-actions-trigger { display: inline-flex; min-width: 178px; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 13px; border: 2px solid var(--border, color-mix(in srgb, var(--ink) 75%, var(--paper))); border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .products-actions-trigger:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--accent, var(--accent)); }
 .products-actions-trigger span { margin-bottom: 5px }
 .products-actions-menu { position: fixed; inset: auto; margin: 0; width: 280px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid color-mix(in srgb, var(--ink) 75%, var(--paper)); border-radius: 8px; background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); box-shadow: 0 12px 32px color-mix(in srgb, var(--black) 33%, transparent); }

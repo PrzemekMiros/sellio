@@ -1,5 +1,17 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ds-text: var(--text);
+  --color-ds-muted: var(--muted);
+  --color-ds-surface: var(--surface);
+  --color-ds-border: var(--border);
+  --color-ds-accent: var(--accent);
+}
+
 /* Catalog-only previews. Never override operational admin views. */
-.ds-catalog { color: var(--text); font-size: var(--text-small); line-height: 1.55; min-width: 0; }
+@layer components {
+.ds-catalog { @apply min-w-0; color: var(--text); font-size: var(--text-small); line-height: 1.55; }
+.ds-catalog *, .ds-catalog *::before, .ds-catalog *::after { @apply box-border; }
 .ds-catalog *, .ds-catalog *::before, .ds-catalog *::after { box-sizing: border-box; }
 .ds-catalog [hidden] { display: none !important; }
 .ds-catalog :is(h2,h3,p) { margin: 0 0 var(--space-3); }
@@ -130,3 +142,4 @@
 @media(max-width:1100px) { .ds-catalog .ds-grid-three { grid-template-columns: 1fr; } .ds-catalog .ds-toolbar { grid-template-columns: 1fr 1fr; } .ds-catalog .ds-search { grid-column: 1/-1; } }
 @media(max-width:760px) { .ds-catalog .ds-section { padding: var(--space-4); } .ds-catalog .ds-grid, .ds-catalog .ds-form, .ds-catalog .ds-toolbar { grid-template-columns: 1fr; } .ds-catalog .ds-swatches { grid-template-columns: repeat(2,minmax(0,1fr)); } .ds-catalog .ds-media { flex-wrap: wrap; } .ds-catalog .ds-bulkbar { align-items: stretch; } .ds-catalog .ds-pagination { flex-wrap: wrap; } }
 @media(prefers-reduced-motion:reduce) { .ds-catalog *, .ds-catalog *::before, .ds-catalog *::after { animation: none !important; scroll-behavior: auto !important; } }
+}

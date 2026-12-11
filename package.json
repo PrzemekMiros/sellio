@@ -32,8 +32,10 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.5",
     "@playwright/test": "^1.56.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "linkedom": "^0.18.15",
+    "tailwindcss": "^4.3.5",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2",
     "typescript": "^5.9.3"

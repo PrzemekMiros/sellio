@@ -1,10 +1,12 @@
 import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   site: 'https://sellnexo.pl',
   // Accept both URL forms locally; canonical links and sitemap retain trailing slashes.
   output: 'static', trailingSlash: 'ignore', devToolbar: { enabled: false },
+  vite: { plugins: [tailwindcss()] },
   integrations: [{
     name: 'validate-public-supabase-config',
     hooks: {
