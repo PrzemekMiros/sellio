@@ -1,7 +1,9 @@
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import { getStore } from './app-store.ts';
 
-const ordersStore = getStore({ name: 'sellio-allegro-orders', consistency: 'strong' });
+// Reuse the namespace allowed by app_records_namespace_check. Order and sync
+// keys are distinct from the OAuth account/flow keys in this store.
+const ordersStore = getStore({ name: 'sellio-allegro', consistency: 'strong' });
 const orderPrefix = (accountId: string) => `order:${accountId}:`;
 const syncKey = (accountId: string) => `sync:${accountId}`;
 
