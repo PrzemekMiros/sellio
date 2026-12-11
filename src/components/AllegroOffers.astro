@@ -5,11 +5,11 @@ import '../styles/allegro-management.css';
 ---
 <section class="al-listing ao" data-offer-manager aria-label="Zarządzanie ofertami Allegro">
   <div class="ao-status-tabs" role="group" aria-label="Status ofert">
-    <button type="button" data-status="" aria-pressed="true">Wszystkie</button>
     <button type="button" data-status="ACTIVE" aria-pressed="false">Trwające <span data-count="ACTIVE">—</span></button>
     <button type="button" data-status="ENDED" aria-pressed="false">Zakończone <span data-count="ENDED">—</span></button>
     <button type="button" data-status="ACTIVATING" aria-pressed="false">W kolejce <span data-count="ACTIVATING">—</span></button>
     <button type="button" data-status="INACTIVE" aria-pressed="false">Szkice <span data-count="INACTIVE">—</span></button>
+    <button type="button" data-status="ERROR" aria-pressed="false">Błędne <span data-count="ERROR">—</span></button>
   </div>
   <div class="ao-board">
     <form data-filters class="ao-toolbar ao-searchbar">

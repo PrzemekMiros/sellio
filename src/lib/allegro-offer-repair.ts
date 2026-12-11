@@ -54,8 +54,8 @@ export function createOfferRepair(root: HTMLElement, api: (path?: string, init?:
       field('productId').value = '';
       field('productCategoryId').value = '';
       get('repair-products').replaceChildren();
-      get('repair-selected').textContent = product.id ? `Obecnie powiązany produkt: ${product.name || ''} (ID ${product.id}). Wybierz inny tylko wtedy, gdy jest zgodny z przedmiotem.` : 'Oferta nie ma powiązanego produktu. Wyszukaj i wybierz właściwy produkt z katalogu Allegro.';
-      setMessage('Parametry i informacje GPSR muszą odpowiadać rzeczywistemu produktowi. Opis i zdjęcia oferty pozostają bez zmian.');
+      get('repair-selected').textContent = product.id ? `Obecnie powiązany produkt: ${product.name || ''} (ID ${product.id}). Wyszukaj i wybierz produkt z katalogu, aby potwierdzić powiązanie z kategorią oferty.` : 'Oferta nie ma powiązanego produktu. Wyszukaj i wybierz właściwy produkt z katalogu Allegro.';
+      setMessage('Wybierz produkt z katalogu Allegro w tej samej kategorii. Parametry i informacje GPSR muszą odpowiadać rzeczywistemu produktowi.');
     } catch (error) { setMessage((error as Error).message); }
     finally { lock(false); }
   }

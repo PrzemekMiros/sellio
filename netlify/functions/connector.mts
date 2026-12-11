@@ -1,4 +1,5 @@
 import { getStore } from '../lib/app-store.ts';
+import { subiektProducts } from '../lib/subiekt.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
@@ -20,6 +21,18 @@ export default async (request: Request) => {
   const connection = id ? await find(id) : null;
   if (!connection || !bearer(request) || !same(hash(bearer(request)), connection.secret_hash)) return json({ error: 'Unauthorized' }, 401);
   if (request.method === 'GET' && url.pathname === '/v1/connector/connection') return json({ service: 'sellio', api_version: '1', store_id: id, status: 'connected' });
+  if (request.method === 'POST' && url.pathname === '/v1/connector/subiekt/products') {
+    if (connection.metadata.platform !== 'subiekt') return json({ error: 'Nieprawidłowy typ integracji.' }, 403);
+    const raw = await request.text();
+    if (raw.length > 250000) return json({ error: 'Zbyt duża partia.' }, 413);
+    let products;
+    try { products = subiektProducts(JSON.parse(raw)); } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowe dane.' }, 422); }
+    try {
+      for (const product of products) await blobs.setJSON(`product:${id}:${product.id}`, product);
+      await blobs.setJSON(`subiekt-sync:${id}`, { last_received_at: new Date().toISOString(), received: products.length });
+      return json({ accepted: products.length });
+    } catch { return json({ error: 'Błąd zapisu partii. Ponów tę samą partię.' }, 503); }
+  }
   if (request.method === 'POST' && url.pathname === '/v1/connector/events') {
     let event: Record<string, unknown>;
     try { event = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }

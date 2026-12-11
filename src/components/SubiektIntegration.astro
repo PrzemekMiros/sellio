@@ -1,0 +1,46 @@
+<dialog id="subiekt-setup" class="wordpress-setup" aria-labelledby="subiekt-title">
+  <button type="button" class="integration-dialog-close" data-close aria-label="Zamknij">×</button>
+  <h2 id="subiekt-title">Subiekt GT — produkty, ceny i stany</h2>
+  <p>Wersja docelowa: InsERT GT 1.89 SP1 HF1. Konektor Windows odczytuje wybrany magazyn oraz ceny brutto w PLN. Pierwsze uruchomienie wymaga sprawdzenia na Twojej instalacji.</p>
+  <form class="integration-form"><label>Nazwa podmiotu i magazynu<input name="name" required maxlength="100" placeholder="Moja firma — magazyn główny" /></label><button class="button button-primary" type="submit">Utwórz integrację</button></form>
+  <pre data-credentials hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  <p><a href="/connectors/subiekt-gt.zip" download>Pobierz konektor Windows (ZIP)</a> · <a href="/connectors/subiekt/README.txt" download>Instrukcja uruchomienia</a></p>
+  <p data-feedback role="status" aria-live="polite"></p>
+  <button class="button" type="button" data-delete hidden>Usuń integrację i jej katalog</button>
+</dialog>
+<script>
+  import { authenticatedFetch } from '../lib/auth';
+  const dialog = document.querySelector<HTMLDialogElement>('#subiekt-setup')!;
+  const form = dialog.querySelector('form')!;
+  const feedback = dialog.querySelector<HTMLElement>('[data-feedback]')!;
+  const credentials = dialog.querySelector<HTMLElement>('[data-credentials]')!;
+  const remove = dialog.querySelector<HTMLButtonElement>('[data-delete]')!;
+  let storeId = '';
+  dialog.querySelector('[data-close]')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => { credentials.textContent = ''; credentials.hidden = true; storeId = ''; remove.hidden = true; form.hidden = false; });
+  dialog.addEventListener('sellio:configure-store', event => {
+    storeId = (event as CustomEvent).detail.externalId; form.hidden = true; remove.hidden = false;
+    feedback.textContent = `ID integracji: ${storeId}. Token jest pokazywany tylko przy tworzeniu. Konfigurację magazynu i cen zmienisz na komputerze z konektorem.`;
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); const button = form.querySelector('button')!; button.disabled = true;
+    try {
+      const response = await authenticatedFetch('/v1/admin/subiekt/stores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: new FormData(form).get('name') }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error);
+      storeId = data.store_id; credentials.hidden = false; credentials.textContent = `ID: ${data.store_id}\nToken: ${data.api_token}`;
+      form.hidden = true; remove.hidden = false; feedback.textContent = 'Zapisz token i podaj go podczas konfiguracji konektora. Oczekiwanie na pierwszy import.';
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Błąd połączenia.'; }
+    finally { button.disabled = false; }
+  });
+  remove.addEventListener('click', async () => {
+    if (!storeId || !confirm('Usunąć integrację i zaimportowany katalog w Sellnexo?')) return;
+    remove.disabled = true;
+    try {
+      const response = await authenticatedFetch(`/v1/admin/subiekt/stores/${encodeURIComponent(storeId)}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Nie udało się usunąć integracji.');
+      dialog.close(); window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) { feedback.textContent = (error as Error).message; }
+    finally { remove.disabled = false; }
+  });
+</script>
