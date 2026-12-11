@@ -37,6 +37,7 @@ for (const path of ['/admin/allegro/oferty/', '/admin/allegro/wystawianie/', '/a
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       if (path.includes('/produkty/')) {
         await expect(page.locator('[data-products-skeleton-row]')).toHaveCount(6);
+        await expect(page.locator('[data-products-boot-progress]')).toBeVisible();
         await expect(page.getByRole('columnheader', { name: 'Produkt', exact: true })).toBeVisible();
         await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'true');
         const placeholder = page.locator('[data-products-skeleton-row] span').first();
@@ -50,7 +51,10 @@ for (const path of ['/admin/allegro/oferty/', '/admin/allegro/wystawianie/', '/a
       await page.screenshot({ path: `test-results/skeleton-${path.split('/').filter(Boolean).join('-')}-${fail}.png` });
       release();
       await expect(loading).toBeHidden();
-      if (path.includes('/produkty/')) await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'false');
+      if (path.includes('/produkty/')) {
+        await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'false');
+        await expect(page.locator('[data-products-boot-progress]')).toHaveCount(0);
+      }
       if (fail) await expect(page.locator('main')).toContainText('Testowy błąd danych');
       await expect(page.locator('[data-page-loading]')).toBeHidden();
       expect(errors).toEqual([]);

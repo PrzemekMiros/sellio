@@ -38,7 +38,7 @@ export default function ProductsTable() {
   const [form] = Form.useForm();
   const locked = !state.ready || state.loading || state.busy;
   const booting = !state.ready;
-  const loadingRows = state.ready && state.loading;
+  const loadingRows = booting || state.loading;
   const rows = useMemo(() => state.products.filter(p => {
     const text = `${p.name || ''} ${p.sku || ''} ${p.id}`.toLocaleLowerCase('pl');
     return (!query || text.includes(query.trim().toLocaleLowerCase('pl')))
@@ -101,23 +101,21 @@ export default function ProductsTable() {
           {key:'clear',label:'Wyczyść zaznaczenie',disabled:locked || !state.selected.length,onClick:()=>productTable.actions.select([])},
         ]}}><Button disabled={locked} className="!flex !h-11 !w-44 !items-center !justify-between !px-3">Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <strong className="whitespace-nowrap">{booting ? '—' : rows.length} produktów</strong>
+          <strong className="whitespace-nowrap">{loadingRows ? '—' : rows.length} produktów</strong>
           <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>
           <Select id="products-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={pageSize} options={[20,50,100].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
           <Pagination current={page} pageSize={pageSize} total={rows.length} disabled={locked} showSizeChanger={false} showLessItems
             className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
         </div>
       </div>
-      <div aria-busy={booting || loadingRows} data-products-table className="relative pt-px">
-      {booting && <ProductsLoadingProgress />}
-      {loadingRows && <span role="status" className="sr-only">Ładowanie produktów…</span>}
+      <div aria-busy={loadingRows} data-products-table className="relative pt-px">
+      {loadingRows && <ProductsLoadingProgress />}
       <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
-        className={booting ? '[&_.ant-table-placeholder>td]:!p-0' : undefined}
         onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
         options={false}
         toolBarRender={false}
-        locale={{ emptyText: booting ? <span /> : state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
+        locale={{ emptyText: state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
         rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => productTable.actions.select(keys.map(String)),
           renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node,
           getCheckboxProps: p => ({ disabled: locked, 'aria-label': `Zaznacz ${p.name || p.id}` }) }}

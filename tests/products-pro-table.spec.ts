@@ -4,23 +4,35 @@ test('server fallback shows Ant progress before the table module loads', async (
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/src/components/products/ProductsTable.tsx*', async route => { await gate; await route.continue(); });
+  await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+    export async function previewRequest(url) {
+      if (String(url).endsWith('/integrations/stores')) {
+        await new Promise(resolve => { window.releaseCatalog = resolve; });
+      }
+      return Response.json([]);
+    }
+  ` }));
   await page.goto('/admin/produkty/lista', { waitUntil: 'domcontentloaded' });
   const progress = page.locator('[data-products-boot-progress]');
   await expect(progress).toBeVisible();
+  const skeleton = page.locator('[data-products-skeleton-row]');
+  await expect(skeleton).toHaveCount(6);
+  await expect(skeleton.first()).toBeVisible();
+  await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('[data-products-filters]')).toBeVisible();
   await expect(page.locator('[data-products-actions]')).toBeVisible();
   const header = page.getByRole('columnheader', { name: 'Produkt', exact: true });
   await expect(header).toBeVisible();
   const checkProgressPosition = async () => {
-    const head = await page.locator('[data-products-table] .ant-table-thead').boundingBox();
-    const table = await page.locator('[data-products-table]').boundingBox();
-    const bar = await progress.boundingBox();
-    expect(Math.abs(bar!.y + bar!.height - head!.y)).toBeLessThanOrEqual(1);
-    expect(bar!.y).toBeLessThan(head!.y);
-    expect(Math.abs(bar!.x - table!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(bar!.width - table!.width)).toBeLessThanOrEqual(2);
+    await expect.poll(() => page.evaluate(() => {
+      const head = document.querySelector('[data-products-table] .ant-table-thead')?.getBoundingClientRect();
+      const table = document.querySelector('[data-products-table]')?.getBoundingClientRect();
+      const bar = document.querySelector('[data-products-boot-progress]')?.getBoundingClientRect();
+      return !!head?.height && !!table && bar?.height === 1
+        && bar.y < head.y && Math.abs(bar.y + bar.height - head.y) <= 1
+        && Math.abs(bar.x - table.x) <= 1 && Math.abs(bar.width - table.width) <= 2;
+    })).toBe(true);
     await expect(progress).toHaveCSS('position', 'absolute');
-    expect(bar!.height).toBe(1);
     await expect(progress.locator('.ant-progress-bg')).toHaveCSS('height', '1px');
   };
   await checkProgressPosition();
@@ -58,7 +70,17 @@ test('server fallback shows Ant progress before the table module loads', async (
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await progress.locator('[aria-hidden]').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   release();
+  await page.waitForFunction(() => typeof (window as any).releaseCatalog === 'function');
+  await expect(page.locator('astro-island[component-export="default"][ssr]')).toHaveCount(0, { timeout: 15000 });
+  await expect(progress).toBeVisible();
+  await expect(skeleton).toHaveCount(6);
+  await expect(skeleton.first()).toBeVisible();
+  await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeDisabled();
+  await checkProgressPosition();
+  await page.screenshot({ path: 'test-results/products-loading-hydrated.png' });
+  await page.evaluate(() => (window as any).releaseCatalog());
   await expect(progress).toHaveCount(0, { timeout: 15000 });
+  await expect(skeleton).toHaveCount(0);
   await expect(page.locator('[data-products-table]')).toBeVisible();
   await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeEnabled();
   await expect.poll(typography).toEqual(initialTypography);
