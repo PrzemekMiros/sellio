@@ -1,5 +1,64 @@
 import { test, expect, type Page } from '@playwright/test';
 
+test('server fallback shows Ant progress before the table module loads', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/src/components/products/ProductsTable.tsx*', async route => { await gate; await route.continue(); });
+  await page.goto('/admin/produkty/lista', { waitUntil: 'domcontentloaded' });
+  const progress = page.locator('[data-products-boot-progress]');
+  await expect(progress).toBeVisible();
+  await expect(page.locator('[data-products-filters]')).toBeVisible();
+  await expect(page.locator('[data-products-actions]')).toBeVisible();
+  const header = page.getByRole('columnheader', { name: 'Produkt', exact: true });
+  await expect(header).toBeVisible();
+  const checkProgressPosition = async () => {
+    const head = await page.locator('[data-products-table] .ant-table-thead').boundingBox();
+    const bar = await progress.boundingBox();
+    expect(Math.abs(bar!.y - (head!.y + head!.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar!.x - head!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar!.width - head!.width)).toBeLessThanOrEqual(2);
+    await expect(progress).toHaveCSS('position', 'absolute');
+    expect(bar!.height).toBe(4);
+  };
+  await checkProgressPosition();
+  await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeDisabled();
+  await expect(progress.locator('.ant-progress-bg')).toBeVisible();
+  await expect(page.getByText('Ładowanie listy produktów…', { exact: true })).toHaveCount(0);
+  const typography = () => page.evaluate(() => {
+    const selectors = [
+      '[data-products-filters] .ant-input',
+      '[data-products-filters] .ant-select-selection-item',
+      '[data-products-actions] > [role="status"]',
+      '[data-products-actions] .ant-btn',
+      '[data-products-actions] .ant-pagination-item a',
+      '[data-products-table] .ant-table-thead th:nth-child(2)',
+    ];
+    return selectors.map(selector => {
+      const style = getComputedStyle(document.querySelector(selector)!);
+      return { selector, family: style.fontFamily, size: style.fontSize, weight: style.fontWeight, lineHeight: style.lineHeight };
+    });
+  });
+  const initialTypography = await typography();
+  const panelFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  expect(initialTypography.every(item => item.family === panelFont)).toBe(true);
+  await page.screenshot({ path: 'test-results/products-boot-progress.png' });
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await expect(page.locator('.ant-input-affix-wrapper')).toHaveCSS('background-color', 'rgb(28, 31, 38)');
+  await page.screenshot({ path: 'test-results/products-boot-progress-dark.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkProgressPosition();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await progress.locator('[aria-hidden]').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  release();
+  await expect(progress).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator('[data-products-table]')).toBeVisible();
+  await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeEnabled();
+  await expect.poll(typography).toEqual(initialTypography);
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await expect.poll(typography).toEqual(initialTypography);
+});
+
 async function fixture(page: Page) {
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
     export async function previewRequest(url, init = {}) {
@@ -31,9 +90,15 @@ test('live filters, selection across pages and responsive containment', async ({
   await expect(page.locator('.ant-pagination')).toHaveCount(1);
   await expect(page.locator('[data-products-actions] .ant-pagination')).toBeVisible();
   await expect(page.locator('.ant-pro-table-list-toolbar-setting-items')).toHaveCount(0);
-  await page.getByRole('checkbox', {name:'Zaznacz wszystko',exact:true}).check();
-  await expect(page.getByText('52 zaznaczonych', {exact:true})).toBeVisible();
-  await page.getByRole('checkbox', {name:'Zaznacz wszystko',exact:true}).uncheck();
+  await expect(page.locator('.ant-table-thead .ant-table-filter-trigger')).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Stan', exact: true })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Status', exact: true })).toBeVisible();
+  await expect(page.locator('[data-products-actions] input[type="checkbox"]')).toHaveCount(0);
+  await expect(page.locator('[data-products-actions] > [role="status"]')).toHaveCount(1);
+  await expect(page.locator('[data-products-actions] > :first-child')).toHaveText('0 zaznaczonych');
+  await page.locator('.ant-table-thead input[type="checkbox"]').check();
+  await expect(page.getByText('50 zaznaczonych', {exact:true})).toBeVisible();
+  await page.locator('.ant-table-thead input[type="checkbox"]').uncheck();
   await expect(page.getByText('0 zaznaczonych', {exact:true})).toBeVisible();
   await page.getByRole('combobox', {name:'rozmiar strony'}).press('ArrowDown');
   await page.getByTitle('20', {exact:true}).click();

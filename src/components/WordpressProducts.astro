@@ -1,5 +1,6 @@
 ---
 import ProductsTable from './products/ProductsTable';
+import ProductsTableFallback from './products/ProductsTableFallback.astro';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
@@ -12,7 +13,7 @@ const editorTabs = [
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
   <p class="integration-feedback" role="status" data-products-feedback></p>
   <ProductsTable client:only="react">
-    <p slot="fallback" role="status">Ładowanie listy produktów…</p>
+    <div slot="fallback"><ProductsTableFallback /></div>
   </ProductsTable>
 </section>
 <dialog class="product-editor catalog-product-editor" data-product-editor aria-labelledby="product-editor-title">

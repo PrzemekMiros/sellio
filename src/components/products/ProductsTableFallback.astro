@@ -1,0 +1,14 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import ProductsTable from './ProductsTable';
+
+// Render the same table with its initial server snapshot. Inline Ant's generated
+// styles so its controls are fully styled before any client JavaScript loads.
+const cache = createCache();
+const markup = renderToString(createElement(StyleProvider, { cache }, createElement(ProductsTable)));
+const styles = extractStyle(cache);
+---
+<Fragment set:html={styles} />
+<div class="[&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn]:!bg-[var(--surface)] [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-select-selector]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]" set:html={markup} />

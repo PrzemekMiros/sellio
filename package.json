@@ -23,6 +23,7 @@
     "test:ebay": "node --experimental-strip-types --experimental-test-module-mocks --test tests/ebay-oauth.test.ts"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "1.24.0",
     "@ant-design/pro-table": "3.21.0",
     "@astrojs/react": "^7.1.10",
     "@netlify/blobs": "^11.1.9",

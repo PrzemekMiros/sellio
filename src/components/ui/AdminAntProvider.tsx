@@ -1,11 +1,25 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { ConfigProvider, theme } from 'antd';
 import type { ThemeConfig } from 'antd';
-import plPL from 'antd/es/locale/pl_PL';
+import plPLModule from 'antd/locale/pl_PL';
+
+// Ant's CommonJS locale is Node-compatible; normalize the Vite/CJS default wrapper.
+const plPL = (plPLModule as unknown as { default?: typeof plPLModule }).default ?? plPLModule;
 
 /** One theme/locale boundary for React modules in the Astro admin shell. */
 export default function AdminAntProvider({ children }: PropsWithChildren) {
-  const [config, setConfig] = useState<ThemeConfig>({ token: { fontSize: 13, borderRadius: 6 } });
+  const [config, setConfig] = useState<ThemeConfig>({
+    token: {
+      fontFamily: 'inherit', fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
+      colorPrimary: 'var(--accent)', colorLink: 'var(--accent)',
+      colorBgContainer: 'var(--surface)', colorBgElevated: 'var(--surface)',
+      colorText: 'var(--text)', colorTextHeading: 'var(--text)',
+      colorTextPlaceholder: 'var(--muted)', colorTextDisabled: 'var(--muted)',
+      colorBorder: 'var(--border)', colorBorderSecondary: 'var(--border)',
+      colorBgContainerDisabled: 'var(--surface)',
+    },
+    components: { Table: { headerBg: 'var(--surface)', headerColor: 'var(--text)', borderColor: 'var(--border)' } },
+  });
   useEffect(() => {
     const sync = () => {
       const style = getComputedStyle(document.body);
@@ -14,7 +28,7 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
         algorithm: document.documentElement.dataset.theme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
           fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
-          colorPrimary: value('--accent'), colorLink: value('--accent'), fontFamily: style.fontFamily,
+          colorPrimary: value('--accent'), colorLink: value('--accent'), fontFamily: 'inherit',
           colorBgContainer: value('--surface'), colorBgElevated: value('--surface'),
           colorText: value('--text'), colorTextPlaceholder: value('--muted'),
           colorTextDisabled: 'color-mix(in srgb, var(--muted) 70%, var(--surface))',
