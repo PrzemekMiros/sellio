@@ -33,7 +33,11 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   if (raw.version !== contentVersion(current)) throw new AllegroError('Oferta zmieniła się od czasu otwarcia edytora. Otwórz ją ponownie przed zapisem.', 409);
   const sets = current.productSet;
   if (!Array.isArray(sets) || sets.length !== 1 || !sets[0]?.product) throw new AllegroError('Ta oferta nie ma obsługiwanego produktu. Otwórz ją w Sales Center Allegro.', 400);
-  const set = { ...sets[0] }, product = { ...set.product };
+  // Allegro returns additional/read-only fields on productSet and product. Rebuild
+  // the PATCH body from writable fields so those response-only properties are
+  // never sent back to the API.
+  const sourceSet = sets[0];
+  const sourceProduct = sourceSet.product;
   const { loadAllegroParameters } = await import('./allegro-catalog.ts');
   const categoryId = String(current.category?.id || '');
   const definitions = await loadAllegroParameters(service, account, categoryId);
@@ -43,7 +47,11 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   if (!raw.responsibleProducerName.trim()) throw new AllegroError('Podaj producenta odpowiedzialnego zgodnie z danymi GPSR zapisanymi na koncie Allegro.', 400);
   if (!raw.safetyInformation.trim()) throw new AllegroError('Uzupełnij informację o bezpieczeństwie produktu.', 400);
   if (raw.productId.trim() && raw.productCategoryId !== categoryId) throw new AllegroError('Wybrany produkt jest z innej kategorii. Wybierz produkt zgodny z kategorią oferty.', 422);
-  const parameters = Array.isArray(product.parameters) ? [...product.parameters] : [];
+  const parameters = Array.isArray(sourceProduct.parameters) ? sourceProduct.parameters.map((item: any) => ({
+    ...(item.id ? { id: item.id } : {}),
+    ...(Array.isArray(item.values) ? { values: item.values } : {}),
+    ...(Array.isArray(item.valuesIds) ? { valuesIds: item.valuesIds } : {}),
+  })) : [];
   const index = parameters.findIndex((item: any) => item.id === manufacturerPart.id || item.name?.trim().toLocaleLowerCase('pl') === 'producent części');
   const manufacturerValue = raw.manufacturerPart.trim();
   let requiredParameter: any = { id: manufacturerPart.id, values: [manufacturerValue] };
@@ -53,11 +61,18 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
     else if (!manufacturerPart.options?.customValuesEnabled) throw new AllegroError('Wybierz producenta z wartości dostępnych dla tej kategorii.', 400);
   }
   if (index >= 0) parameters[index] = requiredParameter; else parameters.push(requiredParameter);
-  product.parameters = parameters;
+  const product: Record<string, unknown> = {
+    ...(sourceProduct.id ? { id: sourceProduct.id } : {}),
+    ...(sourceProduct.idType ? { idType: sourceProduct.idType } : {}),
+    parameters,
+  };
   if (raw.productId.trim()) product.id = raw.productId.trim();
-  set.product = product;
-  set.responsibleProducer = { type: 'NAME', name: raw.responsibleProducerName.trim() };
-  set.safetyInformation = { type: 'TEXT', description: raw.safetyInformation.trim() };
+  const set: Record<string, unknown> = {
+    product,
+    ...(sourceSet.quantity ? { quantity: sourceSet.quantity } : {}),
+    responsibleProducer: { type: 'NAME', name: raw.responsibleProducerName.trim() },
+    safetyInformation: { type: 'TEXT', description: raw.safetyInformation.trim() },
+  };
   const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ productSet: [set] }) });
   if (response.status === 202) {
     const location = response.headers.get('location') || '';
