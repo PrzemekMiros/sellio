@@ -1,8 +1,17 @@
 ---
-interface Props { id: string; title: string; source: string }
+interface Props {
+  id: string;
+  title: string;
+  source: string;
+}
+
 const { id, title, source } = Astro.props;
 ---
-<section class="ds-section" id={`ds-${id}`} aria-labelledby={`ds-title-${id}`}>
-  <header class="ds-section-heading"><h2 id={`ds-title-${id}`}>{title}</h2><p>{source}</p></header>
+
+<section class="mb-5 min-w-0 scroll-mt-[100px] rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-6" id={`ds-${id}`} aria-labelledby={`ds-title-${id}`}>
+  <header class="mb-5 border-b border-[var(--border)] pb-4">
+    <h2 class="m-0 text-[1.15rem] font-semibold leading-[1.35]" id={`ds-title-${id}`}>{title}</h2>
+    <p class="mb-0 mt-2 break-words text-[.72rem] text-[var(--muted)]">{source}</p>
+  </header>
   <slot />
 </section>

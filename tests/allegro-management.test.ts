@@ -53,12 +53,13 @@ test('repair updates only product metadata without validating or rewriting descr
       if (args[2]?.method === 'PATCH') return Response.json({ id: '123' });
       return Response.json(current);
     } } as unknown as AllegroOAuth;
-    assert.deepEqual(await repairAllegroOffer(service, 'owner', '123', { ...repairFields, version: contentVersion(current) }), { pending: false });
+    assert.deepEqual(await repairAllegroOffer(service, 'owner', '123', { ...repairFields, productId: 'product-1', productCategoryId: '123', version: contentVersion(current) }), { pending: false });
     const writes = calls.filter(call => call[2]?.method === 'PATCH');
     assert.equal(writes.length, 1);
     assert.equal(writes[0][0], 'owner');
     const patch = JSON.parse(writes[0][2].body);
     assert.deepEqual(Object.keys(patch), ['productSet']);
+    assert.equal(patch.productSet[0].product.id, 'product-1');
     assert.deepEqual(patch.productSet[0].product.parameters, [{ id: 'manufacturer', values: ['Producent'] }]);
     assert.equal(patch.productSet[0].safetyInformation.description, 'Informacja');
   }
@@ -119,5 +120,7 @@ test('offer listing uses 50 rows, supported status and real counters', async () 
   const service = { api: async (_: string, path: string) => { calls.push(path); return Response.json({ offers: [], totalCount: 123 }); } } as unknown as AllegroOAuth;
   const result = await manageOffers(service, 'owner', new Request('https://local?status=ACTIVE&counts=true&offset=50'));
   assert.match(calls[0], /limit=50&offset=50&publication.status=ACTIVE/);
-  assert.equal(calls.length, 5); assert.equal(result.statusCounts.ACTIVE, 123);
+  assert.equal(calls.length, 6);
+  assert.ok(calls.includes('/sale/offers?limit=100&offset=0&publication.status=INACTIVE'));
+  assert.deepEqual(result.statusCounts, { ACTIVE: 123, ENDED: 123, ACTIVATING: 123, INACTIVE: 123, ERROR: 0 });
 });

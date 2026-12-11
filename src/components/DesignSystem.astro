@@ -1,33 +1,57 @@
 ---
 import Foundations from './design-system/Foundations.astro';
+import Buttons from './design-system/Buttons.astro';
 import Controls from './design-system/Controls.astro';
 import Navigation from './design-system/Navigation.astro';
 import Tables from './design-system/Tables.astro';
 import States from './design-system/States.astro';
+import Loading from './design-system/Loading.astro';
 import Editors from './design-system/Editors.astro';
-import Workflows from './design-system/Workflows.astro';
 import Marketplace from './design-system/Marketplace.astro';
+import Workflows from './design-system/Workflows.astro';
+import Dialogs from './design-system/Dialogs.astro';
 import '../styles/design-system.css';
+
 const sections = [
-  ['foundations','Fundamenty'], ['icons','Ikony'], ['controls','Formularze'],
-  ['navigation','Nawigacja'], ['tables','Tabele'], ['states','Karty i statusy'],
-  ['loading','Ładowanie'], ['editors','Edytory'], ['marketplace','Marketplace'],
-  ['workflows','Integracje i ustawienia'], ['dialogs','Okna dialogowe'],
+  ['foundations', 'Fundamenty'],
+  ['icons', 'Ikony'],
+  ['buttons', 'Przyciski'],
+  ['controls', 'Formularze'],
+  ['navigation', 'Nawigacja'],
+  ['tables', 'Tabele'],
+  ['states', 'Karty i statusy'],
+  ['loading', 'Ładowanie'],
+  ['editors', 'Edytory'],
+  ['marketplace', 'Marketplace'],
+  ['workflows', 'Integracje i ustawienia'],
+  ['dialogs', 'Okna dialogowe'],
 ];
 ---
-<section class="ds-catalog" data-design-catalog aria-label="Katalog elementów panelu">
-  <div class="ds-catalog-meta"><span class="ds-badge">Sellnexo UI · katalog komponentów</span><small>Interaktywne przykłady · bez zapisu danych</small></div>
-  <nav class="ds-catalog-nav" role="tablist" aria-label="Sekcje design systemu">{sections.map(([id,label], index) => <a href={`#ds-${id}`} role="tab" aria-selected={index === 0 ? 'true' : 'false'} aria-controls={`ds-${id}`} tabindex={index === 0 ? 0 : -1}>{label}</a>)}</nav>
+
+<section class="min-w-0 text-[length:var(--text-small)] leading-[1.55] text-[var(--text)]" data-design-catalog aria-label="Katalog elementów panelu">
+  <div class="mb-4 flex flex-wrap items-center gap-3">
+    <span class="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-1 text-[.72rem] font-semibold">Sellnexo UI · katalog komponentów</span>
+    <small class="block text-[.78rem] text-[var(--muted)]">Interaktywne przykłady · bez zapisu danych</small>
+  </div>
+
+  <nav class="ds-catalog-nav mb-5 flex flex-wrap gap-1 overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-1" role="tablist" aria-label="Sekcje design systemu">
+    {sections.map(([id, label], index) => <a class="shrink-0 rounded-[var(--radius-control)] border border-transparent px-3 py-2 text-[.8rem] whitespace-nowrap text-[var(--muted)] no-underline transition-colors hover:border-[var(--border)] hover:text-[var(--text)] aria-selected:border-[var(--accent)] aria-selected:bg-[var(--list-selected)] aria-selected:font-semibold aria-selected:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]" href={`#ds-${id}`} role="tab" aria-selected={index === 0 ? 'true' : 'false'} aria-controls={`ds-${id}`} tabindex={index === 0 ? 0 : -1}>{label}</a>)}
+  </nav>
+
   <Foundations />
+  <Buttons />
   <Controls />
   <Navigation />
   <Tables />
   <States />
+  <Loading />
   <Editors />
   <Marketplace />
   <Workflows />
-  <div class="ds-toast" role="status" aria-live="polite" aria-atomic="true" data-ds-toast></div>
+  <Dialogs />
+  <div class="empty:hidden fixed right-5 bottom-5 z-[100] w-[min(420px,calc(100vw-40px))] rounded-[var(--radius-card)] border border-[var(--accent)] bg-[var(--surface)] p-4 text-[var(--text)] shadow-[var(--shadow-card)]" role="status" aria-live="polite" aria-atomic="true" data-ds-toast></div>
 </section>
+
 <script>
   import { initDesignCatalog } from '../lib/design-system/catalog';
   initDesignCatalog();

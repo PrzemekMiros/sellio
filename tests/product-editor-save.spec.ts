@@ -50,8 +50,8 @@ for (const mode of ['visual', 'html'] as const) {
     await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
     await expect(description.getByRole('textbox')).toHaveText('Poprawiony opis produktu.');
     await page.getByRole('button', { name: 'Anuluj', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Poprzednia strona', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Następna strona', exact: true })).toBeDisabled();
+    await expect(page.locator('.ant-pagination-prev')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('.ant-pagination-next')).toHaveAttribute('aria-disabled', 'true');
     expect(errors).toEqual([]);
   });
 }

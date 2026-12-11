@@ -30,13 +30,27 @@ for (const path of ['/admin/allegro/oferty/', '/admin/allegro/wystawianie/', '/a
       await page.goto(path);
       await expect.poll(() => held).toBeGreaterThan(0);
       await expect(page.locator('.page-shell')).toBeVisible();
-      await expect(page.locator('[data-data-skeleton]')).toBeVisible();
+      const loading = page.locator(path.includes('/produkty/') ? '[data-products-skeleton-row]' : '[data-data-skeleton]').first();
+      await expect(loading).toBeVisible();
       await expect(page.locator('[data-page-loading]')).toBeHidden();
       await page.locator('.theme-toggle').click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      if (path.includes('/produkty/')) {
+        await expect(page.locator('[data-products-skeleton-row]')).toHaveCount(6);
+        await expect(page.getByRole('columnheader', { name: 'Produkt', exact: true })).toBeVisible();
+        await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'true');
+        const placeholder = page.locator('[data-products-skeleton-row] span').first();
+        await expect.poll(() => placeholder.evaluate(el => getComputedStyle(el).animationName)).toBe('pulse');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect.poll(() => placeholder.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+        await page.screenshot({ path: `test-results/products-skeleton-${fail}.png` });
+        await page.setViewportSize({ width: 390, height: 844 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+      }
       await page.screenshot({ path: `test-results/skeleton-${path.split('/').filter(Boolean).join('-')}-${fail}.png` });
       release();
-      await expect(page.locator('[data-data-skeleton]')).toBeHidden();
+      await expect(loading).toBeHidden();
+      if (path.includes('/produkty/')) await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'false');
       if (fail) await expect(page.locator('main')).toContainText('Testowy błąd danych');
       await expect(page.locator('[data-page-loading]')).toBeHidden();
       expect(errors).toEqual([]);
@@ -183,6 +197,7 @@ async function setup(page: Page, expired = false, legacy = false) {
 
 test('renews an expired legacy session and loads products from the saved database connection', async ({ page }) => {
   await setup(page, true, true);
+  await page.route('**/v1/admin/integrations/stores', route => route.fulfill({ json: [{ ...store, provider: 'woocommerce' }] }));
   let refreshes = 0;
   await page.route('https://sellio-test.supabase.co/auth/v1/token?grant_type=refresh_token', async route => {
     refreshes++;
@@ -190,16 +205,17 @@ test('renews an expired legacy session and loads products from the saved databas
     await route.fulfill({ json: session() });
   });
   await page.goto('/admin/produkty/lista');
-  await expect(page.getByRole('button', { name: 'Persisted product' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Persisted product', exact: true })).toBeVisible();
   expect(refreshes).toBe(1);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-auth-session')!).refresh_token)).toBe('new-refresh');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Persisted product' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Persisted product', exact: true })).toBeVisible();
   expect(refreshes).toBe(1);
 });
 
 test('product list retries a transient catalog gateway error', async ({ page }) => {
   await setup(page);
+  await page.route('**/v1/admin/integrations/stores', route => route.fulfill({ json: [{ ...store, provider: 'woocommerce' }] }));
   await page.unroute('**/v1/admin/wordpress/stores/wp_test/products?**');
   let requests = 0;
   await page.route('**/v1/admin/wordpress/stores/wp_test/products?**', route => {
@@ -208,7 +224,7 @@ test('product list retries a transient catalog gateway error', async ({ page }) 
     return route.fulfill({ json: { products: [{ id: '1', name: 'Recovered product', stock_quantity: 2 }], total: 1 } });
   });
   await page.goto('/admin/produkty/lista');
-  await expect(page.getByRole('button', { name: 'Recovered product' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recovered product', exact: true })).toBeVisible();
   expect(requests).toBe(2);
 });
 

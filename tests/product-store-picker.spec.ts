@@ -13,15 +13,16 @@ test('magazyny pokazują tylko aktywne sklepy, bez starego Offroad', async ({ pa
   ` }));
   await page.goto('/admin/produkty/lista');
   const select = page.getByRole('combobox', { name: 'Wybierz magazyn' });
-  await expect(select.locator('option')).toHaveText(['Wszystkie magazyny', 'PrestaShop · Sklep Presta Shop']);
-  await select.selectOption('presta');
-  await expect(select).toHaveValue('presta');
+  await select.press('ArrowDown');
+  await expect(page.getByText('PrestaShop · Sklep Presta Shop', {exact:true}).last()).toBeVisible();
+  await expect(page.getByRole('option', {name:/Offroad|Faktury/})).toHaveCount(0);
+  await page.getByText('PrestaShop · Sklep Presta Shop', {exact:true}).last().click();
 });
 
 test('brak aktywnych sklepów wyłącza wybór magazynu', async ({ page }) => {
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: 'export async function previewRequest() { return Response.json([]); }' }));
   await page.goto('/admin/produkty/lista');
   const select = page.getByRole('combobox', { name: 'Wybierz magazyn' });
-  await expect(select.locator('option')).toHaveText(['Brak połączonych magazynów']);
+  await expect(page.getByText('Brak połączonych magazynów', {exact:true})).toBeVisible();
   await expect(select).toBeDisabled();
 });

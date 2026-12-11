@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Alert, Button, Checkbox, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Tag } from 'antd';
+import AdminAntProvider from '../ui/AdminAntProvider';
+import { ProTable, type ProColumns } from '@ant-design/pro-table';
+import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
+
+const statuses = [
+  { value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' },
+  { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' },
+];
+const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
+const skeletonRows: CatalogProduct[] = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+const skeletonClass = 'block rounded bg-[var(--border)] motion-safe:animate-pulse';
+
+function SkeletonCell({ column }: { column: number }) {
+  if (column === 0) return <div aria-hidden="true" className="flex items-center gap-3 py-1">
+    <span className={`${skeletonClass} size-10 shrink-0`} />
+    <div className="flex w-full flex-col gap-2">
+      <span className={`${skeletonClass} h-3 w-3/4`} />
+      <span className={`${skeletonClass} h-2 w-1/2`} />
+    </div>
+  </div>;
+  return <span aria-hidden="true" className={`${skeletonClass} h-3 ${column === 2 || column === 3 ? 'ml-auto w-12' : column === 5 ? 'w-8' : 'w-2/3'}`} />;
+}
+
+export default function ProductsTable() {
+  const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
+  const [query, setQuery] = useState('');
+  const [store, setStore] = useState<string>();
+  const [status, setStatus] = useState<string>();
+  const [stock, setStock] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [editing, setEditing] = useState(false);
+  const [bulkError, setBulkError] = useState('');
+  const [form] = Form.useForm();
+  const locked = !state.ready || state.loading || state.busy;
+  const loadingRows = !state.ready || state.loading;
+  const rows = useMemo(() => state.products.filter(p => {
+    const text = `${p.name || ''} ${p.sku || ''} ${p.id}`.toLocaleLowerCase('pl');
+    return (!query || text.includes(query.trim().toLocaleLowerCase('pl')))
+      && (!store || productStoreKey(p) === store)
+      && (!status || p.status === status)
+      && (!stock || (stock === 'unknown' ? p.stock_quantity == null :
+        p.stock_quantity != null && (stock === 'available' ? Number(p.stock_quantity) > 0 : Number(p.stock_quantity) <= 0)));
+  }), [state.products, query, store, status, stock]);
+  useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
+  useEffect(() => { setPage(current => Math.min(current, Math.max(1, Math.ceil(rows.length / pageSize)))); }, [rows.length, pageSize]);
+  const filterChanged = () => { setPage(1); productTable.actions.select([]); };
+  const selected = new Set(state.selected);
+  const allSelected = rows.length > 0 && rows.every(p => selected.has(productKey(p)));
+  const someSelected = rows.some(p => selected.has(productKey(p)));
+  const columns: ProColumns<CatalogProduct>[] = [
+    { title: 'Produkt', dataIndex: 'name', width: 310,
+      render: (_, p) => <div className="flex min-w-0 items-center gap-3">
+        {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
+        <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !p-0 !text-left" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
+          <div className="text-xs opacity-60">SKU: {p.sku || '—'} · ID: {p.id}</div></div>
+      </div> },
+    { title: 'Magazyn', key: 'store', width: 190, render: (_, p) => state.stores.find(s => s.value === productStoreKey(p))?.label || '—' },
+    { title: 'Cena', key: 'price', width: 120, align: 'right', render: (_, p) => p.price == null && p.regular_price == null ? '—' : `${price(p).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${p.currency || 'PLN'}` },
+    { title: 'Stan', dataIndex: 'stock_quantity', width: 90, align: 'right',
+      filters: [{value:'available',text:'W magazynie'},{value:'empty',text:'Brak w magazynie'},{value:'unknown',text:'Nieokreślony stan'}], onFilter: false, filterMultiple: false, filteredValue: stock ? [stock] : null,
+      render: (_, p) => p.stock_quantity ?? '—' },
+    { title: 'Status', dataIndex: 'status', width: 140, filters: statuses.map(s => ({value:s.value,text:s.label})), onFilter: false, filterMultiple: false, filteredValue: status ? [status] : null,
+      render: (_, p) => <Tag color={p.status === 'publish' ? 'green' : undefined}>{statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
+    { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
+      { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
+      { key: 'links', label: 'Powiązania', onClick: () => productTable.actions.associations(p) },
+      { key: 'delete', label: 'Usuń z katalogu', danger: true, onClick: () => void productTable.actions.remove(p) },
+    ] }} trigger={['click']}><Button disabled={locked} aria-label={`Akcje produktu ${p.name}`}>•••</Button></Dropdown> },
+  ];
+  return <AdminAntProvider>
+    <div className="min-w-0">
+      <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]" data-products-filters>
+        <Input className="!h-[42px] !px-3 !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
+          prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
+          allowClear disabled={locked} value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
+        <Select className="!h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
+        <Select className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status} options={statuses}
+          onChange={value => { setStatus(value); filterChanged(); }} />
+        <Select className="!h-[42px] !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock}
+          options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
+          onChange={value => { setStock(value); filterChanged(); }} />
+      </div>
+      {state.total > state.products.length && <Alert className="mb-3" type="warning" showIcon message={`Pobrano ${state.products.length} z ${state.total} produktów. Filtry i zaznaczanie obejmują tylko pobrane produkty (limit API: 2000 na magazyn).`} />}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[var(--border)] px-3 py-2 text-[13px]" data-products-actions>
+        <Checkbox className="!font-semibold" checked={allSelected} indeterminate={someSelected && !allSelected} disabled={locked || !rows.length}
+          title="Zaznacz wszystkie pobrane produkty spełniające filtry, na wszystkich stronach"
+          onChange={e => productTable.actions.select(e.target.checked ? rows.map(productKey) : [])}>Zaznacz wszystko</Checkbox>
+        <Dropdown trigger={['click']} menu={{items:[
+          {key:'edit',label:'Edytuj zbiorczo',disabled:locked || !state.selected.length,onClick:()=>{form.resetFields();setBulkError('');setEditing(true);}},
+          {key:'ai',label:'Generuj opisy z AI',disabled:locked || !state.selected.length,onClick:()=>void productTable.actions.ai()},
+          {key:'delete',label:'Usuń zaznaczone',danger:true,disabled:locked || !state.selected.length,onClick:()=>void productTable.actions.remove()},
+          {key:'clear',label:'Wyczyść zaznaczenie',disabled:locked || !state.selected.length,onClick:()=>productTable.actions.select([])},
+        ]}}><Button disabled={locked} className="!flex !h-11 !w-44 !items-center !justify-between !px-3">Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
+        <span role="status" className="whitespace-nowrap text-[var(--muted)]">{state.selected.length} zaznaczonych</span>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <strong className="whitespace-nowrap">{rows.length} produktów</strong>
+          <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>
+          <Select id="products-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={pageSize} options={[20,50,100].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
+          <Pagination current={page} pageSize={pageSize} total={rows.length} disabled={locked} showSizeChanger={false} showLessItems
+            className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
+        </div>
+      </div>
+      <div aria-busy={loadingRows} data-products-table>
+      {loadingRows && <span role="status" className="sr-only">Ładowanie produktów…</span>}
+      <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
+        onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}}
+        loading={!loadingRows && state.busy} scroll={{ x: 940 }}
+        options={false}
+        toolBarRender={false}
+        locale={{ emptyText: state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
+        rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => productTable.actions.select(keys.map(String)),
+          renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node,
+          getCheckboxProps: p => ({ disabled: locked, 'aria-label': `Zaznacz ${p.name || p.id}` }) }}
+        tableAlertRender={false}
+        pagination={{ current: loadingRows ? 1 : page, pageSize, position: ['none'] }}
+        onChange={(_, filters, _sorter, extra) => {
+          if (extra.action === 'filter') {setStatus(filters.status?.[0] as string | undefined);setStock(filters.stock_quantity?.[0] as string | undefined);filterChanged();}
+        }}
+      />
+      </div>
+    </div>
+    <Modal title={`Edycja ${state.selected.length} produktów`} open={editing} onCancel={() => { if (!state.busy) setEditing(false); }} onOk={() => form.submit()} okText="Zapisz zmiany" cancelText="Anuluj" confirmLoading={state.busy} cancelButtonProps={{ disabled: state.busy }} closable={!state.busy} maskClosable={!state.busy}>
+      <p>Zmienione zostaną tylko uzupełnione pola w katalogu Sellnexo. Pozostałe wartości pozostaną bez zmian.</p>
+      <Form form={form} layout="vertical" disabled={state.busy} onFinish={async values => {
+        const patch = Object.fromEntries(Object.entries(values).filter(([, value]) => value != null && value !== ''));
+        if (!Object.keys(patch).length) { form.setFields([{ name: 'status', errors: ['Wybierz status lub podaj stan magazynowy.'] }]); return; }
+        setBulkError('');
+        if (await productTable.actions.bulkEdit(patch)) setEditing(false);
+        else setBulkError('Nie zapisano wszystkich zmian. Nieudane produkty pozostają zaznaczone. Zamknij okno, aby sprawdzić szczegółowy raport nad tabelą.');
+      }}>
+        <Form.Item name="status" label="Nowy status"><Select allowClear options={statuses} placeholder="Bez zmian" /></Form.Item>
+        <Form.Item name="stock_quantity" label="Nowy stan magazynowy" rules={[{ type: 'integer', min: 0, message: 'Podaj liczbę całkowitą nie mniejszą niż zero.' }]}><InputNumber min={0} precision={0} placeholder="Bez zmian" className="!w-full" /></Form.Item>
+      </Form>
+      {bulkError && <Alert type="error" role="alert" message={bulkError} />}
+    </Modal>
+  </AdminAntProvider>;
+}

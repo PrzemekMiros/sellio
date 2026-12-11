@@ -45,7 +45,8 @@ export function initDesignCatalog() {
       if (popover?.matches(':popover-open')) popover.hidePopover();
     }
     if (target.dataset.dsOpen) {
-      const dialog=root.querySelector<HTMLDialogElement>(`#${target.dataset.dsOpen}`)!;
+      const dialog=root.querySelector<HTMLDialogElement>(`#${target.dataset.dsOpen}`);
+      if (!dialog) return;
       dialog.querySelector<HTMLFormElement>('form')?.reset();
       dialog.returnValue='';
       if (dialog.id==='ds-confirm') root.querySelector<HTMLButtonElement>('[data-ds-confirm-submit]')!.disabled=true;
@@ -70,22 +71,22 @@ export function initDesignCatalog() {
       });
     });
   });
-  root.querySelector<HTMLFormElement>('[data-ds-form]')!.addEventListener('submit',event => {
+  root.querySelector<HTMLFormElement>('[data-ds-form]')?.addEventListener('submit',event => {
     event.preventDefault(); root.querySelector('[data-ds-form-status]')!.textContent='Formularz poprawny. To przykład — nic nie zostało wysłane.';
   });
-  root.querySelector<HTMLFormElement>('[data-ds-connection-form]')!.addEventListener('submit',event => {
-    event.preventDefault(); root.querySelector<HTMLDialogElement>('#ds-connection')!.close(); notify('Formularz poprawny. Połączenie nie zostało zapisane.');
+  root.querySelector<HTMLFormElement>('[data-ds-connection-form]')?.addEventListener('submit',event => {
+    event.preventDefault(); root.querySelector<HTMLDialogElement>('#ds-connection')?.close(); notify('Formularz poprawny. Połączenie nie zostało zapisane.');
   });
-  const confirmCheck=root.querySelector<HTMLInputElement>('[data-ds-confirm-check]')!;
-  confirmCheck.addEventListener('change',() => { root.querySelector<HTMLButtonElement>('[data-ds-confirm-submit]')!.disabled=!confirmCheck.checked; });
-  root.querySelector<HTMLDialogElement>('#ds-confirm')!.addEventListener('close',event => {
+  const confirmCheck=root.querySelector<HTMLInputElement>('[data-ds-confirm-check]');
+  confirmCheck?.addEventListener('change',() => { const submit=root.querySelector<HTMLButtonElement>('[data-ds-confirm-submit]'); if (submit) submit.disabled=!confirmCheck.checked; });
+  root.querySelector<HTMLDialogElement>('#ds-confirm')?.addEventListener('close',event => {
     if ((event.target as HTMLDialogElement).returnValue==='confirm') notify('Potwierdzono operację demonstracyjną. Żadne dane nie zostały usunięte.');
   });
   root.querySelectorAll<HTMLInputElement>('[data-ds-file]').forEach(input => input.addEventListener('change',() => {
     input.parentElement!.querySelector('[data-ds-file-name]')!.textContent=input.files?.[0] ? `Wybrano: ${input.files[0].name}. Plik nie jest wysyłany.` : 'Nie wybrano pliku.';
   }));
-  initCatalogTable(root,notify);
-  initCatalogEditor(root);
+  if (root.querySelector('[data-ds-table]')) initCatalogTable(root,notify);
+  if (root.querySelector('[data-ds-editor]')) initCatalogEditor(root);
   root.querySelectorAll<HTMLButtonElement>('[data-ds-offer-status] button').forEach(button => button.addEventListener('click',() => {
     root.querySelectorAll('[data-ds-offer-status] button').forEach(item => item.setAttribute('aria-pressed',String(item===button)));
     root.querySelector('[data-ds-offer-feedback]')!.textContent=`Przykład filtra statusów: ${button.childNodes[0].textContent}. Bez pobierania danych Allegro.`;
