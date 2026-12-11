@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@theme {
+  --animate-loading-slide: loading-slide 1.6s linear infinite;
+  @keyframes loading-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(400%); }
+  }
+}
+
 @theme inline {
   --color-ds-text: var(--text);
   --color-ds-muted: var(--muted);

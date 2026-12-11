@@ -30,6 +30,7 @@ export default function ProductsTable() {
   const [store, setStore] = useState<string>();
   const [status, setStatus] = useState<string>();
   const [stock, setStock] = useState<string>();
+  const [sort, setSort] = useState<{ key: 'price' | 'stock_quantity'; order: 'ascend' | 'descend' }>();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [editing, setEditing] = useState(false);
@@ -45,7 +46,15 @@ export default function ProductsTable() {
       && (!status || p.status === status)
       && (!stock || (stock === 'unknown' ? p.stock_quantity == null :
         p.stock_quantity != null && (stock === 'available' ? Number(p.stock_quantity) > 0 : Number(p.stock_quantity) <= 0)));
-  }), [state.products, query, store, status, stock]);
+  }).sort((a, b) => {
+    if (!sort) return 0;
+    const rawA = sort.key === 'price' ? a.price ?? a.regular_price : a.stock_quantity;
+    const rawB = sort.key === 'price' ? b.price ?? b.regular_price : b.stock_quantity;
+    const missingA = rawA == null || rawA === '' || !Number.isFinite(Number(rawA));
+    const missingB = rawB == null || rawB === '' || !Number.isFinite(Number(rawB));
+    if (missingA || missingB) return Number(missingA) - Number(missingB);
+    return (Number(rawA) - Number(rawB)) * (sort.order === 'ascend' ? 1 : -1);
+  }), [state.products, query, store, status, stock, sort]);
   useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
   useEffect(() => { setPage(current => Math.min(current, Math.max(1, Math.ceil(rows.length / pageSize)))); }, [rows.length, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
@@ -53,12 +62,13 @@ export default function ProductsTable() {
     { title: 'Produkt', dataIndex: 'name', width: 310,
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
         {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
-        <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !p-0 !text-left" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
+        <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !p-0 !text-left !text-sm !text-[var(--text)]" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
           <div className="text-xs opacity-60">SKU: {p.sku || '—'} · ID: {p.id}</div></div>
       </div> },
-    { title: 'Magazyn', key: 'store', width: 190, render: (_, p) => state.stores.find(s => s.value === productStoreKey(p))?.label || '—' },
-    { title: 'Cena', key: 'price', width: 120, align: 'right', render: (_, p) => p.price == null && p.regular_price == null ? '—' : `${price(p).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${p.currency || 'PLN'}` },
+    { title: 'Magazyn', key: 'store', width: 190, render: (_, p) => <span className="text-xs text-[var(--muted)]">{state.stores.find(s => s.value === productStoreKey(p))?.label || '—'}</span> },
+    { title: 'Cena', key: 'price', dataIndex: 'price', width: 120, align: 'right', sorter: !locked, render: (_, p) => p.price == null && p.regular_price == null ? '—' : `${price(p).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${p.currency || 'PLN'}` },
     { title: 'Stan', dataIndex: 'stock_quantity', width: 90, align: 'right',
+      sorter: !locked,
       render: (_, p) => p.stock_quantity ?? '—' },
     { title: 'Status', dataIndex: 'status', width: 140,
       render: (_, p) => <Tag color={p.status === 'publish' ? 'green' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
@@ -98,7 +108,8 @@ export default function ProductsTable() {
             className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
         </div>
       </div>
-      <div aria-busy={booting || loadingRows} data-products-table>
+      <div aria-busy={booting || loadingRows} data-products-table className="relative pt-px">
+      {booting && <ProductsLoadingProgress />}
       {loadingRows && <span role="status" className="sr-only">Ładowanie produktów…</span>}
       <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
         className={booting ? '[&_.ant-table-placeholder>td]:!p-0' : undefined}
@@ -106,12 +117,19 @@ export default function ProductsTable() {
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
         options={false}
         toolBarRender={false}
-        locale={{ emptyText: booting ? <div className="relative h-1"><ProductsLoadingProgress /></div> : state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
+        locale={{ emptyText: booting ? <span /> : state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
         rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => productTable.actions.select(keys.map(String)),
           renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node,
           getCheckboxProps: p => ({ disabled: locked, 'aria-label': `Zaznacz ${p.name || p.id}` }) }}
         tableAlertRender={false}
         pagination={{ current: loadingRows ? 1 : page, pageSize, position: ['none'] }}
+        onChange={(_, _filters, sorter, extra) => {
+          if (locked || extra.action !== 'sort') return;
+          const current = Array.isArray(sorter) ? sorter[0] : sorter;
+          const key = current.columnKey;
+          setSort(current.order && (key === 'price' || key === 'stock_quantity') ? { key, order: current.order } : undefined);
+          setPage(1);
+        }}
       />
       </div>
     </div>

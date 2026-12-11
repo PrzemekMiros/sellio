@@ -13,16 +13,23 @@ test('server fallback shows Ant progress before the table module loads', async (
   await expect(header).toBeVisible();
   const checkProgressPosition = async () => {
     const head = await page.locator('[data-products-table] .ant-table-thead').boundingBox();
+    const table = await page.locator('[data-products-table]').boundingBox();
     const bar = await progress.boundingBox();
-    expect(Math.abs(bar!.y - (head!.y + head!.height))).toBeLessThanOrEqual(1);
-    expect(Math.abs(bar!.x - head!.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(bar!.width - head!.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(bar!.y + bar!.height - head!.y)).toBeLessThanOrEqual(1);
+    expect(bar!.y).toBeLessThan(head!.y);
+    expect(Math.abs(bar!.x - table!.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar!.width - table!.width)).toBeLessThanOrEqual(2);
     await expect(progress).toHaveCSS('position', 'absolute');
-    expect(bar!.height).toBe(4);
+    expect(bar!.height).toBe(1);
+    await expect(progress.locator('.ant-progress-bg')).toHaveCSS('height', '1px');
   };
   await checkProgressPosition();
   await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeDisabled();
   await expect(progress.locator('.ant-progress-bg')).toBeVisible();
+  const movingBar = progress.locator('[aria-hidden]').first();
+  await expect(movingBar).toHaveCSS('animation-name', 'loading-slide');
+  const initialTransform = await movingBar.evaluate(el => getComputedStyle(el).transform);
+  await expect.poll(() => movingBar.evaluate(el => getComputedStyle(el).transform)).not.toBe(initialTransform);
   await expect(page.getByText('Ładowanie listy produktów…', { exact: true })).toHaveCount(0);
   const typography = () => page.evaluate(() => {
     const selectors = [
@@ -83,6 +90,26 @@ async function fixture(page: Page) {
   await page.goto('/admin/produkty/lista');
   await expect(page.getByRole('button', { name: 'Kurtka A', exact: true })).toBeVisible();
 }
+
+test('price and stock sorting works across pages and resets', async ({ page }) => {
+  await fixture(page);
+  const firstProduct = page.locator('.ant-table-tbody .ant-table-row').first().locator('.ant-btn-link');
+  const priceHeader = page.getByRole('columnheader', { name: 'Cena', exact: true });
+  await priceHeader.click();
+  await expect(priceHeader).toHaveAttribute('aria-sort', 'ascending');
+  await expect(firstProduct).toHaveText('Produkt 02');
+  await priceHeader.click();
+  await expect(priceHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect(firstProduct).toHaveText('Kurtka B');
+  await priceHeader.click();
+  await expect(firstProduct).toHaveText('Kurtka A');
+  const stockHeader = page.getByRole('columnheader', { name: 'Stan', exact: true });
+  await stockHeader.click();
+  await expect(firstProduct).toHaveText('Produkt 02');
+  await stockHeader.click();
+  await expect(stockHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect(firstProduct).toHaveText('Kurtka A');
+});
 
 test('live filters, selection across pages and responsive containment', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
