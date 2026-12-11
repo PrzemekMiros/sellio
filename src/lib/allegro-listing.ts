@@ -5,7 +5,7 @@ import type { AllegroParameter, AllegroParameterDefinition } from './allegro-par
 import type { AllegroTemplate } from './allegro-templates';
 
 type Product = Record<string, any>;
-type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' | 'csv' };
+type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt' };
 type AllegroSetting = { id: string; name: string };
 type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
 export function initAllegroListing() {
@@ -227,7 +227,7 @@ export function initAllegroListing() {
       if (!store) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const collected: Product[] = []; let offset = 0, total = 0;
       do {
-        const route = store.provider === 'csv' ? 'csv' : store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+        const route = store.provider === 'subiekt' ? 'subiekt' as const : store.provider === 'csv' ? 'csv' : store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
         const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(store.external_id)}/products?limit=2000&offset=${offset}`);
         if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
         total = Number(result.total) || 0;
@@ -754,7 +754,7 @@ export function initAllegroListing() {
       const active: AllegroStore[] = await response.json();
       if (!Array.isArray(active)) throw new Error('Nieprawidłowa odpowiedź aktywnych katalogów.');
       const savedStores = active
-        .filter(entry => ['woocommerce', 'prestashop', 'csv'].includes(entry.provider || ''))
+        .filter(entry => ['woocommerce', 'prestashop', 'csv', 'subiekt'].includes(entry.provider || ''))
         .map(entry => ({ ...entry, credentials: { ...entry.credentials, backend_url: entry.credentials?.backend_url || location.origin } }));
       const productStore = savedStores.find(entry => entry.provider === 'woocommerce');
       const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
@@ -771,7 +771,7 @@ export function initAllegroListing() {
         select.add(new Option('Wszystkie magazyny', ''));
         if (!stores.length) select.options[0].textContent = 'Brak połączonych magazynów';
         for (const entry of stores) {
-          const provider = entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
+          const provider = entry.provider === 'subiekt' ? 'Subiekt GT' : entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
           const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
           const date = entry.created_at ? new Date(entry.created_at) : null;
           const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';

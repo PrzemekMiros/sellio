@@ -233,7 +233,7 @@ const editorTabs = [
 <script>
   import { renderPromptMarkdown } from '../lib/prompt-markdown';
   import { authenticatedFetch } from "../lib/auth";
-  type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv'; name: string; site_url: string; credentials: { backend_url?: string } };
+  type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string; credentials: { backend_url?: string } };
   const form = document.querySelector<HTMLFormElement>('[data-products-form]')!;
   const feedback = document.querySelector<HTMLElement>('[data-products-feedback]')!;
   const storeSelect = document.querySelector<HTMLSelectElement>('[data-products-store]')!;
@@ -465,10 +465,10 @@ const editorTabs = [
     }
   }
   let stores: CatalogStore[] = [];
-  type CatalogConnection = { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop' | 'csv'; label: string };
+  type CatalogConnection = { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop' | 'csv' | 'subiekt'; label: string };
   let currentConnection: CatalogConnection | null = null;
   let editorConnection: CatalogConnection | null = null;
-  const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'csv' ? 'csv' as const : store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'csv' ? 'Produkty bez sklepu' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
+  const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'subiekt' ? 'subiekt' as const : store.provider === 'csv' ? 'csv' as const : store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'subiekt' ? 'Subiekt GT' : store.provider === 'csv' ? 'Produkty bez sklepu' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
   async function loadStores() {
     stores = []; currentConnection = null; storeSelect.disabled = true;
     storeSelect.replaceChildren(new Option('Pobieranie aktywnych magazynów…', ''));
@@ -480,12 +480,12 @@ const editorTabs = [
     const active: CatalogStore[] = await response.json();
     const seen = new Set<string>();
     stores = active.filter(store => {
-      if (!['woocommerce', 'prestashop', 'csv'].includes(store.provider || '') || seen.has(store.id)) return false;
+      if (!['woocommerce', 'prestashop', 'csv', 'subiekt'].includes(store.provider || '') || seen.has(store.id)) return false;
       seen.add(store.id); return true;
     });
     storeSelect.replaceChildren();
     storeSelect.append(new Option('Wszystkie magazyny', '', true, true));
-    for (const store of stores) storeSelect.append(new Option(store.provider === 'csv' ? store.name : `${store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
+    for (const store of stores) storeSelect.append(new Option(store.provider === 'csv' ? store.name : `${store.provider === 'subiekt' ? 'Subiekt GT' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
     if (!stores.length) { storeSelect.replaceChildren(new Option('Brak połączonych magazynów', '')); storeSelect.disabled = true; currentConnection = null; return null; }
     storeSelect.disabled = false; storeSelect.value = ''; currentConnection = null; return null;
   }

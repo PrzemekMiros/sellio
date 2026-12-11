@@ -684,7 +684,7 @@ export default async (request: Request) => {
   if (request.method === 'GET' && url.pathname === '/v1/admin/integrations/stores') {
     try {
       const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
-      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia,csv)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
+      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia,csv,subiekt)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
         headers: { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -703,6 +703,17 @@ export default async (request: Request) => {
       });
       return json(active.filter(Boolean));
     } catch { return json({ error: 'Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.' }, 503); }
+  }
+  if (request.method === 'POST' && url.pathname === '/v1/admin/subiekt/stores') {
+    const input = await request.json().catch(() => null);
+    if (typeof input?.name !== 'string' || !input.name.trim()) return json({ error: 'Podaj nazwę podmiotu i magazynu.' }, 400);
+    const id = `sgt_${randomBytes(9).toString('hex')}`, token = randomBytes(32).toString('base64url'), now = new Date().toISOString();
+    const connection: Connection = { owner_id: user.id, secret_hash: hash(token), metadata: { name: input.name.trim().slice(0, 100), platform: 'subiekt', site_url: `subiekt://${id}`, version: '1.89 SP1 HF1' }, created_at: now, updated_at: now };
+    try {
+      await registerConnection(request, user.id, id, connection, 'subiekt');
+      await blobs.setJSON(`store:${id}`, connection);
+      return json({ store_id: id, api_token: token }, 201);
+    } catch { return json({ error: 'Nie udało się utworzyć integracji. Sprawdź migrację 20261211180000_subiekt_provider.sql i połączenie z bazą.' }, 503); }
   }
   if (request.method === 'POST' && url.pathname === '/v1/admin/wordpress/stores') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
@@ -760,7 +771,7 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(prestaImportMatch[1], input, user.id, getMembers);
   }
-  const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv)\/stores\/([\w-]+)$/);
+  const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)$/);
   if (request.method === 'DELETE' && storeDeleteMatch) {
     const provider = storeDeleteMatch[1] === 'wordpress' ? 'woocommerce' : storeDeleteMatch[1];
     const storeId = storeDeleteMatch[2];
@@ -807,7 +818,7 @@ export default async (request: Request) => {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
     return importCatalog(importMatch[1], input, user.id, getMembers);
   }
-  const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products$/);
+  const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
     const current = await findOwned(productsMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const limit = Math.min(2000, Math.max(1, Number(url.searchParams.get('limit') ?? 50) || 50));
@@ -888,7 +899,7 @@ export default async (request: Request) => {
       return json({ order: data });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się zmienić statusu zamówienia.' }, 502); }
   }
-  const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv)\/stores\/([\w-]+)\/products\/([^/]+)$/);
+  const productMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/products\/([^/]+)$/);
   const mediaUploadMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/products\/([^/]+)\/media$/);
   if (mediaUploadMatch) {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
