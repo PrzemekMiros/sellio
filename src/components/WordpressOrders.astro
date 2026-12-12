@@ -75,13 +75,13 @@ import OrdersTable from './orders/OrdersTable';
   .orders-status-cell .ant-select-selector { color: var(--text) !important; background: var(--surface) !important; border-color: var(--border) !important; }
   .orders-amount-cell { display: block; text-align: right; font-weight: 650; white-space: nowrap; }
   .orders-skeleton-table { min-width: 1180px; }
-  .orders-skeleton-head, .orders-skeleton-row { display: grid; grid-template-columns: 42px 130px minmax(250px, 1fr) 300px 140px 220px 180px 100px; align-items: center; min-height: 57px; border-bottom: 1px solid var(--border); }
-  .orders-skeleton-head { min-height: 43px; padding: 0 10px; color: var(--muted); background: var(--list-header); font-size: .68rem; font-weight: 600; gap: 10px; }
-  .orders-skeleton-row { padding: 10px; gap: 10px; }
-  .orders-skeleton-row > div { display: grid; gap: 7px; }
-  .orders-skeleton-row .ant-skeleton { display: block; width: 100%; }
-  .orders-skeleton-row .ant-skeleton-input { width: 76%; min-width: 0; height: 13px; }
-  .orders-skeleton-row .ant-skeleton-button { width: 74px; height: 32px; }
+  .orders-skeleton-table .ant-table-tbody > tr > td { height: 80px; }
+  .orders-skeleton-table .ant-skeleton { display: block; width: 100%; }
+  .orders-skeleton-table .ant-skeleton-input { width: 76%; min-width: 0; height: 13px; }
+  .orders-skeleton-table .ant-table-selection-column .ant-skeleton-button { width: 20px; height: 20px; }
+  .orders-skeleton-stack { display: grid; gap: 7px; min-width: 0; }
+  .orders-skeleton-stack .ant-skeleton-input:last-child { width: 58%; }
+  .orders-skeleton-table .ant-skeleton-button { width: 74px; height: 32px; }
   .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.8s ease-in-out infinite !important; }
   @media (prefers-reduced-motion: reduce) { .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { animation: none; } }
   .orders-result-meta { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; }

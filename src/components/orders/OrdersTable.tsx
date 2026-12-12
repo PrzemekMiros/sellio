@@ -5,52 +5,24 @@ import AdminAntProvider from '../ui/AdminAntProvider';
 type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
 type OrderRow = { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] };
 type TableState = { rows: OrderRow[]; loading: boolean };
-
 const shimmer = 'orders-skeleton-shimmer';
 const platformName = (provider: OrderConfig['provider']) => provider === 'allegro' ? 'Allegro' : provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
-const date = (value: unknown) => {
-  if (!value) return '-';
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
-};
+const date = (value: unknown) => { if (!value) return '-'; const parsed = new Date(String(value)); return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
 const money = (value: unknown, currency: string) => value === null || value === undefined || value === '' ? '-' : `${value} ${currency}`;
 
-function OrderSkeleton() {
-  return <div className="orders-skeleton-row" aria-hidden="true">
-    <Skeleton.Input active size="small" className={shimmer} />
-    <div><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /></div>
-    <div><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /></div>
-    <div><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /></div>
-    <Skeleton.Input active size="small" className={shimmer} />
-    <Skeleton.Input active size="small" className={shimmer} />
-    <div><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /></div>
-    <Skeleton.Button active size="small" className={shimmer} />
-  </div>;
-}
+function SkeletonLines({ count = 2 }: { count?: number }) { return <div className="orders-skeleton-stack">{Array.from({ length: count }, (_, index) => <Skeleton.Input key={index} active size="small" className={shimmer} />)}</div>; }
+function OrderSkeleton() { return <><Skeleton.Input active size="small" className={shimmer} /><SkeletonLines /><SkeletonLines /><SkeletonLines /><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /><SkeletonLines /><Skeleton.Button active size="small" className={shimmer} /></>; }
 
 export default function OrdersTable() {
   const [state, setState] = useState<TableState>({ rows: [], loading: true });
   const [selected, setSelected] = useState<string[]>([]);
-
   useEffect(() => {
     const update = (event: Event) => setState({ rows: (event as CustomEvent<OrderRow[]>).detail || [], loading: false });
     const setLoading = (event: Event) => setState(current => ({ ...current, loading: (event as CustomEvent<boolean>).detail }));
-    const syncStatus = (event: Event) => {
-      const { order, config } = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail;
-      setState(current => ({ ...current, rows: current.rows.map(row => row.order === order && row.config.storeId === config.storeId ? { ...row, order: { ...row.order, ...order } } : row) }));
-    };
-    const selectAll = () => setSelected(current => {
-      const keys = state.rows.map(row => `${row.config.storeId}:${row.order.id}`);
-      const next = current.length === keys.length ? [] : keys;
-      window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === keys.length && keys.length > 0 } }));
-      return next;
-    });
-    window.addEventListener('orders:table-update', update);
-    window.addEventListener('orders:table-loading', setLoading);
-    window.addEventListener('orders:table-status-sync', syncStatus);
-    window.addEventListener('orders:select-all', selectAll);
-    const initial = window as Window & { __ordersTableRows?: OrderRow[]; __ordersTableLoading?: boolean };
-    (window as Window & { __ordersTableReady?: boolean }).__ordersTableReady = true;
+    const syncStatus = (event: Event) => { const { order, config } = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; setState(current => ({ ...current, rows: current.rows.map(row => row.order === order && row.config.storeId === config.storeId ? { ...row, order: { ...row.order, ...order } } : row) })); };
+    const selectAll = () => setSelected(current => { const keys = state.rows.map(row => `${row.config.storeId}:${row.order.id}`); const next = current.length === keys.length ? [] : keys; window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === keys.length && keys.length > 0 } })); return next; });
+    window.addEventListener('orders:table-update', update); window.addEventListener('orders:table-loading', setLoading); window.addEventListener('orders:table-status-sync', syncStatus); window.addEventListener('orders:select-all', selectAll);
+    const initial = window as Window & { __ordersTableRows?: OrderRow[]; __ordersTableLoading?: boolean }; (window as Window & { __ordersTableReady?: boolean }).__ordersTableReady = true;
     if (initial.__ordersTableRows || initial.__ordersTableLoading === false) setState({ rows: initial.__ordersTableRows || [], loading: initial.__ordersTableLoading ?? false });
     return () => { window.removeEventListener('orders:table-update', update); window.removeEventListener('orders:table-loading', setLoading); window.removeEventListener('orders:table-status-sync', syncStatus); window.removeEventListener('orders:select-all', selectAll); };
   }, [state.rows]);
@@ -65,11 +37,8 @@ export default function OrdersTable() {
     { title: <>Data złożenia<small>ostatnia zmiana</small></>, key: 'date', width: 180, render: (_: unknown, row: OrderRow) => <div className="orders-date-cell"><span>{date(row.order.created_at)}</span><small>{date(row.order.modified_at || row.order.created_at)}</small></div> },
     { title: 'Akcje', key: 'actions', width: 100, render: (_: unknown, row: OrderRow) => <Button type="primary" disabled={row.config.provider === 'allegro'} title={row.config.provider === 'allegro' ? 'Status Allegro zmieniaj w Centrum Sprzedaży Allegro' : undefined} onClick={() => window.dispatchEvent(new CustomEvent('orders:status-save', { detail: row }))}>Zapisz</Button> },
   ], []);
-
+  const skeletonColumns = useMemo(() => columns.map(column => ({ ...column, render: () => <OrderSkeleton /> })), [columns]);
   const loadingRows = Array.from({ length: 8 }, (_, index) => ({ key: `skeleton-${index}` }));
-  return <AdminAntProvider>
-    <div className="orders-ant-table" aria-busy={state.loading}>
-      {state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><div className="orders-skeleton-head"><span />{['Numer', 'Imię i nazwisko', 'Przedmioty', 'Kwota', 'Informacje dodatkowe', 'Data złożenia', 'Akcje'].map(label => <strong key={label}>{label}</strong>)}</div>{loadingRows.map(row => <OrderSkeleton key={row.key} />)}</div> : <Table<OrderRow> rowKey={keyOf} columns={columns} dataSource={state.rows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: 'Brak zamówień.' }} rowSelection={{ selectedRowKeys: selected, onChange: keys => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === state.rows.length && next.length > 0 } })); } }} />}
-    </div>
-  </AdminAntProvider>;
+  const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === state.rows.length && next.length > 0 } })); } };
+  return <AdminAntProvider><div className="orders-ant-table" aria-busy={state.loading}>{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 1180 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> rowKey={keyOf} columns={columns} dataSource={state.rows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: 'Brak zamówień.' }} rowSelection={selection} />}</div></AdminAntProvider>;
 }

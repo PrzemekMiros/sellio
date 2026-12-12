@@ -14,13 +14,13 @@ test('orders Ant Design skeleton keeps its layout and animation', async ({ page 
         await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})));
       });
       const positions = await loader.evaluate(element => {
-        const title = element.querySelector('.orders-skeleton-head')!;
-        const row = element.querySelector('.orders-skeleton-row')!;
+        const title = element.querySelector('.ant-table-thead')!;
+        const row = element.querySelector('.ant-table-tbody > tr')!;
         const animated = element.querySelector('.orders-skeleton-shimmer .ant-skeleton-input')!;
         return {
           inset: title.getBoundingClientRect().top - element.getBoundingClientRect().top,
           rowGap: row.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
-          visibleLabels: document.querySelectorAll('.orders-skeleton-head').length,
+          visibleLabels: document.querySelectorAll('.orders-skeleton-table .ant-table-thead').length,
           animation: getComputedStyle(animated).animationName,
         };
       });
