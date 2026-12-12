@@ -6,14 +6,13 @@ import OrdersTable from './orders/OrdersTable';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <div class="orders-commandbar">
-    <label class="products-select-all"><input type="checkbox" data-products-select-all /><span>Zaznacz wszystko</span></label>
+    <p class="orders-count" data-orders-count></p>
     <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
     <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
   <div class="orders-result" data-orders-result>
-    <div class="orders-result-meta"><p data-orders-count></p></div>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <OrdersTable client:load />
     </div>
@@ -84,8 +83,7 @@ import OrdersTable from './orders/OrdersTable';
   .orders-skeleton-table .ant-skeleton-button { width: 74px; height: 32px; }
   .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.8s ease-in-out infinite !important; }
   @media (prefers-reduced-motion: reduce) { .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { animation: none; } }
-  .orders-result-meta { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; }
-  .orders-result-meta p { margin: 0; color: var(--muted); font-size: .75rem; }
+  .orders-count { margin: 0; color: var(--muted); font-size: .75rem; }
   .orders-pagination { display: flex; }
   .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
@@ -135,7 +133,7 @@ import OrdersTable from './orders/OrdersTable';
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
   .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-result-meta { align-items: flex-start; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-count { width: 100%; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
@@ -145,7 +143,6 @@ import OrdersTable from './orders/OrdersTable';
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
   const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
-  const selectionToggle = section.querySelector<HTMLInputElement>('[data-products-select-all]')!;
   const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
@@ -157,13 +154,6 @@ import OrdersTable from './orders/OrdersTable';
   type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
   let selectedConfig: OrderConfig | null = null;
   let orderStores: OrderStore[] = [];
-  let selectedOrderKeys: string[] = [];
-  let allOrdersSelected = false;
-  function updateSelectionToggle() {
-    selectionToggle.disabled = false;
-    selectionToggle.checked = allOrdersSelected;
-    selectionToggle.indeterminate = selectedOrderKeys.length > 0 && !allOrdersSelected;
-  }
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider, name: store.name });
@@ -255,7 +245,6 @@ import OrdersTable from './orders/OrdersTable';
   window.addEventListener('orders:open', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) openOrder(detail.order, detail.config); });
   window.addEventListener('orders:status-change', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig; status: string }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.status, document.createElement('button')); });
   window.addEventListener('orders:status-save', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.order.status, document.createElement('button')); });
-  window.addEventListener('orders:selection', event => { const detail = (event as CustomEvent<{ keys: string[]; all: boolean }>).detail; selectedOrderKeys = detail?.keys || []; allOrdersSelected = Boolean(detail?.all); updateSelectionToggle(); });
   function render(rows: { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] }[]) {
     (window as Window & { __ordersTableRows?: typeof rows }).__ordersTableRows = rows;
     window.dispatchEvent(new CustomEvent('orders:table-update', { detail: rows }));
@@ -281,7 +270,6 @@ import OrdersTable from './orders/OrdersTable';
       if (!loaded.length && failures.length) throw failures[0].reason instanceof Error ? failures[0].reason : new Error('Nie udało się pobrać zamówień.');
       const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
       render(orders);
-      updateSelectionToggle();
       const total = loaded.reduce((sum, group) => sum + group.total, 0); count.textContent = `Wyświetlono ${orders.length} z ${total} zamówień.`; result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
@@ -306,9 +294,6 @@ import OrdersTable from './orders/OrdersTable';
     if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
     await load();
   }
-  selectionToggle.disabled = true;
-  selectionToggle.checked = false;
-  selectionToggle.addEventListener('change', () => window.dispatchEvent(new CustomEvent('orders:select-all')));
   storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
   // Give the browser one paint for the page shell and the table skeleton before
   // starting store, Allegro and shop API requests.
