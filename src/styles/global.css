@@ -44,6 +44,8 @@ svg {
   overflow-y: auto;
 }
 .brand-row {
+  position: relative;
+  z-index: 2;
   height: 88px;
   flex-shrink: 0;
   padding: 0 27px;
@@ -66,6 +68,8 @@ svg {
   color: var(--accent);
 }
 .sidebar-collapse-toggle {
+  position: relative;
+  z-index: 3;
   display: grid;
   width: 32px;
   height: 32px;

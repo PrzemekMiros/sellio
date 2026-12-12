@@ -1,6 +1,7 @@
 ---
 import ProductsTable from './products/ProductsTable';
 import ProductsTableFallback from './products/ProductsTableFallback.astro';
+import ProductEditorBody from './products/ProductEditorBody';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
@@ -17,7 +18,8 @@ const editorTabs = [
   </ProductsTable>
 </section>
 <div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
-  <header class="product-editor-header">
+  <ProductEditorBody client:only="react" />
+  <header class="product-editor-header" data-legacy-editor>
     <div class="product-editor-identity"><h2 id="product-editor-title" data-editor-title>Produkt</h2><span data-editor-id></span></div>
     <div class="product-editor-navigation">
       <button class="icon-button" type="button" data-editor-previous aria-label="Poprzedni produkt">←</button>
@@ -25,10 +27,10 @@ const editorTabs = [
       <button class="icon-button" type="button" data-editor-cancel aria-label="Zamknij edycję">×</button>
     </div>
   </header>
-  <div class="product-editor-tabs" role="tablist" aria-label="Sekcje edycji produktu">
+  <div class="product-editor-tabs" role="tablist" aria-label="Sekcje edycji produktu" data-legacy-editor>
     {editorTabs.map(([id, label], index) => <button type="button" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}{id === 'variants' && <span class="tab-count" data-editor-variant-count>0</span>}</button>)}
   </div>
-  <form class="product-editor-form" data-product-editor-form novalidate>
+  <form class="product-editor-form" data-product-editor-form novalidate data-legacy-editor>
     <input type="hidden" name="id" />
     <div class="product-editor-content">
       <section class="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
@@ -332,11 +334,25 @@ const editorTabs = [
     }
     editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.'; aiDialog.close(); selectTab('information');
   });
+  function ensureRichEditorParagraph(visual: HTMLElement) {
+    const children = Array.from(visual.children);
+    const hasSemanticBlock = children.some(element => /^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE|PRE)$/.test(element.tagName));
+    if (hasSemanticBlock || !visual.textContent?.trim()) return;
+    const browserBlocks = children.filter(element => element.tagName === 'DIV');
+    if (browserBlocks.length) {
+      browserBlocks.forEach(block => { const paragraph = document.createElement('p'); while (block.firstChild) paragraph.append(block.firstChild); block.replaceWith(paragraph); });
+      return;
+    }
+    const paragraph = document.createElement('p');
+    while (visual.firstChild) paragraph.append(visual.firstChild);
+    visual.append(paragraph);
+  }
   function syncRichEditor(container: HTMLElement, source: 'html' | 'visual') {
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
     const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
     if (source === 'html') visual.innerHTML = sanitizeEditorHtml(html.value);
-    else html.value = visual.innerHTML;
+    ensureRichEditorParagraph(visual);
+    html.value = visual.innerHTML;
   }
   richEditors.forEach(container => {
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
@@ -711,7 +727,11 @@ const editorTabs = [
   };
   editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
   editorNext.addEventListener('click', () => openAdjacentProduct(1));
-  const closeProductEditor = () => window.dispatchEvent(new Event('product-editor:close'));
+  let keepEditorOpenAfterSave = false;
+  const closeProductEditor = () => {
+    if (keepEditorOpenAfterSave) { keepEditorOpenAfterSave = false; return; }
+    window.dispatchEvent(new Event('product-editor:close'));
+  };
   document.querySelectorAll<HTMLElement>('[data-editor-cancel]').forEach(button => button.addEventListener('click', closeProductEditor));
   document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) closeProductEditor(); });
   const openProductSavePopup = (name: string) => {
@@ -752,7 +772,7 @@ const editorTabs = [
         Object.defineProperty(data.product, '__sellioConnection', { value: saved, configurable: true });
         products[index] = data.product; editorProduct = data.product;
       }
-      editorMediaDirty = false;
+      editorMediaDirty = false; keepEditorOpenAfterSave = true;
       renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
     } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });

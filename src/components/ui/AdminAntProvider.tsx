@@ -30,8 +30,11 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
           fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
           colorPrimary: value('--accent'), colorLink: value('--accent'), fontFamily: 'inherit',
           colorBgContainer: value('--surface'), colorBgElevated: value('--surface'),
-          colorText: value('--text'), colorTextPlaceholder: value('--muted'),
+          colorText: value('--text'), colorTextHeading: value('--text'),
+          colorTextPlaceholder: value('--muted'),
           colorTextDisabled: 'color-mix(in srgb, var(--muted) 70%, var(--surface))',
+          colorBorder: value('--border'), colorBorderSecondary: value('--border'),
+          colorBgContainerDisabled: value('--surface'),
         },
       });
     };

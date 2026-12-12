@@ -5,8 +5,13 @@
   background: var(--surface-deep);
   border-right: 0;
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--ink) 75%, var(--paper)) var(--surface-deep);
+  scrollbar-color: transparent transparent;
 }
+#sidebar:hover { scrollbar-color: color-mix(in srgb, var(--ink) 75%, var(--paper)) transparent; }
+#sidebar::-webkit-scrollbar { width: 8px; }
+#sidebar::-webkit-scrollbar-track { background: transparent; }
+#sidebar::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: transparent; background-clip: padding-box; }
+#sidebar:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 75%, var(--paper)); background-clip: padding-box; }
 .brand-row { height: 74px; padding-inline: 26px; }
 .brand { font-size: 35px; color: var(--paper); }
 .brand-symbol { color: var(--ink); width: 37px; height: 38px; line-height: 32px; }

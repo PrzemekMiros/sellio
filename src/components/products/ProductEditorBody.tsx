@@ -1,0 +1,321 @@
+import { useEffect, useRef } from 'react';
+import { Button, Collapse, Form, Input, Select, Space, Typography } from 'antd';
+
+const tabs = [
+  ['product', 'Produkt'],
+  ['sales', 'Sprzedaż i magazyn'],
+  ['information', 'Informacje'],
+  ['media', 'Media'],
+  ['variants', 'Warianty'],
+  ['relations', 'Relacje'],
+] as const;
+
+const textField = (name: string, props: Record<string, unknown> = {}) => <Input name={name} {...props} />;
+const readOnlyField = (name: string, placeholder?: string) => <Input name={name} readOnly placeholder={placeholder} />;
+
+const richEditorSelections = new WeakMap<HTMLElement, Range>();
+
+function rememberRichEditorSelection(container: HTMLElement) {
+  const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
+  const selection = window.getSelection();
+  if (!visual || !selection?.rangeCount || !selection.anchorNode || !visual.contains(selection.anchorNode)) return;
+  richEditorSelections.set(container, selection.getRangeAt(0).cloneRange());
+}
+
+function restoreRichEditorSelection(container: HTMLElement) {
+  const range = richEditorSelections.get(container);
+  if (!range) return;
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+function ensureRichEditorParagraph(visual: HTMLElement) {
+  const children = Array.from(visual.children);
+  const hasSemanticBlock = children.some(element => /^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE|PRE)$/.test(element.tagName));
+  if (hasSemanticBlock || !visual.textContent?.trim()) return;
+  const browserBlocks = children.filter(element => element.tagName === 'DIV');
+  if (browserBlocks.length) {
+    browserBlocks.forEach(block => { const paragraph = document.createElement('p'); while (block.firstChild) paragraph.append(block.firstChild); block.replaceWith(paragraph); });
+    return;
+  }
+  const paragraph = document.createElement('p');
+  while (visual.firstChild) paragraph.append(visual.firstChild);
+  visual.append(paragraph);
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  range.collapse(false);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
+function Field({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
+  return <Form.Item label={label} className={className}>{children}</Form.Item>;
+}
+
+function SuffixField({ name, suffix, type = 'text', readOnly = false, ...props }: { name: string; suffix: string; type?: string; readOnly?: boolean; [key: string]: unknown }) {
+  return <Input name={name} type={type} readOnly={readOnly} addonAfter={<span className="field-suffix" data-editor-currency={suffix === 'PLN' ? true : undefined}>{suffix}</span>} {...props} />;
+}
+
+function syncRichEditorValue(container: HTMLElement) {
+  const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
+  const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+  if (!visual || !html) return;
+  ensureRichEditorParagraph(visual);
+  html.value = visual.innerHTML;
+  html.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: string, value?: string) {
+  const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
+  const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
+  if (!container || !visual) return;
+  const resolvedValue = command === 'createLink' ? window.prompt('Wpisz adres linku (https://…)') || undefined : value;
+  if (command === 'createLink' && !resolvedValue) return;
+  visual.focus();
+  restoreRichEditorSelection(container);
+  document.execCommand(command, false, resolvedValue);
+  syncRichEditorValue(container);
+}
+
+function insertRichEditorHtml(event: React.MouseEvent<HTMLElement>, html: string) {
+  const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
+  const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
+  if (!container || !visual) return;
+  visual.focus();
+  restoreRichEditorSelection(container);
+  document.execCommand('insertHTML', false, html);
+  syncRichEditorValue(container);
+}
+
+function RichEditor({ name, label, large = false }: { name: string; label: string; large?: boolean }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const setMode = (event: React.MouseEvent<HTMLElement>, mode: 'visual' | 'html') => {
+    const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
+    const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
+    const html = container?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+    if (!container || !visual || !html) return;
+    if (mode === 'html') {
+      html.value = visual.innerHTML;
+      html.dataset.editorRestoreValue = html.value;
+    }
+    else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
+    visual.hidden = mode === 'html';
+    html.hidden = mode === 'visual';
+    container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.classList.toggle('is-active', button.dataset.editorMode === mode));
+  };
+  return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name}>
+    <div className="rich-editor-heading">
+      <Typography.Text strong>{label}</Typography.Text>
+      <Space className="rich-editor-modes" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
+        <Button type="text" className="is-active" data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
+        <Button type="text" data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
+      </Space>
+    </div>
+    <Space className="rich-editor-toolbar" role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+      <Button type="text" aria-label="Przenieś blok" title="Przenieś blok">✣</Button>
+      <Button type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML">&lt;/&gt;</Button>
+      <Select size="small" aria-label="Format tekstu" defaultValue="p" options={[{ value: 'p', label: '¶' }, { value: 'h2', label: 'H2' }, { value: 'h3', label: 'H3' }, { value: 'blockquote', label: 'Cytat' }]} onChange={value => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) { visual.focus(); restoreRichEditorSelection(container); document.execCommand('formatBlock', false, value); syncRichEditorValue(container); } }} />
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie"><strong>B</strong></Button>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa"><em>I</em></Button>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie"><u>U</u></Button>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie">⌫</Button>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'hiliteColor', 'yellow')} aria-label="Kolor zaznaczenia" title="Kolor zaznaczenia">A</Button>
+      <Space.Compact>
+        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana">☷</Button>
+        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertOrderedList')} aria-label="Lista numerowana" title="Lista numerowana">☷<sup>1</sup></Button>
+        <Button type="text" onClick={event => runRichEditorCommand(event, 'justifyLeft')} aria-label="Wyrównaj do lewej" title="Wyrównaj tekst">≡</Button>
+      </Space.Compact>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link">↗</Button>
+      <Button type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę">▦</Button>
+      <Button type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz">▧</Button>
+    </Space>
+    <div className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
+    <textarea name={name} rows={large ? 12 : 7} aria-label={`${label} - kod HTML`} data-editor-html hidden className="ant-input" />
+  </div>;
+}
+
+export default function ProductEditorBody() {
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('[data-product-editor]');
+    const legacyForm = root?.querySelector<HTMLFormElement>('form[data-legacy-editor]');
+    const antForm = root?.querySelector<HTMLFormElement>('form.product-editor-form:not([data-legacy-editor])');
+    if (!root || !legacyForm || !antForm) return;
+    const copy = (from: HTMLFormElement, to: HTMLFormElement) => {
+      Array.from(from.elements).forEach(element => {
+        const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+        if (!field.name) return;
+        const target = to.elements.namedItem(field.name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+        if (!target) return;
+        if (field instanceof HTMLInputElement && field.type === 'checkbox' && target instanceof HTMLInputElement) target.checked = field.checked;
+        else target.value = field.value;
+      });
+    };
+    const rememberAntValues = () => {
+      Array.from(antForm.elements).forEach(element => {
+        const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+        if (field.name && 'value' in field) field.dataset.editorRestoreValue = field.value;
+      });
+    };
+    const syncPanels = () => {
+      const oldPanels = Array.from(root.querySelectorAll<HTMLElement>('form[data-legacy-editor] [data-editor-panel]'));
+      const newPanels = Array.from(antForm.querySelectorAll<HTMLElement>('[data-editor-panel]'));
+      oldPanels.forEach(oldPanel => {
+        const id = oldPanel.dataset.editorPanel;
+        const panel = newPanels.find(item => item.dataset.editorPanel === id);
+        if (panel) panel.hidden = oldPanel.hidden;
+      });
+      const oldTabs = Array.from(root.querySelectorAll<HTMLButtonElement>('div[data-legacy-editor] [data-editor-tab]'));
+      const newTabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.product-editor-tabs-ant [data-editor-tab]'));
+      newTabs.forEach(tab => { const oldTab = oldTabs.find(item => item.dataset.editorTab === tab.dataset.editorTab); if (oldTab) { tab.setAttribute('aria-selected', oldTab.getAttribute('aria-selected') || 'false'); tab.tabIndex = oldTab.tabIndex; } });
+    };
+    const hydrateRichEditors = () => {
+      antForm.querySelectorAll<HTMLElement>('.rich-description-editor').forEach(container => {
+        const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
+        const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+        if (visual && html) { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
+      });
+    };
+    const activateAntTab = (id: string) => {
+      root.querySelectorAll<HTMLButtonElement>('.product-editor-tabs-ant [data-editor-tab]').forEach(item => {
+        const selected = item.dataset.editorTab === id;
+        item.setAttribute('aria-selected', String(selected));
+        item.tabIndex = selected ? 0 : -1;
+      });
+      antForm.querySelectorAll<HTMLElement>('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== id; });
+    };
+    const syncFromLegacy = () => {
+      copy(legacyForm, antForm);
+      hydrateRichEditors();
+      rememberAntValues();
+      const oldTitle = root.querySelector<HTMLElement>('header[data-legacy-editor] [data-editor-title]');
+      const newTitle = root.querySelector<HTMLElement>('header:not([data-legacy-editor]) [data-editor-title]');
+      const oldId = root.querySelector<HTMLElement>('header[data-legacy-editor] [data-editor-id]');
+      const newId = root.querySelector<HTMLElement>('header:not([data-legacy-editor]) [data-editor-id]');
+      if (oldTitle && newTitle) newTitle.textContent = oldTitle.textContent;
+      if (oldId && newId) newId.textContent = oldId.textContent;
+      const antName = antForm.elements.namedItem('name') as HTMLInputElement | null;
+      const nameCount = antForm.querySelector<HTMLElement>('[data-name-count]');
+      if (antName && nameCount) nameCount.textContent = `Liczba znaków: ${antName.value.length}`;
+      syncPanels();
+    };
+    const syncToLegacy = () => copy(antForm, legacyForm);
+    const onOpen = () => requestAnimationFrame(syncFromLegacy);
+    const onSubmit = (event: Event) => { event.preventDefault(); syncToLegacy(); legacyForm.requestSubmit(); };
+    const onInput = (event: Event) => { const target = event.target as HTMLElement; const visual = target.closest<HTMLElement>('[data-editor-visual]'); if (visual) syncRichEditorValue(visual.closest('.rich-description-editor')!); if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) target.dataset.editorRestoreValue = target.value; syncToLegacy(); const name = antForm.elements.namedItem('name') as HTMLInputElement | null; const count = antForm.querySelector<HTMLElement>('[data-name-count]'); if (name && count) count.textContent = `Liczba znaków: ${name.value.length}`; };
+    const onRichHtmlFocus = (event: FocusEvent) => {
+      const target = event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+      const restoreValue = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ? target.dataset.editorRestoreValue : undefined;
+      if (restoreValue === undefined) return;
+      const restore = () => { if (document.activeElement === target && target.value === '') target.value = restoreValue; };
+      restore();
+      requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+    };
+    const onClick = (event: Event) => {
+      const target = event.target as HTMLElement;
+      const isAntUi = !target.closest('[data-legacy-editor]');
+      const tab = target.closest<HTMLButtonElement>('[data-editor-tab]');
+      if (tab && isAntUi && tab.closest('.product-editor-tabs-ant')) {
+        event.preventDefault();
+        const id = tab.dataset.editorTab;
+        if (!id) return;
+        syncToLegacy();
+        activateAntTab(id);
+        root.querySelector<HTMLButtonElement>(`[data-legacy-editor] [data-editor-tab="${id}"]`)?.click();
+        requestAnimationFrame(() => { syncFromLegacy(); activateAntTab(id); syncPanels(); });
+        return;
+      }
+      if (target.closest('[data-editor-cancel]') && isAntUi) window.dispatchEvent(new Event('product-editor:close'));
+      if (target.closest('[data-ai-description-open]') && isAntUi) root.querySelector<HTMLButtonElement>('form[data-legacy-editor] [data-ai-description-open]')?.click();
+      if (target.closest('[data-editor-previous]') && isAntUi) root.querySelector<HTMLButtonElement>('header[data-legacy-editor] [data-editor-previous]')?.click();
+      if (target.closest('[data-editor-next]') && isAntUi) root.querySelector<HTMLButtonElement>('header[data-legacy-editor] [data-editor-next]')?.click();
+      if (target.closest('[data-editor-delete]') && isAntUi) root.querySelector<HTMLButtonElement>('form[data-legacy-editor] [data-editor-delete]')?.click();
+    };
+    window.addEventListener('product-editor:open', onOpen);
+    antForm.addEventListener('submit', onSubmit);
+    antForm.addEventListener('input', onInput);
+    antForm.addEventListener('change', onInput);
+    antForm.addEventListener('focusin', onRichHtmlFocus);
+    root.addEventListener('click', onClick);
+    requestAnimationFrame(syncFromLegacy);
+    return () => { window.removeEventListener('product-editor:open', onOpen); antForm.removeEventListener('submit', onSubmit); antForm.removeEventListener('input', onInput); antForm.removeEventListener('change', onInput); antForm.removeEventListener('focusin', onRichHtmlFocus); root.removeEventListener('click', onClick); };
+  }, []);
+  return <>
+    <header className="product-editor-header">
+      <div className="product-editor-identity"><Typography.Title level={2} data-editor-title>Produkt</Typography.Title><Typography.Text data-editor-id /></div>
+      <Space className="product-editor-navigation">
+        <Button type="text" className="icon-button" data-editor-previous aria-label="Poprzedni produkt">←</Button>
+        <Button type="text" className="icon-button" data-editor-next aria-label="Następny produkt">→</Button>
+        <Button type="text" className="icon-button" data-editor-cancel aria-label="Zamknij edycję">×</Button>
+      </Space>
+    </header>
+    <Space className="product-editor-tabs product-editor-tabs-ant" role="tablist" aria-label="Sekcje edycji produktu">
+      {tabs.map(([id, label], index) => <Button key={id} type="text" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabIndex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}{id === 'variants' && <span className="tab-count" data-editor-variant-count>0</span>}</Button>)}
+    </Space>
+    <Form component="form" layout="vertical" className="product-editor-form" data-product-editor-form autoComplete="off" noValidate>
+      <input type="hidden" name="id" />
+      <div className="product-editor-content">
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
+          <div className="product-primary-grid">
+            <Field label="Nazwa produktu (PL)" className="product-field-name"><Input name="name" required maxLength={255} addonAfter={<span data-name-count>Liczba znaków: 0</span>} /></Field>
+            <Field label="Kategoria">{readOnlyField('category_display')}</Field>
+            <Field label="Producent">{readOnlyField('manufacturer', 'Brak danych')}</Field>
+            <Field label="Tagi">{readOnlyField('tags', 'Brak tagów produktu')}</Field>
+            <Field label="SKU">{textField('sku', { maxLength: 100 })}</Field>
+            <Field label="EAN">{readOnlyField('ean', 'Brak danych')}</Field>
+            <Field label="ASIN">{readOnlyField('asin', 'Brak danych')}</Field>
+          </div>
+          <div className="product-dimensions-grid">
+            <Field label="Waga"><SuffixField name="weight" suffix="kg" readOnly /></Field>
+            <Field label="Wysokość"><SuffixField name="height" suffix="cm" readOnly /></Field>
+            <Field label="Szerokość"><SuffixField name="width" suffix="cm" readOnly /></Field>
+            <Field label="Długość"><SuffixField name="length" suffix="cm" readOnly /></Field>
+          </div>
+          <section className="product-custom-fields" aria-labelledby="custom-fields-title">
+            <Typography.Title level={3} id="custom-fields-title">Twoje pola dodatkowe</Typography.Title>
+            <Field label="Wysyłka"><label className="product-checkbox-field"><input type="checkbox" data-shipping-field disabled /><span>Tak</span></label></Field>
+            <Typography.Paragraph>Pola oznaczone jako informacyjne są synchronizowane, gdy udostępni je połączony sklep.</Typography.Paragraph>
+          </section>
+        </section>
+
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-sales" aria-labelledby="product-tab-sales" data-editor-panel="sales" hidden>
+          <div className="sales-prices-grid">
+            <Field label="Cena domyślna"><SuffixField name="regular_price" suffix="PLN" /></Field>
+            <Field label="Cena promocyjna"><SuffixField name="sale_price" suffix="PLN" /></Field>
+            <Field label="Cena aktualna"><SuffixField name="price_display" suffix="PLN" readOnly /></Field>
+            <Field label="Status produktu"><input type="hidden" name="status" defaultValue="publish" /><Select defaultValue="publish" options={[{ value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' }, { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' }]} onChange={value => { const input = document.querySelector<HTMLInputElement>('[data-product-editor] [name="status"]'); if (input) input.value = value; }} /></Field>
+          </div>
+          <div className="sales-tax-field"><Field label="Stawka VAT"><Input name="tax_rate" readOnly defaultValue="Brak danych" addonAfter={<Space className="tax-rate-control"><Button className="tax-rate-option is-selected">23%</Button><Button className="tax-rate-option">8%</Button><Button className="tax-rate-option">5%</Button><Button className="tax-rate-option">0%</Button></Space>} /></Field></div>
+          <section className="inventory-section" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid">
+            <Field label="Stan"><SuffixField name="stock_quantity" suffix="szt." type="number" /></Field>
+            <Field label="Rezerwacja"><SuffixField name="reserved_stock" suffix="szt." readOnly /></Field>
+            <Field label="Stan zamówiony"><SuffixField name="ordered_stock" suffix="szt." readOnly /></Field>
+            <Field label="Stan – próg"><SuffixField name="stock_threshold" suffix="szt." readOnly /></Field>
+            <Field label="Lokalizacja">{readOnlyField('stock_location', 'Brak lokalizacji')}</Field>
+          </div></section>
+          <section className="purchase-price-section" aria-labelledby="purchase-price-title"><Typography.Title level={3} id="purchase-price-title">Cena zakupu</Typography.Title><div className="purchase-price-grid">
+            <Field label="Cena zakupu (średnia)"><SuffixField name="purchase_price" suffix="PLN" readOnly /></Field>
+            <Field label="Koszt dodatkowy (średni)"><SuffixField name="additional_cost" suffix="PLN" readOnly /></Field>
+          </div><Typography.Paragraph>Ceny zakupu, rezerwacje i lokalizacje pojawią się po udostępnieniu ich przez połączony system magazynowy.</Typography.Paragraph></section>
+          <dl className="product-editor-details sales-system-details" data-editor-sales />
+        </section>
+
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
+          <div className="information-context"><Field label="Kanał"><Select data-information-channel defaultValue="Domyślny" options={[{ value: 'Domyślny', label: 'Domyślny' }]} /></Field><Button className="button ai-description-open" type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
+          <Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large /></> }, { key: 'params', label: 'Parametry', children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
+        </section>
+
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
+          <div className="product-media-toolbar"><label className="button product-media-upload" data-media-upload-label><span className="ant-btn ant-btn-default">Dodaj zdjęcia</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-media-upload hidden /></label></div>
+          <div className="product-editor-gallery" data-editor-media />
+          <Typography.Paragraph className="product-media-feedback" data-media-feedback role="status" aria-live="polite">Możesz dodać maksymalnie 16 zdjęć. Zmiany galerii zapisz przyciskiem „Zapisz”.</Typography.Paragraph>
+        </section>
+
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants" data-editor-panel="variants" hidden><div className="product-panel-heading"><Typography.Title level={3}>Warianty produktu</Typography.Title><Typography.Paragraph>Atrybuty wariantów i powiązane pozycje z aktualnie załadowanego katalogu.</Typography.Paragraph></div><dl className="product-editor-details" data-editor-attributes /><div data-editor-variants /></section>
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-relations" aria-labelledby="product-tab-relations" data-editor-panel="relations" hidden><div className="product-panel-heading"><Typography.Title level={3}>Relacje produktu</Typography.Title><Typography.Paragraph>Powiązania i kategorie odczytane ze sklepu źródłowego.</Typography.Paragraph></div><dl className="product-editor-details" data-editor-relations /><Typography.Paragraph className="product-editor-empty">Powiązania z ofertami marketplace nie są jeszcze dostępne.</Typography.Paragraph></section>
+      </div>
+      <div className="product-editor-footer"><p className="integration-feedback" role="status" data-editor-feedback /><div className="product-editor-actions"><Button className="button product-editor-delete" htmlType="button" data-editor-delete danger>Usuń produkt</Button><span /><Button className="button" htmlType="button" data-editor-cancel>Anuluj</Button><Button className="button button-primary" type="primary" htmlType="submit">Zapisz</Button></div></div>
+    </Form>
+  </>;
+}

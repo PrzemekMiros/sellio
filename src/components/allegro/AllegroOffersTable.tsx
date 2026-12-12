@@ -71,7 +71,6 @@ export default function AllegroOffersTable() {
         <Button aria-label="Następna strona" disabled={state.busy || !hasNext} onClick={() => controller.current?.page(state.page + 1, state.pageSize)}>›</Button>
       </nav>
     </div>
-    {(state.loading || (state.message && state.message !== 'Brak ofert spełniających filtry.')) && <p className="offers-list-message" data-list-message role="status" aria-live="polite">{state.loading ? 'Ładowanie ofert Allegro…' : state.message}</p>}
     {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
     <div data-offers-table aria-busy={state.loading}>
     <Table columns={state.loading ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={state.loading ? skeletonRows : state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} scroll={{ x: 1140 }} locale={{ emptyText: 'Brak ofert spełniających filtry.' }}

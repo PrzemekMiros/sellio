@@ -18,6 +18,7 @@ import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
+const activityStore = getStore({ name: 'sellio-activity', consistency: 'strong' });
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (item: T) => Promise<R>) {
@@ -29,6 +30,15 @@ async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (ite
 }
 async function listBlobEntries(prefix: string): Promise<Array<{ key: string }>> {
   const listing = blobs.list({ prefix, paginate: true }) as unknown as AsyncIterable<{ blobs: Array<{ key: string }> }> | Promise<{ blobs: Array<{ key: string }> }>;
+  if (Symbol.asyncIterator in Object(listing)) {
+    const entries: Array<{ key: string }> = [];
+    for await (const page of listing as AsyncIterable<{ blobs: Array<{ key: string }> }>) entries.push(...page.blobs);
+    return entries;
+  }
+  return (await listing as { blobs: Array<{ key: string }> }).blobs;
+}
+async function listActivityEntries(prefix: string): Promise<Array<{ key: string }>> {
+  const listing = activityStore.list({ prefix, paginate: true }) as unknown as AsyncIterable<{ blobs: Array<{ key: string }> }> | Promise<{ blobs: Array<{ key: string }> }>;
   if (Symbol.asyncIterator in Object(listing)) {
     const entries: Array<{ key: string }> = [];
     for await (const page of listing as AsyncIterable<{ blobs: Array<{ key: string }> }>) entries.push(...page.blobs);
@@ -264,6 +274,32 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/activity') {
+    const prefix = `user:${user.id}:event:`;
+    if (request.method === 'GET') {
+      const requestedLimit = Number(url.searchParams.get('limit') || 250);
+      const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.floor(requestedLimit), 1), 500) : 250;
+      const entries = await listActivityEntries(prefix);
+      const events = (await Promise.all(entries.slice(-limit).map(entry => activityStore.get(entry.key, { type: 'json' }))))
+        .filter(Boolean).sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      return json({ events });
+    }
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    let input: Record<string, unknown>;
+    try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON.' }, 400); }
+    const action = String(input.action || '').trim().slice(0, 180);
+    const module = String(input.module || '').trim().slice(0, 120);
+    const type = ['user', 'system', 'sync', 'error'].includes(String(input.type)) ? String(input.type) : 'user';
+    const status = String(input.status || 'OK').trim().slice(0, 40);
+    const details = String(input.details || '').trim().slice(0, 500);
+    if (!action) return json({ error: 'Opis działania jest wymagany.' }, 400);
+    const createdAt = new Date().toISOString();
+    const requestedId = String(input.id || '').trim();
+    const id = /^[a-zA-Z0-9_-]{1,120}$/.test(requestedId) ? requestedId : `${createdAt.replace(/\D/g, '')}-${randomBytes(6).toString('hex')}`;
+    const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}) };
+    await activityStore.setJSON(`${prefix}${id}`, event);
+    return json({ event }, 201);
+  }
   const productLinksMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/product-links$/);
   if (productLinksMatch) {
     const [, provider, storeId] = productLinksMatch;
