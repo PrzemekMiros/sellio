@@ -58,6 +58,42 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   const sourceMatch = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/source$/);
+  if (method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
+    const { matchesProductFilters, filterValues, productFilterValue } = await import('./product-filters');
+    const ids: string[] = JSON.parse(url.searchParams.get('stores') || '[]');
+    const all = [...data.products.map(p => ({ ...p, store_id: 'wp_local' })),
+      ...(data.csvConnected ? data.csvProducts.map(p => ({ ...p, store_id: 'csv_local' })) : [])]
+      .filter(p => ids.includes(p.store_id));
+    const search = (url.searchParams.get('search') || '').trim().toLocaleLowerCase('pl');
+    const status = url.searchParams.get('status'), stock = url.searchParams.get('stock');
+    const filters = JSON.parse(url.searchParams.get('filters') || '{}');
+    const sort = url.searchParams.get('sort') || 'name', direction = url.searchParams.get('direction') === 'desc' ? -1 : 1;
+    const products = all.filter((p: Record<string, any>) => (!search || `${p.name} ${p.sku} ${p.id}`.toLocaleLowerCase('pl').includes(search))
+      && (!status || p.status === status) && matchesProductFilters(p, filters)
+      && (!stock || (stock === 'unknown' ? p.stock_quantity == null : p.stock_quantity != null && (stock === 'available' ? Number(p.stock_quantity) > 0 : Number(p.stock_quantity) <= 0))))
+      .sort((a: Record<string, any>, b: Record<string, any>) => {
+        if (['price', 'stock_quantity'].includes(sort)) {
+          const x = productFilterValue(a, sort), y = productFilterValue(b, sort);
+          const missingX = x == null || x === '' || !Number.isFinite(Number(x));
+          const missingY = y == null || y === '' || !Number.isFinite(Number(y));
+          if (missingX || missingY) return Number(missingX) - Number(missingY);
+          const delta = (Number(x) - Number(y)) * direction; if (delta) return delta;
+        }
+        return String(a.name).localeCompare(String(b.name), 'pl') || String(a.id).localeCompare(String(b.id));
+      });
+    const offset = Number(url.searchParams.get('offset')) || 0, limit = Math.min(50, Number(url.searchParams.get('limit')) || 50);
+    return Response.json({ total: products.length, facets: Object.fromEntries(['categories','manufacturer','supplier'].map(k => [k,
+      [...new Set(all.flatMap(p => filterValues(productFilterValue(p,k))))].sort()])),
+      products: products.slice(offset,offset+limit).map((p: Record<string, any>) => Object.fromEntries([
+        ...['id','name','sku','price','regular_price','stock_quantity','status','currency','store_id'].map(k => [k,p[k]]),
+        ['images',p.images?.[0] ? [{url:p.images[0].url}] : []],
+      ])) });
+  }
+  const details = url.pathname.match(/^\/v1\/admin\/(wordpress|csv)\/stores\/([^/]+)\/products\/([^/]+)$/);
+  if (method === 'GET' && details) {
+    const product = (details[1] === 'csv' ? data.csvProducts : data.products).find(p => String(p.id) === decodeURIComponent(details[3]));
+    return product ? Response.json({ product }) : Response.json({error:'Nie znaleziono produktu.'},{status:404});
+  }
   if (sourceMatch && method === 'GET') {
     const offer = data.managedAllegroOffers?.find(item => item.id === sourceMatch[1]);
     const product = data.products.find(item => String(item.id) === offer?.sourceProductId);

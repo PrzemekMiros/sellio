@@ -1,5 +1,6 @@
 /** Client-only adapter between the React list and the existing product editor/workflows. */
 export type CatalogProduct = Record<string, any>;
+export type CatalogQuery = { page: number; pageSize: number; search?: string; store?: string; status?: string; stock?: string; sort?: string; direction?: string; filters?: Record<string, string | number | undefined> };
 export type ProductTableSnapshot = {
   products: CatalogProduct[];
   stores: { value: string; label: string }[];
@@ -8,6 +9,7 @@ export type ProductTableSnapshot = {
   loading: boolean;
   busy: boolean;
   ready: boolean;
+  facets?: Record<string, string[]>;
 };
 const initial: ProductTableSnapshot = { products: [], stores: [], selected: [], total: 0, loading: true, busy: false, ready: false };
 let state = initial;
@@ -19,6 +21,7 @@ export const productStoreKey = (product: CatalogProduct): string => JSON.stringi
   product.__sellioConnection?.provider, product.__sellioConnection?.store_id,
 ]);
 type Actions = {
+  query?: (query: CatalogQuery) => Promise<void>;
   select: (keys: string[]) => void;
   view: (keys: string[]) => void;
   edit: (product: CatalogProduct) => void;

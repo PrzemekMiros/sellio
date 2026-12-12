@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Space, Table, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
-import { matchesProductFilters, type ProductFilters } from '../../lib/product-filters';
+import { type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
@@ -68,25 +68,19 @@ export default function ProductsTable() {
   const locked = !state.ready || state.loading || state.busy;
   const booting = !state.ready;
   const loadingRows = booting || state.loading;
-  const rows = useMemo(() => state.products.filter(p => {
-    const text = `${p.name || ''} ${p.sku || ''} ${p.id}`.toLocaleLowerCase('pl');
-    return (!query || text.includes(query.trim().toLocaleLowerCase('pl')))
-      && (!store || productStoreKey(p) === store)
-      && (!status || p.status === status)
-      && matchesProductFilters(p, advancedFilters)
-      && (!stock || (stock === 'unknown' ? p.stock_quantity == null :
-        p.stock_quantity != null && (stock === 'available' ? Number(p.stock_quantity) > 0 : Number(p.stock_quantity) <= 0)));
-  }).sort((a, b) => {
-    if (!sort) return 0;
-    const rawA = sort.key === 'price' ? a.price ?? a.regular_price : a.stock_quantity;
-    const rawB = sort.key === 'price' ? b.price ?? b.regular_price : b.stock_quantity;
-    const missingA = rawA == null || rawA === '' || !Number.isFinite(Number(rawA));
-    const missingB = rawB == null || rawB === '' || !Number.isFinite(Number(rawB));
-    if (missingA || missingB) return Number(missingA) - Number(missingB);
-    return (Number(rawA) - Number(rawB)) * (sort.order === 'ascend' ? 1 : -1);
-  }), [state.products, query, store, status, stock, sort, advancedFilters]);
+  const rows = state.products;
+  useEffect(() => {
+    if (!state.ready) return;
+    const timer = window.setTimeout(() => {
+      void productTable.actions.query?.({ page, pageSize, search: query, store, status, stock,
+        sort: sort?.key, direction: sort?.order === 'descend' ? 'desc' : 'asc', filters: advancedFilters });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [state.ready, page, pageSize, query, store, status, stock, sort, advancedFilters]);
   useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
-  useEffect(() => { setPage(current => Math.min(current, Math.max(1, Math.ceil(rows.length / pageSize)))); }, [rows.length, pageSize]);
+  useEffect(() => {
+    if (!state.loading) setPage(current => Math.min(current, Math.max(1, Math.ceil(state.total / pageSize))));
+  }, [state.total, state.loading, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
   const columns: ProColumns<CatalogProduct>[] = [
     { title: 'Produkt', dataIndex: 'name', width: 310,
@@ -110,19 +104,19 @@ export default function ProductsTable() {
   ];
   const addAssociation = async () => {
     const sku = associationSku.trim();
-    const normalizedSku = sku.toLocaleLowerCase('pl');
-    const match = state.products.find(product => String(product.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku);
     if (!sku) { setAssociationFeedback('Wpisz SKU produktu.'); return; }
     if (!associationProduct) return;
-    if (!match) { setAssociationFeedback('Nie znaleziono produktu o podanym SKU w pobranym katalogu.'); return; }
-    if (associationLinks.some(link => String(link.id) === String(match.id))) { setAssociationFeedback('Ten produkt jest już powiązany.'); return; }
     const connection = associationProduct.__sellioConnection;
     const provider = connection?.provider === 'prestashop' ? 'prestashop' : connection?.provider === 'csv' ? 'csv' : connection?.provider === 'subiekt' ? 'subiekt' : 'wordpress';
     try {
       const response = await authenticatedFetch(`/v1/admin/${provider}/stores/${encodeURIComponent(String(connection?.store_id || ''))}/product-links`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source_product_id: String(associationProduct.id), target_sku: sku }) });
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error || 'Nie udało się zapisać powiązania.');
-      setAssociationLinks(current => [...current, match]); setAssociationAddOpen(false); setAssociationFeedback('');
+      const detailsResponse = await authenticatedFetch(`/v1/admin/${provider}/stores/${encodeURIComponent(String(connection?.store_id || ''))}/products/${encodeURIComponent(result.link.target_product_id)}`);
+      const details = await detailsResponse.json();
+      if (!detailsResponse.ok) throw new Error('Zapisano powiązanie, ale nie udało się odczytać produktu.');
+      const match = { ...details.product, __sellioConnection: connection };
+      setAssociationLinks(current => [...current.filter(link => String(link.id) !== String(match.id)), match]); setAssociationAddOpen(false); setAssociationFeedback('');
     } catch (error) { setAssociationFeedback(error instanceof Error ? error.message : 'Nie udało się zapisać powiązania.'); }
   };
   async function loadAllegroMatches(product: CatalogProduct) {
@@ -156,9 +150,8 @@ export default function ProductsTable() {
         </Button>
         </div>
       </div>
-      {state.total > state.products.length && <Alert className="mb-3" type="warning" showIcon message={`Pobrano ${state.products.length} z ${state.total} produktów. Filtry i zaznaczanie obejmują tylko pobrane produkty (limit API: 2000 na magazyn).`} />}
       <div hidden={!filtersOpen}>
-        <ProductFiltersPanel products={state.products} value={advancedFilters} disabled={locked} onChange={value => { setAdvancedFilters(value); filterChanged(); }} />
+        <ProductFiltersPanel products={state.products} facets={state.facets} value={advancedFilters} disabled={locked} onChange={value => { setAdvancedFilters(value); filterChanged(); }} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[var(--border)] px-3 py-2 text-[13px]" data-products-actions>
         <span role="status" className="whitespace-nowrap text-[var(--muted)]">{state.selected.length} zaznaczonych</span>
@@ -169,11 +162,11 @@ export default function ProductsTable() {
           {key:'clear',label:'Wyczyść zaznaczenie',disabled:locked || !state.selected.length,onClick:()=>productTable.actions.select([])},
         ]}}><Button disabled={locked} className="!flex !h-9 !w-44 !items-center !justify-between !px-3">Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <strong className="whitespace-nowrap">{loadingRows ? '—' : rows.length} produktów</strong>
+          <strong className="whitespace-nowrap">{loadingRows ? '—' : state.total} produktów</strong>
           <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>
-          <Select id="products-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={pageSize} options={[20,50,100].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
-          <Pagination current={page} pageSize={pageSize} total={rows.length} disabled={locked} showSizeChanger={false} showLessItems
-            className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
+          <Select id="products-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={pageSize} options={[20,50].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
+          <Pagination current={page} pageSize={pageSize} total={state.total} disabled={locked} showSizeChanger={false} showLessItems
+            className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={value => { productTable.actions.select([]); setPage(value); }} />
         </div>
       </div>
       <div aria-busy={loadingRows} data-products-table className={`relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
@@ -183,11 +176,11 @@ export default function ProductsTable() {
         options={false}
         toolBarRender={false}
         locale={{ emptyText: state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
-        rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => productTable.actions.select(keys.map(String)),
+        rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: false, onChange: keys => productTable.actions.select(keys.map(String)),
           renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node,
           getCheckboxProps: p => ({ disabled: locked, 'aria-label': `Zaznacz ${p.name || p.id}` }) }}
         tableAlertRender={false}
-        pagination={{ current: loadingRows ? 1 : page, pageSize, position: ['none'] }}
+        pagination={false}
         onChange={(_, _filters, sorter, extra) => {
           if (locked || extra.action !== 'sort') return;
           const current = Array.isArray(sorter) ? sorter[0] : sorter;

@@ -1,4 +1,5 @@
 import { getStore } from '../lib/app-store.ts';
+import { databaseRequest } from '../lib/database-store.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
@@ -274,6 +275,31 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (request.method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
+    let storeIds: string[], filters: Record<string, unknown>;
+    try {
+      storeIds = JSON.parse(url.searchParams.get('stores') || '[]');
+      filters = JSON.parse(url.searchParams.get('filters') || '{}');
+      if (!Array.isArray(storeIds) || storeIds.length > 100 || storeIds.some(id => typeof id !== 'string' || !/^[\w-]+$/.test(id))
+        || !filters || Array.isArray(filters) || typeof filters !== 'object') throw new Error();
+    } catch { return json({ error: 'Nieprawidłowe filtry katalogu.' }, 400); }
+    const ids = [...new Set(storeIds)];
+    if (!ids.length) return json({ products: [], total: 0, facets: {} });
+    const access = await mapConcurrent(ids, 10, id => findOwned(id, user.id, getMembers));
+    if (access.some(value => !value)) return json({ error: 'Brak dostępu do magazynu.' }, 403);
+    const offset = Number(url.searchParams.get('offset') || 0);
+    const limit = Number(url.searchParams.get('limit') || 50);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) return json({ error: 'Nieprawidłowa strona.' }, 400);
+    try {
+      const response = await databaseRequest('rpc/catalog_page', { method: 'POST', body: JSON.stringify({
+        p_stores: ids, p_search: (url.searchParams.get('search') || '').slice(0,200),
+        p_status: url.searchParams.get('status') || '', p_stock: url.searchParams.get('stock') || '',
+        p_filters: filters, p_sort: url.searchParams.get('sort') || 'name',
+        p_desc: url.searchParams.get('direction') === 'desc', p_offset: offset, p_limit: limit,
+      }) });
+      return json(await response.json());
+    } catch { return json({ error: 'Nie udało się pobrać strony katalogu. Sprawdź migrację bazy danych.' }, 503); }
+  }
   if (url.pathname === '/v1/admin/activity') {
     const prefix = `user:${user.id}:event:`;
     if (request.method === 'GET') {
@@ -1026,6 +1052,14 @@ export default async (request: Request) => {
   if (productMatch) {
     const current = await findOwned(productMatch[1], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
     const productId = decodeURIComponent(productMatch[2]);
+    if (request.method === 'GET') {
+      try {
+        const response = await databaseRequest('rpc/catalog_product_details', { method: 'POST',
+          body: JSON.stringify({ p_store: productMatch[1], p_id: productId }) });
+        const data = await response.json();
+        return data.product ? json(data) : json({ error: 'Product not found' }, 404);
+      } catch { return json({ error: 'Nie udało się pobrać szczegółów produktu.' }, 503); }
+    }
     if (request.method === 'DELETE') {
       const key = `product:${productMatch[1]}:${productId}`;
       if (!await blobs.get(key, { type: 'json' })) return json({ error: 'Product not found' }, 404);

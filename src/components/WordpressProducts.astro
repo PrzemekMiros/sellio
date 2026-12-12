@@ -202,6 +202,8 @@ const editorTabs = [
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
+  import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
+  import type { CatalogQuery } from '../lib/products-table-store';
   import { renderPromptMarkdown } from '../lib/prompt-markdown';
   import { authenticatedFetch } from "../lib/auth";
   import { productTable, productKey } from "../lib/products-table-store";
@@ -408,7 +410,7 @@ const editorTabs = [
     details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak - produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
     const attributes = Array.isArray(product.attributes) ? product.attributes.filter((attribute: Record<string, any>) => attribute.variation) : [];
     details('[data-editor-attributes]', attributes.map((attribute: Record<string, any>) => [attribute.name, Array.isArray(attribute.options) ? attribute.options.join(', ') : attribute.options]));
-    const variants = products.filter(item => product.id != null && item.parent_id != null && String(item.parent_id) === String(product.id));
+    const variants: Record<string, any>[] = product.__catalogVariants || [];
     const variantsTarget = editor.querySelector<HTMLElement>('[data-editor-variants]')!; variantsTarget.replaceChildren();
     if (variants.length) {
       const list = document.createElement('ul'); list.className = 'product-editor-variants';
@@ -447,9 +449,7 @@ const editorTabs = [
   const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'subiekt' ? 'subiekt' as const : store.provider === 'csv' ? 'csv' as const : store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'subiekt' ? 'Subiekt GT' : store.provider === 'csv' ? 'Produkty bez sklepu' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
   async function loadStores() {
     stores = []; currentConnection = null;
-    const response = await authenticatedFetch('/v1/admin/integrations/stores');
-    if (!response.ok) throw new Error('Nie udało się potwierdzić aktywnych magazynów. Spróbuj ponownie.');
-    const active: CatalogStore[] = await response.json();
+    const active = await cachedCatalogJSON<CatalogStore[]>('/v1/admin/integrations/stores', 60_000);
     const seen = new Set<string>();
     stores = active.filter(store => {
       if (!['woocommerce', 'prestashop', 'csv', 'subiekt'].includes(store.provider || '') || seen.has(store.id)) return false;
@@ -509,6 +509,8 @@ const editorTabs = [
         bulkStatus.textContent = `Przetwarzanie ${completed + failed + 1} z ${bulkQueue.length}`;
         try {
           if (!connection?.backend_url || !connection.store_id) throw new Error('Brakuje połączenia z katalogiem.');
+          Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
+          Object.assign(product, await productDetails(product));
           const generated = await aiRequest('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, product: {
             name: product.name, sku: product.sku || '',
             categories: (product.categories || []).map((item: any) => String(item.name || item)),
@@ -598,48 +600,50 @@ const editorTabs = [
     };
     associationsFeedback.textContent = messages[button.dataset.associationAction || ''] || '';
   }));
-  async function fetchCatalog(connection: CatalogConnection) {
-    const url = `${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products?limit=2000`;
-    let response: Response | undefined;
-    for (const delay of [0, 300, 900]) {
-      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
-      response = await authenticatedFetch(url, {});
-      if (response.ok || ![502, 503, 504].includes(response.status)) break;
-    }
-    if (!response) throw new Error('Nie udało się połączyć z katalogiem.');
-    const raw = await response.text(); let data: Record<string, any> = {};
-    try { data = raw ? JSON.parse(raw) : {}; } catch { throw new Error(`Backend zwrócił nieprawidłową odpowiedź (HTTP ${response.status}). Sprawdź adres backendu w Integracjach.`); }
-    if (!response.ok) {
-      if (response.status === 401) throw new Error('Sesja wygasła. Zaloguj się ponownie.');
-      if (response.status === 404) throw new Error('Nie znaleziono zapisanego połączenia sklepu. Otwórz Integracje i utwórz je ponownie.');
-      throw new Error(data.error || `Nie udało się pobrać katalogu (HTTP ${response.status}).`);
-    }
-    const catalog = Array.isArray(data.products) ? data.products : [];
-    for (const product of catalog) {
-      if (product && (!Array.isArray(product.categories) || !product.categories.length)) {
-        const category = product.category || product.category_name || product.categoryName || product.category_path;
-        if (category) product.categories = Array.isArray(category) ? category : [category];
-      }
-      Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
-    }
-    return { products: catalog, total: Number(data.total) || catalog.length };
-  }
-  async function loadCatalog(connections: CatalogConnection[]) {
+  let catalogQuery: CatalogQuery = { page: 1, pageSize: 50 };
+  let catalogRequest = 0;
+  let editorRequest = 0;
+  async function loadCatalog(_connections?: CatalogConnection[]) {
+    const request = ++catalogRequest;
     productTable.update({ loading: true }); feedback.textContent = '';
     try {
-      const settled = await Promise.allSettled(connections.map(fetchCatalog));
-      const catalogs = settled.filter((entry): entry is PromiseFulfilledResult<Awaited<ReturnType<typeof fetchCatalog>>> => entry.status === 'fulfilled').map(entry => entry.value);
-      const failures = settled.filter((entry): entry is PromiseRejectedResult => entry.status === 'rejected');
-      if (!catalogs.length && failures.length) throw failures[0].reason;
-      products = catalogs.flatMap(catalog => catalog.products);
-      catalogTotal = catalogs.reduce((sum, catalog) => sum + catalog.total, 0);
-      selectedProducts.clear(); viewKeys = null; renderProducts();
-      feedback.textContent = failures.length
-        ? `Nie udało się odczytać ${failures.length} magazynów. Lista zawiera tylko dostępne dane. Odśwież katalog, aby ponowić pobieranie.`
-        : products.length ? '' : 'Brak zaimportowanych produktów. Przejdź do Integracji lub Import/Eksport.';
+      const connections = stores.map(connectionFrom).filter(connection => !catalogQuery.store ||
+        JSON.stringify([connection.provider, connection.store_id]) === catalogQuery.store);
+      const params = new URLSearchParams({
+        stores: JSON.stringify(connections.map(connection => connection.store_id)),
+        limit: String(catalogQuery.pageSize), offset: String((catalogQuery.page - 1) * catalogQuery.pageSize),
+        search: catalogQuery.search || '', status: catalogQuery.status || '', stock: catalogQuery.stock || '',
+        sort: catalogQuery.sort || 'name', direction: catalogQuery.direction || 'asc',
+        filters: JSON.stringify(catalogQuery.filters || {}),
+      });
+      const data = await cachedCatalogJSON<{ products: Record<string, any>[]; total: number; facets: Record<string, string[]> }>(
+        '/v1/admin/catalog/products?' + params);
+      if (request !== catalogRequest) return;
+      products = structuredClone(data.products);
+      for (const product of products) {
+        const connection = connections.find(item => item.store_id === product.store_id);
+        Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
+      }
+      catalogTotal = data.total;
+      selectedProducts.clear(); viewKeys = null;
+      productTable.update({ facets: data.facets || {} });
+      renderProducts();
     } catch (error) {
+      if (request !== catalogRequest) return;
+      products = []; catalogTotal = 0; selectedProducts.clear(); renderProducts();
       feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać katalogu.';
-    } finally { productTable.update({ loading: false }); }
+    } finally { if (request === catalogRequest) productTable.update({ loading: false }); }
+  }
+  async function productDetails(product: Record<string, any>) {
+    const connection = product.__sellioConnection as CatalogConnection;
+    if (!connection) throw new Error('Brak magazynu produktu.');
+    const response = await authenticatedFetch('/v1/admin/' + connection.provider + '/stores/' +
+      encodeURIComponent(connection.store_id) + '/products/' + encodeURIComponent(product.id));
+    const data = await response.json();
+    if (!response.ok || !data.product) throw new Error(data.error || 'Nie udało się pobrać szczegółów produktu.');
+    Object.defineProperty(data.product, '__sellioConnection', { value: connection, configurable: true });
+    Object.defineProperty(data.product, '__catalogVariants', { value: data.variants || [], configurable: true });
+    return data.product as Record<string, any>;
   }
   function filteredProducts() {
     if (!viewKeys) return products;
@@ -651,7 +655,15 @@ const editorTabs = [
   }
   const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
   editorName.addEventListener('input', updateNameCount);
-  function openEditor(product: Record<string, any>, initialTab = 'product') {
+  async function openEditor(product: Record<string, any>, initialTab = 'product') {
+    const request = ++editorRequest;
+    productTable.update({ busy: true });
+    try { product = await productDetails(product); }
+    catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się otworzyć produktu.'; return; }
+    finally { if (request === editorRequest) productTable.update({ busy: false }); }
+    if (request !== editorRequest) return;
+    const indexInPage = products.findIndex(item => selectionKey(item) === selectionKey(product));
+    if (indexInPage >= 0) products[indexInPage] = product;
     editorProduct = product;
     editorMediaDirty = false;
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
@@ -675,7 +687,7 @@ const editorTabs = [
     (editorForm.elements.namedItem('purchase_price') as HTMLInputElement).value = product.purchase_price ?? '0.00';
     (editorForm.elements.namedItem('additional_cost') as HTMLInputElement).value = product.additional_cost ?? '0.00';
     editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
-    const variants = products.filter(item => product.id != null && item.parent_id != null && String(item.parent_id) === String(product.id));
+    const variants: Record<string, any>[] = product.__catalogVariants || [];
     editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
     const navigationProducts = filteredProducts();
     const index = navigationProducts.indexOf(product); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
@@ -774,10 +786,12 @@ const editorTabs = [
       }
       editorMediaDirty = false; keepEditorOpenAfterSave = true;
       renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
+      await loadCatalog();
     } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });
-  async function reloadProducts() {
+  async function reloadProducts(force = true) {
     if (productTable.snapshot().busy) return;
+    if (force) invalidateCatalogCache();
     productTable.update({ loading: true });
     try {
       await loadStores();
@@ -789,9 +803,10 @@ const editorTabs = [
   async function runMutation(action: () => Promise<void>) {
     if (productTable.snapshot().busy || productTable.snapshot().loading) return;
     productTable.update({ busy: true });
-    try { await action(); } finally { productTable.update({ busy: false }); }
+    try { await action(); } finally { productTable.update({ busy: false }); await loadCatalog(); }
   }
   productTable.connect({
+    async query(query) { catalogQuery = query; if (stores.length) await loadCatalog(); },
     select(keys) { selectedProducts.clear(); keys.forEach(key => selectedProducts.add(key)); productTable.update({ selected: [...selectedProducts] }); },
     view(keys) { viewKeys = keys; },
     edit: product => openEditor(product),
@@ -820,10 +835,10 @@ const editorTabs = [
           } catch (error) { failures.push(`${product.name}: ${error instanceof Error ? error.message : 'Błąd zapisu'}`); }
           feedback.textContent = `Zapisano ${completed} z ${selected.length}. Błędy: ${failures.length}.`;
         }
-      } finally { renderProducts(); productTable.update({ busy: false }); }
+      } finally { renderProducts(); productTable.update({ busy: false }); await loadCatalog(); }
       feedback.textContent = `Zapisano ${completed} z ${selected.length}. Błędy: ${failures.length}.${failures.length ? ' ' + failures.join('; ') + ' Nieudane pozycje pozostały zaznaczone.' : ''}`;
       return !failures.length;
     },
   });
-  void reloadProducts();
+  void reloadProducts(false);
 </script>

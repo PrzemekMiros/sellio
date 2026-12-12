@@ -3,13 +3,13 @@ import { Button, Input, InputNumber, Select } from 'antd';
 import type { CatalogProduct } from '../../lib/products-table-store';
 import { filterValues, productFilterValue, rangeFilters, selectFilters, textFilters, type ProductFilters } from '../../lib/product-filters';
 
-export default function ProductFiltersPanel({ products, value, onChange, disabled }: {
-  products: CatalogProduct[]; value: ProductFilters; onChange: (value: ProductFilters) => void; disabled: boolean;
+export default function ProductFiltersPanel({ products, facets, value, onChange, disabled }: {
+  products: CatalogProduct[]; facets?: Record<string, string[]>; value: ProductFilters; onChange: (value: ProductFilters) => void; disabled: boolean;
 }) {
   const options = useMemo(() => Object.fromEntries([...selectFilters].map(key => [key,
-    [...new Set(products.flatMap(product => filterValues(productFilterValue(product, key))))]
+    [...new Set(facets ? facets[key] || [] : products.flatMap(product => filterValues(productFilterValue(product, key))))]
       .sort((a, b) => a.localeCompare(b, 'pl')).map(label => ({ value: label, label })),
-  ])), [products]);
+  ])), [products, facets]);
   const update = (key: string, next: string | number | undefined) => onChange({ ...value, [key]: next });
   return <section id="products-advanced-filters" aria-label="Filtry zaawansowane" className="product-advanced-filters border-b border-[var(--border)] bg-[var(--surface)] px-3 py-3.5">
     <div className="grid grid-cols-1 gap-x-3 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -30,7 +30,7 @@ export default function ProductFiltersPanel({ products, value, onChange, disable
       </fieldset>)}
     </div>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-      <span className="text-sm text-[var(--muted)]">Filtry działają łącznie na danych pobranych produktów.</span>
+      <span className="text-sm text-[var(--muted)]">Filtry działają łącznie w całym wybranym katalogu.</span>
       <Button disabled={disabled || !Object.values(value).some(v => v != null && v !== '')} onClick={() => onChange({})}>Wyczyść filtry zaawansowane</Button>
     </div>
   </section>;

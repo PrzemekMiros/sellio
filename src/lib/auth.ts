@@ -56,6 +56,9 @@ async function renewedToken(rejectedToken: string) {
 
 /** Refresh before requests and retry one rejected token, preserving body and headers. */
 export async function authenticatedFetch(url: string, init: RequestInit = {}) {
+  if (init.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()) && !url.includes('/activity')) {
+    window.dispatchEvent(new Event('catalog:invalidate'));
+  }
   return withLoading(async () => {
   if (import.meta.env.DEV && isLocalPreview()) return (await import('./local-preview')).previewRequest(url, init);
   // Saved connections may still reference the former hosting domain.
@@ -72,6 +75,10 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}) {
   const response = await send(token);
   if (response.status !== 401) return response;
   return send(await renewedToken(token));
+  }).finally(() => {
+    if (init.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()) && !url.includes('/activity')) {
+      window.dispatchEvent(new Event('catalog:invalidate'));
+    }
   });
 }
 
