@@ -1,3 +1,5 @@
+@import './table-skeleton.css';
+
 .wordpress-products {
   overflow: hidden;
   padding: 0;
@@ -135,13 +137,6 @@
 .products-per-page { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); }
 .products-per-page select { min-height: 34px; padding: 5px 28px 5px 8px; }
 .products-table-wrap { overflow-x: auto; border: 0; border-radius: 0; }
-.products-skeleton-shimmer {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--border) 88%, var(--surface)), color-mix(in srgb, var(--surface) 72%, var(--border)), color-mix(in srgb, var(--border) 88%, var(--surface)));
-  background-size: 220% 100%;
-  animation: products-skeleton-shimmer 1.4s ease-in-out infinite;
-}
-@keyframes products-skeleton-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
-@media (prefers-reduced-motion: reduce) { .products-skeleton-shimmer { animation: none; } }
 .products-table-wrap table { min-width: 900px; table-layout: fixed; font-size: var(--list-font); }
 .products-table-wrap th,
 .products-table-wrap td { padding: var(--list-cell-padding); vertical-align: middle; }

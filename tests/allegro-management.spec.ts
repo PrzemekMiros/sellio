@@ -114,6 +114,7 @@ test('offer panel ships styled HTML before the React module loads', async ({ pag
   await page.route('**/src/components/allegro/AllegroOffersTable.tsx*', async route => { await gate; await route.continue(); });
   await page.goto('/admin/allegro/oferty/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-offers-boot]')).toBeVisible();
+  await expect(page.locator('[data-offers-skeleton-row]')).toHaveCount(6);
   const geometry = () => page.locator('.offers-ant-search, .offers-ant-tools, .offers-ant-search .ant-input-affix-wrapper, .offers-actions, .ant-table-thead').evaluateAll(nodes => nodes.map(node => {
     const r = node.getBoundingClientRect(), style = getComputedStyle(node);
     return { height: r.height, padding: style.padding, font: style.fontSize };
@@ -131,7 +132,43 @@ test('offer panel ships styled HTML before the React module loads', async ({ pag
   await expect(page.locator('.offers-ant-search .ant-input-affix-wrapper')).toHaveCSS('background-color', 'rgb(28, 31, 38)');
   release();
   await expect(page.locator('[data-offers-boot]')).toHaveCount(0);
+  await expect(page.locator('[data-offers-skeleton-row]')).toHaveCount(0);
   await expect(page.locator('.offers-ant-panel .ant-table-row')).toHaveCount(50);
   expect(await geometry()).toEqual(initial);
   expect(await searchGeometry()).toEqual(initialSearch);
+});
+
+test('offer skeleton covers loading and refresh, then clears on empty or error', async ({ page }) => {
+  await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+    export async function previewRequest(url) {
+      if (!String(url).includes('/allegro/offers')) return Response.json({});
+      return new Promise(resolve => { window.finishOffers = (fail = false) => resolve(fail
+        ? Response.json({message:'Błąd pobierania ofert'}, {status:500})
+        : Response.json({offers:[],totalCount:0})); });
+    }
+  ` }));
+  await page.goto('/admin/allegro/oferty/');
+  await expect(page.locator('[data-offers-boot]')).toHaveCount(0);
+  const rows = page.locator('[data-offers-skeleton-row]');
+  await expect(rows).toHaveCount(6);
+  await expect(page.getByRole('columnheader', { name: 'Czas trwania' })).toBeVisible();
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.screenshot({ path: 'test-results/offers-skeleton.png', fullPage: true });
+  await expect(page.locator('[data-offers-table]')).toHaveCSS('min-height', '900px');
+  expect(await rows.first().evaluate(row => row.getBoundingClientRect().height)).toBe(65);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(rows.first().locator('.products-skeleton-shimmer').first()).toHaveCSS('animation-name', 'none');
+  await page.evaluate(() => (window as any).finishOffers());
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('.ant-table-placeholder')).toContainText('Brak ofert spełniających filtry.');
+  await expect(page.locator('[data-offers-table]')).toHaveCSS('min-height', '0px');
+  await page.getByRole('button', { name: 'Szukaj / odśwież' }).click();
+  await expect(rows).toHaveCount(6);
+  await page.evaluate(() => (window as any).finishOffers(true));
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('[data-list-message]')).toContainText('Błąd');
+  await expect(page.getByRole('button', { name: 'Szukaj / odśwież' })).toBeEnabled();
 });

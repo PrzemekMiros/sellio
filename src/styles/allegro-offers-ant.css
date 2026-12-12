@@ -1,5 +1,13 @@
 /* Scoped to the React offer list; the existing repair/update dialogs keep their contracts. */
 [data-offers-boot] { min-width: 0; }
+.offers-skeleton { display: block; width: 66.667%; height: 12px; border-radius: 4px; }
+.offers-skeleton-image { width: 40px; height: 40px; margin-block: 4px; }
+[data-offers-table][aria-busy="true"] { min-height: 100vh; padding-top: 1px; box-sizing: border-box; }
+.offers-skeleton-title { display: flex; flex-direction: column; gap: 8px; }
+.offers-skeleton-title > :first-child { width: 75%; }
+.offers-skeleton-title > :last-child { width: 50%; height: 8px; }
+.offers-skeleton-price { width: 64px; margin-left: auto; }
+.offers-skeleton-checkbox { width: 16px; height: 16px; margin-inline: auto; }
 [data-offer-manager] .offers-ant-panel { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--list-radius); background: var(--surface); }
 /* Theme tokens are available before React, unlike Ant's client-side color algorithm. */
 .offers-ant-panel .ant-input-affix-wrapper,

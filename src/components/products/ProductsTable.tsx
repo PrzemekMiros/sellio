@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Tag } from 'antd';
+import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Space, Table, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
 import { matchesProductFilters, type ProductFilters } from '../../lib/product-filters';
@@ -39,6 +39,7 @@ export default function ProductsTable() {
   const [pageSize, setPageSize] = useState(50);
   const [editing, setEditing] = useState(false);
   const [bulkError, setBulkError] = useState('');
+  const [associationProduct, setAssociationProduct] = useState<CatalogProduct | null>(null);
   const [form] = Form.useForm();
   const locked = !state.ready || state.loading || state.busy;
   const booting = !state.ready;
@@ -79,7 +80,7 @@ export default function ProductsTable() {
       render: (_, p) => <Tag color={p.status === 'publish' ? 'green' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
     { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
       { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
-      { key: 'links', label: 'Powiązania', onClick: () => productTable.actions.associations(p) },
+      { key: 'links', label: 'Powiązania', onClick: () => setAssociationProduct(p) },
       { key: 'delete', label: 'Usuń z katalogu', danger: true, onClick: () => void productTable.actions.remove(p) },
     ] }} trigger={['click']}><Button disabled={locked} aria-label={`Akcje produktu ${p.name}`}>•••</Button></Dropdown> },
   ];
@@ -157,6 +158,26 @@ export default function ProductsTable() {
         <Form.Item name="stock_quantity" label="Nowy stan magazynowy" rules={[{ type: 'integer', min: 0, message: 'Podaj liczbę całkowitą nie mniejszą niż zero.' }]}><InputNumber min={0} precision={0} placeholder="Bez zmian" className="!w-full" /></Form.Item>
       </Form>
       {bulkError && <Alert type="error" role="alert" message={bulkError} />}
+    </Modal>
+    <Modal
+      open={!!associationProduct}
+      title={associationProduct ? `Powiązania produktu „${associationProduct.name || 'Produkt'}”` : 'Powiązania produktu'}
+      onCancel={() => setAssociationProduct(null)}
+      footer={<Button onClick={() => setAssociationProduct(null)}>Zamknij</Button>}
+      width={1150}
+      destroyOnClose
+    >
+      <Alert className="mb-4" type="info" showIcon message="Produkt z katalogu Sellio można powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace." />
+      <Card title="Powiązania z magazynami zewnętrznymi" extra={<Space wrap><Button type="primary">Dodaj powiązanie</Button><Button type="primary">Utwórz produkt w sklepie</Button><Button>Odśwież</Button></Space>}>
+        <div data-associations-body>
+        <Table size="small" pagination={false} rowKey="id"
+          dataSource={associationProduct ? [{ id: String(associationProduct.id), integration: associationProduct.__sellioConnection?.label || 'Katalog Sellio', productId: associationProduct.id, variantId: associationProduct.type === 'variation' ? associationProduct.id : associationProduct.parent_id, stock: associationProduct.stock_quantity == null ? 'Stan nieokreślony' : `${associationProduct.stock_quantity} szt.` }] : []}
+          columns={[{ title: 'Integracja', dataIndex: 'integration' }, { title: 'ID produktu', dataIndex: 'productId' }, { title: 'ID wariantu', dataIndex: 'variantId', render: value => value || '-' }, { title: 'Stan w sklepie', dataIndex: 'stock' }, { title: 'Akcje', key: 'actions', width: 130, render: () => <Space><Button aria-label="Edytuj powiązanie" onClick={() => { const product = associationProduct; setAssociationProduct(null); if (product) productTable.actions.edit(product); }}>Edytuj</Button><Button aria-label="Usuń powiązanie" disabled>Usuń</Button></Space> }]} />
+        </div>
+      </Card>
+      <Card className="mt-4" title="Powiązania z ofertami marketplace" extra={<Space wrap><Button type="primary">＋ Wystaw produkt</Button><Button>⟳ Odśwież</Button></Space>}>
+          <span className="text-[var(--muted)]">Brak powiązanych ofert marketplace.</span>
+      </Card>
     </Modal>
   </AdminAntProvider>;
 }

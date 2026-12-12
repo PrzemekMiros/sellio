@@ -8,6 +8,14 @@ const statuses = [['ACTIVE', 'Trwające'], ['ENDED', 'Zakończone'], ['ACTIVATIN
 const statusNames: Record<string, string> = { ACTIVE: 'Trwająca', ENDED: 'Zakończona', ACTIVATING: 'W kolejce', INACTIVE: 'Szkic', ERROR: 'Błędna' };
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
 
+const skeletonRows = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+function SkeletonCell({ column }: { column: number }) {
+  const bar = 'products-skeleton-shimmer offers-skeleton';
+  if (column === 0) return <span className={`${bar} offers-skeleton-image`} />;
+  if (column === 1) return <div className="offers-skeleton-title"><span className={bar} /><span className={bar} /></div>;
+  return <span className={`${bar}${column === 3 ? ' offers-skeleton-price' : ''}`} />;
+}
+
 export default function AllegroOffersTable() {
   const host = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof createOffersController>>();
@@ -63,9 +71,12 @@ export default function AllegroOffersTable() {
         <Button aria-label="Następna strona" disabled={state.busy || !hasNext} onClick={() => controller.current?.page(state.page + 1, state.pageSize)}>›</Button>
       </nav>
     </div>
-    <p className="offers-list-message" data-list-message role="status" aria-live="polite">{state.loading ? 'Ładowanie ofert Allegro…' : state.message}</p>
+    {(state.loading || (state.message && state.message !== 'Brak ofert spełniających filtry.')) && <p className="offers-list-message" data-list-message role="status" aria-live="polite">{state.loading ? 'Ładowanie ofert Allegro…' : state.message}</p>}
     {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
-    <Table columns={columns} dataSource={state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} scroll={{ x: 1140 }} locale={{ emptyText: state.loading ? 'Ładowanie ofert…' : 'Brak ofert spełniających filtry.' }}
-      rowSelection={{ selectedRowKeys: selected, onChange: setSelected, getCheckboxProps: row => ({ disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
+    <div data-offers-table aria-busy={state.loading}>
+    <Table columns={state.loading ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={state.loading ? skeletonRows : state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} scroll={{ x: 1140 }} locale={{ emptyText: 'Brak ofert spełniających filtry.' }}
+      onRow={() => state.loading ? { 'data-offers-skeleton-row': true, 'aria-hidden': true } : {}}
+      rowSelection={{ selectedRowKeys: state.loading ? [] : selected, onChange: setSelected, renderCell: (_checked, _record, _index, node) => state.loading ? <span className="products-skeleton-shimmer offers-skeleton offers-skeleton-checkbox" /> : node, getCheckboxProps: row => ({ disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
+    </div>
   </div></AdminAntProvider>;
 }

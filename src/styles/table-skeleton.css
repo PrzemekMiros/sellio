@@ -1,0 +1,7 @@
+.products-skeleton-shimmer {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--border) 88%, var(--surface)), color-mix(in srgb, var(--surface) 72%, var(--border)), color-mix(in srgb, var(--border) 88%, var(--surface)));
+  background-size: 220% 100%;
+  animation: products-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes products-skeleton-shimmer { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .products-skeleton-shimmer { animation: none; } }
