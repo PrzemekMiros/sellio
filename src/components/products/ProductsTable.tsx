@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Space, Table, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
@@ -47,7 +47,23 @@ export default function ProductsTable() {
   const [associationFeedback, setAssociationFeedback] = useState('');
   const [allegroMatches, setAllegroMatches] = useState<Array<{ id: string; name?: string; title?: string; status: string; sku?: string }>>([]);
   const [allegroMatchesLoading, setAllegroMatchesLoading] = useState(false);
+  const [productEditorOpen, setProductEditorOpen] = useState(false);
+  const productEditorHost = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
+  useEffect(() => {
+    const moveEditor = () => {
+      const source = document.querySelector<HTMLElement>('[data-product-editor]');
+      if (source && productEditorHost.current) { source.hidden = false; if (source.parentElement !== productEditorHost.current) productEditorHost.current.appendChild(source); }
+    };
+    moveEditor();
+    const observer = new MutationObserver(moveEditor);
+    observer.observe(document.body, { childList: true, subtree: true });
+    const open = () => setProductEditorOpen(true);
+    const close = () => setProductEditorOpen(false);
+    window.addEventListener('product-editor:open', open);
+    window.addEventListener('product-editor:close', close);
+    return () => { observer.disconnect(); window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
+  }, []);
   const locked = !state.ready || state.loading || state.busy;
   const booting = !state.ready;
   const loadingRows = booting || state.loading;
@@ -181,6 +197,9 @@ export default function ProductsTable() {
       />
       </div>
     </div>
+    <Modal open={productEditorOpen} onCancel={() => window.dispatchEvent(new Event('product-editor:close'))} closable={false} footer={null} title={null} width="min(1520px, calc(100vw - var(--sidebar-width) - 32px))" className="product-editor-ant-modal" wrapClassName="product-editor-ant-modal-wrap" getContainer={() => document.querySelector('.page-shell') as HTMLElement} styles={{ body: { padding: 0 } }}>
+      <div ref={productEditorHost} className="product-editor-ant-host" />
+    </Modal>
     <Modal title={`Edycja ${state.selected.length} produktów`} open={editing} onCancel={() => { if (!state.busy) setEditing(false); }} onOk={() => form.submit()} okText="Zapisz zmiany" cancelText="Anuluj" confirmLoading={state.busy} cancelButtonProps={{ disabled: state.busy }} closable={!state.busy} maskClosable={!state.busy}>
       <p>Zmienione zostaną tylko uzupełnione pola w katalogu Sellnexo. Pozostałe wartości pozostaną bez zmian.</p>
       <Form form={form} layout="vertical" disabled={state.busy} onFinish={async values => {

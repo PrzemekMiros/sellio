@@ -16,15 +16,15 @@ const editorTabs = [
     <div slot="fallback"><ProductsTableFallback /></div>
   </ProductsTable>
 </section>
-<dialog class="product-editor catalog-product-editor" data-product-editor aria-labelledby="product-editor-title">
-  <form method="dialog" class="product-editor-header">
+<div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
+  <header class="product-editor-header">
     <div class="product-editor-identity"><h2 id="product-editor-title" data-editor-title>Produkt</h2><span data-editor-id></span></div>
     <div class="product-editor-navigation">
       <button class="icon-button" type="button" data-editor-previous aria-label="Poprzedni produkt">←</button>
       <button class="icon-button" type="button" data-editor-next aria-label="Następny produkt">→</button>
-      <button class="icon-button" value="cancel" aria-label="Zamknij edycję">×</button>
+      <button class="icon-button" type="button" data-editor-cancel aria-label="Zamknij edycję">×</button>
     </div>
-  </form>
+  </header>
   <div class="product-editor-tabs" role="tablist" aria-label="Sekcje edycji produktu">
     {editorTabs.map(([id, label], index) => <button type="button" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}{id === 'variants' && <span class="tab-count" data-editor-variant-count>0</span>}</button>)}
   </div>
@@ -129,7 +129,7 @@ const editorTabs = [
       <div class="product-editor-actions"><button class="button product-editor-delete" type="button" data-editor-delete><Icon name="trash" size={15} />Usuń produkt</button><span></span><button class="button" type="button" data-editor-cancel>Anuluj</button><button class="button button-primary" type="submit">Zapisz</button></div>
     </div>
   </form>
-</dialog>
+</div>
 <dialog class="ai-description-dialog" data-product-save-popup aria-labelledby="product-save-title">
   <div class="ai-description-header"><div><h2 id="product-save-title">Zapisywanie produktu</h2><p data-product-save-summary></p></div></div>
   <div class="bulk-ai-content">
@@ -665,7 +665,7 @@ const editorTabs = [
     const index = navigationProducts.indexOf(product); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
     updateNameCount();
     renderProductDetails(product); selectTab(initialTab);
-    editor.showModal();
+    window.dispatchEvent(new Event('product-editor:open'));
   }
   const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;
   const mediaInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
@@ -711,8 +711,9 @@ const editorTabs = [
   };
   editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
   editorNext.addEventListener('click', () => openAdjacentProduct(1));
-  document.querySelector<HTMLElement>('[data-editor-cancel]')!.addEventListener('click', () => editor.close());
-  document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) editor.close(); });
+  const closeProductEditor = () => window.dispatchEvent(new Event('product-editor:close'));
+  document.querySelectorAll<HTMLElement>('[data-editor-cancel]').forEach(button => button.addEventListener('click', closeProductEditor));
+  document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) closeProductEditor(); });
   const openProductSavePopup = (name: string) => {
     productSaveSummary.textContent = `Produkt: ${name}`;
     productSaveStatus.textContent = 'Zapisywanie zmian…'; productSaveCount.textContent = '0 / 1'; productSaveProgress.value = 0;
@@ -752,7 +753,7 @@ const editorTabs = [
         products[index] = data.product; editorProduct = data.product;
       }
       editorMediaDirty = false;
-      renderProducts(); editor.close(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
+      renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
     } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });
   async function reloadProducts() {
