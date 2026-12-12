@@ -375,10 +375,19 @@ const editorTabs = [
     }
   }
   const dateLabel = (value: unknown) => { const date = new Date(String(value)); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('pl-PL') : '-'; };
+  const categoryLabel = (value: unknown): string => {
+    if (Array.isArray(value)) return value.map(categoryLabel).filter(Boolean).join(' / ');
+    if (value && typeof value === 'object') {
+      const item = value as Record<string, unknown>;
+      return categoryLabel(item.name ?? item.label ?? item.title ?? item.slug ?? item.value);
+    }
+    return value == null ? '' : String(value).trim();
+  };
+  const productCategories = (product: Record<string, any>) => categoryLabel(product.categories || product.category || product.category_name || product.categoryName || product.category_path);
   function renderProductDetails(product: Record<string, any>) {
     details('[data-editor-sales]', [['Waluta', product.currency], ['Dostępność', ({ instock: 'W magazynie', outofstock: 'Brak w magazynie', onbackorder: 'Na zamówienie' } as Record<string, string>)[product.stock_status] || product.stock_status], ['Zarządzanie stanem', product.manage_stock === true ? 'Włączone' : product.manage_stock === false ? 'Wyłączone' : '-']]);
     details('[data-editor-information]', [['ID produktu', product.id], ['Typ produktu', ({ simple: 'Prosty', variable: 'Z wariantami', variation: 'Wariant' } as Record<string, string>)[product.type] || product.type], ['Utworzono', dateLabel(product.created_at)], ['Ostatnia zmiana', dateLabel(product.modified_at)]]);
-    const categories = Array.isArray(product.categories) ? product.categories.map((category: Record<string, any> | string) => typeof category === 'string' ? category : category.name || category.label || category.slug).filter(Boolean).join(', ') : String(product.category || '');
+    const categories = productCategories(product);
     const parent = products.find(item => String(item.id) === String(product.parent_id));
     details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak - produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
     const attributes = Array.isArray(product.attributes) ? product.attributes.filter((attribute: Record<string, any>) => attribute.variation) : [];
@@ -590,7 +599,13 @@ const editorTabs = [
       throw new Error(data.error || `Nie udało się pobrać katalogu (HTTP ${response.status}).`);
     }
     const catalog = Array.isArray(data.products) ? data.products : [];
-    for (const product of catalog) Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
+    for (const product of catalog) {
+      if (product && (!Array.isArray(product.categories) || !product.categories.length)) {
+        const category = product.category || product.category_name || product.categoryName || product.category_path;
+        if (category) product.categories = Array.isArray(category) ? category : [category];
+      }
+      Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
+    }
     return { products: catalog, total: Number(data.total) || catalog.length };
   }
   async function loadCatalog(connections: CatalogConnection[]) {
@@ -627,7 +642,7 @@ const editorTabs = [
     editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
     richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
-    const categories = Array.isArray(product.categories) ? product.categories.map((category: Record<string, any> | string) => typeof category === 'string' ? category : category.name || category.label || category.slug).filter(Boolean).join(' / ') : String(product.category || '');
+    const categories = productCategories(product);
     (editorForm.elements.namedItem('category_display') as HTMLInputElement).value = categories || 'Brak przypisanej kategorii';
     (editorForm.elements.namedItem('manufacturer') as HTMLInputElement).value = product.manufacturer || product.brand || '';
     (editorForm.elements.namedItem('tags') as HTMLInputElement).value = Array.isArray(product.tags) ? product.tags.map((tag: Record<string, any>) => tag.name || tag).join(', ') : product.tags || '';
