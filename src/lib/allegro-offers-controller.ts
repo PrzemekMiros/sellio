@@ -9,7 +9,7 @@ export type OffersState = {
 };
 
 export const initialOffersState: OffersState = {
-  offers: [], busy: true, loading: true, message: '', counts: {}, total: null, page: 1, pageSize: 50, status: '',
+  offers: [], busy: true, loading: true, message: '', counts: {}, total: null, page: 1, pageSize: 50, status: 'ACTIVE',
 };
 
 /** Keeps the existing publication, source-update and repair workflows behind the React list. */
