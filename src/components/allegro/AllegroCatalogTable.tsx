@@ -10,8 +10,13 @@ const skeletonRows = Array.from({ length: tableSkeletonRowCount() }, (_, index) 
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
 function SkeletonCell({ column }: { column: number }) {
-  if (column === 1) return <div aria-hidden="true" className="flex items-center gap-3 py-1"><span className={`${skeletonClass} size-10 shrink-0`} /><div className="flex w-full flex-col gap-2"><span className={`${skeletonClass} h-3 w-3/4`} /><span className={`${skeletonClass} h-2 w-1/2`} /></div></div>;
-  return <span aria-hidden="true" className={`${skeletonClass} h-3 ${column === 4 ? 'ml-auto w-16' : column === 5 ? 'w-28' : 'w-2/3'}`} />;
+  // Selection is rendered separately by rowSelection, not included in this index.
+  if (column === 0) return <div aria-hidden="true" className="al-catalog-product flex items-center gap-3"><span className={`al-thumb shrink-0 ${skeletonClass}`} /><div className="flex min-w-0 flex-1 flex-col gap-2"><span className={`${skeletonClass} h-3 w-3/4`} /><span className={`${skeletonClass} h-2 w-1/2`} /></div></div>;
+  const shape = column === 1 ? 'h-7 w-24 !rounded-full'
+    : column === 2 ? 'ml-auto h-3 w-12'
+    : column === 3 ? 'ml-auto h-3 w-24'
+    : 'ml-auto h-7 w-40 max-w-full';
+  return <span aria-hidden="true" className={`${skeletonClass} ${shape}`} />;
 }
 
 export default function AllegroCatalogTable() {

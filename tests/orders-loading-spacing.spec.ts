@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 
-test('orders loading label keeps its lower position on desktop and mobile', async ({ page }) => {
+test('orders Ant Design skeleton keeps its layout and animation', async ({ page }) => {
   // Hold initialization before local fixture loading completes; no live shop calls.
   await page.route('**/*local-preview*', () => {});
   await page.goto('/admin/zamowienia/lista/', { waitUntil: 'domcontentloaded' });
-  const loader = page.locator('[data-orders-loading]');
+  const loader = page.locator('.orders-skeleton-table');
   await expect(loader).toBeVisible();
   for (const width of [320,768,1024,1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -14,23 +14,25 @@ test('orders loading label keeps its lower position on desktop and mobile', asyn
         await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})));
       });
       const positions = await loader.evaluate(element => {
-        const title = element.querySelector('.orders-loading-title')!;
-        const row = element.querySelector('.orders-loading-row')!;
+        const title = element.querySelector('.orders-skeleton-head')!;
+        const row = element.querySelector('.orders-skeleton-row')!;
+        const animated = element.querySelector('.orders-skeleton-shimmer .ant-skeleton-input')!;
         return {
           inset: title.getBoundingClientRect().top - element.getBoundingClientRect().top,
           rowGap: row.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
-          visibleLabels: [...document.querySelectorAll('.orders-loading-title')].filter(el => el.getBoundingClientRect().height > 0).length,
+          visibleLabels: document.querySelectorAll('.orders-skeleton-head').length,
+          animation: getComputedStyle(animated).animationName,
         };
       });
-      expect(positions.inset).toBeCloseTo(34, 0);
-      expect(positions.rowGap).toBeCloseTo(12, 0);
+      expect(positions.inset).toBe(0);
+      expect(positions.rowGap).toBe(0);
       expect(positions.visibleLabels).toBe(1);
+      expect(positions.animation).toBe('orders-loading-shimmer');
       await expect(page.locator('.orders-commandbar')).toBeVisible();
     }
   }
   await page.screenshot({path:'test-results/orders-loading-spacing-dark.png'});
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
   await page.screenshot({path:'test-results/orders-loading-spacing-light.png'});
-  await loader.evaluate(element => { element.setAttribute('hidden', ''); });
-  await expect(loader).toBeHidden();
+  await expect(loader).toBeVisible();
 });
