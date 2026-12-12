@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Button, Collapse, Form, Input, Select, Space, Typography } from 'antd';
 
 const tabs = [
@@ -137,6 +138,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
 }
 
 export default function ProductEditorBody() {
+  const [statusValue, setStatusValue] = useState('publish');
   useEffect(() => {
     const root = document.querySelector<HTMLElement>('[data-product-editor]');
     const legacyForm = root?.querySelector<HTMLFormElement>('form[data-legacy-editor]');
@@ -187,6 +189,8 @@ export default function ProductEditorBody() {
     };
     const syncFromLegacy = () => {
       copy(legacyForm, antForm);
+      const legacyStatus = legacyForm.elements.namedItem('status') as HTMLInputElement | HTMLSelectElement | null;
+      setStatusValue(legacyStatus?.value || 'publish');
       hydrateRichEditors();
       rememberAntValues();
       const oldTitle = root.querySelector<HTMLElement>('header[data-legacy-editor] [data-editor-title]');
@@ -284,7 +288,7 @@ export default function ProductEditorBody() {
             <Field label="Cena domyślna"><SuffixField name="regular_price" suffix="PLN" /></Field>
             <Field label="Cena promocyjna"><SuffixField name="sale_price" suffix="PLN" /></Field>
             <Field label="Cena aktualna"><SuffixField name="price_display" suffix="PLN" readOnly /></Field>
-            <Field label="Status produktu"><input type="hidden" name="status" defaultValue="publish" /><Select defaultValue="publish" options={[{ value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' }, { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' }]} onChange={value => { const input = document.querySelector<HTMLInputElement>('[data-product-editor] [name="status"]'); if (input) input.value = value; }} /></Field>
+          <Field label="Status produktu"><input type="hidden" name="status" value={statusValue} readOnly /><Select value={statusValue} options={[{ value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' }, { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' }]} onChange={value => { setStatusValue(value); const input = document.querySelector<HTMLInputElement>('[data-product-editor] [name="status"]'); if (input) { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); } }} /></Field>
           </div>
           <div className="sales-tax-field"><Field label="Stawka VAT"><Input name="tax_rate" readOnly defaultValue="Brak danych" addonAfter={<Space className="tax-rate-control"><Button className="tax-rate-option is-selected">23%</Button><Button className="tax-rate-option">8%</Button><Button className="tax-rate-option">5%</Button><Button className="tax-rate-option">0%</Button></Space>} /></Field></div>
           <section className="inventory-section" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid">

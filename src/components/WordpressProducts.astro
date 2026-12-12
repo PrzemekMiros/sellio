@@ -658,7 +658,8 @@ const editorTabs = [
   async function openEditor(product: Record<string, any>, initialTab = 'product') {
     const request = ++editorRequest;
     productTable.update({ busy: true });
-    try { product = await productDetails(product); }
+    const listStatus = product.status || product.post_status;
+    try { product = await productDetails(product); if (!product.status && listStatus) product.status = listStatus; }
     catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się otworzyć produktu.'; return; }
     finally { if (request === editorRequest) productTable.update({ busy: false }); }
     if (request !== editorRequest) return;
