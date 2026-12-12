@@ -1,0 +1,47 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Button, Tag } from 'antd';
+import AdminAntProvider from '../ui/AdminAntProvider';
+import { ProTable, type ProColumns } from '@ant-design/pro-table';
+
+export interface AllegroCatalogRow { id: string; name: string; sku: string; identifier: string; image?: string; status: string; statusKind: 'listed' | 'activating' | 'draft' | 'neutral'; stock: string; price: string; }
+interface TableState { rows: AllegroCatalogRow[]; selected: string[]; loading: boolean; busy: boolean; }
+const skeletonRows = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
+
+function SkeletonCell({ column }: { column: number }) {
+  if (column === 1) return <div aria-hidden="true" className="flex items-center gap-3 py-1"><span className={`${skeletonClass} size-10 shrink-0`} /><div className="flex w-full flex-col gap-2"><span className={`${skeletonClass} h-3 w-3/4`} /><span className={`${skeletonClass} h-2 w-1/2`} /></div></div>;
+  return <span aria-hidden="true" className={`${skeletonClass} h-3 ${column === 4 ? 'ml-auto w-16' : column === 5 ? 'w-28' : 'w-2/3'}`} />;
+}
+
+export default function AllegroCatalogTable() {
+  const [state, setState] = useState<TableState>({ rows: [], selected: [], loading: true, busy: false });
+  const loadingRows = state.loading;
+  const locked = loadingRows || state.busy;
+
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
+    if (!root) return;
+    root.querySelector<HTMLElement>('[data-products]')?.removeAttribute('data-products');
+    const update = (event: Event) => setState((event as CustomEvent<TableState>).detail);
+    const ready = () => window.dispatchEvent(new CustomEvent('allegro:table-ready'));
+    const removeMeasureRow = () => root.querySelectorAll('.ant-table-measure-row').forEach(row => row.remove());
+    const observer = new MutationObserver(removeMeasureRow);
+    observer.observe(root, { childList: true, subtree: true });
+    window.addEventListener('allegro:table-update', update);
+    ready();
+    return () => { observer.disconnect(); window.removeEventListener('allegro:table-update', update); };
+  }, []);
+
+  const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [
+    { title: 'Nazwa produktu', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><strong>{row.name}</strong>{row.identifier && <small>{row.identifier}</small>}</div></div> },
+    { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag className={`al-listing-status ${row.statusKind === 'listed' ? 'is-listed' : row.statusKind === 'draft' ? 'is-draft' : row.statusKind === 'activating' ? 'is-activating' : ''}`}>{row.status}</Tag> },
+    { title: 'Stan', dataIndex: 'stock', key: 'stock', width: 110, align: 'right' },
+    { title: 'Cena', dataIndex: 'price', key: 'price', width: 140, align: 'right' },
+    { title: 'Wystaw', key: 'action', width: 190, align: 'right', render: (_, row) => <Button type="primary" aria-label="Formularz wystawiania" disabled={locked} onClick={() => window.dispatchEvent(new CustomEvent('allegro:table-open', { detail: { id: row.id } }))}>Formularz wystawiania »</Button> },
+  ], [locked]);
+
+  const dataSource = loadingRows ? skeletonRows.map(row => ({ id: row.id } as AllegroCatalogRow)) : state.rows;
+  return <AdminAntProvider><div aria-busy={loadingRows} data-allegro-table className={`relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
+    <ProTable<AllegroCatalogRow> components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}} />
+  </div></AdminAntProvider>;
+}

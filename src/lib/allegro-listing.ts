@@ -14,6 +14,9 @@ export function initAllegroListing() {
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Aktualna strona'); currentTab.textContent = '1'; get('prev').after(currentTab);
   const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-${name === 'search' ? 'products-search' : name === 'sort' ? 'products-sort' : name}]`)!;
+  window.addEventListener('allegro:table-ready', () => render());
+  window.addEventListener('allegro:table-selection', event => { selected = new Set((event as CustomEvent<{ ids: string[] }>).detail.ids); updateSelection(); });
+  window.addEventListener('allegro:table-open', event => openEditor([(event as CustomEvent<{ id: string }>).detail.id]));
   // The shared products toolbar owns the catalog selection and filtering controls.
   const storePicker = root.querySelector<HTMLSelectElement>('[data-products-store]');
   let stores: AllegroStore[] = [], store: AllegroStore | undefined;
@@ -158,6 +161,27 @@ export function initAllegroListing() {
   function render() {
     const items = filtered(), size = Number(field('page-size').value), pages = Math.max(1, Math.ceil(items.length / size));
     page = Math.min(page, pages);
+    if (root!.querySelector('[data-allegro-react-table="true"]')) {
+    const tableRows = visibleProducts().map(product => {
+      const id = String(product.id), listed = isAllegroListed(product), signature = String(product.sku || '');
+      const isActivating = !listed && activatingProductIds.has(id), isDraft = !listed && !isActivating && draftProductIds.has(id);
+      const status = listed ? '✓ Wystawiony' : isActivating ? '◷ W kolejce' : isDraft ? '◷ Szkic' : !allegroConnected ? 'Połącz konto' : !signature ? 'Brak indeksu' : checkedSignatures.has(signature) ? 'Brak oferty' : 'Sprawdzanie…';
+      const price = product.price != null && product.price !== '' && Number.isFinite(Number(product.price)) ? `${Number(product.price).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${product.currency || 'PLN'}` : '-';
+      return { id, name: String(product.name || 'Bez nazwy'), sku: String(product.sku || ''), identifier: [product.ean || product.global_unique_id ? `EAN ${product.ean || product.global_unique_id}` : '', product.sku ? `SKU ${product.sku}` : ''].filter(Boolean).map(value => `[${value}]`).join(' '), image: typeof product.images?.[0]?.url === 'string' ? product.images[0].url : undefined, status, statusKind: listed ? 'listed' : isActivating ? 'activating' : isDraft ? 'draft' : 'neutral', stock: product.stock_quantity == null ? (stockKind(product) === 'available' ? 'Dostępny' : '-') : `${product.stock_quantity} szt.`, price };
+    });
+    window.dispatchEvent(new CustomEvent('allegro:table-update', { detail: { rows: tableRows, selected: [...selected], loading: !get('data-skeleton').hidden, busy } }));
+    void refreshListedStatus();
+    get('total').textContent = String(products.length);
+    get('results').textContent = !get('data-skeleton').hidden ? '' : `${items.length} produktów`;
+    currentTab.textContent = String(page);
+    get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
+    get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
+    get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : 'Nie znaleziono produktów';
+    get('empty-description').textContent = loadFailed ? 'Sprawdź komunikat powyżej i kliknij „Odśwież”. Błąd odczytu nie oznacza braku zaimportowanych produktów.' : !store ? 'Dodaj połączenie WooCommerce w Integracjach, aby przygotowywać oferty.' : !products.length ? (stores.length > 1 ? 'Wybierz inne połączenie w polu „Magazyn”. Produkty mogą być zapisane pod innym połączeniem tego samego sklepu.' : 'Zaimportuj produkty ze sklepu, a następnie wróć do wystawiania.') : 'Zmień filtry lub przygotuj nowy szkic z listy produktów.';
+    get<HTMLAnchorElement>('empty-import').hidden = loadFailed || products.length > 0;
+    updateSelection();
+    return;
+    }
     get('products').replaceChildren();
     for (const product of visibleProducts()) {
       const id = String(product.id), row = document.createElement('tr'), checkCell = document.createElement('td'), check = document.createElement('input');
