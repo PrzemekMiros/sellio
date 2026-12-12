@@ -1,14 +1,14 @@
-export type CSVProduct = { sku: string; name: string; regular_price: string | null; stock_quantity: number | null; description: string; short_description: string; ean: string; image: string; images: string[] };
+export type CSVProduct = { sku: string; name: string; category: string; regular_price: string | null; stock_quantity: number | null; description: string; short_description: string; ean: string; image: string; images: string[] };
 export type CSVRow = { row: number; product: CSVProduct };
 export type CSVResult = { row: number; sku?: string; status: 'imported' | 'skipped' | 'error'; message: string };
-const aliases: Record<string, keyof CSVProduct> = { sku: 'sku', nazwa: 'name', name: 'name', cena: 'regular_price', price: 'regular_price', regular_price: 'regular_price', stan: 'stock_quantity', stock: 'stock_quantity', stock_quantity: 'stock_quantity', opis: 'description', description: 'description', krotki_opis: 'short_description', short_description: 'short_description', ean: 'ean', gtin: 'ean', zdjecie: 'image', image: 'image', image_url: 'image' };
+const aliases: Record<string, keyof CSVProduct> = { sku: 'sku', nazwa: 'name', name: 'name', kategoria: 'category', kategorie: 'category', category: 'category', categories: 'category', category_name: 'category', cena: 'regular_price', price: 'regular_price', regular_price: 'regular_price', stan: 'stock_quantity', stock: 'stock_quantity', stock_quantity: 'stock_quantity', opis: 'description', description: 'description', krotki_opis: 'short_description', short_description: 'short_description', ean: 'ean', gtin: 'ean', zdjecie: 'image', image: 'image', image_url: 'image' };
 export function normalizeCSVProduct(input: Record<string, unknown>): CSVProduct {
   const field = (name: string, limit: number) => {
     const value = input[name] == null ? '' : String(input[name]).trim();
     if (value.length > limit) throw new Error(`Pole ${name} przekracza limit ${limit} znaków.`);
     return value;
   };
-  const sku = field('sku', 120), name = field('name', 500);
+  const sku = field('sku', 120), name = field('name', 500), category = field('category', 500);
   if (!sku || !name) throw new Error('SKU i nazwa są wymagane.');
   const price = field('regular_price', 30).replace(',', '.');
   if (price && (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 999999999)) throw new Error('Cena musi być nieujemną liczbą z maksymalnie 2 miejscami po przecinku.');
@@ -19,7 +19,7 @@ export function normalizeCSVProduct(input: Record<string, unknown>): CSVProduct 
   if (imageList.length > 100 || imageList.some(value => value.length > 2048)) throw new Error('Image gallery exceeds allowed limits.');
   const images = [...new Set([...imageSource.split(/\s*,\s*(?=https?:\/\/)/i), ...imageList].map(value => value.trim()).filter(Boolean))];
   for (const image of images) { let url: URL; try { url = new URL(image); } catch { throw new Error('Image URL must be valid HTTPS.'); } if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Images must use public HTTPS URLs.'); }
-  return { sku, name, regular_price: price ? Number(price).toFixed(2) : null, stock_quantity: stock ? Number(stock) : null, description: field('description', 20000), short_description: field('short_description', 5000), ean: field('ean', 20), image: images[0] || '', images };
+  return { sku, name, category, regular_price: price ? Number(price).toFixed(2) : null, stock_quantity: stock ? Number(stock) : null, description: field('description', 20000), short_description: field('short_description', 5000), ean: field('ean', 20), image: images[0] || '', images };
 }
 export type CSVFormat = 'custom' | 'woocommerce' | 'prestashop';
 export type CSVMapping = Partial<Record<keyof CSVProduct, number>>;
@@ -106,5 +106,5 @@ function safeDescription(value: string) {
 }
 export function csvCatalogProduct(product: CSVProduct, id: string) {
   const urls = product.images?.length ? product.images : (product.image ? [product.image] : []);
-  return { ...product, id, type: 'simple', status: 'draft', price: product.regular_price, sale_price: null, currency: 'PLN', manage_stock: product.stock_quantity !== null, stock_status: product.stock_quantity === 0 ? 'outofstock' : 'instock', description: safeDescription(product.description), short_description: safeDescription(product.short_description), images: urls.map(url => ({ url, alt: product.name })), categories: [], attributes: [], parent_id: null };
+  return { ...product, id, type: 'simple', status: 'draft', price: product.regular_price, sale_price: null, currency: 'PLN', manage_stock: product.stock_quantity !== null, stock_status: product.stock_quantity === 0 ? 'outofstock' : 'instock', description: safeDescription(product.description), short_description: safeDescription(product.short_description), images: urls.map(url => ({ url, alt: product.name })), categories: product.category ? [{ id: `csv-category-${id}`, name: product.category }] : [], attributes: [], parent_id: null };
 }

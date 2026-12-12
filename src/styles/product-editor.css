@@ -131,7 +131,6 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .information-card[open] summary { border-bottom: 1px solid var(--border); }
 .information-card[open] summary span { transform: rotate(180deg); }
 .information-card-content { padding: 22px; }
-.information-product-name { margin: 0 0 22px; padding: 12px 14px; border-left: 3px solid var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 8%, transparent); font-weight: 700; }
 .rich-description-editor + .rich-description-editor { margin-top: 26px; }
 .rich-editor-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 8px; }
 .rich-editor-heading > label { font-size: .75rem; font-weight: 600; }
