@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
+import ProductFiltersPanel from './ProductFiltersPanel';
+import { matchesProductFilters, type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 
@@ -26,6 +28,9 @@ function SkeletonCell({ column }: { column: number }) {
 export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
   const [query, setQuery] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
+  const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
   const [store, setStore] = useState<string>();
   const [status, setStatus] = useState<string>();
   const [stock, setStock] = useState<string>();
@@ -43,6 +48,7 @@ export default function ProductsTable() {
     return (!query || text.includes(query.trim().toLocaleLowerCase('pl')))
       && (!store || productStoreKey(p) === store)
       && (!status || p.status === status)
+      && matchesProductFilters(p, advancedFilters)
       && (!stock || (stock === 'unknown' ? p.stock_quantity == null :
         p.stock_quantity != null && (stock === 'available' ? Number(p.stock_quantity) > 0 : Number(p.stock_quantity) <= 0)));
   }).sort((a, b) => {
@@ -53,7 +59,7 @@ export default function ProductsTable() {
     const missingB = rawB == null || rawB === '' || !Number.isFinite(Number(rawB));
     if (missingA || missingB) return Number(missingA) - Number(missingB);
     return (Number(rawA) - Number(rawB)) * (sort.order === 'ascend' ? 1 : -1);
-  }), [state.products, query, store, status, stock, sort]);
+  }), [state.products, query, store, status, stock, sort, advancedFilters]);
   useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
   useEffect(() => { setPage(current => Math.min(current, Math.max(1, Math.ceil(rows.length / pageSize)))); }, [rows.length, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
@@ -79,18 +85,27 @@ export default function ProductsTable() {
   ];
   return <AdminAntProvider>
     <div className="min-w-0">
-      <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]" data-products-filters>
+      <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input className="!h-[42px] !px-3 !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
           allowClear disabled={locked} value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
         <Select className="!h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
         <Select className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status} options={statuses}
           onChange={value => { setStatus(value); filterChanged(); }} />
-        <Select className="!h-[42px] !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock}
+        <div className="flex min-w-0 items-center gap-3">
+        <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock}
           options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
           onChange={value => { setStock(value); filterChanged(); }} />
+        <Button className="!h-[42px] shrink-0" disabled={locked} aria-expanded={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
+          icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>}>
+          Filtry{filterCount ? ` (${filterCount})` : ''}
+        </Button>
+        </div>
       </div>
       {state.total > state.products.length && <Alert className="mb-3" type="warning" showIcon message={`Pobrano ${state.products.length} z ${state.total} produktów. Filtry i zaznaczanie obejmują tylko pobrane produkty (limit API: 2000 na magazyn).`} />}
+      <div hidden={!filtersOpen}>
+        <ProductFiltersPanel products={state.products} value={advancedFilters} disabled={locked} onChange={value => { setAdvancedFilters(value); filterChanged(); }} />
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-[var(--border)] px-3 py-2 text-[13px]" data-products-actions>
         <span role="status" className="whitespace-nowrap text-[var(--muted)]">{state.selected.length} zaznaczonych</span>
         <Dropdown trigger={['click']} menu={{items:[
@@ -98,7 +113,7 @@ export default function ProductsTable() {
           {key:'ai',label:'Generuj opisy z AI',disabled:locked || !state.selected.length,onClick:()=>void productTable.actions.ai()},
           {key:'delete',label:'Usuń zaznaczone',danger:true,disabled:locked || !state.selected.length,onClick:()=>void productTable.actions.remove()},
           {key:'clear',label:'Wyczyść zaznaczenie',disabled:locked || !state.selected.length,onClick:()=>productTable.actions.select([])},
-        ]}}><Button disabled={locked} className="!flex !h-11 !w-44 !items-center !justify-between !px-3">Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
+        ]}}><Button disabled={locked} className="!flex !h-9 !w-44 !items-center !justify-between !px-3">Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           <strong className="whitespace-nowrap">{loadingRows ? '—' : rows.length} produktów</strong>
           <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>

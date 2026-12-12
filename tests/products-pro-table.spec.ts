@@ -88,6 +88,37 @@ test('server fallback shows Ant progress before the table module loads', async (
   await expect.poll(typography).toEqual(initialTypography);
 });
 
+test('advanced filters combine ranges and SKU, survive collapse and reset', async ({ page }) => {
+  await fixture(page);
+  const toggle = page.getByRole('button', { name: /^Filtry/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('spinbutton', { name: 'Cena od', exact: true }).fill('110');
+  await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Kurtka B', exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'SKU', exact: true }).fill('KURTKA-A');
+  await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
+  await toggle.click();
+  await expect(page.getByRole('region', { name: 'Filtry zaawansowane' })).toBeHidden();
+  await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
+  await toggle.click();
+  await page.getByRole('button', { name: 'Wyczyść filtry zaawansowane' }).click();
+  await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(50);
+  await page.getByRole('spinbutton', { name: 'Waga do', exact: true }).fill('0');
+  await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Wyczyść filtry zaawansowane' }).click();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(page.getByRole('textbox', { name: 'SKU', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `test-results/product-filters-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await expect(page.locator('#products-advanced-filters .ant-input-affix-wrapper').first()).toHaveCSS('background-color', 'rgb(28, 31, 38)');
+  await page.screenshot({ path: 'test-results/product-filters-dark.png' });
+});
+
 async function fixture(page: Page) {
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
     export async function previewRequest(url, init = {}) {
