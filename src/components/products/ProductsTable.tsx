@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
-import ProductsLoadingProgress from './ProductsLoadingProgress';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 
@@ -11,7 +10,7 @@ const statuses = [
 ];
 const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
 const skeletonRows: CatalogProduct[] = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
-const skeletonClass = 'block rounded bg-[var(--border)] motion-safe:animate-pulse';
+const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
 function SkeletonCell({ column }: { column: number }) {
   if (column === 0) return <div aria-hidden="true" className="flex items-center gap-3 py-1">
@@ -108,8 +107,7 @@ export default function ProductsTable() {
             className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
         </div>
       </div>
-      <div aria-busy={loadingRows} data-products-table className="relative pt-px">
-      {loadingRows && <ProductsLoadingProgress />}
+      <div aria-busy={loadingRows} data-products-table className={`relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
       <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
         onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
