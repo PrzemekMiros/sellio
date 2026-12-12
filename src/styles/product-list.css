@@ -52,6 +52,9 @@
   font-size: .875rem;
   line-height: normal;
 }
+#products-advanced-filters .ant-input-number-input::placeholder {
+  font-size: .75rem;
+}
 .product-advanced-filters .ant-select-selection-search-input {
   border: 0 !important;
   box-shadow: none !important;
