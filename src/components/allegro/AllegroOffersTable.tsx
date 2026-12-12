@@ -49,7 +49,7 @@ export default function AllegroOffersTable() {
   const hasNext = state.total == null ? state.offers.length === state.pageSize : state.page * state.pageSize < state.total;
   return <AdminAntProvider><div ref={host} className="offers-ant-panel">
     <div className="offers-ant-statuses" role="group" aria-label="Status ofert">
-      {statuses.map(([value, label]) => <Button key={value} type={state.status === value ? 'primary' : 'text'} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className={`offer-count offer-count-${value.toLowerCase()}`}>{state.counts[value] ?? '—'}</span></Button>)}
+      {statuses.map(([value, label]) => <Button key={value} type="text" className={state.status === value ? 'is-active' : undefined} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className={`offer-count offer-count-${value.toLowerCase()}`}>{state.counts[value] ?? '—'}</span></Button>)}
     </div>
     <form className="offers-ant-search" onSubmit={event => { event.preventDefault(); controller.current?.refresh(); }}>
       <Input aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear disabled={state.busy} value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}

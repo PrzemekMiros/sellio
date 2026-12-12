@@ -6,10 +6,8 @@ import { authenticatedFetch } from '../lib/auth';
 import '../styles/activity-history.css';
 
 type Activity = { id?: string; created_at?: string; action?: string; module?: string; type?: string; status?: string; details?: string };
-const localKey = 'sellnexo-activity-log';
 const typeLabels: Record<string, string> = { user: 'Użytkownik', system: 'System', sync: 'Synchronizacja', error: 'Błąd' };
 const date = (value?: string) => { const parsed = new Date(value || 0); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
-const localEvents = (): Activity[] => { try { const value = JSON.parse(localStorage.getItem(localKey) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
 
 export default function ActivityHistory() {
   const [events, setEvents] = useState<Activity[]>([]);
@@ -19,15 +17,13 @@ export default function ActivityHistory() {
   const [error, setError] = useState('');
   const load = async () => {
     setLoading(true); setError('');
-    const local = localEvents();
     try {
       const response = await authenticatedFetch('/v1/admin/activity?limit=250');
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error || 'Nie udało się pobrać historii.');
-      const merged = [...(Array.isArray(data?.events) ? data.events : []), ...local];
-      setEvents([...new Map(merged.map(item => [item.id || `${item.created_at}-${item.action}`, item])).values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))));
+      setEvents(Array.isArray(data?.events) ? data.events : []);
     } catch (reason) {
-      setEvents(local); if (!local.length) setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać historii.');
+      setEvents([]); setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać historii.');
     } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
@@ -51,7 +47,7 @@ export default function ActivityHistory() {
         <Space className="activity-history-ant-toolbar" align="end" wrap>
           <Input.Search aria-label="Szukaj w historii" placeholder="Szukaj po opisie lub module" allowClear value={search} onChange={event => setSearch(event.target.value)} />
           <Select aria-label="Filtruj typ zdarzenia" value={type} onChange={setType} options={[{ value: '', label: 'Wszystkie typy' }, ...Object.entries(typeLabels).map(([value, label]) => ({ value, label }))]} />
-          <Button onClick={() => { localStorage.removeItem(localKey); setEvents(current => current.filter(item => !String(item.id || '').startsWith('local-'))); }}>Wyczyść lokalną historię</Button>
+          <Button onClick={async () => { const response = await authenticatedFetch('/v1/admin/activity', { method: 'DELETE' }); if (response.ok) setEvents([]); }}>Wyczyść historię</Button>
           <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
         </Space>
         {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Wyświetlam dane zapisane lokalnie w tej przeglądarce." />}

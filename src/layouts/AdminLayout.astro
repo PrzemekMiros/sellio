@@ -174,15 +174,10 @@ const { module } = Astro.props;
     </script>
     <script>
       import { authenticatedFetch } from '../lib/auth';
-      const activityKey = 'sellnexo-activity-log';
       const activityLabel = (element: Element) => (element.getAttribute('aria-label') || element.getAttribute('title') || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180);
-      function saveLocalActivity(event: Record<string, unknown>) {
-        try { const current = JSON.parse(localStorage.getItem(activityKey) || '[]'); const entries = Array.isArray(current) ? current : []; entries.unshift(event); localStorage.setItem(activityKey, JSON.stringify(entries.slice(0, 500))); } catch { /* Local history is optional. */ }
-      }
       function recordActivity(action: string, element?: Element) {
         if (!action || location.pathname.includes('/historia-i-logi') || element?.closest('[data-activity-ignore]')) return;
         const event = { id: `local-${Date.now()}-${Math.random().toString(16).slice(2)}`, created_at: new Date().toISOString(), action, module: location.pathname.replace(/^\/admin\/?/, '').replaceAll('/', ' / ') || 'Pulpit', type: 'user', status: 'OK' };
-        saveLocalActivity(event);
         void authenticatedFetch('/v1/admin/activity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) }).catch(() => {});
       }
       document.addEventListener('click', event => { const target = event.target instanceof Element ? event.target.closest('button, a, [role="button"]') : null; const label = target ? activityLabel(target) : ''; if (target && label) recordActivity(label, target); }, true);

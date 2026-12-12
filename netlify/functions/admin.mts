@@ -284,6 +284,11 @@ export default async (request: Request) => {
         .filter(Boolean).sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
       return json({ events });
     }
+    if (request.method === 'DELETE') {
+      const entries = await listActivityEntries(prefix);
+      await Promise.all(entries.map(entry => activityStore.delete(entry.key)));
+      return json({ deleted: entries.length });
+    }
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let input: Record<string, unknown>;
     try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON.' }, 400); }
