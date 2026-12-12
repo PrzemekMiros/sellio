@@ -11,7 +11,11 @@ const date = (value: unknown) => { if (!value) return '-'; const parsed = new Da
 const money = (value: unknown, currency: string) => value === null || value === undefined || value === '' ? '-' : `${value} ${currency}`;
 
 function SkeletonLines({ count = 2 }: { count?: number }) { return <div className="orders-skeleton-stack">{Array.from({ length: count }, (_, index) => <Skeleton.Input key={index} active size="small" className={shimmer} />)}</div>; }
-function OrderSkeleton() { return <><Skeleton.Input active size="small" className={shimmer} /><SkeletonLines /><SkeletonLines /><SkeletonLines /><Skeleton.Input active size="small" className={shimmer} /><Skeleton.Input active size="small" className={shimmer} /><SkeletonLines /><Skeleton.Button active size="small" className={shimmer} /></>; }
+function SkeletonCell({ column }: { column: number }) {
+  if (column === 1 || column === 2 || column === 4 || column === 5) return <SkeletonLines />;
+  if (column === 6) return <Skeleton.Button active size="small" className={shimmer} />;
+  return <Skeleton.Input active size="small" className={shimmer} />;
+}
 
 export default function OrdersTable() {
   const [state, setState] = useState<TableState>({ rows: [], loading: true });
@@ -37,7 +41,7 @@ export default function OrdersTable() {
     { title: <>Data złożenia<small>ostatnia zmiana</small></>, key: 'date', width: 180, render: (_: unknown, row: OrderRow) => <div className="orders-date-cell"><span>{date(row.order.created_at)}</span><small>{date(row.order.modified_at || row.order.created_at)}</small></div> },
     { title: 'Akcje', key: 'actions', width: 100, render: (_: unknown, row: OrderRow) => <Button type="primary" disabled={row.config.provider === 'allegro'} title={row.config.provider === 'allegro' ? 'Status Allegro zmieniaj w Centrum Sprzedaży Allegro' : undefined} onClick={() => window.dispatchEvent(new CustomEvent('orders:status-save', { detail: row }))}>Zapisz</Button> },
   ], []);
-  const skeletonColumns = useMemo(() => columns.map(column => ({ ...column, render: () => <OrderSkeleton /> })), [columns]);
+  const skeletonColumns = useMemo(() => columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })), [columns]);
   const loadingRows = Array.from({ length: 8 }, (_, index) => ({ key: `skeleton-${index}` }));
   const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === state.rows.length && next.length > 0 } })); } };
   return <AdminAntProvider><div className="orders-ant-table" aria-busy={state.loading}>{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 1180 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> rowKey={keyOf} columns={columns} dataSource={state.rows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: 'Brak zamówień.' }} rowSelection={selection} />}</div></AdminAntProvider>;
