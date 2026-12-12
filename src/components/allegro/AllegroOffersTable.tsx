@@ -3,12 +3,13 @@ import { Button, Checkbox, Dropdown, Input, Select, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { createOffersController, initialOffersState } from '../../lib/allegro-offers-controller';
+import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 const statuses = [['ACTIVE', 'Trwające'], ['ENDED', 'Zakończone'], ['ACTIVATING', 'W kolejce'], ['INACTIVE', 'Szkice'], ['ERROR', 'Błędne']];
 const statusNames: Record<string, string> = { ACTIVE: 'Trwająca', ENDED: 'Zakończona', ACTIVATING: 'W kolejce', INACTIVE: 'Szkic', ERROR: 'Błędna' };
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
 
-const skeletonRows = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+const skeletonRows = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
 function SkeletonCell({ column }: { column: number }) {
   const bar = 'products-skeleton-shimmer offers-skeleton';
   if (column === 0) return <span className={`${bar} offers-skeleton-image`} />;
@@ -48,7 +49,7 @@ export default function AllegroOffersTable() {
   const hasNext = state.total == null ? state.offers.length === state.pageSize : state.page * state.pageSize < state.total;
   return <AdminAntProvider><div ref={host} className="offers-ant-panel">
     <div className="offers-ant-statuses" role="group" aria-label="Status ofert">
-      {statuses.map(([value, label]) => <Button key={value} type={state.status === value ? 'primary' : 'text'} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className="offer-count">{state.counts[value] ?? '—'}</span></Button>)}
+      {statuses.map(([value, label]) => <Button key={value} type={state.status === value ? 'primary' : 'text'} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className={`offer-count offer-count-${value.toLowerCase()}`}>{state.counts[value] ?? '—'}</span></Button>)}
     </div>
     <form className="offers-ant-search" onSubmit={event => { event.preventDefault(); controller.current?.refresh(); }}>
       <Input aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear disabled={state.busy} value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
@@ -74,7 +75,7 @@ export default function AllegroOffersTable() {
     {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
     <div data-offers-table aria-busy={state.loading}>
     <Table columns={state.loading ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={state.loading ? skeletonRows : state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} scroll={{ x: 1140 }} locale={{ emptyText: 'Brak ofert spełniających filtry.' }}
-      onRow={() => state.loading ? { 'data-offers-skeleton-row': true, 'aria-hidden': true } : {}}
+      onRow={(_, index) => state.loading ? { ...(((index ?? 99) < 6) ? { 'data-offers-skeleton-row': true } : { 'data-offers-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
       rowSelection={{ selectedRowKeys: state.loading ? [] : selected, onChange: setSelected, renderCell: (_checked, _record, _index, node) => state.loading ? <span className="products-skeleton-shimmer offers-skeleton offers-skeleton-checkbox" /> : node, getCheckboxProps: row => ({ disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
     </div>
   </div></AdminAntProvider>;

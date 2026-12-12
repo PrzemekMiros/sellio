@@ -6,13 +6,14 @@ import { matchesProductFilters, type ProductFilters } from '../../lib/product-fi
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
+import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 const statuses = [
   { value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' },
   { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' },
 ];
 const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
-const skeletonRows: CatalogProduct[] = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+const skeletonRows: CatalogProduct[] = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
 function SkeletonCell({ column }: { column: number }) {
@@ -177,7 +178,7 @@ export default function ProductsTable() {
       </div>
       <div aria-busy={loadingRows} data-products-table className={`relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
       <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
-        onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}}
+        onRow={(_, index) => loadingRows ? { ...((index ?? 99) < 6 ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
         options={false}
         toolBarRender={false}

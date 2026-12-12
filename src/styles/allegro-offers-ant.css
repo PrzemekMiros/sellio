@@ -23,6 +23,11 @@
 .offers-ant-statuses { display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--border); }
 .offers-ant-statuses .ant-btn { height: 36px; flex-shrink: 0; }
 .offer-count { padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; opacity: .8; }
+.offer-count-active { color: #16804a; background: color-mix(in srgb, #16804a 12%, var(--surface)); }
+.offer-count-ended { color: #6b7280; background: color-mix(in srgb, #6b7280 12%, var(--surface)); }
+.offer-count-activating { color: #a66a00; background: color-mix(in srgb, #e6a323 16%, var(--surface)); }
+.offer-count-inactive { color: #7654a8; background: color-mix(in srgb, #7654a8 12%, var(--surface)); }
+.offer-count-error { color: #c0392b; background: color-mix(in srgb, #c0392b 12%, var(--surface)); }
 .offers-ant-search { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid var(--border); }
 .offers-ant-search > .ant-input-affix-wrapper { flex: 1; height: 42px; padding: 0 12px; align-items: center; }
 .offers-ant-search > .ant-btn { height: 42px; }

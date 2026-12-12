@@ -1,23 +1,24 @@
-.activity-history-ant { display: grid; gap: 18px; }
+.activity-history-ant { display: grid; min-width: 0; gap: 18px; }
 .activity-history-ant .ant-card { border-color: var(--border); border-radius: var(--list-radius); background: var(--surface); }
-.activity-history-ant-header .ant-card-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 24px; }
-.activity-history-ant-header .ant-typography { margin: 0; }
-.activity-history-ant-header h2.ant-typography { margin: 5px 0 7px; color: var(--text); font-size: 1.25rem; }
-.activity-history-ant-header p.ant-typography { max-width: 720px; margin-bottom: 0; font-size: .82rem; }
-.activity-eyebrow { color: var(--accent) !important; font-size: .68rem; font-weight: 700; letter-spacing: .08em; }
 .activity-history-ant .ant-statistic-title { color: var(--muted); font-size: .76rem; }
 .activity-history-ant .ant-statistic-content { color: var(--text); font-size: 1.5rem; }
 .activity-history-ant-list .ant-card-body { overflow: hidden; }
-.activity-history-ant-toolbar { width: 100%; margin-bottom: 16px; }
+.activity-history-ant-toolbar { display: flex; width: 100%; min-width: 0; margin-bottom: 16px; }
 .activity-history-ant-toolbar .ant-input-search { flex: 1 1 320px; min-width: 240px; max-width: 520px; }
 .activity-history-ant-toolbar .ant-input-search .ant-input-affix-wrapper { border: 1px solid var(--border); box-shadow: none; }
 .activity-history-ant-toolbar .ant-input-search .ant-input { border: 0; box-shadow: none; outline: 0; background: transparent; }
 .activity-history-ant-toolbar .ant-input-search .ant-input-affix-wrapper:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
 .activity-history-ant-toolbar .ant-select { min-width: 180px; }
+.activity-history-ant-toolbar .ant-btn { white-space: nowrap; }
+.activity-history-ant .ant-table-wrapper { min-width: 0; }
 .activity-history-ant-alert { margin-bottom: 16px; }
 .activity-history-ant .ant-table { background: transparent; }
 .activity-history-ant .ant-table-thead > tr > th { color: var(--muted); background: var(--list-header); border-color: var(--border); font-size: .72rem; }
 .activity-history-ant .ant-table-tbody > tr > td { color: var(--text); border-color: var(--border); font-size: .8rem; }
 .activity-history-ant .ant-table-tbody > tr:hover > td { background: var(--list-hover) !important; }
 .activity-details { display: block; margin-top: 3px; font-size: .72rem; }
-@media (max-width: 720px) { .activity-history-ant-header .ant-card-body { flex-direction: column; } .activity-history-ant-header .ant-btn { align-self: stretch; } .activity-history-ant-toolbar .ant-input-search { max-width: none; } }
+@media (max-width: 720px) {
+  .activity-history-ant-toolbar .ant-input-search { min-width: min(240px, 100%); max-width: none; }
+  .activity-history-ant-toolbar .ant-select,
+  .activity-history-ant-toolbar .ant-btn { max-width: 100%; }
+}

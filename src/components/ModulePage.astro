@@ -19,6 +19,7 @@ import MailboxMessages from './MailboxMessages.astro';
 import AIDescriptionSettings from './AIDescriptionSettings.astro';
 import AllegroTemplates from './AllegroTemplates.astro';
 import ActivityHistory from './ActivityHistory';
+import ActivityHistoryFallback from './ActivityHistoryFallback.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
 interface Props { module: Module; }
 const { module } = Astro.props;
@@ -43,4 +44,4 @@ const { module } = Astro.props;
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}
 {module.slug === 'wiadomosci' && <MailboxMessages />}
-{module.slug === 'historia-i-logi' && <ActivityHistory client:load />}
+{module.slug === 'historia-i-logi' && <ActivityHistory client:only="react"><ActivityHistoryFallback slot="fallback" /></ActivityHistory>}

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, Pagination, Select, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
+import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 export interface AllegroCatalogRow { id: string; name: string; sku: string; identifier: string; image?: string; status: string; statusKind: 'listed' | 'activating' | 'draft' | 'neutral'; stock: string; price: string; }
 interface TableState { rows: AllegroCatalogRow[]; selected: string[]; loading: boolean; busy: boolean; page: number; pageSize: number; total: number; }
-const skeletonRows = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
+const skeletonRows = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
 function SkeletonCell({ column }: { column: number }) {
@@ -57,6 +58,6 @@ export default function AllegroCatalogTable() {
       </div>
     </div>
     <div aria-busy={loadingRows} data-allegro-table className={`al-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
-    <ProTable<AllegroCatalogRow> components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}} />
+    <ProTable<AllegroCatalogRow> components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={(_, index) => loadingRows ? { ...(((index ?? 99) < 6) ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}} />
   </div></AdminAntProvider>;
 }

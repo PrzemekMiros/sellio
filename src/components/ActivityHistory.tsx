@@ -42,10 +42,6 @@ export default function ActivityHistory() {
   ];
   return <AdminAntProvider>
     <div className="activity-history-ant">
-      <Card className="activity-history-ant-header">
-        <div><Typography.Text className="activity-eyebrow">AUDYT SYSTEMU</Typography.Text><Typography.Title level={2}>Historia i logi</Typography.Title><Typography.Paragraph type="secondary">Pełna historia działań wykonanych w panelu, synchronizacji i zdarzeń systemowych.</Typography.Paragraph></div>
-        <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
-      </Card>
       <Row gutter={[14, 14]}>
         <Col xs={24} md={8}><Card><Statistic title="Wszystkie zdarzenia" value={events.length} /></Card></Col>
         <Col xs={24} md={8}><Card><Statistic title="Dzisiaj" value={todayCount} /></Card></Col>
@@ -56,9 +52,10 @@ export default function ActivityHistory() {
           <Input.Search aria-label="Szukaj w historii" placeholder="Szukaj po opisie lub module" allowClear value={search} onChange={event => setSearch(event.target.value)} />
           <Select aria-label="Filtruj typ zdarzenia" value={type} onChange={setType} options={[{ value: '', label: 'Wszystkie typy' }, ...Object.entries(typeLabels).map(([value, label]) => ({ value, label }))]} />
           <Button onClick={() => { localStorage.removeItem(localKey); setEvents(current => current.filter(item => !String(item.id || '').startsWith('local-'))); }}>Wyczyść lokalną historię</Button>
+          <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
         </Space>
         {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Wyświetlam dane zapisane lokalnie w tej przeglądarce." />}
-        <Table<Activity> rowKey={(item, index) => item.id || `${item.created_at}-${index}`} loading={loading} columns={columns} dataSource={filtered} pagination={{ pageSize: 25, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak zarejestrowanych działań" /> }} scroll={{ x: 760 }} />
+        <Table<Activity> rowKey={(item, index) => item.id || `${item.created_at}-${index}`} loading={loading} columns={columns} dataSource={filtered} pagination={{ pageSize: 25, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak zarejestrowanych działań" /> }} scroll={{ x: 'max-content' }} />
       </Card>
     </div>
   </AdminAntProvider>;
