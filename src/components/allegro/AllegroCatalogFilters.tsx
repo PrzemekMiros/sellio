@@ -41,7 +41,7 @@ export default function AllegroCatalogFilters() {
 
   return <AdminAntProvider>
     <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)]" data-products-filters>
-      <Input className="!h-[42px] !px-3 !text-sm" classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search
+      <Input className="!h-[42px] !px-3 !text-sm" classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
         prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
         allowClear disabled={locked} value={query} onChange={event => setQuery(event.target.value)} />
       <Select data-products-store className="!h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" disabled={locked || !stores.length} value={store} options={[{ value: '', label: stores.length ? 'Wszystkie magazyny' : 'Wszystkie magazyny' }, ...stores]} onChange={value => {
