@@ -78,12 +78,20 @@
 .wordpress-products > .integration-feedback { margin: 0; min-height: 0; padding: 0 26px; }
 .wordpress-products > .integration-feedback:not(:empty) { padding-block: 14px; border-bottom: 1px solid var(--border); }
 .products-result { margin: 0; }
-@layer utilities {
-  [data-products-actions] > .ant-btn.ant-dropdown-trigger {
-    height: 36px !important;
-    min-height: 36px;
-    padding-block: 0;
-  }
+[data-products-filters] .ant-input-prefix {
+  margin-inline-end: 12px;
+}
+[data-products-filters] .ant-input-prefix > svg {
+  margin: 0;
+}
+[data-products-actions] .ant-pagination {
+  column-gap: 4px;
+}
+[data-products-actions] > .ant-btn.ant-dropdown-trigger {
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding-block: 0;
 }
 .products-list-toolbar {
   display: grid;
