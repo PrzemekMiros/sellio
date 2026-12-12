@@ -20,6 +20,10 @@
   box-shadow: none;
   font-size: .875rem;
 }
+.page-shell .product-associations-modal { max-width: calc(100vw - var(--sidebar-width) - 48px); }
+.page-shell .product-associations-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
+@media (max-width: 900px) { .page-shell .product-associations-modal { max-width: calc(100vw - 24px); } }
+@media (max-width: 900px) { .page-shell .product-associations-modal-wrap { left: 0; width: 100%; } }
 #products-advanced-filters .ant-input-affix-wrapper { padding: 0 10px; align-items: center; }
 #products-advanced-filters .ant-input-affix-wrapper .ant-input {
   height: 33px;

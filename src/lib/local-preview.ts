@@ -3,6 +3,7 @@ const key = 'sellio-local-preview-v1';
 const initial = () => ({
   csvConnected: false,
   csvProducts: [] as Record<string, any>[],
+  productLinks: [] as Record<string, any>[],
   store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep testowy', site_url: 'https://example.invalid', credentials: { backend_url: location.origin } },
   products: [{
     id: 'local-product', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', type: 'simple',
@@ -113,6 +114,27 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     return Response.json(offer);
   }
   const base = '/v1/admin/wordpress/stores/wp_local';
+  const productLinks = '/v1/admin/wordpress/stores/wp_local/product-links';
+  if (url.pathname === productLinks) {
+    data.productLinks ||= [];
+    if (method === 'GET') return Response.json({ links: data.productLinks });
+    if (method === 'POST') {
+      const input = JSON.parse(String(init.body || '{}'));
+      const source = data.products.find(item => String(item.id) === String(input.source_product_id));
+      const target = data.products.find(item => String(item.sku || '').toLocaleLowerCase('pl') === String(input.target_sku || '').trim().toLocaleLowerCase('pl'));
+      if (!source || !target) return Response.json({ error: 'Nie znaleziono produktu o podanym SKU.' }, { status: 404 });
+      if (source.id === target.id) return Response.json({ error: 'Produkt nie może zostać powiązany sam ze sobą.' }, { status: 409 });
+      const link = { id: `${source.id}:${target.id}`, source_product_id: String(source.id), target_product_id: String(target.id), target_sku: target.sku, provider: 'wordpress', store_id: 'wp_local' };
+      data.productLinks = [...data.productLinks.filter(item => item.id !== link.id), link]; save(data);
+      return Response.json({ link }, { status: 201 });
+    }
+    return Response.json({ error: 'Niedozwolona metoda.' }, { status: 405 });
+  }
+  if (method === 'GET' && url.pathname === '/v1/admin/allegro/product-links') {
+    const sku = String(url.searchParams.get('sku') || '').trim().toLocaleLowerCase('pl');
+    const offers = (data.managedAllegroOffers || []).filter(item => String(item.external?.id || item.sku || '').trim().toLocaleLowerCase('pl') === sku || String(data.products.find(product => String(product.id) === String(item.sourceProductId))?.sku || '').trim().toLocaleLowerCase('pl') === sku).map(item => ({ id: String(item.id), name: item.name, sku: item.external?.id || sku, status: item.publication?.status || 'UNKNOWN' }));
+    return Response.json({ offers, drafts: [], matched_by: 'sku' });
+  }
   if (method === 'GET' && url.pathname === '/v1/admin/integrations/stores') return Response.json([{ ...data.store, provider: 'woocommerce' }, ...(data.csvConnected ? [{ id: 'local-csv', external_id: 'csv_local', provider: 'csv', name: 'Produkty bez sklepu', site_url: '' }] : [])]);
   if (method === 'POST' && url.pathname === '/v1/admin/csv/stores') { data.csvConnected = true; save(data); return Response.json({ store_id: 'csv_local' }); }
   if (method === 'DELETE' && url.pathname === '/v1/admin/csv/stores/csv_local') {

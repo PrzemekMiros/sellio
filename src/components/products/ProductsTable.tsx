@@ -5,6 +5,7 @@ import ProductFiltersPanel from './ProductFiltersPanel';
 import { matchesProductFilters, type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
+import { authenticatedFetch } from '../../lib/auth';
 
 const statuses = [
   { value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' },
@@ -40,6 +41,12 @@ export default function ProductsTable() {
   const [editing, setEditing] = useState(false);
   const [bulkError, setBulkError] = useState('');
   const [associationProduct, setAssociationProduct] = useState<CatalogProduct | null>(null);
+  const [associationLinks, setAssociationLinks] = useState<CatalogProduct[]>([]);
+  const [associationSku, setAssociationSku] = useState('');
+  const [associationAddOpen, setAssociationAddOpen] = useState(false);
+  const [associationFeedback, setAssociationFeedback] = useState('');
+  const [allegroMatches, setAllegroMatches] = useState<Array<{ id: string; name?: string; title?: string; status: string; sku?: string }>>([]);
+  const [allegroMatchesLoading, setAllegroMatchesLoading] = useState(false);
   const [form] = Form.useForm();
   const locked = !state.ready || state.loading || state.busy;
   const booting = !state.ready;
@@ -80,10 +87,39 @@ export default function ProductsTable() {
       render: (_, p) => <Tag color={p.status === 'publish' ? 'green' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
     { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
       { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
-      { key: 'links', label: 'Powiązania', onClick: () => setAssociationProduct(p) },
+      { key: 'links', label: 'Powiązania', onClick: () => { setAssociationProduct(p); setAssociationLinks([p]); setAssociationFeedback(''); setAllegroMatches([]); void loadAllegroMatches(p); } },
       { key: 'delete', label: 'Usuń z katalogu', danger: true, onClick: () => void productTable.actions.remove(p) },
     ] }} trigger={['click']}><Button disabled={locked} aria-label={`Akcje produktu ${p.name}`}>•••</Button></Dropdown> },
   ];
+  const addAssociation = async () => {
+    const sku = associationSku.trim();
+    const normalizedSku = sku.toLocaleLowerCase('pl');
+    const match = state.products.find(product => String(product.sku || '').trim().toLocaleLowerCase('pl') === normalizedSku);
+    if (!sku) { setAssociationFeedback('Wpisz SKU produktu.'); return; }
+    if (!associationProduct) return;
+    if (!match) { setAssociationFeedback('Nie znaleziono produktu o podanym SKU w pobranym katalogu.'); return; }
+    if (associationLinks.some(link => String(link.id) === String(match.id))) { setAssociationFeedback('Ten produkt jest już powiązany.'); return; }
+    const connection = associationProduct.__sellioConnection;
+    const provider = connection?.provider === 'prestashop' ? 'prestashop' : connection?.provider === 'csv' ? 'csv' : connection?.provider === 'subiekt' ? 'subiekt' : 'wordpress';
+    try {
+      const response = await authenticatedFetch(`/v1/admin/${provider}/stores/${encodeURIComponent(String(connection?.store_id || ''))}/product-links`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source_product_id: String(associationProduct.id), target_sku: sku }) });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || 'Nie udało się zapisać powiązania.');
+      setAssociationLinks(current => [...current, match]); setAssociationAddOpen(false); setAssociationFeedback('');
+    } catch (error) { setAssociationFeedback(error instanceof Error ? error.message : 'Nie udało się zapisać powiązania.'); }
+  };
+  async function loadAllegroMatches(product: CatalogProduct) {
+    const connection = product.__sellioConnection;
+    if (!product.sku || !connection?.store_id) return;
+    setAllegroMatchesLoading(true);
+    try {
+      const response = await authenticatedFetch(`/v1/admin/allegro/product-links?store_id=${encodeURIComponent(String(connection.store_id))}&sku=${encodeURIComponent(String(product.sku))}`);
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || 'Nie udało się pobrać dopasowań Allegro.');
+      setAllegroMatches([...(result?.offers || []), ...(result?.drafts || [])]);
+    } catch (error) { setAssociationFeedback(error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.'); }
+    finally { setAllegroMatchesLoading(false); }
+  }
   return <AdminAntProvider>
     <div className="min-w-0">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
@@ -164,20 +200,35 @@ export default function ProductsTable() {
       title={associationProduct ? `Powiązania produktu „${associationProduct.name || 'Produkt'}”` : 'Powiązania produktu'}
       onCancel={() => setAssociationProduct(null)}
       footer={<Button onClick={() => setAssociationProduct(null)}>Zamknij</Button>}
-      width={1150}
+      width="min(1150px, calc(100vw - var(--sidebar-width) - 48px))"
+      className="product-associations-modal"
+      wrapClassName="product-associations-modal-wrap"
+      getContainer={() => document.querySelector('.page-shell') as HTMLElement}
       destroyOnClose
     >
       <Alert className="mb-4" type="info" showIcon message="Produkt z katalogu Sellio można powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace." />
-      <Card title="Powiązania z magazynami zewnętrznymi" extra={<Space wrap><Button type="primary">Dodaj powiązanie</Button><Button type="primary">Utwórz produkt w sklepie</Button><Button>Odśwież</Button></Space>}>
+      <Card title="Produkt z listy produktów" extra={<Button onClick={() => associationProduct && void loadAllegroMatches(associationProduct)}>Odśwież</Button>}>
         <div data-associations-body>
         <Table size="small" pagination={false} rowKey="id"
-          dataSource={associationProduct ? [{ id: String(associationProduct.id), integration: associationProduct.__sellioConnection?.label || 'Katalog Sellio', productId: associationProduct.id, variantId: associationProduct.type === 'variation' ? associationProduct.id : associationProduct.parent_id, stock: associationProduct.stock_quantity == null ? 'Stan nieokreślony' : `${associationProduct.stock_quantity} szt.` }] : []}
+          dataSource={associationLinks.map(link => ({ id: String(link.id), integration: link.__sellioConnection?.label || 'Katalog Sellio', productId: link.id, variantId: link.type === 'variation' ? link.id : link.parent_id, stock: link.stock_quantity == null ? 'Stan nieokreślony' : `${link.stock_quantity} szt.` }))}
           columns={[{ title: 'Integracja', dataIndex: 'integration' }, { title: 'ID produktu', dataIndex: 'productId' }, { title: 'ID wariantu', dataIndex: 'variantId', render: value => value || '-' }, { title: 'Stan w sklepie', dataIndex: 'stock' }, { title: 'Akcje', key: 'actions', width: 130, render: () => <Space><Button aria-label="Edytuj powiązanie" onClick={() => { const product = associationProduct; setAssociationProduct(null); if (product) productTable.actions.edit(product); }}>Edytuj</Button><Button aria-label="Usuń powiązanie" disabled>Usuń</Button></Space> }]} />
         </div>
       </Card>
-      <Card className="mt-4" title="Powiązania z ofertami marketplace" extra={<Space wrap><Button type="primary">＋ Wystaw produkt</Button><Button>⟳ Odśwież</Button></Space>}>
-          <span className="text-[var(--muted)]">Brak powiązanych ofert marketplace.</span>
+      <Card className="mt-4" title="Powiązania z ofertami Allegro" extra={<Space wrap><Button type="primary">Wystaw produkt</Button><Button onClick={() => associationProduct && void loadAllegroMatches(associationProduct)}>Odśwież</Button></Space>}>
+          {allegroMatchesLoading ? <span className="text-[var(--muted)]">Dopasowywanie po SKU…</span> : allegroMatches.length ? <Table size="small" pagination={false} rowKey="id" dataSource={allegroMatches} columns={[{ title: 'ID oferty / szkicu', dataIndex: 'id' }, { title: 'Nazwa', render: (_, row) => row.name || row.title || '—' }, { title: 'SKU', dataIndex: 'sku' }, { title: 'Status', dataIndex: 'status' }]} /> : <span className="text-[var(--muted)]">Brak ofert Allegro dopasowanych po SKU.</span>}
       </Card>
+    </Modal>
+    <Modal
+      open={associationAddOpen}
+      title="Dodaj powiązanie po SKU"
+      onCancel={() => setAssociationAddOpen(false)}
+      okText="Powiąż produkt"
+      cancelText="Anuluj"
+      onOk={addAssociation}
+    >
+      <p>Wpisz dokładne SKU produktu ze sklepu, aby dodać go do powiązań.</p>
+      <Input autoFocus aria-label="SKU produktu do powiązania" placeholder="np. DEMO-LED" value={associationSku} onChange={event => setAssociationSku(event.target.value)} onPressEnter={() => void addAssociation()} />
+      {associationFeedback && <Alert className="mt-3" type="error" showIcon message={associationFeedback} />}
     </Modal>
   </AdminAntProvider>;
 }

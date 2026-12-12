@@ -264,6 +264,65 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  const productLinksMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/product-links$/);
+  if (productLinksMatch) {
+    const [, provider, storeId] = productLinksMatch;
+    const connection = await findOwned(storeId, user.id, getMembers);
+    if (!connection) return json({ error: 'Nie znaleziono połączonego sklepu.' }, 404);
+    const linkPrefix = `product-link:${storeId}:`;
+    if (request.method === 'GET') {
+      const sourceId = url.searchParams.get('source_product_id') || '';
+      const entries = await listBlobEntries(linkPrefix);
+      const links = (await Promise.all(entries.map(entry => blobs.get(entry.key, { type: 'json' }) as Promise<Record<string, unknown> | null>)))
+        .filter((link): link is Record<string, unknown> => Boolean(link))
+        .filter(link => !sourceId || String(link.source_product_id) === sourceId);
+      return json({ provider, store_id: storeId, links });
+    }
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    let input: Record<string, unknown>;
+    try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON.' }, 400); }
+    const sourceId = String(input.source_product_id || '').trim();
+    const targetSku = String(input.target_sku || '').trim();
+    if (!sourceId || sourceId.length > 200 || !targetSku || targetSku.length > 100) return json({ error: 'Podaj źródłowy produkt i SKU produktu do powiązania.' }, 400);
+    const source = await blobs.get(`product:${storeId}:${sourceId}`, { type: 'json' }) as Record<string, unknown> | null;
+    if (!source) return json({ error: 'Nie znaleziono produktu źródłowego.' }, 404);
+    const targetSkuNormalized = targetSku.toLocaleLowerCase('pl');
+    const productEntries = await listBlobEntries(`product:${storeId}:`);
+    let target: Record<string, unknown> | null = null;
+    for (const entry of productEntries) {
+      const product = await blobs.get(entry.key, { type: 'json' }) as Record<string, unknown> | null;
+      if (String(product?.sku || '').trim().toLocaleLowerCase('pl') === targetSkuNormalized) { target = product; break; }
+    }
+    if (!target) return json({ error: 'Nie znaleziono produktu o podanym SKU.' }, 404);
+    if (String(target.id) === sourceId) return json({ error: 'Produkt nie może zostać powiązany sam ze sobą.' }, 409);
+    const targetId = String(target.id), link = { id: `${sourceId}:${targetId}`, source_product_id: sourceId, target_product_id: targetId, target_sku: targetSku, provider, store_id: storeId, created_at: new Date().toISOString() };
+    await blobs.setJSON(`${linkPrefix}${sourceId}:${targetId}`, link);
+    return json({ link }, 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/v1/admin/allegro/product-links') {
+    const sku = String(url.searchParams.get('sku') || '').trim();
+    const storeId = String(url.searchParams.get('store_id') || '').trim();
+    if (!sku || !storeId) return json({ error: 'SKU i magazyn źródłowy są wymagane.' }, 400);
+    if (!await findOwned(storeId, user.id, getMembers)) return json({ error: 'Nie znaleziono magazynu źródłowego.' }, 404);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const status = await service.status(accountId);
+      if (!status.account?.id) return json({ offers: [], drafts: [], matched_by: 'sku' });
+      const response = await service.api(accountId, `/sale/offers?external.id=${encodeURIComponent(sku)}&limit=100`);
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) return json({ error: 'Nie udało się pobrać ofert Allegro.' }, 502);
+      const offers = Array.isArray(payload?.offers) ? payload.offers.map((offer: any) => ({ id: String(offer.id || ''), name: offer.name || '', status: offer.publication?.status || offer.status || 'UNKNOWN', sku: offer.external?.id || sku })) : [];
+      const drafts: any[] = [];
+      for (const ownerId of await getMembers()) {
+        const prefix = `allegro-draft:${ownerId}:${storeId}:`;
+        const entries = await draftBlobs.list({ prefix });
+        const rows = await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })));
+        for (const draft of rows.filter(Boolean) as any[]) if (String(draft.sku || '').trim().toLocaleLowerCase('pl') === sku.toLocaleLowerCase('pl')) drafts.push({ id: String(draft.productId || ''), title: draft.title || '', sku: draft.sku, status: 'DRAFT' });
+      }
+      return json({ offers, drafts, matched_by: 'sku' });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
+  }
   if (url.pathname === '/v1/admin/mailbox') {
     try {
       if (request.method === 'GET') { const mailbox = await getMailbox(user.id); return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers }); }
