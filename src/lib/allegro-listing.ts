@@ -4,7 +4,7 @@ import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } fro
 import type { AllegroParameter, AllegroParameterDefinition } from './allegro-parameters';
 import type { AllegroTemplate } from './allegro-templates';
 
-type Product = Record<string, any>;
+type Product = Record<string, any> & { __storeId?: string };
 type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt' };
 type AllegroSetting = { id: string; name: string };
 type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
@@ -64,15 +64,16 @@ export function initAllegroListing() {
   const feedback = (message: string, error = false) => { get('feedback').textContent = message; get('feedback').dataset.error = String(error); };
   const text = (tag: string, value: string, className = '') => { const element = document.createElement(tag); element.textContent = value; element.className = className; return element; };
   const button = (label: string, action: () => void, className = 'al-button') => { const element = document.createElement('button'); element.type = 'button'; element.className = className; element.textContent = label; element.addEventListener('click', action); return element; };
-  const base = () => `/v1/admin/allegro/stores/${encodeURIComponent(store!.external_id)}/drafts`;
-  const endpoint = (path: string) => `${store!.credentials.backend_url.replace(/\/$/, '')}${path}`;
-  async function api(path: string, init?: RequestInit) {
+  const base = (source = store) => `/v1/admin/allegro/stores/${encodeURIComponent(source!.external_id)}/drafts`;
+  const endpoint = (path: string, source = store) => `${source!.credentials.backend_url.replace(/\/$/, '')}${path}`;
+  const sourceForProduct = (product: Product | undefined) => product?.__storeId ? stores.find(item => item.id === product.__storeId) : store;
+  async function api(path: string, init?: RequestInit, source = store) {
     const method = String(init?.method || 'GET').toUpperCase();
     const retryDelays = method === 'GET' ? [0, 300, 900] : [0];
     let lastStatus = 0, lastResult: any = null;
     for (const delay of retryDelays) {
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));
-      const response = await authenticatedFetch(endpoint(path), init);
+      const response = await authenticatedFetch(endpoint(path, source), init);
       const result = await response.json().catch(() => null);
       if (response.ok && result) return result;
       lastStatus = response.status; lastResult = result;
@@ -249,19 +250,27 @@ export function initAllegroListing() {
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
-      if (!store) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
-      const collected: Product[] = []; let offset = 0, total = 0;
-      do {
-        const route = store.provider === 'subiekt' ? 'subiekt' as const : store.provider === 'csv' ? 'csv' : store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-        const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(store.external_id)}/products?limit=2000&offset=${offset}`);
-        if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
-        total = Number(result.total) || 0;
-        if (!result.products.length && offset < total) throw new Error('Nie udało się wczytać całego katalogu. Odśwież listę.');
-        collected.push(...result.products); offset += result.products.length;
-      } while (offset < total);
-      const saved = await api(base());
-      if (!Array.isArray(saved.drafts)) throw new Error('Nie udało się odczytać zapisanych szkiców.');
-      products = collected; drafts = new Map(saved.drafts.map((draft: AllegroDraft) => [draft.productId, draft]));
+      const selectedStore = storePicker?.value ? stores.find(item => item.id === storePicker!.value) : undefined;
+      store = selectedStore;
+      const sources = selectedStore ? [selectedStore] : stores;
+      if (!sources.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
+      const collected: Product[] = [], collectedDrafts = new Map<string, AllegroDraft>();
+      for (const source of sources) {
+        let offset = 0, total = 0;
+        do {
+          const route = source.provider === 'subiekt' ? 'subiekt' as const : source.provider === 'csv' ? 'csv' : source.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+          const result = await api(`/v1/admin/${route}/stores/${encodeURIComponent(source.external_id)}/products?limit=2000&offset=${offset}`, undefined, source);
+          if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
+          total = Number(result.total) || 0;
+          if (!result.products.length && offset < total) throw new Error('Nie udało się wczytać całego katalogu. Odśwież listę.');
+          collected.push(...result.products.map((product: Product) => ({ ...product, __storeId: source.id })));
+          offset += result.products.length;
+        } while (offset < total);
+        const saved = await api(base(source), undefined, source);
+        if (!Array.isArray(saved.drafts)) throw new Error('Nie udało się odczytać zapisanych szkiców.');
+        for (const draft of saved.drafts as AllegroDraft[]) collectedDrafts.set(draft.productId, draft);
+      }
+      products = collected; drafts = collectedDrafts;
       feedback('');
     } catch (error) { loadFailed = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
     finally { get('data-skeleton').hidden = true; busy = false; if (storePicker) storePicker.disabled = !stores.length; window.dispatchEvent(new CustomEvent('allegro:filters-lock', { detail: { locked: false } })); render(); }
@@ -297,14 +306,14 @@ export function initAllegroListing() {
           if (!product) throw new Error('Nie znaleziono produktu w magazynie.');
           if ((action === 'save' && drafts.has(id)) || (action === 'delete' && !drafts.has(id))) { skipped++; }
           else if (action === 'delete') {
-            await api(`${base()}/${encodeURIComponent(id)}`, { method: 'DELETE' }); drafts.delete(id); success++;
+            const source = sourceForProduct(product); await api(`${base(source)}/${encodeURIComponent(id)}`, { method: 'DELETE' }, source); drafts.delete(id); success++;
           } else {
             const draft = normalizeDraft(drafts.get(id) || fromProduct(product));
             if (action === 'check') {
               const issues = draftIssues(draft);
               if (issues.length) throw new Error(`Do uzupełnienia: ${issues.join(', ')}.`);
             } else {
-              const result = await api(`${base()}/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) });
+              const source = sourceForProduct(product); const result = await api(`${base(source)}/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, source);
               drafts.set(id, result.draft);
             }
             success++;
@@ -632,7 +641,8 @@ export function initAllegroListing() {
       controls.forEach(control => control.disabled = true);
       try {
         const query = new URLSearchParams({ action: 'publish', replaceOfferId: id, confirmSellerId: previous.sellerId });
-        const next = await api(`${base()}/${encodeURIComponent(editing[index].productId)}?${query}`, { method: 'POST' });
+        const source = sourceForProduct(products.find(item => String(item.id) === editing[index].productId));
+        const next = await api(`${base(source)}/${encodeURIComponent(editing[index].productId)}?${query}`, { method: 'POST' }, source);
         if (next.replacementAvailable || next.alreadyPublished) showPreviousOffer(index, next);
         else if (next.publication?.offerId) cardFeedback(index, `Nowa oferta przekazana do publikacji · Allegro ID: ${next.publication.offerId}.`);
         else throw new Error('Brak potwierdzenia publikacji. Sprawdź konto Allegro przed ponowieniem.');
@@ -659,7 +669,7 @@ export function initAllegroListing() {
     let saved = 0;
     try {
       for (const [index, draft] of payloads.entries()) {
-        try { const result = await api(`${base()}/${encodeURIComponent(draft.productId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }); drafts.set(draft.productId, result.draft); Object.assign(editing[index], result.draft); saved++; cardFeedback(index, 'Szkic zapisany.'); }
+        try { const source = sourceForProduct(products.find(item => String(item.id) === draft.productId)); const result = await api(`${base(source)}/${encodeURIComponent(draft.productId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, source); drafts.set(draft.productId, result.draft); Object.assign(editing[index], result.draft); saved++; cardFeedback(index, 'Szkic zapisany.'); }
         catch (error) { cardFeedback(index, `Nie zapisano: ${(error as Error).message}`); }
       }
       dirty = saved !== payloads.length;
@@ -690,7 +700,8 @@ export function initAllegroListing() {
     try {
       for (const [index, draft] of editing.entries()) {
         try {
-          const result = await api(`${base()}/${encodeURIComponent(draft.productId)}?action=publish`, { method: 'POST' });
+          const source = sourceForProduct(products.find(item => String(item.id) === draft.productId));
+          const result = await api(`${base(source)}/${encodeURIComponent(draft.productId)}?action=publish`, { method: 'POST' }, source);
           if (result.replacementAvailable || result.alreadyPublished) {
             if (result.replacementAvailable) awaitingConfirmation++; else existingOffers++;
             showPreviousOffer(index, result); continue;
@@ -771,7 +782,7 @@ export function initAllegroListing() {
     filtersBound = true;
     storePicker = root.querySelector<HTMLSelectElement>('[data-products-store-native]');
     for (const name of ['search', 'sort', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
-    storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker!.value) || stores[0]; void loadCatalog(); });
+    storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });
     render();
   };
   bindFilters();
@@ -798,7 +809,7 @@ export function initAllegroListing() {
         const current = catalogs.get(key);
         if (!current || entry.id === productStore?.id) catalogs.set(key, entry);
       }
-      stores = [...catalogs.values()]; store = stores.find(entry => entry.id === productStore?.id) || stores[0];
+      stores = [...catalogs.values()]; store = undefined;
       storePicker = root!.querySelector<HTMLSelectElement>('[data-products-store-native]');
       if (storePicker) {
         const select = storePicker; select.replaceChildren();
