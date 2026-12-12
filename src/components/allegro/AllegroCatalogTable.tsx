@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Tag } from 'antd';
+import { Button, Pagination, Select, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 
 export interface AllegroCatalogRow { id: string; name: string; sku: string; identifier: string; image?: string; status: string; statusKind: 'listed' | 'activating' | 'draft' | 'neutral'; stock: string; price: string; }
-interface TableState { rows: AllegroCatalogRow[]; selected: string[]; loading: boolean; busy: boolean; }
+interface TableState { rows: AllegroCatalogRow[]; selected: string[]; loading: boolean; busy: boolean; page: number; pageSize: number; total: number; }
 const skeletonRows = Array.from({ length: 6 }, (_, index) => ({ id: `loading-${index}` }));
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
@@ -14,7 +14,7 @@ function SkeletonCell({ column }: { column: number }) {
 }
 
 export default function AllegroCatalogTable() {
-  const [state, setState] = useState<TableState>({ rows: [], selected: [], loading: true, busy: false });
+  const [state, setState] = useState<TableState>({ rows: [], selected: [], loading: true, busy: false, page: 1, pageSize: 50, total: 0 });
   const loadingRows = state.loading;
   const locked = loadingRows || state.busy;
 
@@ -33,7 +33,7 @@ export default function AllegroCatalogTable() {
   }, []);
 
   const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [
-    { title: 'Nazwa produktu', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><strong>{row.name}</strong>{row.identifier && <small>{row.identifier}</small>}</div></div> },
+    { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><strong>{row.name}</strong>{row.identifier && <small>{row.identifier}</small>}</div></div> },
     { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag className={`al-listing-status ${row.statusKind === 'listed' ? 'is-listed' : row.statusKind === 'draft' ? 'is-draft' : row.statusKind === 'activating' ? 'is-activating' : ''}`}>{row.status}</Tag> },
     { title: 'Stan', dataIndex: 'stock', key: 'stock', width: 110, align: 'right' },
     { title: 'Cena', dataIndex: 'price', key: 'price', width: 140, align: 'right' },
@@ -41,7 +41,22 @@ export default function AllegroCatalogTable() {
   ], [locked]);
 
   const dataSource = loadingRows ? skeletonRows.map(row => ({ id: row.id } as AllegroCatalogRow)) : state.rows;
-  return <AdminAntProvider><div aria-busy={loadingRows} data-allegro-table className={`relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
+  return <AdminAntProvider>
+    <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-[.8rem]">
+      <span className="text-[var(--muted)]" role="status">{state.selected.length} zaznaczonych</span>
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+        <strong className="whitespace-nowrap">{loadingRows ? '—' : state.total} produktów</strong>
+        <label htmlFor="allegro-page-size" className="text-[var(--muted)]">Na stronę</label>
+        <Select id="allegro-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={state.pageSize} options={[25,50,100].map(value => ({ value, label: String(value) }))} onChange={size => {
+          const field = document.querySelector<HTMLSelectElement>('[data-allegro-listing] [data-page-size]');
+          if (field) { field.value = String(size); field.dispatchEvent(new Event('change', { bubbles: true })); }
+        }} />
+        <Pagination current={state.page} pageSize={state.pageSize} total={state.total} disabled={locked} showSizeChanger={false} showLessItems
+          className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]"
+          onChange={page => window.dispatchEvent(new CustomEvent('allegro:table-page', { detail: { page } }))} />
+      </div>
+    </div>
+    <div aria-busy={loadingRows} data-allegro-table className={`al-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
     <ProTable<AllegroCatalogRow> components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={() => loadingRows ? { 'data-products-skeleton-row': true, 'aria-hidden': true } : {}} />
   </div></AdminAntProvider>;
 }

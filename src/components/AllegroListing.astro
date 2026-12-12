@@ -1,5 +1,6 @@
 ---
 import AllegroCatalogTable from './allegro/AllegroCatalogTable';
+import AllegroCatalogFilters from './allegro/AllegroCatalogFilters';
 import Icon from './Icon.astro';
 import '../styles/allegro-listing.css';
 import '../styles/product-list.css';
@@ -11,14 +12,10 @@ import '../styles/product-list.css';
   <p class="al-feedback" data-feedback role="status" aria-live="polite"></p>
   <section data-catalog>
     <div class="al-card al-catalog-card">
-    <div class="products-list-toolbar">
-      <label class="products-search"><span class="sr-only">Filtruj produkty</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-products-search /></label>
-      <label class="products-store-picker"><select data-products-store aria-label="Wybierz magazyn"><option value="" selected>Wszystkie magazyny</option></select></label>
-      <label class="products-sort"><select data-products-sort aria-label="Sortowanie"><option value="default">Domyślne</option><option value="name">Nazwa A–Z</option><option value="price-desc">Cena: od najwyższej</option><option value="stock-desc">Stan: od najwyższego</option></select></label>
-    </div>
-      <div class="al-catalog-toolbar">
+    <AllegroCatalogFilters client:only="react" />
+      <div hidden aria-hidden="true">
         <div class="al-toolbar-left">
-          <label class="products-select-all"><input type="checkbox" data-products-select-all /><span>Zaznacz wszystko</span></label>
+          <span class="products-selected" data-selected-top role="status">0 zaznaczonych</span>
         </div>
         <div class="al-toolbar-right"><span data-results></span><span class="sr-only" data-total>0</span><label>Na stronę<select data-page-size aria-label="Na stronę"><option>25</option><option selected>50</option><option>100</option></select></label><button class="al-button" type="button" data-prev aria-label="Poprzednia strona">‹</button><button class="al-button" type="button" data-next aria-label="Następna strona">›</button></div>
       </div>
