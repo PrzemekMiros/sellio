@@ -1,0 +1,98 @@
+import { authenticatedFetch } from './auth';
+import { readAllegroResponse } from './allegro-response';
+import { createContentUpdates } from './allegro-content-updates';
+import { createOfferRepair } from './allegro-offer-repair';
+
+export type OffersState = {
+  offers: any[]; busy: boolean; loading: boolean; message: string;
+  counts: Record<string, number>; total: number | null; page: number; pageSize: number; status: string;
+};
+
+export const initialOffersState: OffersState = {
+  offers: [], busy: true, loading: true, message: '', counts: {}, total: null, page: 1, pageSize: 50, status: '',
+};
+
+/** Keeps the existing publication, source-update and repair workflows behind the React list. */
+export function createOffersController(root: HTMLElement, notify: (state: OffersState) => void) {
+  let state = { ...initialOffersState, busy: false };
+  let phrase = '', countsNeeded = true, disposed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const patch = (value: Partial<OffersState>) => { state = { ...state, ...value }; if (!disposed) notify(state); };
+  const api = async (path = '', init?: RequestInit) => {
+    const endpoint = path.startsWith('/catalog/') || path.startsWith('/categories/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
+    return readAllegroResponse(await authenticatedFetch(endpoint, init), !!init?.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()));
+  };
+  function lock(busy: boolean) {
+    root.setAttribute('aria-busy', String(busy));
+    patch({ busy });
+    const check = root.querySelector<HTMLButtonElement>('[data-check-updates]');
+    if (check) check.disabled = busy;
+  }
+  const updates = createContentUpdates(root, api, lock, () => state.busy, id => void linkSource(id));
+  const repair = createOfferRepair(root, api, lock, () => state.busy, () => { countsNeeded = true; void load(); });
+
+  async function load() {
+    if (disposed || state.busy) return;
+    lock(true); patch({ loading: true, offers: [], message: '' });
+    const query = new URLSearchParams({ phrase, status: state.status, offset: String((state.page - 1) * state.pageSize), limit: String(state.pageSize) });
+    if (countsNeeded) query.set('counts', 'true');
+    try {
+      const data = await api(`?${query}`);
+      if (!Array.isArray(data.offers)) throw new Error('Nieprawidłowa lista ofert.');
+      patch({ offers: data.offers, total: typeof data.totalCount === 'number' ? data.totalCount : null,
+        counts: data.statusCounts || state.counts, message: data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.' });
+      if (data.statusCounts) countsNeeded = false;
+    } catch (error) { patch({ total: null, message: (error as Error).message }); }
+    finally { patch({ loading: false }); lock(false); }
+  }
+  async function linkSource(id: string) {
+    if (state.busy) return;
+    try {
+      const current = await api(`/${id}`);
+      const sku = window.prompt('Wpisz dokładne SKU produktu Sellnexo, który odpowiada tej ofercie. Powiązanie zostanie zapisane tylko wtedy, gdy SKU wskazuje jeden produkt.', current.external?.id || '');
+      if (sku == null || !sku.trim()) return;
+      lock(true);
+      await api(`/${id}/source-link`, { method: 'POST', body: JSON.stringify({ sku: sku.trim() }) });
+      lock(false); await updates.update([id]);
+    } catch (error) { lock(false); patch({ message: (error as Error).message }); }
+  }
+  async function activate(ids: string[]) {
+    if (state.busy || !ids.length) return;
+    lock(true); updates.startProgress('Wystawianie szkiców', ids.length);
+    let activated = 0;
+    const failures: string[] = [];
+    try {
+      for (const id of ids) {
+        patch({ message: `Wystawianie szkiców… ${activated + failures.length + 1} z ${ids.length}` });
+        try {
+          const name = state.offers.find(row => String(row.id) === id)?.name;
+          const result = await api(`/${id}/activate`, { method: 'POST' });
+          if (result.pending && result.operation) {
+            for (let attempt = 0; attempt < 8; attempt++) {
+              await new Promise(resolve => setTimeout(resolve, 1000));
+              if (!(await api(`/${id}/operations/${result.operation}`)).pending) break;
+            }
+          }
+          activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: 'done', message: 'Wystawiono szkic.' });
+        } catch (error) {
+          failures.push(`${id}: ${(error as Error).message}`);
+          updates.updateProgress(activated + failures.length, ids.length, { id, state: 'error', message: (error as Error).message });
+        }
+      }
+      countsNeeded = true; lock(false); await load();
+      patch({ message: `Wysłano do publikacji: ${activated}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 3).join('; ')}` : ''}` });
+    } finally { updates.finishProgress(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}.`); lock(false); }
+  }
+  const beforeUnload = (event: BeforeUnloadEvent) => { if (state.busy) event.preventDefault(); };
+  window.addEventListener('beforeunload', beforeUnload);
+  void load();
+  return {
+    search(value: string) { phrase = value; clearTimeout(timer); timer = setTimeout(() => { countsNeeded = true; patch({ page: 1 }); void load(); }, 300); },
+    refresh() { clearTimeout(timer); countsNeeded = true; patch({ page: 1 }); void load(); },
+    status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
+    page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
+    update(ids: string[]) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name); },
+    activate, repair: (id: string) => { if (!state.busy) void repair.open(id); },
+    dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
+  };
+}

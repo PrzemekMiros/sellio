@@ -22,7 +22,16 @@ export function filterValues(value: unknown): string[] {
   return [String(value)].filter(value => value.trim() !== '');
 }
 export function productFilterValue(product: CatalogProduct, key: string): unknown {
-  if (key === 'manufacturer') return product.manufacturer ?? product.brand;
+  if (key === 'manufacturer') {
+    const direct = [product.manufacturer, product.brand, product.brands].flatMap(filterValues);
+    if (direct.some(value => value.trim())) return direct;
+    // WooCommerce stores may expose the manufacturer as a product attribute.
+    return (Array.isArray(product.attributes) ? product.attributes : [])
+      .filter((attribute: { name?: string; slug?: string }) =>
+        [attribute.name, attribute.slug].some(name =>
+          /^(pa_)?(producent|marka|manufacturer|brand)$/i.test(String(name ?? '').trim())))
+      .flatMap((attribute: { options?: unknown; value?: unknown }) => filterValues(attribute.options ?? attribute.value));
+  }
   if (key === 'ean') return product.ean ?? product.global_unique_id;
   if (key === 'price') return product.price ?? product.regular_price;
   if (['weight', 'height', 'width', 'length'].includes(key)) return product[key] ?? product.dimensions?.[key];

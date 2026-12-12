@@ -1,0 +1,55 @@
+/* Scoped to the React offer list; the existing repair/update dialogs keep their contracts. */
+[data-offers-boot] { min-width: 0; }
+[data-offer-manager] .offers-ant-panel { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--list-radius); background: var(--surface); }
+/* Theme tokens are available before React, unlike Ant's client-side color algorithm. */
+.offers-ant-panel .ant-input-affix-wrapper,
+.offers-ant-panel .ant-select-selector,
+.offers-ant-panel .ant-checkbox-inner,
+.offers-ant-panel .ant-btn-default {
+  background: var(--surface) !important;
+  border-color: var(--border) !important;
+}
+.offers-ant-panel .ant-input-affix-wrapper .ant-input { background: transparent !important; }
+.offers-ant-panel .ant-checkbox-checked .ant-checkbox-inner { background: var(--accent) !important; border-color: var(--accent) !important; }
+.offers-ant-panel .ant-btn:disabled { color: var(--muted); }
+.offers-ant-statuses { display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.offers-ant-statuses .ant-btn { height: 36px; flex-shrink: 0; }
+.offer-count { padding: 0 6px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; opacity: .8; }
+.offers-ant-search { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid var(--border); }
+.offers-ant-search > .ant-input-affix-wrapper { flex: 1; height: 42px; padding: 0 12px; align-items: center; }
+.offers-ant-search > .ant-btn { height: 42px; }
+[data-offer-manager] .offers-ant-search .ant-input { border: 0; border-radius: 0; background: transparent; padding: 0; height: 40px; min-height: 0; font: inherit; outline: none; box-shadow: none; }
+[data-offer-manager] .offers-ant-search .ant-input-prefix { flex: 0 0 20px; margin-inline-end: 12px; color: var(--muted); }
+[data-offer-manager] .offers-ant-search .ant-input:is(:focus, :focus-visible) {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.offers-ant-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+[data-offer-manager] .offers-ant-panel .ant-checkbox-wrapper { display: inline-flex; flex-direction: row; align-items: center; gap: 0; font-size: 13px; font-weight: 400; }
+[data-offer-manager] .offers-ant-tools > .ant-btn { height: 36px; }
+.offers-ant-tools .offers-actions { display: flex; justify-content: space-between; align-items: center; width: 176px; }
+.offers-selected { color: var(--muted); white-space: nowrap; }
+.offers-ant-pagination { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.offers-ant-pagination .ant-select { width: 80px; height: 36px; }
+.offers-ant-pagination > .ant-btn,.offers-current-page { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+.offers-current-page { border: 1px solid var(--border); border-radius: 6px; font-weight: 600; }
+[data-offer-manager] .offers-list-message { padding: 8px 12px; font-size: 12px; }
+.offers-list-message:empty { display: none; }
+.offers-ant-panel .ant-table { font-size: 14px; }
+.offers-ant-panel .ant-table-thead > tr > th { height: 44px; padding: 8px 16px; background: var(--list-header); color: var(--text); font-size: 12px; font-weight: 600; }
+.offers-ant-panel .ant-table-tbody > tr > td { padding: 12px 16px; border-color: var(--border); }
+.offers-ant-panel .ant-table small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.offers-ant-panel .offer-thumbnail { width: 54px; height: 44px; object-fit: contain; }
+.offers-ant-panel .offer-no-image { display: grid; place-items: center; color: var(--muted); }
+.offers-ant-panel .offer-title { color: var(--text); font-weight: 600; }
+.offers-ant-panel .offer-title:hover { color: var(--accent); }
+.offers-ant-panel .offer-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.offers-ant-panel .ant-select-selection-search-input { border: 0 !important; padding: 0 !important; outline: none !important; box-shadow: none !important; }
+[data-offer-manager] > .ao-source-note { margin: 12px 0; }
+@media (max-width: 600px) {
+  .offers-ant-search { flex-wrap: wrap; }
+  .offers-ant-search > .ant-input-affix-wrapper { flex-basis: 100%; }
+  .offers-ant-search > .ant-btn { width: 100%; }
+  .offers-ant-pagination { width: 100%; }
+}

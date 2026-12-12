@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Checkbox, Dropdown, Input, Select, Table, Tag } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import AdminAntProvider from '../ui/AdminAntProvider';
+import { createOffersController, initialOffersState } from '../../lib/allegro-offers-controller';
+
+const statuses = [['ACTIVE', 'Trwające'], ['ENDED', 'Zakończone'], ['ACTIVATING', 'W kolejce'], ['INACTIVE', 'Szkice'], ['ERROR', 'Błędne']];
+const statusNames: Record<string, string> = { ACTIVE: 'Trwająca', ENDED: 'Zakończona', ACTIVATING: 'W kolejce', INACTIVE: 'Szkic', ERROR: 'Błędna' };
+const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
+
+export default function AllegroOffersTable() {
+  const host = useRef<HTMLDivElement>(null);
+  const controller = useRef<ReturnType<typeof createOffersController>>();
+  const [state, setState] = useState(initialOffersState);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<React.Key[]>([]);
+  useEffect(() => {
+    controller.current = createOffersController(host.current!.closest('[data-offer-manager]') as HTMLElement, next => {
+      setState(next); if (next.loading) setSelected([]);
+    });
+    return () => controller.current?.dispose();
+  }, []);
+  const ids = selected.map(String);
+  const drafts = state.offers.filter(row => ids.includes(String(row.id)) && row.publication?.status === 'INACTIVE').map(row => String(row.id));
+  const exportCSV = () => {
+    const rows = state.offers.filter(row => !ids.length || ids.includes(String(row.id)));
+    const cell = (value: unknown) => `"${String(value ?? '').replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
+    const csv = [['ID oferty', 'Nazwa', 'Sygnatura', 'Ilość', 'Cena', 'Waluta', 'Status'], ...rows.map(row => [row.id, row.name, row.external?.id, row.stock?.available, row.sellingMode?.price?.amount, row.sellingMode?.price?.currency, row.publication?.status])].map(row => row.map(cell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'oferty-allegro.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const columns: ColumnsType<any> = [
+    { title: 'Zdjęcie', width: 84, render: (_, row) => row.primaryImage?.url ? <img className="offer-thumbnail" src={row.primaryImage.url} alt="" loading="lazy" /> : <span className="offer-thumbnail offer-no-image">—</span> },
+    { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><a className="offer-title" href={`https://allegro.pl/oferta/${encodeURIComponent(String(row.id))}`} target="_blank" rel="noopener noreferrer">{row.name}</a><small>Allegro ID: {row.id}{row.external?.id ? ` · Sygnatura: ${row.external.id}` : ''}</small></> },
+    { title: 'Ilość w ofercie', width: 130, render: (_, row) => <>{row.stock?.available == null ? '—' : `${row.stock.available} szt.`}{row.stock?.sold != null && <small>{row.stock.sold} sprzedanych</small>}</> },
+    { title: 'Cena', width: 130, align: 'right', render: (_, row) => { const price = row.sellingMode?.price; return price?.amount == null ? '—' : <strong>{Number(price.amount).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {price.currency || ''}</strong>; } },
+    { title: 'Status', width: 140, render: (_, row) => <div className="offer-status"><Tag color={row.publication?.status === 'ACTIVE' ? 'green' : row.publication?.status === 'ERROR' ? 'red' : undefined}>{statusNames[row.publication?.status] || 'Nieznany'}</Tag>{row.publication?.status === 'INACTIVE' && <Button disabled={state.busy} onClick={() => controller.current?.repair(String(row.id))}>Popraw szkic</Button>}</div> },
+    { title: 'Czas trwania', width: 190, render: (_, row) => <>{row.publication?.startedAt ? `Od ${date(row.publication.startedAt)}` : 'Nie rozpoczęto'}<small>{row.publication?.endedAt ? `Do ${date(row.publication.endedAt)}` : 'Brak daty zakończenia'}</small></> },
+  ];
+  const hasNext = state.total == null ? state.offers.length === state.pageSize : state.page * state.pageSize < state.total;
+  return <AdminAntProvider><div ref={host} className="offers-ant-panel">
+    <div className="offers-ant-statuses" role="group" aria-label="Status ofert">
+      {statuses.map(([value, label]) => <Button key={value} type={state.status === value ? 'primary' : 'text'} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className="offer-count">{state.counts[value] ?? '—'}</span></Button>)}
+    </div>
+    <form className="offers-ant-search" onSubmit={event => { event.preventDefault(); controller.current?.refresh(); }}>
+      <Input aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear disabled={state.busy} value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
+        prefix={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>} />
+      <Button htmlType="submit" disabled={state.busy}>Szukaj / odśwież</Button>
+    </form>
+    <div className="offers-ant-tools">
+      <Checkbox disabled={state.busy || !state.offers.length} checked={!!state.offers.length && selected.length === state.offers.length} indeterminate={!!selected.length && selected.length < state.offers.length} onChange={event => setSelected(event.target.checked ? state.offers.map(row => String(row.id)) : [])}>Zaznacz wszystko</Checkbox>
+      <Dropdown trigger={['click']} menu={{ items: [
+        { key: 'update', label: 'Zaktualizuj', disabled: state.busy || !ids.length, onClick: () => controller.current?.update(ids) },
+        { key: 'activate', label: 'Wystaw szkice', disabled: state.busy || !drafts.length, onClick: () => void controller.current?.activate(drafts) },
+        { key: 'delete', label: 'Usuń', disabled: true, title: 'Usuwanie ofert nie jest jeszcze dostępne' },
+      ] }}><Button className="offers-actions" data-update-selected disabled={state.busy}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
+      <Button disabled={state.busy || !state.offers.length} onClick={exportCSV}>Eksportuj CSV</Button>
+      <span className="offers-selected" data-selected-count>Wybrano: {selected.length}</span>
+      <nav className="offers-ant-pagination" aria-label="Strony ofert"><strong>{state.total ?? state.offers.length} ofert</strong>
+        <label htmlFor="offers-page-size">Na stronę</label><Select id="offers-page-size" aria-label="Na stronę" disabled={state.busy} value={state.pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={size => controller.current?.page(1, size)} />
+        <Button aria-label="Poprzednia strona" disabled={state.busy || state.page === 1} onClick={() => controller.current?.page(state.page - 1, state.pageSize)}>‹</Button>
+        <span className="offers-current-page" aria-label="Aktualna strona">{state.page}</span>
+        <Button aria-label="Następna strona" disabled={state.busy || !hasNext} onClick={() => controller.current?.page(state.page + 1, state.pageSize)}>›</Button>
+      </nav>
+    </div>
+    <p className="offers-list-message" data-list-message role="status" aria-live="polite">{state.loading ? 'Ładowanie ofert Allegro…' : state.message}</p>
+    {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
+    <Table columns={columns} dataSource={state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} scroll={{ x: 1140 }} locale={{ emptyText: state.loading ? 'Ładowanie ofert…' : 'Brak ofert spełniających filtry.' }}
+      rowSelection={{ selectedRowKeys: selected, onChange: setSelected, getCheckboxProps: row => ({ disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
+  </div></AdminAntProvider>;
+}

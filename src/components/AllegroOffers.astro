@@ -1,40 +1,14 @@
 ---
-import DataSkeleton from './DataSkeleton.astro';
+import AllegroOffersTable from './allegro/AllegroOffersTable';
+import AllegroOffersFallback from './allegro/AllegroOffersFallback.astro';
+import '../styles/allegro-offers-ant.css';
 import '../styles/allegro-listing.css';
 import '../styles/allegro-management.css';
 ---
 <section class="al-listing ao" data-offer-manager aria-label="Zarządzanie ofertami Allegro">
-  <div class="ao-status-tabs" role="group" aria-label="Status ofert">
-    <button type="button" data-status="ACTIVE" aria-pressed="false">Trwające <span data-count="ACTIVE">—</span></button>
-    <button type="button" data-status="ENDED" aria-pressed="false">Zakończone <span data-count="ENDED">—</span></button>
-    <button type="button" data-status="ACTIVATING" aria-pressed="false">W kolejce <span data-count="ACTIVATING">—</span></button>
-    <button type="button" data-status="INACTIVE" aria-pressed="false">Szkice <span data-count="INACTIVE">—</span></button>
-    <button type="button" data-status="ERROR" aria-pressed="false">Błędne <span data-count="ERROR">—</span></button>
-  </div>
-  <div class="ao-board">
-    <form data-filters class="ao-toolbar ao-searchbar">
-      <label class="products-search ao-offer-search"><span class="sr-only">Filtruj oferty</span><span aria-hidden="true">⌕</span><input name="phrase" type="search" placeholder="Filtruj produkty po nazwie lub SKU" data-offers-search /></label>
-      <input type="hidden" name="status" value="" />
-      <button class="al-button" type="submit">Szukaj / odśwież</button>
-    </form>
-    <div class="ao-toolbar ao-table-tools">
-      <label class="ao-select-all"><input type="checkbox" data-select-all /> Zaznacz wszystko</label>
-      <button type="button" class="products-actions-trigger" popovertarget="products-actions-menu">Akcje <span aria-hidden="true">⌄</span></button>
-      <div id="products-actions-menu" class="products-actions-menu" popover="auto" aria-label="Akcje dla zaznaczonych ofert">
-        <button type="button" data-update-selected disabled>Zaktualizuj</button>
-        <button type="button" data-activate-selected disabled>Wystaw szkice</button>
-        <button type="button" class="products-action-delete" data-delete-selected>Usuń</button>
-      </div>
-      <button type="button" class="al-button" data-export disabled>Eksportuj CSV</button>
-      <span data-selected-count>Wybrano: 0</span>
-      <nav class="ao-pagination" aria-label="Strony ofert"><span data-offers-total>0 ofert</span><label>Na stronę<select data-offers-page-size aria-label="Na stronę"><option>25</option><option selected>50</option><option>100</option></select></label><button type="button" class="al-button" data-prev aria-label="Poprzednia strona">‹</button><span class="ao-current-tab" data-current-tab aria-label="Aktualna strona">1</span><button type="button" class="al-button" data-next aria-label="Następna strona">›</button></nav>
-    </div>
-    <p data-list-message role="status" aria-live="polite"></p>
-    <div class="ao-table-scroll" tabindex="0" role="region" aria-label="Tabela ofert Allegro">
-      <table class="ao-table"><caption class="sr-only">Oferty na połączonym koncie Allegro</caption><thead><tr><th scope="col"><span class="sr-only">Zaznacz</span></th><th scope="col">Zdjęcie</th><th scope="col">Tytuł oferty / identyfikatory</th><th scope="col">Ilość w ofercie</th><th scope="col">Cena</th><th scope="col">Status</th><th scope="col">Czas trwania</th></tr></thead><tbody data-offers></tbody></table>
-    </div>
-    <DataSkeleton label="Ładowanie ofert Allegro…" />
-  </div>
+  <AllegroOffersTable client:only="react">
+    <AllegroOffersFallback slot="fallback" />
+  </AllegroOffersTable>
   <p class="ao-source-note">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian. Wystaw zaznaczone szkice” automatycznie używa aktualnego opisu zapisanego w powiązanym produkcie Sellnexo.</p>
   <section class="ao-update-results" data-results-panel tabindex="-1" hidden aria-label="Wyniki aktualizacji">
     <h2>Aktualizacja ofert</h2>
@@ -66,7 +40,3 @@ import '../styles/allegro-management.css';
     </form>
   </dialog>
 </section>
-<script>
-  import { initOfferManager } from '../lib/allegro-management';
-  initOfferManager();
-</script>
