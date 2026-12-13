@@ -182,6 +182,22 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
   const [htmlLineCount, setHtmlLineCount] = useState(1);
   const [htmlSource, setHtmlSource] = useState('');
+  useEffect(() => {
+    const container = containerRef.current;
+    const input = container?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+    if (!container || !input || editorMode !== 'html') return;
+    const resize = () => {
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    resize();
+    let width = container.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width !== container.clientWidth) { width = container.clientWidth; resize(); }
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [htmlSource, editorMode]);
   const updateHtmlLineCount = (value: string) => setHtmlLineCount(Math.max(1, value.split('\n').length));
   useEffect(() => {
     const hydrate = () => {
@@ -224,7 +240,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
         {editorMode === 'html' && <Button aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
       </Space>
     </div>
-    <Space hidden={editorMode === 'html'} wrap className="product-copy-toolbar" style={{ display: editorMode === 'html' ? 'none' : 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorFillAlter }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+    <Space hidden={editorMode === 'html'} wrap className="product-copy-toolbar" style={{ display: editorMode === 'html' ? 'none' : 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
       <Button type="text" aria-label="Przenieś blok" title="Przenieś blok" icon={<DragOutlined />} />
       <Button type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
       <Space wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
@@ -239,8 +255,8 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
       <Button type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
       <Button type="text" onClick={event => runRichEditorCommand(event, 'hiliteColor', 'yellow')} aria-label="Kolor zaznaczenia" title="Kolor zaznaczenia" icon={<HighlightOutlined />} />
       <Space wrap size={token.marginXXS}>
-        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana" icon={<UnorderedListOutlined />}>Punktowana</Button>
-        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertOrderedList')} aria-label="Lista numerowana" title="Lista numerowana" icon={<OrderedListOutlined />}>Numerowana</Button>
+        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana" icon={<UnorderedListOutlined />} />
+        <Button type="text" onClick={event => runRichEditorCommand(event, 'insertOrderedList')} aria-label="Lista numerowana" title="Lista numerowana" icon={<OrderedListOutlined />} />
         <Button type="text" onClick={event => runRichEditorCommand(event, 'justifyLeft')} aria-label="Wyrównaj do lewej" title="Wyrównaj tekst" icon={<AlignLeftOutlined />} />
       </Space>
       <Button type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link" icon={<LinkOutlined />} />
@@ -252,7 +268,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
       <div ref={codeGutterRef} className="rich-editor-code-gutter" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
       <div className="rich-editor-code-content">
         <pre ref={codeHighlightRef} className="rich-editor-code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
-        <textarea name={name} rows={large ? 16 : 10} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="soft" value={htmlSource}
+        <textarea name={name} rows={1} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="soft" value={htmlSource}
         onInput={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onChange={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onScroll={event => { if (codeGutterRef.current) codeGutterRef.current.scrollTop = event.currentTarget.scrollTop; if (codeHighlightRef.current) { codeHighlightRef.current.scrollTop = event.currentTarget.scrollTop; codeHighlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } }}

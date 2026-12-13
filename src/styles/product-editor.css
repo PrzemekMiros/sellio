@@ -163,7 +163,15 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .product-editor-ant-host .rich-editor-toolbar .ant-space-compact .ant-btn:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control) !important; }
 .product-editor-ant-host .rich-editor-toolbar .ant-space-compact .ant-btn:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0 !important; }
 .rich-editor-visual { min-height: 150px; box-sizing: border-box; padding: 14px; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: 0 0 7px 7px; background: var(--surface); font-size: .86rem; line-height: 1.65; outline: none; }
-.rich-editor-visual-large { min-height: 260px; }
+.product-editor-ant-host .rich-editor-visual { height: auto; min-height: 0; max-height: none; overflow: visible; }
+.rich-editor-visual ul { list-style-type: disc; }
+.rich-editor-visual ol { list-style-type: decimal; }
+.rich-editor-visual :is(ul, ol) { padding-inline-start: 2em; margin-block: .5em; list-style-position: outside; }
+.rich-editor-visual li { display: list-item; }
+.rich-editor-visual ul ul { list-style-type: circle; }
+.rich-editor-visual ul ul ul { list-style-type: square; }
+.product-copy-toolbar { position: sticky; top: 0; z-index: 2; }
+.product-editor-ant-host .information-accordions > .ant-collapse-item > .ant-collapse-content { overflow: visible; }
 .rich-editor-visual:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
 :root[data-theme="dark"] .product-editor-ant-host .rich-editor-visual :is(p, strong, li) { color: var(--text); }
 .rich-editor-visual h2 { margin: 1em 0 .45em; color: var(--text); font-size: 1.35rem; line-height: 1.25; }
@@ -178,6 +186,10 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .rich-description-editor .rich-editor-code { position: relative; z-index: 1; display: block; width: 100%; height: 100%; min-height: 260px; box-sizing: border-box; margin: 0; padding: 16px !important; border: 0 !important; border-radius: 0 !important; outline: 0; tab-size: 2; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; word-break: break-word; color: transparent !important; background: transparent !important; caret-color: #f4f7fb; font: 400 .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace !important; resize: vertical; }
 .rich-description-editor .rich-editor-code::selection { color: transparent; background: rgba(38, 79, 120, .75); }
 .rich-description-editor .rich-editor-code:focus { box-shadow: inset 0 0 0 1px var(--accent); }
+.product-editor-ant-host .rich-editor-code-shell,
+.product-editor-ant-host .rich-editor-code-content,
+.product-editor-ant-host .rich-editor-code-highlight { min-height: 0; height: auto; }
+.product-editor-ant-host .rich-description-editor .rich-editor-code { min-height: 0; max-height: none; overflow: hidden; resize: none; }
 .code-token-comment { color: #6a9955; }
 .code-token-bracket { color: #808080; }
 .code-token-tag { color: #569cd6; }

@@ -87,9 +87,15 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
         background: ${activePageBg}; color: ${tokens.colorText}; border-color: ${tokens.colorPrimary};
       }
       .admin-panel .sellnexo-table-price {
-        font-size: ${tokens.fontSizeSM}px;
-        line-height: ${tokens.lineHeightSM};
+        font-size: ${tokens.fontSize}px;
+        line-height: ${tokens.lineHeight};
         font-variant-numeric: tabular-nums;
+      }
+      .admin-panel .offers-ant-panel .ant-table .offer-duration {
+        font-size: ${tokens.fontSize}px;
+      }
+      .admin-panel .offers-ant-panel .ant-table .offer-duration small {
+        font-size: ${tokens.fontSize - 2}px;
       }
       .admin-panel .ant-select-outlined:not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
         border-color: ${tokens.colorPrimary} !important;
