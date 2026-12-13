@@ -4,19 +4,18 @@ import AdminAntProvider from '../ui/AdminAntProvider';
 
 type StoreOption = { value: string; label: string };
 
-const sortOptions = [
-  { value: 'default', label: 'Domyślne' },
-  { value: 'name', label: 'Nazwa A–Z' },
-  { value: 'price-desc', label: 'Cena: od najwyższej' },
-  { value: 'stock-desc', label: 'Stan: od najwyższego' },
+const stockOptions = [
+  { value: 'available', label: 'W magazynie' },
+  { value: 'empty', label: 'Brak w magazynie' },
+  { value: 'unknown', label: 'Nieokreślony stan' },
 ];
 
 export default function AllegroCatalogFilters() {
   const storeRef = useRef<HTMLSelectElement>(null);
-  const sortRef = useRef<HTMLSelectElement>(null);
+  const stockRef = useRef<HTMLSelectElement>(null);
   const [query, setQuery] = useState('');
   const [store, setStore] = useState('');
-  const [sort, setSort] = useState('default');
+  const [stock, setStock] = useState<string>();
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [locked, setLocked] = useState(false);
 
@@ -48,12 +47,12 @@ export default function AllegroCatalogFilters() {
         setStore(value);
         if (storeRef.current) { storeRef.current.value = value; notify(storeRef.current, 'change'); }
       }} />
-      <Select data-products-sort className="!h-[42px] !text-sm" aria-label="Sortowanie" value={sort} options={sortOptions} disabled={locked} onChange={value => {
-        setSort(value);
-        if (sortRef.current) { sortRef.current.value = value; notify(sortRef.current, 'change'); }
+      <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock} options={stockOptions} onChange={value => {
+        setStock(value);
+        if (stockRef.current) { stockRef.current.value = value || ''; notify(stockRef.current, 'change'); }
       }} />
       <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option></select>
-      <select hidden ref={sortRef} data-products-sort-native aria-hidden="true" tabIndex={-1} defaultValue="default"><option value="default">Domyślne</option></select>
+      <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Każda dostępność</option></select>
     </div>
   </AdminAntProvider>;
 }

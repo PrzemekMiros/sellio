@@ -13,7 +13,7 @@ export function initAllegroListing() {
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Aktualna strona'); currentTab.textContent = '1'; get('prev').after(currentTab);
-  const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(name === 'search' ? '[data-products-filters] input' : `[data-${name === 'sort' ? 'products-sort-native' : name}]`)!;
+  const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(name === 'search' ? '[data-products-filters] input' : `[data-${name === 'stock' ? 'products-stock-native' : name}]`)!;
   window.addEventListener('allegro:table-ready', () => render());
   window.addEventListener('allegro:table-page', event => { page = Math.max(1, (event as CustomEvent<{ page: number }>).detail.page); render(); });
   window.addEventListener('allegro:table-selection', event => { selected = new Set((event as CustomEvent<{ ids: string[] }>).detail.ids); updateSelection(); });
@@ -139,11 +139,8 @@ export function initAllegroListing() {
   const stockKind = (product: Product) => product.stock_status === 'outofstock' || product.stock_quantity === 0 ? 'empty' : Number(product.stock_quantity) > 0 || product.stock_status === 'instock' ? 'available' : 'unknown';
   function filtered() {
     const query = field('search').value.trim().toLocaleLowerCase('pl');
-    const result = products.filter(product => !query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query));
-    const sort = field('sort').value;
-    if (sort === 'name') result.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pl', { sensitivity: 'base' }));
-    if (sort === 'price-desc') result.sort((a, b) => Number(b.price ?? 0) - Number(a.price ?? 0));
-    if (sort === 'stock-desc') result.sort((a, b) => Number(b.stock_quantity ?? 0) - Number(a.stock_quantity ?? 0));
+    const stock = field('stock').value;
+    const result = products.filter(product => (!query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query)) && (!stock || stockKind(product) === stock));
     return result;
   }
   function visibleProducts() { const size = Number(field('page-size').value); return filtered().slice((page - 1) * size, page * size); }
@@ -160,7 +157,7 @@ export function initAllegroListing() {
     get('selection-note').textContent = selected.size ? `Zapisane szkice: ${saved}. Poza bieżącymi filtrami: ${selected.size - matching}. Akcja obejmie wszystkie zaznaczone produkty.` : 'Zaznacz produkty na stronie lub wszystkie wyniki wyszukiwania.';
   }
   function render() {
-    if (!root!.querySelector('[data-products-filters] input') || !root!.querySelector('[data-products-sort-native]')) return;
+    if (!root!.querySelector('[data-products-filters] input') || !root!.querySelector('[data-products-stock-native]')) return;
     const items = filtered(), size = Number(field('page-size').value), pages = Math.max(1, Math.ceil(items.length / size));
     page = Math.min(page, pages);
     if (root!.querySelector('[data-allegro-react-table="true"]')) {
@@ -778,10 +775,10 @@ export function initAllegroListing() {
   get('clear-selection').addEventListener('click', () => { selected.clear(); render(); });
   let filtersBound = false;
   const bindFilters = () => {
-  if (filtersBound || !root.querySelector('[data-products-filters] input') || !root.querySelector('[data-products-sort-native]')) return;
+  if (filtersBound || !root.querySelector('[data-products-filters] input') || !root.querySelector('[data-products-stock-native]')) return;
     filtersBound = true;
     storePicker = root.querySelector<HTMLSelectElement>('[data-products-store-native]');
-    for (const name of ['search', 'sort', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
+    for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
     storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });
     render();
   };

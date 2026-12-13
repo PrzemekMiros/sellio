@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Collapse, Form, Input, Select, Space, Typography } from 'antd';
 
 const tabs = [
@@ -90,8 +89,29 @@ function insertRichEditorHtml(event: React.MouseEvent<HTMLElement>, html: string
   syncRichEditorValue(container);
 }
 
+function escapeCodeHtml(value: string) {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function highlightHtml(value: string) {
+  const escaped = escapeCodeHtml(value);
+  return escaped.replace(/(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?[A-Za-z][\s\S]*?&gt;)/g, token => {
+    if (token.startsWith('&lt;!--')) return `<span class="code-token-comment">${token}</span>`;
+    return token.replace(/(&lt;\/?)([A-Za-z][\w:-]*)([\s\S]*?)(\/?&gt;)$/, (_match, bracket, tag, attributes, close) => {
+      const highlightedAttributes = attributes.replace(/([A-Za-z_:][\w:.-]*)(=)(&quot;[\s\S]*?&quot;|'[\s\S]*?')/g, '<span class="code-token-attribute">$1</span><span class="code-token-operator">$2</span><span class="code-token-string">$3</span>');
+      return `<span class="code-token-bracket">${bracket}</span><span class="code-token-tag">${tag}</span>${highlightedAttributes}<span class="code-token-bracket">${close}</span>`;
+    });
+  }).replace(/(&amp;[A-Za-z0-9#]+;)/g, '<span class="code-token-entity">$1</span>');
+}
+
 function RichEditor({ name, label, large = false }: { name: string; label: string; large?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const codeGutterRef = useRef<HTMLDivElement>(null);
+  const codeHighlightRef = useRef<HTMLPreElement>(null);
+  const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
+  const [htmlLineCount, setHtmlLineCount] = useState(1);
+  const [htmlSource, setHtmlSource] = useState('');
+  const updateHtmlLineCount = (value: string) => setHtmlLineCount(Math.max(1, value.split('\n').length));
   const setMode = (event: React.MouseEvent<HTMLElement>, mode: 'visual' | 'html') => {
     const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
     const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
@@ -100,21 +120,21 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
     if (mode === 'html') {
       html.value = visual.innerHTML;
       html.dataset.editorRestoreValue = html.value;
+      updateHtmlLineCount(html.value);
+      setHtmlSource(html.value);
     }
     else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
-    visual.hidden = mode === 'html';
-    html.hidden = mode === 'visual';
-    container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.classList.toggle('is-active', button.dataset.editorMode === mode));
+    setEditorMode(mode);
   };
   return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name}>
     <div className="rich-editor-heading">
       <Typography.Text strong>{label}</Typography.Text>
       <Space className="rich-editor-modes" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
-        <Button type="text" className="is-active" data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
-        <Button type="text" data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
+        <Button type="text" className={editorMode === 'visual' ? 'is-active' : ''} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
+        <Button type="text" className={editorMode === 'html' ? 'is-active' : ''} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
       </Space>
     </div>
-    <Space className="rich-editor-toolbar" role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+    <Space hidden={editorMode === 'html'} className="rich-editor-toolbar" role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
       <Button type="text" aria-label="Przenieś blok" title="Przenieś blok">✣</Button>
       <Button type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML">&lt;/&gt;</Button>
       <Select size="small" aria-label="Format tekstu" defaultValue="p" options={[{ value: 'p', label: '¶' }, { value: 'h2', label: 'H2' }, { value: 'h3', label: 'H3' }, { value: 'blockquote', label: 'Cytat' }]} onChange={value => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) { visual.focus(); restoreRichEditorSelection(container); document.execCommand('formatBlock', false, value); syncRichEditorValue(container); } }} />
@@ -132,8 +152,26 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
       <Button type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę">▦</Button>
       <Button type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz">▧</Button>
     </Space>
-    <div className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
-    <textarea name={name} rows={large ? 12 : 7} aria-label={`${label} - kod HTML`} data-editor-html hidden className="ant-input" />
+    <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
+    <div hidden={editorMode === 'visual'} className="rich-editor-code-shell" aria-label={`${label} - uproszczony edytor HTML`}>
+      <div ref={codeGutterRef} className="rich-editor-code-gutter" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
+      <div className="rich-editor-code-content">
+        <pre ref={codeHighlightRef} className="rich-editor-code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
+        <textarea name={name} rows={large ? 16 : 10} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="off" value={htmlSource}
+        onChange={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
+        onScroll={event => { if (codeGutterRef.current) codeGutterRef.current.scrollTop = event.currentTarget.scrollTop; if (codeHighlightRef.current) { codeHighlightRef.current.scrollTop = event.currentTarget.scrollTop; codeHighlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } }}
+        onKeyDown={event => {
+          if (event.key !== 'Tab') return;
+          event.preventDefault();
+          const target = event.currentTarget;
+          const start = target.selectionStart;
+          const end = target.selectionEnd;
+          target.value = `${target.value.slice(0, start)}  ${target.value.slice(end)}`;
+          target.selectionStart = target.selectionEnd = start + 2;
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }} />
+      </div>
+    </div>
   </div>;
 }
 
@@ -205,7 +243,15 @@ export default function ProductEditorBody() {
       syncPanels();
     };
     const syncToLegacy = () => copy(antForm, legacyForm);
-    const onOpen = () => requestAnimationFrame(syncFromLegacy);
+    const onOpen = () => {
+      requestAnimationFrame(() => {
+        syncFromLegacy();
+        // Ant Design inputs can finish their first render after the legacy
+        // form has been copied. Repeat the copy after that render so the
+        // editor never depends on focus or a full page refresh to show data.
+        requestAnimationFrame(syncFromLegacy);
+      });
+    };
     const onSubmit = (event: Event) => { event.preventDefault(); syncToLegacy(); legacyForm.requestSubmit(); };
     const onInput = (event: Event) => { const target = event.target as HTMLElement; const visual = target.closest<HTMLElement>('[data-editor-visual]'); if (visual) syncRichEditorValue(visual.closest('.rich-description-editor')!); if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) target.dataset.editorRestoreValue = target.value; syncToLegacy(); const name = antForm.elements.namedItem('name') as HTMLInputElement | null; const count = antForm.querySelector<HTMLElement>('[data-name-count]'); if (name && count) count.textContent = `Liczba znaków: ${name.value.length}`; };
     const onRichHtmlFocus = (event: FocusEvent) => {

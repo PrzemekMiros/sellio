@@ -156,6 +156,31 @@
 .products-table-wrap th { height: 44px; font-size: var(--list-label); letter-spacing: normal; text-transform: none; background: var(--list-header); color: var(--muted); font-weight: 600; }
 .products-table-wrap tbody tr { transition: background .14s ease; }
 .products-table-wrap tbody tr:hover td { background: var(--list-hover); }
+.products-catalog-table .ant-table-thead > tr > th,
+.products-catalog-table .ant-table-tbody > tr > td { font-size: var(--list-font); }
+.products-catalog-table .ant-table-thead > tr > th {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.products-catalog-table .ant-table-thead > tr > th .ant-table-column-title,
+.products-catalog-table .ant-table-thead > tr > th .ant-table-column-sorters {
+  font: inherit;
+  line-height: inherit;
+}
+.products-catalog-table .ant-table-tbody .ant-btn-link {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 92%, var(--paper)) !important;
+  -webkit-text-fill-color: color-mix(in srgb, var(--ink) 92%, var(--paper));
+}
+:root[data-theme="dark"] .products-catalog-table .ant-table-tbody .ant-btn-link {
+  color: var(--paper) !important;
+  -webkit-text-fill-color: var(--paper);
+}
+.products-catalog-table .ant-table-tbody .ant-btn-link:hover:not(:disabled) {
+  color: var(--accent) !important;
+  -webkit-text-fill-color: var(--accent);
+}
 .products-check-column { width: 38px; padding-left: 14px !important; text-align: center !important; }
 .products-image-column { width: 70px; }
 .products-actions-column { width: 62px; text-align: center !important; }
