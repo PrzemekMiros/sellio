@@ -188,8 +188,16 @@ export default function ProductEditorBody() {
         if (!field.name) return;
         const target = to.elements.namedItem(field.name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
         if (!target) return;
-        if (field instanceof HTMLInputElement && field.type === 'checkbox' && target instanceof HTMLInputElement) target.checked = field.checked;
+        if (field instanceof HTMLInputElement && field.type === 'checkbox' && target instanceof HTMLInputElement) {
+          target.checked = field.checked;
+          return;
+        }
+        if (target.value === field.value) return;
+        const prototype = target instanceof HTMLSelectElement ? HTMLSelectElement.prototype : target instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const valueSetter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
+        if (valueSetter) valueSetter.call(target, field.value);
         else target.value = field.value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
       });
     };
     const rememberAntValues = () => {

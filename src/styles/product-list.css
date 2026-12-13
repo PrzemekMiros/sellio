@@ -68,6 +68,14 @@
 #products-advanced-filters .ant-select-selection-item,
 #products-advanced-filters .ant-select-selection-placeholder { line-height: 33px; }
 .product-advanced-filters .ant-select-selection-item { color: var(--text); }
+:root[data-theme="dark"] .product-advanced-filters .ant-select-selection-item {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+:root[data-theme="light"] .product-advanced-filters .ant-select-selection-item {
+  color: color-mix(in srgb, var(--ink) 92%, var(--paper)) !important;
+  -webkit-text-fill-color: color-mix(in srgb, var(--ink) 92%, var(--paper)) !important;
+}
 .product-advanced-filters .ant-input-affix-wrapper-focused,
 .product-advanced-filters .ant-input:focus,
 .product-advanced-filters .ant-input-number-focused,
