@@ -4,6 +4,9 @@
 .sidebar {
   background: var(--surface-deep);
   border-right: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }

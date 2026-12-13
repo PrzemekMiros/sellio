@@ -120,6 +120,7 @@ test('offer panel ships styled HTML before the React module loads', async ({ pag
     return { height: r.height, padding: style.padding, font: style.fontSize };
   }));
   const initial = await geometry();
+  await expect(page.locator('.offers-ant-panel .ant-table-thead th')).toHaveCount(7);
   const searchGeometry = () => page.locator('.offers-ant-search .ant-input-prefix, .offers-ant-search input, .offers-ant-search > button').evaluateAll(nodes => nodes.map(node => {
     const r = node.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height, margin: getComputedStyle(node).margin };

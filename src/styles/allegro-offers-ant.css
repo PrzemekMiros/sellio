@@ -65,6 +65,16 @@
 .offers-ant-panel .offer-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .offers-ant-panel .ant-select-selection-search-input { border: 0 !important; padding: 0 !important; outline: none !important; box-shadow: none !important; }
 [data-offer-manager] > .ao-source-note { margin: 12px 0; }
+/* Keep column visibility deterministic during the first paint. Ant's JS
+   responsive observer otherwise hides these cells for a frame before it has
+   measured the viewport, which makes the skeleton jump between layouts. */
+@media (max-width: 991px) {
+  .offers-ant-panel .offer-column-image,
+  .offers-ant-panel .offer-column-status { display: none; }
+}
+@media (max-width: 767px) {
+  .offers-ant-panel .offer-column-stock { display: none; }
+}
 @media (max-width: 600px) {
   .offers-ant-search { flex-wrap: wrap; }
   .offers-ant-search > .ant-input-affix-wrapper { flex-basis: 100%; }

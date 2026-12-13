@@ -63,9 +63,10 @@ function readOpenKeys() {
   if (typeof window === 'undefined') return [];
   try {
     const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || 'null');
-    return saved?.groups && typeof saved.groups === 'object'
+    const keys = saved?.groups && typeof saved.groups === 'object'
       ? Object.entries(saved.groups).filter(([, open]) => open === true).map(([key]) => key)
       : [];
+    return keys.length ? [keys[keys.length - 1]] : [];
   } catch { return []; }
 }
 
@@ -82,6 +83,7 @@ function TokenizedMenu(props: MenuProps) {
 
 function SidebarMenuContent({ module }: Props) {
   const [openKeys, setOpenKeys] = useState<string[]>(readOpenKeys);
+  const [hasInteracted, setHasInteracted] = useState(false);
   useClientLayoutEffect(() => {
     const sidebar = document.getElementById('sidebar');
     try {
@@ -91,6 +93,7 @@ function SidebarMenuContent({ module }: Props) {
   }, []);
   const items = useMemo(() => buildItems(module.href), [module.href]);
   const activeParent = navigation.find(item => item.children?.some(child => child.href === module.href));
+  const activeParentKey = activeParent ? groupKey(activeParent) : '';
 
   const saveOpenKeys = (keys: string[]) => {
     setOpenKeys(keys);
@@ -127,8 +130,8 @@ function SidebarMenuContent({ module }: Props) {
         inlineIndent={28}
         items={items}
         selectedKeys={[module.href]}
-        openKeys={activeParent && !openKeys.includes(groupKey(activeParent)) ? [...openKeys, groupKey(activeParent)] : openKeys}
-        onOpenChange={keys => saveOpenKeys(keys.map(String))}
+        openKeys={hasInteracted ? openKeys : activeParentKey ? [activeParentKey] : openKeys}
+        onOpenChange={keys => { setHasInteracted(true); saveOpenKeys(keys.map(String).slice(-1)); }}
       />
     </ConfigProvider>
   </nav>;

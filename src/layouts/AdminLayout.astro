@@ -67,9 +67,11 @@ const { module } = Astro.props;
         try {
           const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
           if (saved && typeof saved.groups === 'object' && saved.groups) {
+            const activeGroup = Array.from(groups).find(group => group.classList.contains('ant-menu-submenu-selected'))?.dataset.navGroup;
+            const savedGroup = Object.entries(saved.groups).reverse().find(([, open]) => open === true)?.[0];
+            const openGroup = activeGroup || savedGroup;
             groups.forEach(group => {
-              const open = saved.groups[group.dataset.navGroup];
-              const expanded = open === true || group.classList.contains('ant-menu-submenu-selected');
+              const expanded = group.dataset.navGroup === openGroup;
               group.classList.toggle('ant-menu-submenu-open', expanded);
               const title = group.querySelector('.ant-menu-submenu-title');
               const list = group.querySelector('ul.ant-menu-sub');
@@ -82,7 +84,7 @@ const { module } = Astro.props;
             if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;
           }
         } catch { /* Navigation still works if browser storage is unavailable. */ }
-        const save = () => {
+        const persist = () => {
           try {
             sessionStorage.setItem(key, JSON.stringify({
               groups: Object.fromEntries(Array.from(sidebar.querySelectorAll('.ant-menu-submenu[data-nav-group]'), group => [group.dataset.navGroup, group.classList.contains('ant-menu-submenu-open')])),
@@ -90,12 +92,15 @@ const { module } = Astro.props;
             }));
           } catch { /* Storage is optional. */ }
         };
+        let saveTimer = 0;
+        const save = () => { window.clearTimeout(saveTimer); saveTimer = window.setTimeout(persist, 120); };
+        const flush = () => { window.clearTimeout(saveTimer); persist(); };
         sidebar.addEventListener('scroll', save, { passive: true });
         // Save synchronously before following a link, including links outside the menu.
         document.addEventListener('click', event => {
-          if (event.target instanceof Element && event.target.closest('a[href]')) save();
+          if (event.target instanceof Element && event.target.closest('a[href]')) flush();
         }, { capture: true });
-        window.addEventListener('pagehide', save);
+        window.addEventListener('pagehide', flush);
       })();
     </script>
     <div class="page-shell">
