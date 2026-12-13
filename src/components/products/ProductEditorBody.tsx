@@ -237,13 +237,14 @@ export default function ProductEditorBody() {
       if (target.closest('[data-editor-delete]') && isAntUi) root.querySelector<HTMLButtonElement>('form[data-legacy-editor] [data-editor-delete]')?.click();
     };
     window.addEventListener('product-editor:open', onOpen);
+    window.addEventListener('product-editor:sync-from-legacy', syncFromLegacy);
     antForm.addEventListener('submit', onSubmit);
     antForm.addEventListener('input', onInput);
     antForm.addEventListener('change', onInput);
     antForm.addEventListener('focusin', onRichHtmlFocus);
     root.addEventListener('click', onClick);
     requestAnimationFrame(syncFromLegacy);
-    return () => { window.removeEventListener('product-editor:open', onOpen); antForm.removeEventListener('submit', onSubmit); antForm.removeEventListener('input', onInput); antForm.removeEventListener('change', onInput); antForm.removeEventListener('focusin', onRichHtmlFocus); root.removeEventListener('click', onClick); };
+    return () => { window.removeEventListener('product-editor:open', onOpen); window.removeEventListener('product-editor:sync-from-legacy', syncFromLegacy); antForm.removeEventListener('submit', onSubmit); antForm.removeEventListener('input', onInput); antForm.removeEventListener('change', onInput); antForm.removeEventListener('focusin', onRichHtmlFocus); root.removeEventListener('click', onClick); };
   }, []);
   return <>
     <header className="product-editor-header">

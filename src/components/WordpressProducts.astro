@@ -334,6 +334,7 @@ const editorTabs = [
       const container = richEditors.find(item => item.dataset.richEditor === field)!;
       container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!.value = value; syncRichEditor(container, 'html');
     }
+    window.dispatchEvent(new Event('product-editor:sync-from-legacy'));
     editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.'; aiDialog.close(); selectTab('information');
   });
   function ensureRichEditorParagraph(visual: HTMLElement) {
