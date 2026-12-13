@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { ConfigProvider, Menu, type MenuProps } from 'antd';
 import {
   ApiOutlined, AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined,
@@ -10,6 +10,7 @@ import { completedModuleSlugs, navigation, type Module, type NavigationItem } fr
 
 interface Props { module: Module }
 const preferenceKey = 'sellnexo-sidebar-navigation';
+const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const iconMap: Record<string, ReactNode> = {
   activity: <HistoryOutlined />, bag: <ShoppingOutlined />, bolt: <ThunderboltOutlined />,
   box: <BoxPlotOutlined />, chart: <BarChartOutlined />, dashboard: <AppstoreOutlined />,
@@ -34,6 +35,7 @@ function buildItems(): NonNullable<MenuProps['items']> {
   const add = (item: NavigationItem) => {
     const node = item.children ? {
       key: groupKey(item), icon: iconMap[item.icon], label: item.name,
+      'data-nav-group': groupKey(item),
       className: item.children.every(isPreparing) ? 'sidebar-menu-preparing' : undefined,
       children: item.children.map(child => ({ key: child.href, label: linkLabel(child), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
     } : item.module ? {
@@ -67,8 +69,14 @@ function readOpenKeys() {
 }
 
 function SidebarMenuContent({ module }: Props) {
-  const [openKeys, setOpenKeys] = useState<string[]>([]);
-  useEffect(() => { setOpenKeys(readOpenKeys()); }, []);
+  const [openKeys, setOpenKeys] = useState<string[]>(readOpenKeys);
+  useClientLayoutEffect(() => {
+    const sidebar = document.getElementById('sidebar');
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || 'null');
+      if (sidebar && Number.isFinite(saved?.scrollTop)) sidebar.scrollTop = saved.scrollTop;
+    } catch { /* Storage is optional. */ }
+  }, []);
   const items = useMemo(buildItems, []);
   const activeParent = navigation.find(item => item.children?.some(child => child.href === module.href));
 
@@ -87,10 +95,12 @@ function SidebarMenuContent({ module }: Props) {
         itemBg: 'transparent', subMenuItemBg: 'transparent', itemColor: 'var(--muted)',
         itemHoverBg: 'color-mix(in srgb, var(--paper) 10%, var(--ink))', itemHoverColor: 'var(--text)',
         itemSelectedBg: activeBackground, itemSelectedColor: 'var(--text)',
+        subMenuItemSelectedColor: 'var(--accent)',
         groupTitleColor: 'var(--muted)', itemHeight: 44, itemBorderRadius: 12,
       },
     },
     token: {
+      motion: false,
       colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
       colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
     },
@@ -100,6 +110,7 @@ function SidebarMenuContent({ module }: Props) {
       <Menu
         className="sidebar-ant-menu"
         mode="inline"
+        forceSubMenuRender
         inlineIndent={16}
         items={items}
         selectedKeys={[module.href]}

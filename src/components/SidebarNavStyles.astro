@@ -6,6 +6,7 @@ import SidebarNav from './SidebarNav';
 import type { Module } from '../config/modules';
 interface Props { module: Module }
 const cache = createCache();
-renderToString(createElement(StyleProvider, { cache }, createElement(SidebarNav, { module: Astro.props.module })));
+const markup = renderToString(createElement(StyleProvider, { cache }, createElement(SidebarNav, { module: Astro.props.module })));
 ---
 <Fragment set:html={extractStyle(cache)} />
+<Fragment set:html={markup} />
