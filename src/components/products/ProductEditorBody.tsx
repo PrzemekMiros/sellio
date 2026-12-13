@@ -104,6 +104,74 @@ function highlightHtml(value: string) {
   }).replace(/(&amp;[A-Za-z0-9#]+;)/g, '<span class="code-token-entity">$1</span>');
 }
 
+const beautifyBlockTags = new Set(['address', 'article', 'aside', 'blockquote', 'div', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul']);
+
+function beautifyHtml(value: string) {
+  const tokens = value.replace(/\r\n?/g, '\n').match(/<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>|[^<]+/g) || [];
+  const lines: string[] = [];
+  let current = '';
+  let currentIndent = 0;
+  let depth = 0;
+  const flush = () => {
+    if (current.trim()) lines.push(`${'  '.repeat(currentIndent)}${current.trim()}`);
+    current = '';
+  };
+  const start = (token: string) => { current = token.trim(); currentIndent = depth; };
+
+  tokens.forEach(token => {
+    if (token.startsWith('<!--')) {
+      flush();
+      lines.push(`${'  '.repeat(depth)}${token.trim()}`);
+      return;
+    }
+    if (!token.startsWith('<')) {
+      const text = token.replace(/\s+/g, ' ');
+      if (text.trim()) current += `${current && /\s$/.test(text) ? '' : current && !/\s$/.test(current) ? ' ' : ''}${text.trim()}`;
+      return;
+    }
+    const tagName = token.match(/^<\/?\s*([A-Za-z][\w:-]*)/)?.[1]?.toLowerCase();
+    const isClosing = /^<\//.test(token);
+    const isBlock = Boolean(tagName && beautifyBlockTags.has(tagName));
+    const isSelfClosing = /\/\s*>$/.test(token) || Boolean(tagName && ['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'].includes(tagName));
+    if (!isBlock) {
+      if (!current) currentIndent = depth;
+      current += token.trim();
+      return;
+    }
+    if (isClosing) {
+      depth = Math.max(0, depth - 1);
+      if (current.trim()) { current += token.trim(); flush(); }
+      else lines.push(`${'  '.repeat(depth)}${token.trim()}`);
+      return;
+    }
+    flush();
+    start(token);
+    if (isSelfClosing) flush();
+    else depth += 1;
+  });
+  flush();
+  return lines.join('\n');
+}
+
+function cleanHtml(value: string) {
+  const cleaned = value
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(?:script|style|head|meta|link|xml)\b[\s\S]*?<\/(?:script|style|head|meta|link|xml)\s*>/gi, '')
+    .replace(/<(?:script|style|head|meta|link|xml)\b[^>]*\/?>/gi, '')
+    .replace(/<\/?(?:o|w|m):[A-Za-z][^>]*>/gi, '')
+    .replace(/\s+(?:class|style|id|lang|dir|align|width|height|border|cellpadding|cellspacing|valign|xmlns(?::[\w-]+)?|(?:data|aria)-[\w:-]+|on[\w-]+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<span\b[^>]*>/gi, '')
+    .replace(/<\/span>/gi, '')
+    .replace(/<\/?b\b/gi, match => match.startsWith('</') ? '</strong' : '<strong')
+    .replace(/&nbsp;|\u00a0/gi, ' ')
+    .replace(/<p>\s*<\/p>/gi, '')
+    .replace(/<(?:font|center|small|big)\b[^>]*>/gi, '')
+    .replace(/<\/(?:font|center|small|big)>/gi, '')
+    .replace(/>\s+</g, '><')
+    .trim();
+  return beautifyHtml(cleaned);
+}
+
 function RichEditor({ name, label, large = false }: { name: string; label: string; large?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const codeGutterRef = useRef<HTMLDivElement>(null);
@@ -126,12 +194,20 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
     else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
     setEditorMode(mode);
   };
+  const applyBeautify = () => {
+    const formatted = cleanHtml(htmlSource);
+    setHtmlSource(formatted);
+    updateHtmlLineCount(formatted);
+    const html = containerRef.current?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+    if (html) { html.value = formatted; html.dispatchEvent(new Event('input', { bubbles: true })); }
+  };
   return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name}>
     <div className="rich-editor-heading">
       <Typography.Text strong>{label}</Typography.Text>
       <Space className="rich-editor-modes" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
         <Button type="text" className={editorMode === 'visual' ? 'is-active' : ''} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
         <Button type="text" className={editorMode === 'html' ? 'is-active' : ''} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
+        {editorMode === 'html' && <Button type="text" className="rich-editor-beautify" aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
       </Space>
     </div>
     <Space hidden={editorMode === 'html'} className="rich-editor-toolbar" role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
@@ -157,7 +233,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
       <div ref={codeGutterRef} className="rich-editor-code-gutter" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
       <div className="rich-editor-code-content">
         <pre ref={codeHighlightRef} className="rich-editor-code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
-        <textarea name={name} rows={large ? 16 : 10} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="off" value={htmlSource}
+        <textarea name={name} rows={large ? 16 : 10} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="soft" value={htmlSource}
         onChange={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onScroll={event => { if (codeGutterRef.current) codeGutterRef.current.scrollTop = event.currentTarget.scrollTop; if (codeHighlightRef.current) { codeHighlightRef.current.scrollTop = event.currentTarget.scrollTop; codeHighlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } }}
         onKeyDown={event => {
