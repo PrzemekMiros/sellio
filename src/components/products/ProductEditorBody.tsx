@@ -180,6 +180,17 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   const [htmlLineCount, setHtmlLineCount] = useState(1);
   const [htmlSource, setHtmlSource] = useState('');
   const updateHtmlLineCount = (value: string) => setHtmlLineCount(Math.max(1, value.split('\n').length));
+  useEffect(() => {
+    const hydrate = () => {
+      const html = containerRef.current?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
+      if (!html) return;
+      const value = html.value;
+      setHtmlSource(value);
+      updateHtmlLineCount(value);
+    };
+    window.addEventListener('product-editor:hydrate-rich-editors', hydrate);
+    return () => window.removeEventListener('product-editor:hydrate-rich-editors', hydrate);
+  }, []);
   const setMode = (event: React.MouseEvent<HTMLElement>, mode: 'visual' | 'html') => {
     const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
     const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
@@ -234,6 +245,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
       <div className="rich-editor-code-content">
         <pre ref={codeHighlightRef} className="rich-editor-code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
         <textarea name={name} rows={large ? 16 : 10} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="soft" value={htmlSource}
+        onInput={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onChange={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onScroll={event => { if (codeGutterRef.current) codeGutterRef.current.scrollTop = event.currentTarget.scrollTop; if (codeHighlightRef.current) { codeHighlightRef.current.scrollTop = event.currentTarget.scrollTop; codeHighlightRef.current.scrollLeft = event.currentTarget.scrollLeft; } }}
         onKeyDown={event => {
@@ -313,6 +325,7 @@ export default function ProductEditorBody() {
     };
     const syncFromLegacy = () => {
       copy(legacyForm, antForm, true);
+      window.dispatchEvent(new Event('product-editor:hydrate-rich-editors'));
       const legacyStatus = legacyForm.elements.namedItem('status') as HTMLInputElement | HTMLSelectElement | null;
       setStatusValue(legacyStatus?.value || 'publish');
       hydrateRichEditors();
