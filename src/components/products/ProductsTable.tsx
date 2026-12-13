@@ -39,6 +39,7 @@ function SkeletonCell({ column }: { column: number }) {
 export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
   const [query, setQuery] = useState('');
+  const [chosenFilters, setChosenFilters] = useState({ store: false, status: false, stock: false });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
   const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
@@ -184,11 +185,11 @@ export default function ProductsTable() {
         <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
           allowClear disabled={locked} value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
-        <Select className="products-warehouse-select !h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" loading={locked} disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
-        <Select className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status || undefined} options={statuses}
+        <Select data-filter-selected={chosenFilters.store && !!store} onSelect={() => setChosenFilters(current => ({ ...current, store: true }))} className="products-warehouse-select !h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" loading={locked} disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
+        <Select data-filter-selected={chosenFilters.status && !!status} onSelect={() => setChosenFilters(current => ({ ...current, status: true }))} className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status || undefined} options={statuses}
           onChange={value => { setStatus(value || ''); filterChanged(); }} />
         <div className="flex min-w-0 items-center gap-3">
-        <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined}
+        <Select data-filter-selected={chosenFilters.stock && !!stock} onSelect={() => setChosenFilters(current => ({ ...current, stock: true }))} className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined}
           options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
           onChange={value => { setStock(value || ''); filterChanged(); }} />
         <Button className="!h-[42px] shrink-0" disabled={locked} aria-expanded={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}

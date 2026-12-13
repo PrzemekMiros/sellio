@@ -103,6 +103,9 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
       .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item):hover > .ant-select-selector {
         border-color: ${tokens.colorPrimaryHover} !important;
       }
+      .admin-panel [data-products-filters] .ant-select-outlined[data-filter-selected="false"]:not(.ant-select-focused):not(.ant-select-open):not(.ant-select-status-error):not(.ant-select-status-warning):not(:hover) > .ant-select-selector {
+        border-color: ${tokens.colorBorder} !important;
+      }
       .admin-panel .ant-checkbox-inner {
         background-color: ${tokens.colorBgContainer} !important;
         border-color: ${tokens.colorBorder} !important;
