@@ -348,3 +348,11 @@
 .products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 70%, var(--paper)); border-top: 1px solid color-mix(in srgb, var(--paper) 9%, transparent); border-radius: 0 0 4px 4px; margin-top: 4px; }
 html[data-theme=light] .products-actions-menu { background: var(--paper); color: color-mix(in srgb, var(--paper) 10%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); }
 html[data-theme=light] .products-actions-menu .products-action-delete { color: color-mix(in srgb, var(--danger) 75%, var(--ink)); border-color: color-mix(in srgb, var(--ink) 10%, var(--paper)); }
+.products-catalog-table .ant-spin-nested-loading > div > .ant-spin {
+  max-height: none;
+}
+.products-catalog-table .ant-spin-nested-loading > div > .ant-spin .ant-spin-dot,
+.products-catalog-table .ant-spin-nested-loading > div > .ant-spin .ant-spin-dot-holder,
+.products-catalog-table .ant-spin-nested-loading > div > .ant-spin .ant-spin-text {
+  top: var(--products-spinner-top, 50%);
+}

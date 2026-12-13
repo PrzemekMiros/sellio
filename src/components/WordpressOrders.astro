@@ -3,6 +3,7 @@ import '../styles/product-editor.css';
 import '../styles/orders-list.css';
 import '../styles/product-list.css';
 import OrdersTable from './orders/OrdersTable';
+import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <div class="orders-commandbar">
@@ -14,7 +15,7 @@ import OrdersTable from './orders/OrdersTable';
   <p class="integration-feedback" role="status" data-orders-feedback></p>
   <div class="orders-result" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
-      <OrdersTable client:load />
+      <OrdersTable client:only="react"><OrdersTableFallback slot="fallback" /></OrdersTable>
     </div>
   </div>
 </section>

@@ -4,6 +4,7 @@ test('orders Ant Design skeleton keeps its layout and animation', async ({ page 
   // Hold initialization before local fixture loading completes; no live shop calls.
   await page.route('**/*local-preview*', () => {});
   await page.goto('/admin/zamowienia/lista/', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => (window as any).__ordersTableReady);
   const loader = page.locator('.orders-skeleton-table');
   await expect(loader).toBeVisible();
   for (const width of [320,768,1024,1440]) {

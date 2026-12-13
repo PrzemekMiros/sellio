@@ -44,9 +44,24 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
     return () => observer.disconnect();
   }, []);
   const tokens = theme.getDesignToken(config);
+  const activePageBg = `color-mix(in srgb, ${tokens.colorPrimary} ${config.algorithm === theme.darkAlgorithm ? 25 : 7}%, ${tokens.colorBgContainer})`;
   const sharedTheme: ThemeConfig = {
     ...config,
-    components: { ...config.components, Pagination: { itemActiveBg: tokens.colorPrimaryBg } },
+    components: { ...config.components, Pagination: { itemActiveBg: activePageBg } },
   };
-  return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>{children}</ConfigProvider>;
+  return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>
+    <style>{`.admin-panel .ant-pagination .ant-pagination-item-active > a,
+      .admin-panel .ant-pagination .ant-pagination-item-active:hover > a { color: ${tokens.colorText}; }
+      .admin-panel .offers-current-page, .admin-panel .ao-pagination .ao-current-tab,
+      .admin-panel .products-result > .ao-pagination .ao-current-tab {
+        background: ${activePageBg}; color: ${tokens.colorText}; border-color: ${tokens.colorPrimary};
+      }
+      .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
+        border-color: ${tokens.colorPrimary} !important;
+      }
+      .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item):hover > .ant-select-selector {
+        border-color: ${tokens.colorPrimaryHover} !important;
+      }`}</style>
+    {children}
+  </ConfigProvider>;
 }

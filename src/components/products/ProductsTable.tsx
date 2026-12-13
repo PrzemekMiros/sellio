@@ -50,6 +50,34 @@ export default function ProductsTable() {
   const [allegroMatchesLoading, setAllegroMatchesLoading] = useState(false);
   const [productEditorOpen, setProductEditorOpen] = useState(false);
   const productEditorHost = useRef<HTMLDivElement>(null);
+  const tableHost = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!state.busy || state.loading) return;
+    const host = tableHost.current;
+    if (!host) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const container = host.querySelector<HTMLElement>('.ant-spin-nested-loading');
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      const top = Math.max(0, rect.top);
+      const bottom = Math.min(window.innerHeight, rect.bottom);
+      host.style.setProperty('--products-spinner-top', `${Math.max(0, (top + bottom) / 2 - rect.top)}px`);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', schedule, { passive: true, capture: true });
+    window.addEventListener('resize', schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(host);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [state.busy, state.loading]);
   const [form] = Form.useForm();
   useEffect(() => {
     const moveEditor = () => {
@@ -132,7 +160,7 @@ export default function ProductsTable() {
     finally { setAllegroMatchesLoading(false); }
   }
   return <AdminAntProvider>
-<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-select-selector]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
+<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
@@ -169,7 +197,7 @@ export default function ProductsTable() {
             className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={value => { productTable.actions.select([]); setPage(value); }} />
         </div>
       </div>
-      <div aria-busy={loadingRows} data-products-table className={`products-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
+      <div ref={tableHost} aria-busy={loadingRows || state.busy} data-products-table className={`products-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
       <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
         onRow={(_, index) => loadingRows ? { ...((index ?? 99) < 6 ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}

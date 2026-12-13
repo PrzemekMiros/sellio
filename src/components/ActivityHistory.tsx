@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Input, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, ConfigProvider, Empty, Input, Row, Select, Statistic, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
@@ -52,12 +52,14 @@ export default function ActivityHistory() {
         <Col xs={24} md={8}><Card><Statistic title="Błędy" value={events.filter(item => item.type === 'error' || item.status === 'error').length} /></Card></Col>
       </Row>
       <Card className="activity-history-ant-list" styles={{ body: { padding: 16 } }}>
-        <Space className="activity-history-ant-toolbar" align="end" wrap>
+        <ConfigProvider componentSize="middle" theme={{ token: { controlHeight: 40, fontSize: 14 } }}>
+        <div className="activity-history-ant-toolbar">
           <Input.Search aria-label="Szukaj w historii" placeholder="Szukaj po opisie lub module" allowClear value={search} onChange={event => setSearch(event.target.value)} />
           <Select aria-label="Filtruj typ zdarzenia" value={type} onChange={setType} options={[{ value: '', label: 'Wszystkie typy' }, ...Object.entries(typeLabels).map(([value, label]) => ({ value, label }))]} />
           <Button onClick={async () => { const response = await authenticatedFetch('/v1/admin/activity', { method: 'DELETE' }); if (response.ok) setEvents([]); }}>Wyczyść historię</Button>
           <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
-        </Space>
+        </div>
+        </ConfigProvider>
         {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Nie udało się odczytać historii. Spróbuj ponownie przyciskiem Odśwież." />}
         <Table<Activity> rowKey={(item, index) => item.id || `${item.created_at}-${index}`} loading={loading} columns={columns} dataSource={filtered} pagination={{ pageSize: 25, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak zarejestrowanych działań" /> }} scroll={{ x: 'max-content' }} />
       </Card>

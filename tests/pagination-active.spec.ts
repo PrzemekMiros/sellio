@@ -18,5 +18,10 @@ test('active pagination page stays highlighted after changing page and theme', a
       const other = getComputedStyle(node.querySelector('.ant-pagination-item-1')!);
       return active.backgroundColor !== other.backgroundColor && active.borderColor !== other.borderColor;
     })).toBe(true);
+    await expect.poll(() => pagination.evaluate(node => {
+      const active = getComputedStyle(node.querySelector('.ant-pagination-item-active a')!);
+      const other = getComputedStyle(node.querySelector('.ant-pagination-item-1 a')!);
+      return active.color === other.color;
+    })).toBe(true);
   }
 });
