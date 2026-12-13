@@ -1,0 +1,116 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ConfigProvider, Menu, type MenuProps } from 'antd';
+import {
+  ApiOutlined, AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined,
+  FileTextOutlined, HistoryOutlined, InfoCircleOutlined, MailOutlined,
+  RollbackOutlined, SettingOutlined, ShopOutlined, ShoppingOutlined, TagOutlined,
+  ThunderboltOutlined, TruckOutlined, UserOutlined,
+} from '@ant-design/icons';
+import { completedModuleSlugs, navigation, type Module, type NavigationItem } from '../config/modules';
+
+interface Props { module: Module }
+const preferenceKey = 'sellnexo-sidebar-navigation';
+const iconMap: Record<string, ReactNode> = {
+  activity: <HistoryOutlined />, bag: <ShoppingOutlined />, bolt: <ThunderboltOutlined />,
+  box: <BoxPlotOutlined />, chart: <BarChartOutlined />, dashboard: <AppstoreOutlined />,
+  file: <FileTextOutlined />, info: <InfoCircleOutlined />, layout: <AppstoreOutlined />,
+  mail: <MailOutlined />, plug: <ApiOutlined />, return: <RollbackOutlined />,
+  settings: <SettingOutlined />, sliders: <BulbOutlined />, store: <ShopOutlined />,
+  tag: <TagOutlined />, truck: <TruckOutlined />, users: <UserOutlined />,
+};
+
+const groupKey = (item: NavigationItem) => item.children?.[0]?.slug.split('/')[0] || '';
+const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug);
+
+function linkLabel(entry: Module) {
+  return <a href={entry.href} title={entry.name}>{entry.name}</a>;
+}
+
+function buildItems(): NonNullable<MenuProps['items']> {
+  const items: NonNullable<MenuProps['items']> = [];
+  let section: string | undefined;
+  let sectionItems: NonNullable<MenuProps['items']> | undefined;
+
+  const add = (item: NavigationItem) => {
+    const node = item.children ? {
+      key: groupKey(item), icon: iconMap[item.icon], label: item.name,
+      className: item.children.every(isPreparing) ? 'sidebar-menu-preparing' : undefined,
+      children: item.children.map(child => ({ key: child.href, label: linkLabel(child), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
+    } : item.module ? {
+      key: item.module.href, icon: iconMap[item.icon], label: linkLabel(item.module),
+      className: isPreparing(item.module) ? 'sidebar-menu-preparing' : undefined,
+    } : null;
+    if (!node) return;
+    if (item.section) {
+      if (section !== item.section) {
+        section = item.section;
+        sectionItems = [];
+        items.push({ type: 'group', key: `section:${section}`, label: section, children: sectionItems });
+      }
+      sectionItems!.push(node);
+    } else {
+      items.push(node);
+    }
+  };
+  navigation.forEach(add);
+  return items;
+}
+
+function readOpenKeys() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || 'null');
+    return saved?.groups && typeof saved.groups === 'object'
+      ? Object.entries(saved.groups).filter(([, open]) => open === true).map(([key]) => key)
+      : [];
+  } catch { return []; }
+}
+
+function SidebarMenuContent({ module }: Props) {
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
+  useEffect(() => { setOpenKeys(readOpenKeys()); }, []);
+  const items = useMemo(buildItems, []);
+  const activeParent = navigation.find(item => item.children?.some(child => child.href === module.href));
+
+  const saveOpenKeys = (keys: string[]) => {
+    setOpenKeys(keys);
+    try {
+      const groups = Object.fromEntries(navigation.filter(item => item.children).map(item => [groupKey(item), keys.includes(groupKey(item))]));
+      sessionStorage.setItem(preferenceKey, JSON.stringify({ groups, scrollTop: document.getElementById('sidebar')?.scrollTop || 0 }));
+    } catch { /* Storage is optional. */ }
+  };
+
+  const activeBackground = 'color-mix(in srgb, var(--accent) 13%, var(--ink))';
+  const sidebarTheme = {
+    components: {
+      Menu: {
+        itemBg: 'transparent', subMenuItemBg: 'transparent', itemColor: 'var(--muted)',
+        itemHoverBg: 'color-mix(in srgb, var(--paper) 10%, var(--ink))', itemHoverColor: 'var(--text)',
+        itemSelectedBg: activeBackground, itemSelectedColor: 'var(--text)',
+        groupTitleColor: 'var(--muted)', itemHeight: 44, itemBorderRadius: 12,
+      },
+    },
+    token: {
+      colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
+      colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
+    },
+  };
+  return <nav aria-label="Nawigacja główna" data-sidebar-ant-nav>
+    <ConfigProvider theme={sidebarTheme}>
+      <Menu
+        className="sidebar-ant-menu"
+        mode="inline"
+        inlineIndent={16}
+        items={items}
+        selectedKeys={[module.href]}
+        openKeys={activeParent && !openKeys.includes(groupKey(activeParent)) ? [...openKeys, groupKey(activeParent)] : openKeys}
+        onOpenChange={keys => saveOpenKeys(keys.map(String))}
+        style={{ background: 'transparent', borderInlineEnd: 0, color: 'var(--muted)' }}
+      />
+    </ConfigProvider>
+  </nav>;
+}
+
+export default function SidebarNav(props: Props) {
+  return <SidebarMenuContent {...props} />;
+}

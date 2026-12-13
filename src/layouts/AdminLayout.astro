@@ -12,7 +12,8 @@ import AccountMenu from '../components/AccountMenu.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
-import SidebarNav from '../components/SidebarNav.astro';
+import SidebarNav from '../components/SidebarNav';
+import SidebarNavStyles from '../components/SidebarNavStyles.astro';
 interface Props { module: Module; }
 const { module } = Astro.props;
 ---
@@ -51,7 +52,8 @@ const { module } = Astro.props;
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
       <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
       <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial">M</span></div>
-      <SidebarNav module={module} />
+      <SidebarNavStyles module={module} />
+      <SidebarNav module={module} client:load />
       <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
     </aside>
     <script is:inline>

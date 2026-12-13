@@ -1,21 +1,14 @@
-<div class="dashboard-home-fallback" aria-busy="true" aria-label="Ładowanie pulpitu">
-  <div class="dashboard-home-fallback__metrics">
-    {Array.from({ length: 3 }).map(() => <div class="dashboard-home-fallback__card"><span></span><i></i><small></small></div>)}
-  </div>
-  <div class="dashboard-home-fallback__body">
-    <div class="dashboard-home-fallback__panel"><span></span><span></span><span></span><span></span></div>
-    <div class="dashboard-home-fallback__panel dashboard-home-fallback__panel--aside"><span></span><span></span><span></span></div>
-  </div>
-</div>
-<style>
-  .dashboard-home-fallback { display: grid; gap: 16px; }
-  .dashboard-home-fallback__metrics, .dashboard-home-fallback__body { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dashboard-home-fallback__body { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
-  .dashboard-home-fallback__card, .dashboard-home-fallback__panel { min-height: 144px; padding: 24px; border: 1px solid var(--border, #30343b); border-radius: 8px; background: var(--surface, #1f2228); }
-  .dashboard-home-fallback__panel { min-height: 432px; }
-  .dashboard-home-fallback__panel--aside { min-height: 320px; }
-  .dashboard-home-fallback span, .dashboard-home-fallback i, .dashboard-home-fallback small { display: block; height: 14px; margin-bottom: 16px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); }
-  .dashboard-home-fallback i { width: 35%; height: 30px; }
-  .dashboard-home-fallback small { width: 70%; }
-  @media (max-width: 760px) { .dashboard-home-fallback__metrics, .dashboard-home-fallback__body { grid-template-columns: 1fr; } }
-</style>
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import DashboardHome from './DashboardHome';
+
+// Render the initial loading dashboard together with Ant Design's generated
+// styles, so the first paint matches the hydrated React view.
+const cache = createCache();
+const markup = renderToString(createElement(StyleProvider, { cache }, createElement(DashboardHome)));
+const styles = extractStyle(cache);
+---
+<Fragment set:html={styles} />
+<div class="dashboard-home-fallback" set:html={markup} />

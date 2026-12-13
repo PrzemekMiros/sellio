@@ -9,16 +9,43 @@ const plPL = (plPLModule as unknown as { default?: typeof plPLModule }).default 
 /** One theme/locale boundary for React modules in the Astro admin shell. */
 export default function AdminAntProvider({ children }: PropsWithChildren) {
   const [config, setConfig] = useState<ThemeConfig>({
+    // CSS variables cannot be parsed by Ant's palette generator. Apply semantic
+    // colors after deriving the palette so SSR follows the theme before effects run.
+    algorithm: seed => ({
+      ...theme.defaultAlgorithm(seed),
+      colorPrimary: 'var(--accent)',
+      colorPrimaryHover: 'var(--accent)',
+      colorPrimaryActive: 'var(--accent)',
+      colorPrimaryBg: 'color-mix(in srgb, var(--accent) 12%, var(--surface))',
+      colorPrimaryBorder: 'var(--accent)',
+      colorLink: 'var(--accent)', colorLinkHover: 'var(--accent)', colorLinkActive: 'var(--accent)',
+      ...Object.fromEntries(['Info', 'Success', 'Warning', 'Error'].flatMap(name => {
+        const color = `var(--${name === 'Error' ? 'danger' : name.toLowerCase()})`;
+        return [[`color${name}`, color], [`color${name}Text`, color],
+          [`color${name}Bg`, `color-mix(in srgb, ${color} 12%, var(--surface))`],
+          [`color${name}Border`, `color-mix(in srgb, ${color} 40%, var(--surface))`]];
+      })),
+    }),
     token: {
       fontFamily: 'inherit', fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
       colorPrimary: 'var(--accent)', colorLink: 'var(--accent)',
       colorBgContainer: 'var(--surface)', colorBgElevated: 'var(--surface)',
       colorText: 'var(--text)', colorTextHeading: 'var(--text)',
+      colorTextSecondary: 'var(--muted)', colorTextTertiary: 'var(--muted)',
+      colorTextQuaternary: 'var(--muted)', colorTextDescription: 'var(--muted)',
+      colorFill: 'color-mix(in srgb, var(--text) 16%, var(--surface))',
+      colorFillSecondary: 'color-mix(in srgb, var(--text) 10%, var(--surface))',
+      colorFillTertiary: 'color-mix(in srgb, var(--text) 6%, var(--surface))',
+      colorFillContent: 'color-mix(in srgb, var(--text) 6%, var(--surface))',
+      colorFillContentHover: 'color-mix(in srgb, var(--text) 16%, var(--surface))',
       colorTextPlaceholder: 'var(--muted)', colorTextDisabled: 'var(--muted)',
       colorBorder: 'var(--border)', colorBorderSecondary: 'var(--border)',
       colorBgContainerDisabled: 'var(--surface)',
     },
-    components: { Table: { headerBg: 'var(--surface)', headerColor: 'var(--text)', borderColor: 'var(--border)' } },
+    components: {
+      Table: { headerBg: 'var(--surface)', headerColor: 'var(--text)', borderColor: 'var(--border)' },
+      Tag: { defaultBg: 'var(--surface)' },
+    },
   });
   useEffect(() => {
     const sync = () => {
