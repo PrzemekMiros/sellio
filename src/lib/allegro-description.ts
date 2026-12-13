@@ -85,3 +85,10 @@ export function normalizeAllegroDescription(description: any) {
   if (new TextEncoder().encode(JSON.stringify(result)).length > 40000) throw new Error('Opis po przygotowaniu przekracza limit 40 000 bajtów. Skróć treść.');
   return result;
 }
+
+/** Combines both WooCommerce product text fields before sending content to Allegro. */
+export function combineProductDescription(shortDescription: unknown, description: unknown): string {
+  return [shortDescription, description]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .join('\n');
+}

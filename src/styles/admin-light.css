@@ -37,6 +37,10 @@
 :root[data-theme="light"] .metric-value { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
 :root[data-theme="light"] .metric-icon { color: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
 :root[data-theme="light"] :is(.metric-bottom, .panel-heading, .preview-note) { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] [data-dashboard-metrics] .ant-card-head,
+:root[data-theme="light"] [data-dashboard-metrics] .ant-list-split .ant-list-item {
+  border-bottom-color: color-mix(in srgb, var(--black) 10%, var(--paper));
+}
 :root[data-theme="light"] .count-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
 :root[data-theme="light"] .empty-illustration { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
 :root[data-theme="light"] .empty-illustration > span { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); border-color: var(--paper); }

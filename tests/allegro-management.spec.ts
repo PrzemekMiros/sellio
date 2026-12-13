@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
     store: { external_id: 'wp_local' },
-    products: [{ id: 'chair', description: '<h2>Specyfikacja</h2><p>Metal, technorattan</p>', images: [{ src: 'https://example.com/new.jpg' }] }],
+    products: [{ id: 'chair', short_description: '<p>Krótki opis produktu.</p>', description: '<h2>Specyfikacja</h2><p>Metal, technorattan</p>', images: [{ src: 'https://example.com/new.jpg' }] }],
     managedAllegroOffers: Array.from({ length: 53 }, (_, i) => ({
       id: String(1000 + i), name: 'Krzesło ogrodowe ' + i, sourceProductId: i === 1 ? undefined : 'chair',
       publication: { status: i < 51 ? 'ACTIVE' : 'ENDED' }, stock: { available: 4 },
@@ -49,6 +49,7 @@ test('selection updates source content, continues after missing link, and remove
   expect(await page.locator('[data-results-panel]').evaluate(node => !!(node.compareDocumentPosition(document.querySelector('.offers-ant-panel')!) & Node.DOCUMENT_POSITION_PRECEDING))).toBeTruthy();
   const offers = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers);
   expect(offers[0].images).toEqual(['https://example.com/new.jpg']);
+  expect(offers[0].description.sections[0].items[0].content).toContain('Krótki opis produktu.');
   expect(offers[0].description.sections[0].items[0].content).toContain('technorattan');
   expect(offers[0].sellingMode.price.amount).toBe('59');
   expect(offers[0].stock.available).toBe(4);

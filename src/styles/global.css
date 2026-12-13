@@ -214,6 +214,7 @@ svg {
 .page-shell {
   margin-left: var(--sidebar-width);
   min-height: 100vh;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -298,6 +299,7 @@ svg {
 main {
   width: 100%;
   max-width: 1512px;
+  min-width: 0;
   margin: 0 auto;
   padding: 35px 36px 30px;
   flex: 1;

@@ -141,8 +141,8 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const offer = data.managedAllegroOffers?.find(item => item.id === sourceMatch[1]);
     const product = data.products.find(item => String(item.id) === offer?.sourceProductId);
     if (!product) return Response.json({ error: 'Brak powiązania oferty z produktem Sellnexo.' }, { status: 409 });
-    const { normalizeAllegroDescription } = await import('./allegro-description');
-    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }), productName: product.name || '' });
+    const { combineProductDescription, normalizeAllegroDescription } = await import('./allegro-description');
+    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] }), productName: product.name || '' });
   }
   const activation = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/activate$/);
   if (activation && method === 'POST') {
@@ -151,8 +151,8 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     if (offer.publication?.status !== 'INACTIVE') return Response.json({ error: 'Można wystawić tylko szkic oferty.' }, { status: 409 });
     const product = data.products.find(item => String(item.id) === offer.sourceProductId);
     if (!product) return Response.json({ error: 'Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.' }, { status: 409 });
-    const { normalizeAllegroDescription } = await import('./allegro-description');
-    try { offer.description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: product.description || product.short_description || '' }] }] }); }
+    const { combineProductDescription, normalizeAllegroDescription } = await import('./allegro-description');
+    try { offer.description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] }); }
     catch (error) { return Response.json({ error: `Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}` }, { status: 400 }); }
     offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
   }

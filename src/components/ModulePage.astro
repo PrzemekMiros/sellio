@@ -44,4 +44,4 @@ const { module } = Astro.props;
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}
 {module.slug === 'wiadomosci' && <MailboxMessages />}
-{module.slug === 'historia-i-logi' && <ActivityHistory client:only="react"><ActivityHistoryFallback slot="fallback" /></ActivityHistory>}
+{module.slug === 'historia-i-logi' && <div class="activity-history-host"><ActivityHistory client:only="react"><ActivityHistoryFallback slot="fallback" /></ActivityHistory></div>}

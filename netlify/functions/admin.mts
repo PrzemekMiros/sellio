@@ -15,6 +15,7 @@ import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
+import { combineProductDescription } from '../../src/lib/allegro-description.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
@@ -575,7 +576,7 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const source = await resolveOfferSource(service, accountId, offerSource[1]);
       const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
-      return json({ ...contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: source.description || source.short_description || '' }] }] } }), productName: source.name || source.title || '' });
+      return json({ ...contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(source.short_description, source.description) }] }] } }), productName: source.name || source.title || '' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
@@ -586,7 +587,7 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await activateAllegroOffer(service, accountId, activateOffer[1], async current => {
         const source = await resolveOfferSource(service, accountId, activateOffer[1], current);
-        return source.description || source.short_description || '';
+        return combineProductDescription(source.short_description, source.description);
       }));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }

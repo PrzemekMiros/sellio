@@ -463,6 +463,13 @@ import '../styles/product-list.css';
     const byKey = new Map(products.map(product => [selectionKey(product), product]));
     return viewKeys.map(key => byKey.get(key)).filter((product): product is Record<string, any> => !!product);
   }
+  function updateEditorNavigation() {
+    if (!editorProduct) return;
+    const navigationProducts = filteredProducts();
+    const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(editorProduct!));
+    editorPrevious.disabled = index <= 0;
+    editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
+  }
   function renderProducts() {
     productTable.update({ products: [...products], total: catalogTotal, selected: [...selectedProducts] });
   }
@@ -503,8 +510,7 @@ import '../styles/product-list.css';
     editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
     const variants: Record<string, any>[] = product.__catalogVariants || [];
     editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
-    const navigationProducts = filteredProducts();
-    const index = navigationProducts.findIndex(item => selectionKey(item) === selectionKey(product)); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
+    updateEditorNavigation();
     updateNameCount();
     renderProductDetails(product); selectTab(initialTab);
     const editorValues = new Map(Array.from(editorForm.elements).flatMap(element => {
@@ -610,6 +616,7 @@ import '../styles/product-list.css';
       editorMediaDirty = false; keepEditorOpenAfterSave = true;
       renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName, undefined, data.activityWarning);
       await loadCatalog();
+      updateEditorNavigation();
     } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });
   async function reloadProducts(force = true) {
