@@ -1,18 +1,42 @@
 /** Local fixtures: never forwards requests to a backend. */
-const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v1' : 'sellio-local-preview-v1';
+const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v2' : 'sellio-local-preview-v2';
+const demoProducts = Array.from({ length: 24 }, (_, index) => {
+  const number = index + 1;
+  const gardenNames = ['Kosiarka akumulatorowa GardenPro 40V', 'Grill gazowy stalowy PatioChef', 'Zestaw mebli ogrodowych Verona', 'Hamak ogrodowy z moskitiera', 'Donica tarasowa z wlokna szklanego', 'Waz ogrodowy FlexGarden 30 m', 'Pawilon ogrodowy z moskitiera', 'Kompostownik ogrodowy EcoBox'];
+  const name = `${gardenNames[index % gardenNames.length]} ${number}`;
+  const price = (349 + (index * 217) % 7600).toFixed(2);
+  return {
+    id: `demo-product-${number}`, name, sku: `DEMO-${String(number).padStart(3, '0')}`, type: 'simple', status: number % 5 === 0 ? 'draft' : 'publish',
+    regular_price: price, sale_price: number % 4 === 0 ? (Number(price) * .9).toFixed(2) : null, price, currency: 'PLN',
+    stock_quantity: number % 7 === 0 ? 0 : 3 + (number * 4) % 28, stock_status: number % 7 === 0 ? 'outofstock' : 'instock', manage_stock: true,
+    short_description: 'Przykładowy produkt demonstracyjny Sellnexo.', description: 'Dane produktu demonstracyjnego do podglądu panelu.',
+    images: [], categories: [{ id: 'demo-category', name: number % 2 ? 'Akcesoria 4x4' : 'Zawieszenie' }], attributes: [], parent_id: null, fixture: true,
+  };
+});
+demoProducts.forEach(product => {
+  product.short_description = 'Przykladowy produkt ogrodowy do demonstracji panelu.';
+  product.description = 'Dane testowe produktu z kategorii Ogród.';
+  product.categories = [{ id: 'demo-garden-category', name: 'Ogród' }];
+});
+const demoOffers = demoProducts.slice(0, 16).map((product, index) => ({
+  id: String(9001 + index), name: product.name, sku: product.sku, sourceProductId: product.id, version: '1',
+  external: { id: `DEMO-OFFER-${9001 + index}` }, publication: { status: index % 6 === 0 ? 'INACTIVE' : index % 5 === 0 ? 'ENDED' : 'ACTIVE' },
+  stock: { available: product.stock_quantity, sold: index * 2 }, sellingMode: { price: { amount: product.price, currency: 'PLN' } },
+  validation: { errors: [] }, productSet: [], fixture: true,
+}));
 const initial = () => ({
   csvConnected: false,
   csvProducts: [] as Record<string, any>[],
   productLinks: [] as Record<string, any>[],
   store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep testowy', site_url: 'https://example.invalid', credentials: { backend_url: location.origin } },
   products: [{
-    id: 'local-product', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', type: 'simple',
+    id: 'local-product', name: 'Zestaw mebli ogrodowych Verona', sku: 'OGROD-DEMO-001', type: 'simple',
     status: 'draft', regular_price: '249.00', sale_price: null, price: '249.00', currency: 'PLN',
     stock_quantity: 10, stock_status: 'instock', manage_stock: true,
     short_description: 'Przykładowy produkt do lokalnego podglądu panelu.',
     description: 'Dane testowe. Zmiany zapisują się tylko w tej przeglądarce i nie trafiają do sklepu.',
-    images: [], categories: [{ id: 'local-category', name: 'Produkty testowe' }], attributes: [], parent_id: null,
-  }] as Record<string, any>[],
+    images: [], categories: [{ id: 'local-garden-category', name: 'Ogród' }], attributes: [], parent_id: null, fixture: true,
+  }, ...demoProducts] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
   allegroPublicationPreview: null as null | { offerId: string; status: string },
   csvAllegroDrafts: [] as Record<string, any>[],
@@ -20,30 +44,37 @@ const initial = () => ({
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
-  managedAllegroOffers: [] as Record<string, any>[],
-  orders: [101, 102].map(id => ({
-    id: String(id), number: `TEST-${id}`, status: id === 101 ? 'processing' : 'pending',
-    created_at: '2026-11-26T10:00:00Z', modified_at: '2026-11-26T10:00:00Z',
-    currency: 'PLN', total: '264.00', total_tax: '49.37', discount_total: '0.00', shipping_total: '12.20',
+  managedAllegroOffers: demoOffers as Record<string, any>[],
+  orders: Array.from({ length: 14 }, (_, index) => 101 + index).map(id => ({
+    id: String(id), number: `TEST-${id}`, status: id % 6 === 0 ? 'completed' : id % 5 === 0 ? 'on-hold' : id % 3 === 0 ? 'pending' : 'processing',
+    created_at: new Date(Date.now() - (id - 101) * 86400000).toISOString(), modified_at: new Date(Date.now() - (id - 101) * 86400000).toISOString(),
+    currency: 'PLN', total: (264 + (id - 101) * 137.5).toFixed(2), total_tax: '49.37', discount_total: '0.00', shipping_total: '12.20',
     payment_method: 'Przelew bankowy', shipping_method: 'Kurier', date_paid: null,
     email: 'klient@example.invalid', phone: null,
     billing: { first_name: 'Klient', last_name: 'Testowy', address_1: 'Testowa 1', city: 'Warszawa', postcode: '00-001', country: 'PL' },
     shipping: { first_name: 'Klient', last_name: 'Testowy', address_1: 'Testowa 1', city: 'Warszawa', postcode: '00-001', country: 'PL' },
-    items: [{ id: '1', name: 'Produkt testowy - lampa LED', sku: 'DEMO-LED', quantity: 1, total: '202.43', total_tax: '46.57', variation_attributes: {} }],
+    items: [{ id: '1', name: demoProducts[(id - 101) % demoProducts.length].name, sku: demoProducts[(id - 101) % demoProducts.length].sku, quantity: 1 + ((id - 101) % 3), total: '202.43', total_tax: '46.57', variation_attributes: {} }], fixture: true,
   })) as Record<string, any>[],
 });
 function read(): ReturnType<typeof initial> {
-  try { const saved = JSON.parse(localStorage.getItem(key) || 'null'); if (saved?.store?.external_id === 'wp_local' && Array.isArray(saved.products)) return { ...saved, orders: Array.isArray(saved.orders) ? saved.orders : initial().orders }; } catch {}
-  return initial();
+  const defaults = initial();
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) || 'null');
+    if (saved?.store?.external_id === 'wp_local' && Array.isArray(saved.products)) {
+      const merge = (base: Record<string, any>[], current: unknown) => [...base, ...(Array.isArray(current) ? current : [])].reduce((map, item) => map.set(String(item.id), item), new Map<string, Record<string, any>>());
+      return { ...defaults, ...saved, products: [...merge(defaults.products, saved.products).values()], orders: [...merge(defaults.orders, saved.orders).values()], managedAllegroOffers: [...merge(defaults.managedAllegroOffers, saved.managedAllegroOffers).values()] };
+    }
+  } catch {}
+  return defaults;
 }
 function save(data: ReturnType<typeof initial>) { localStorage.setItem(key, JSON.stringify(data)); }
-const blocked = () => Response.json({ error: key === 'sellnexo-public-demo-v1' ? 'To wersja demo. Połączenia ze sklepami i usługi zewnętrzne są wyłączone.' : 'To podgląd lokalny. Połączenia z prawdziwym sklepem są tutaj wyłączone.' }, { status: 403 });
+const blocked = () => Response.json({ error: key === 'sellnexo-public-demo-v2' ? 'To wersja demo. Połączenia ze sklepami i usługi zewnętrzne są wyłączone.' : 'To podgląd lokalny. Połączenia z prawdziwym sklepem są tutaj wyłączone.' }, { status: 403 });
 
 export async function previewDatabase(path: string, init: RequestInit = {}) {
   const url = new URL(path, 'https://preview.invalid/');
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   if (url.pathname !== '/stores') return blocked();
-  if (method === 'GET') return Response.json([data.store]);
+  if (method === 'GET') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'PATCH' && url.searchParams.get('id') === 'eq.local-store') {
     const input = JSON.parse(String(init.body || '{}'));
     data.store.credentials = { ...data.store.credentials, inventory_sync: input.credentials?.inventory_sync } as typeof data.store.credentials;

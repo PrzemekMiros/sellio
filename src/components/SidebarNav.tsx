@@ -76,7 +76,7 @@ function TokenizedMenu(props: MenuProps) {
     '--sidebar-child-font-size': `${(token.fontSize + token.fontSizeSM) / 2}px`,
     '--sidebar-selected-weight': token.fontWeightStrong,
     '--sidebar-selected-marker': 'var(--accent)',
-    '--sidebar-selected-bg': token.colorPrimaryBg,
+    '--sidebar-selected-bg': `color-mix(in srgb, ${token.colorPrimary} 10%, ${token.colorBgContainer})`,
   } as CSSProperties} />;
 }
 
@@ -124,7 +124,7 @@ function SidebarMenuContent({ module }: Props) {
         className="sidebar-ant-menu"
         mode="inline"
         forceSubMenuRender
-        inlineIndent={24}
+        inlineIndent={28}
         items={items}
         selectedKeys={[module.href]}
         openKeys={activeParent && !openKeys.includes(groupKey(activeParent)) ? [...openKeys, groupKey(activeParent)] : openKeys}

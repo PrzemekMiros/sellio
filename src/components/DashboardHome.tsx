@@ -18,6 +18,19 @@ const customerName = (order: Order) => [order.billing?.first_name || order.custo
 const formatMoney = (order: Order) => `${new Intl.NumberFormat('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(order.total || 0))} ${String(order.currency || '')}`.trim();
 const statusTone = (status: string) => /(cancel|refund|fail|anul|zwr|błąd|nieud)/.test(status) ? 'error' : /(pending|on-hold|oczek|wstrzym)/.test(status) ? 'warning' : /(processing|realiz|przygot|wysył)/.test(status) ? 'processing' : 'success';
 
+const demoStore: OrderStore = { id: 'demo-store', external_id: 'demo-store', provider: 'woocommerce', name: 'Sklep demonstracyjny', site_url: 'https://demo.sellnexo.local', credentials: { backend_url: '' } };
+const demoStatuses = { pending: 'Oczekuje', processing: 'W realizacji', completed: 'Zrealizowane', 'on-hold': 'Wstrzymane', cancelled: 'Anulowane' };
+function createDemoEntries(): Entry[] {
+  const customers = ['Anna Kowalska', 'Michal Nowak', 'Katarzyna Wisniewska', 'Piotr Zielinski', 'Monika Wojcik', 'Tomasz Kaminski', 'Natalia Lewandowska', 'Pawel Dabrowski', 'Julia Mazur', 'Marcin Krawczyk', 'Oliwia Piotrowska', 'Jakub Grabowski'];
+  const statuses = ['processing', 'pending', 'completed', 'processing', 'on-hold', 'completed', 'pending', 'processing', 'completed', 'pending', 'cancelled', 'processing'];
+  const totals = [1299, 458.5, 2450, 799, 189, 3499, 679, 1120, 259.99, 899, 320, 1749];
+  return customers.map((name, index) => {
+    const date = new Date(Date.now() - index * 86400000 - (index % 4) * 3600000);
+    const [first_name, last_name] = name.split(' ');
+    return { order: { id: `demo-order-${index + 1}`, number: `DEMO-${String(1201 + index).padStart(4, '0')}`, status: statuses[index], total: totals[index], currency: 'PLN', created_at: date.toISOString(), modified_at: date.toISOString(), billing: { first_name, last_name } }, store: demoStore, statuses: demoStatuses };
+  });
+}
+
 async function fetchOrders(store: OrderStore) {
   const base = String(store.credentials.backend_url).replace(/\/$/, '');
   const path = store.provider === 'allegro' ? '/v1/admin/allegro/orders' : `/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/orders`;
@@ -51,7 +64,9 @@ function DashboardHomeContent() {
         } catch { /* Allegro is optional. */ }
         const results = await Promise.allSettled(stores.map(fetchOrders));
         if (!active) return;
-        setEntries(results.flatMap(result => result.status === 'fulfilled' ? result.value.orders.map(order => ({ order, store: result.value.store, statuses: result.value.statuses })) : []));
+        const actualEntries = results.flatMap(result => result.status === 'fulfilled' ? result.value.orders.map(order => ({ order, store: result.value.store, statuses: result.value.statuses })) : []);
+        const localPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
+        setEntries(localPreview ? [...actualEntries, ...createDemoEntries()] : actualEntries);
         setFailures(results.filter(result => result.status === 'rejected').length);
       } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać danych.'); }
       finally { if (active) setLoading(false); }
