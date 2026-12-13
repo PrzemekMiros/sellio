@@ -1,5 +1,5 @@
-/** This module is dynamically imported only by the development build on loopback. */
-const key = 'sellio-local-preview-v1';
+/** Local fixtures: never forwards requests to a backend. */
+const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v1' : 'sellio-local-preview-v1';
 const initial = () => ({
   csvConnected: false,
   csvProducts: [] as Record<string, any>[],
@@ -37,7 +37,7 @@ function read(): ReturnType<typeof initial> {
   return initial();
 }
 function save(data: ReturnType<typeof initial>) { localStorage.setItem(key, JSON.stringify(data)); }
-const blocked = () => Response.json({ error: 'To podgląd lokalny. Połączenia z prawdziwym sklepem są tutaj wyłączone.' }, { status: 403 });
+const blocked = () => Response.json({ error: key === 'sellnexo-public-demo-v1' ? 'To wersja demo. Połączenia ze sklepami i usługi zewnętrzne są wyłączone.' : 'To podgląd lokalny. Połączenia z prawdziwym sklepem są tutaj wyłączone.' }, { status: 403 });
 
 export async function previewDatabase(path: string, init: RequestInit = {}) {
   const url = new URL(path, 'https://preview.invalid/');

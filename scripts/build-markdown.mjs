@@ -14,7 +14,7 @@ converter.addRule('linkedCards', {
 });
 for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   const url = new URL(loc);
-  assert(!/^\/(admin|logowanie|api|\.netlify)(\/|$)/.test(url.pathname));
+  assert(!/^\/(admin|demo|logowanie|api|\.netlify)(\/|$)/.test(url.pathname));
   const { document } = parseHTML(await readFile(`dist${url.pathname}index.html`, 'utf8'));
   const main = document.querySelector('main');
   assert(main, `Missing main content: ${loc}`);

@@ -40,7 +40,7 @@ export default function AllegroCatalogTable() {
 
   const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [
     { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><strong>{row.name}</strong>{row.identifier && <small>{row.identifier}</small>}</div></div> },
-    { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag className={`al-listing-status ${row.statusKind === 'listed' ? 'is-listed' : row.statusKind === 'draft' ? 'is-draft' : row.statusKind === 'activating' ? 'is-activating' : ''}`}>{row.status}</Tag> },
+    { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag color={row.statusKind === 'listed' ? 'success' : row.statusKind === 'draft' ? 'warning' : row.statusKind === 'activating' ? 'processing' : undefined}>{row.status.replace(/^[✓◷]\s*/, '')}</Tag> },
     { title: 'Stan', dataIndex: 'stock', key: 'stock', width: 110, align: 'right' },
     { title: 'Cena', dataIndex: 'price', key: 'price', width: 140, align: 'right' },
     { title: 'Wystaw', key: 'action', width: 190, align: 'right', render: (_, row) => <Button type="primary" aria-label="Formularz wystawiania" disabled={locked} onClick={() => window.dispatchEvent(new CustomEvent('allegro:table-open', { detail: { id: row.id } }))}>Formularz wystawiania »</Button> },
@@ -58,7 +58,7 @@ export default function AllegroCatalogTable() {
           if (field) { field.value = String(size); field.dispatchEvent(new Event('change', { bubbles: true })); }
         }} />
         <Pagination current={state.page} pageSize={state.pageSize} total={state.total} disabled={locked} showSizeChanger={false} showLessItems
-          className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]"
+          className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]"
           onChange={page => window.dispatchEvent(new CustomEvent('allegro:table-page', { detail: { page } }))} />
       </div>
     </div>

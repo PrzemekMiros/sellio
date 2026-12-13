@@ -7,11 +7,15 @@ const storageKey = 'sellio-auth-session';
 let client: SupabaseClient | undefined;
 let refreshing: Promise<string> | undefined;
 
-// Vite replaces DEV with false in every production build, regardless of flags or host.
+export function isDemo() {
+  return typeof window !== 'undefined' && /^\/demo(?:\/|$)/.test(window.location.pathname);
+}
+
+// Public demo uses fixtures only. The real /admin still requires authentication.
 export function isLocalPreview() {
-  return import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false'
+  return isDemo() || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false'
     && typeof window !== 'undefined'
-    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname));
 }
 
 export function authClient() {
@@ -60,7 +64,7 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}) {
     window.dispatchEvent(new Event('catalog:invalidate'));
   }
   return withLoading(async () => {
-  if (import.meta.env.DEV && isLocalPreview()) return (await import('./local-preview')).previewRequest(url, init);
+  if (isLocalPreview()) return (await import('./local-preview')).previewRequest(url, init);
   // Saved connections may still reference the former hosting domain.
   const target = new URL(url, location.origin);
   if (target.origin === 'https://allsellio.netlify.app' && /^\/(?:v1|api)\//.test(target.pathname)) {
@@ -83,7 +87,7 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}) {
 }
 
 export function databaseFetch(path: string, init: RequestInit = {}) {
-  if (import.meta.env.DEV && isLocalPreview()) return withLoading(() => import('./local-preview').then(preview => preview.previewDatabase(path, init)));
+  if (isLocalPreview()) return withLoading(() => import('./local-preview').then(preview => preview.previewDatabase(path, init)));
   const headers = new Headers(init.headers);
   headers.set('apikey', supabaseKey);
   headers.set('Content-Type', 'application/json');

@@ -43,5 +43,10 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
   }, []);
-  return <ConfigProvider locale={plPL} componentSize="small" theme={config}>{children}</ConfigProvider>;
+  const tokens = theme.getDesignToken(config);
+  const sharedTheme: ThemeConfig = {
+    ...config,
+    components: { ...config.components, Pagination: { itemActiveBg: tokens.colorPrimaryBg } },
+  };
+  return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>{children}</ConfigProvider>;
 }

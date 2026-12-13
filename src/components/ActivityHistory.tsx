@@ -18,10 +18,17 @@ export default function ActivityHistory() {
   const load = async () => {
     setLoading(true); setError('');
     try {
-      const response = await authenticatedFetch('/v1/admin/activity?limit=250');
-      const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error || 'Nie udało się pobrać historii.');
-      setEvents(Array.isArray(data?.events) ? data.events : []);
+      const all: Activity[] = [];
+      let offset = 0;
+      for (;;) {
+        const response = await authenticatedFetch(`/v1/admin/activity?limit=250&offset=${offset}`);
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.error || 'Nie udało się pobrać historii.');
+        all.push(...(Array.isArray(data?.events) ? data.events : []));
+        if (!Number.isSafeInteger(data?.nextOffset) || data.nextOffset <= offset) break;
+        offset = data.nextOffset;
+      }
+      setEvents([...new Map(all.map(item => [item.id, item])).values()]);
     } catch (reason) {
       setEvents([]); setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać historii.');
     } finally { setLoading(false); }
@@ -38,6 +45,7 @@ export default function ActivityHistory() {
   ];
   return <AdminAntProvider>
     <div className="activity-history-ant">
+      <Typography.Paragraph type="secondary">Historia obejmuje ostatnie 7 dni. Starsze wpisy są automatycznie usuwane z bazy danych.</Typography.Paragraph>
       <Row gutter={[14, 14]}>
         <Col xs={24} md={8}><Card><Statistic title="Wszystkie zdarzenia" value={events.length} /></Card></Col>
         <Col xs={24} md={8}><Card><Statistic title="Dzisiaj" value={todayCount} /></Card></Col>
@@ -50,7 +58,7 @@ export default function ActivityHistory() {
           <Button onClick={async () => { const response = await authenticatedFetch('/v1/admin/activity', { method: 'DELETE' }); if (response.ok) setEvents([]); }}>Wyczyść historię</Button>
           <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
         </Space>
-        {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Wyświetlam dane zapisane lokalnie w tej przeglądarce." />}
+        {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Nie udało się odczytać historii. Spróbuj ponownie przyciskiem Odśwież." />}
         <Table<Activity> rowKey={(item, index) => item.id || `${item.created_at}-${index}`} loading={loading} columns={columns} dataSource={filtered} pagination={{ pageSize: 25, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak zarejestrowanych działań" /> }} scroll={{ x: 'max-content' }} />
       </Card>
     </div>

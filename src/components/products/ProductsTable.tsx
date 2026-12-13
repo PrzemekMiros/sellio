@@ -95,7 +95,7 @@ export default function ProductsTable() {
       sorter: !locked,
       render: (_, p) => p.stock_quantity ?? '—' },
     { title: 'Status', dataIndex: 'status', width: 140,
-      render: (_, p) => <Tag color={p.status === 'publish' ? 'green' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
+      render: (_, p) => <Tag color={p.status === 'publish' ? 'success' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
     { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
       { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
       { key: 'links', label: 'Powiązania', onClick: () => { setAssociationProduct(p); setAssociationLinks([p]); setAssociationFeedback(''); setAllegroMatches([]); void loadAllegroMatches(p); } },
@@ -132,7 +132,7 @@ export default function ProductsTable() {
     finally { setAllegroMatchesLoading(false); }
   }
   return <AdminAntProvider>
-<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-select-selector]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
+<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-select-selector]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
@@ -166,7 +166,7 @@ export default function ProductsTable() {
           <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>
           <Select id="products-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={pageSize} options={[20,50].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
           <Pagination current={page} pageSize={pageSize} total={state.total} disabled={locked} showSizeChanger={false} showLessItems
-            className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item]:!border-[var(--border)] [&_.ant-pagination-item-active]:!bg-transparent [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-item-active_a]:!text-[var(--text)] [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={value => { productTable.actions.select([]); setPage(value); }} />
+            className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={value => { productTable.actions.select([]); setPage(value); }} />
         </div>
       </div>
       <div aria-busy={loadingRows} data-products-table className={`products-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>

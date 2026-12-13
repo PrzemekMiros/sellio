@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Dropdown, Input, Select, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import AdminAntProvider from '../ui/AdminAntProvider';
+import CurrentPage from '../ui/CurrentPage';
 import { createOffersController, initialOffersState } from '../../lib/allegro-offers-controller';
 import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
@@ -43,7 +44,7 @@ export default function AllegroOffersTable() {
     { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><a className="offer-title" href={`https://allegro.pl/oferta/${encodeURIComponent(String(row.id))}`} target="_blank" rel="noopener noreferrer">{row.name}</a><small>Allegro ID: {row.id}{row.external?.id ? ` · Sygnatura: ${row.external.id}` : ''}</small></> },
     { title: 'Ilość w ofercie', width: 130, render: (_, row) => <>{row.stock?.available == null ? '—' : `${row.stock.available} szt.`}{row.stock?.sold != null && <small>{row.stock.sold} sprzedanych</small>}</> },
     { title: 'Cena', width: 130, align: 'right', render: (_, row) => { const price = row.sellingMode?.price; return price?.amount == null ? '—' : <strong>{Number(price.amount).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {price.currency || ''}</strong>; } },
-    { title: 'Status', width: 140, render: (_, row) => <div className="offer-status"><Tag color={row.publication?.status === 'ACTIVE' ? 'green' : row.publication?.status === 'ERROR' ? 'red' : undefined}>{statusNames[row.publication?.status] || 'Nieznany'}</Tag>{row.publication?.status === 'INACTIVE' && <Button disabled={state.busy} onClick={() => controller.current?.repair(String(row.id))}>Popraw szkic</Button>}</div> },
+    { title: 'Status', width: 140, render: (_, row) => <div className="offer-status"><Tag color={row.publication?.status === 'ACTIVE' ? 'success' : row.publication?.status === 'ERROR' ? 'red' : undefined}>{statusNames[row.publication?.status] || 'Nieznany'}</Tag>{row.publication?.status === 'INACTIVE' && <Button disabled={state.busy} onClick={() => controller.current?.repair(String(row.id))}>Popraw szkic</Button>}</div> },
     { title: 'Czas trwania', width: 190, render: (_, row) => <>{row.publication?.startedAt ? `Od ${date(row.publication.startedAt)}` : 'Nie rozpoczęto'}<small>{row.publication?.endedAt ? `Do ${date(row.publication.endedAt)}` : 'Brak daty zakończenia'}</small></> },
   ];
   const hasNext = state.total == null ? state.offers.length === state.pageSize : state.page * state.pageSize < state.total;
@@ -68,7 +69,7 @@ export default function AllegroOffersTable() {
       <nav className="offers-ant-pagination" aria-label="Strony ofert"><strong>{state.total ?? state.offers.length} ofert</strong>
         <label htmlFor="offers-page-size">Na stronę</label><Select id="offers-page-size" aria-label="Na stronę" disabled={state.busy} value={state.pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={size => controller.current?.page(1, size)} />
         <Button aria-label="Poprzednia strona" disabled={state.busy || state.page === 1} onClick={() => controller.current?.page(state.page - 1, state.pageSize)}>‹</Button>
-        <span className="offers-current-page" aria-label="Aktualna strona">{state.page}</span>
+        <CurrentPage page={state.page} />
         <Button aria-label="Następna strona" disabled={state.busy || !hasNext} onClick={() => controller.current?.page(state.page + 1, state.pageSize)}>›</Button>
       </nav>
     </div>

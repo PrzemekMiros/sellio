@@ -1,5 +1,6 @@
 import { getStore } from '../lib/app-store.ts';
 import { databaseRequest } from '../lib/database-store.ts';
+import { pruneActivity, readActivity } from '../lib/activity-history.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
@@ -305,10 +306,12 @@ export default async (request: Request) => {
     if (request.method === 'GET') {
       const requestedLimit = Number(url.searchParams.get('limit') || 250);
       const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.floor(requestedLimit), 1), 500) : 250;
-      const entries = await listActivityEntries(prefix);
-      const events = (await Promise.all(entries.slice(-limit).map(entry => activityStore.get(entry.key, { type: 'json' }))))
-        .filter(Boolean).sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-      return json({ events });
+      const requestedOffset = Number(url.searchParams.get('offset') || 0);
+      const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+      try {
+        await pruneActivity(user.id);
+        return json(await readActivity(user.id, limit, offset));
+      } catch { return json({ error: 'Nie udało się pobrać historii z bazy danych.' }, 503); }
     }
     if (request.method === 'DELETE') {
       const entries = await listActivityEntries(prefix);
@@ -318,6 +321,7 @@ export default async (request: Request) => {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let input: Record<string, unknown>;
     try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowy JSON.' }, 400); }
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return json({ error: 'Nieprawidłowe zdarzenie.' }, 400);
     const action = String(input.action || '').trim().slice(0, 180);
     const module = String(input.module || '').trim().slice(0, 120);
     const type = ['user', 'system', 'sync', 'error'].includes(String(input.type)) ? String(input.type) : 'user';
@@ -328,7 +332,10 @@ export default async (request: Request) => {
     const requestedId = String(input.id || '').trim();
     const id = /^[a-zA-Z0-9_-]{1,120}$/.test(requestedId) ? requestedId : `${createdAt.replace(/\D/g, '')}-${randomBytes(6).toString('hex')}`;
     const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}) };
-    await activityStore.setJSON(`${prefix}${id}`, event);
+    try {
+      await pruneActivity(user.id);
+      await activityStore.setJSON(`${prefix}${id}`, event, { onlyIfNew: true });
+    } catch { return json({ error: 'Nie udało się zapisać historii w bazie danych.' }, 503); }
     return json({ event }, 201);
   }
   const productLinksMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/product-links$/);

@@ -1,0 +1,35 @@
+/* All visual values come from the active Ant Design theme.useToken() context. */
+.product-ai-modal .product-ai-content {
+  color: var(--ai-text);
+  font-family: var(--ai-font);
+  font-size: var(--ai-font-size);
+  line-height: var(--ai-line-height);
+  overflow-wrap: anywhere;
+}
+.product-ai-modal .product-ai-markdown {
+  min-height: 12em;
+  max-height: 24em;
+  overflow: auto;
+  padding: var(--ai-space);
+  border: var(--ai-line-width) var(--ai-line-type) var(--ai-border);
+  border-radius: var(--ai-radius);
+  background: var(--ai-bg);
+}
+.product-ai-modal .product-ai-content > * { margin: 0 0 var(--ai-space-sm); }
+.product-ai-modal .product-ai-content > :last-child { margin-bottom: 0; }
+.product-ai-modal .product-ai-content :is(h1,h2,h3,h4,h5,h6) {
+  color: var(--ai-heading);
+  font-size: var(--ai-heading-size);
+  line-height: var(--ai-heading-line);
+  margin-top: var(--ai-space);
+}
+.product-ai-modal .product-ai-content > :first-child { margin-top: 0; }
+.product-ai-modal .product-ai-content :is(ul,ol) { padding-left: var(--ai-space-lg); }
+.product-ai-modal .product-ai-content :is(pre,code) { font-family: var(--ai-font-code); background: var(--ai-code-bg); }
+.product-ai-modal .product-ai-content pre { padding: var(--ai-space-sm); border-radius: var(--ai-radius); white-space: pre-wrap; }
+.product-ai-modal .product-ai-content blockquote { border-left: var(--ai-focus-width) var(--ai-line-type) var(--ai-primary); padding-left: var(--ai-space-sm); color: var(--ai-secondary); }
+.product-ai-modal .product-ai-content a { color: var(--ai-link); }
+.product-ai-modal .product-ai-content img { max-width: 100%; height: auto; }
+.product-ai-modal .product-ai-content table { border-collapse: collapse; width: 100%; }
+.product-ai-modal .product-ai-content :is(td,th) { border: var(--ai-line-width) var(--ai-line-type) var(--ai-border); padding: var(--ai-space-sm); }
+.product-ai-modal .product-ai-markdown:focus-visible { outline: var(--ai-focus-width) var(--ai-line-type) var(--ai-primary); outline-offset: var(--ai-line-width); }

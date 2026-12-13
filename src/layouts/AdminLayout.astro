@@ -143,15 +143,15 @@ const { module } = Astro.props;
 
     </script>
     <script>
-      import { authClient, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
+      import { authClient, isDemo, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
       const avatar = document.querySelector<HTMLElement>('[data-user-avatar]');
       const nameTarget = document.querySelector<HTMLElement>('[data-user-name]');
       async function loadAccount() {
         if (isLocalPreview()) {
-          if (nameTarget) nameTarget.textContent = 'Podgląd lokalny';
-          if (avatar) { avatar.textContent = 'DEV'; avatar.setAttribute('aria-label', 'Podgląd lokalny'); }
+          if (nameTarget) nameTarget.textContent = isDemo() ? 'Panel demonstracyjny' : 'Podgląd lokalny';
+          if (avatar) { avatar.textContent = isDemo() ? 'DEMO' : 'DEV'; avatar.setAttribute('aria-label', 'Dane demonstracyjne'); }
           const badge = document.querySelector<HTMLElement>('.prototype-badge');
-          if (badge) { badge.textContent = 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
+          if (badge) { badge.textContent = isDemo() ? 'Demo · dane przykładowe · zmiany tylko w przeglądarce' : 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
           document.body.classList.remove('auth-pending');
           return;
         }
@@ -171,6 +171,16 @@ const { module } = Astro.props;
         document.body.classList.remove('auth-pending');
       }
       loadAccount().catch(() => { location.replace('/logowanie'); });
+      if (isDemo()) {
+        const updateLinks = () => document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(link => {
+          const url = new URL(link.href, location.origin);
+          if (url.origin === location.origin && /^\/admin(?:\/|$)/.test(url.pathname)) {
+            link.href = url.pathname.replace(/^\/admin/, '/demo') + url.search + url.hash;
+          }
+        });
+        updateLinks();
+        new MutationObserver(updateLinks).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+      }
     </script>
     <script>
       import { authenticatedFetch } from '../lib/auth';
@@ -178,7 +188,7 @@ const { module } = Astro.props;
       function recordActivity(action: string, element?: Element) {
         if (!action || location.pathname.includes('/historia-i-logi') || element?.closest('[data-activity-ignore]')) return;
         const event = { id: `local-${Date.now()}-${Math.random().toString(16).slice(2)}`, created_at: new Date().toISOString(), action, module: location.pathname.replace(/^\/admin\/?/, '').replaceAll('/', ' / ') || 'Pulpit', type: 'user', status: 'OK' };
-        void authenticatedFetch('/v1/admin/activity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) }).catch(() => {});
+        void authenticatedFetch('/v1/admin/activity', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) }).catch(() => {});
       }
       document.addEventListener('click', event => { const target = event.target instanceof Element ? event.target.closest('button, a, [role="button"]') : null; const label = target ? activityLabel(target) : ''; if (target && label) recordActivity(label, target); }, true);
       document.addEventListener('submit', event => { const form = event.target instanceof HTMLFormElement ? event.target : null; if (form) recordActivity(`Wysłano formularz${form.getAttribute('aria-label') ? `: ${form.getAttribute('aria-label')}` : ''}`, form); }, true);

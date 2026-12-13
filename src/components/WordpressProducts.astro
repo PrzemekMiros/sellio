@@ -2,13 +2,10 @@
 import ProductsTable from './products/ProductsTable';
 import ProductsTableFallback from './products/ProductsTableFallback.astro';
 import ProductEditorBody from './products/ProductEditorBody';
+import AIDescriptionModal from './products/AIDescriptionModal';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
-const editorTabs = [
-  ['product', 'Produkt'], ['sales', 'Sprzedaż i magazyn'], ['information', 'Informacje'],
-  ['media', 'Media'], ['variants', 'Warianty'], ['relations', 'Relacje'],
-];
 ---
 <section class="wordpress-products" aria-labelledby="wordpress-products-title">
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
@@ -19,118 +16,6 @@ const editorTabs = [
 </section>
 <div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
   <ProductEditorBody client:only="react" />
-  <header class="product-editor-header" data-legacy-editor>
-    <div class="product-editor-identity"><h2 id="product-editor-title" data-editor-title>Produkt</h2><span data-editor-id></span></div>
-    <div class="product-editor-navigation">
-      <button class="icon-button" type="button" data-editor-previous aria-label="Poprzedni produkt">←</button>
-      <button class="icon-button" type="button" data-editor-next aria-label="Następny produkt">→</button>
-      <button class="icon-button" type="button" data-editor-cancel aria-label="Zamknij edycję">×</button>
-    </div>
-  </header>
-  <div class="product-editor-tabs" role="tablist" aria-label="Sekcje edycji produktu" data-legacy-editor>
-    {editorTabs.map(([id, label], index) => <button type="button" role="tab" id={`product-tab-${id}`} aria-controls={`product-panel-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-editor-tab={id}>{label}{id === 'variants' && <span class="tab-count" data-editor-variant-count>0</span>}</button>)}
-  </div>
-  <form class="product-editor-form" data-product-editor-form novalidate data-legacy-editor>
-    <input type="hidden" name="id" />
-    <div class="product-editor-content">
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
-        <div class="product-primary-grid">
-          <label class="product-field-name">Nazwa produktu (PL)<span class="field-with-suffix"><input name="name" required maxlength="255" /><span class="field-suffix" data-name-count>Liczba znaków: 0</span></span></label>
-          <label>Kategoria<input name="category_display" readonly /></label>
-          <label>Producent<input name="manufacturer" readonly placeholder="Brak danych" /></label>
-          <label>Tagi<input name="tags" readonly placeholder="Brak tagów produktu" /></label>
-          <label>SKU<input name="sku" maxlength="100" /></label>
-          <label>EAN<input name="ean" readonly placeholder="Brak danych" /></label>
-          <label>ASIN<input name="asin" readonly placeholder="Brak danych" /></label>
-        </div>
-        <div class="product-dimensions-grid">
-          <label>Waga<span class="field-with-suffix"><input name="weight" readonly value="0" /><span class="field-suffix">kg</span></span></label>
-          <label>Wysokość<span class="field-with-suffix"><input name="height" readonly value="0" /><span class="field-suffix">cm</span></span></label>
-          <label>Szerokość<span class="field-with-suffix"><input name="width" readonly value="0" /><span class="field-suffix">cm</span></span></label>
-          <label>Długość<span class="field-with-suffix"><input name="length" readonly value="0" /><span class="field-suffix">cm</span></span></label>
-        </div>
-        <section class="product-custom-fields" aria-labelledby="custom-fields-title">
-          <h3 id="custom-fields-title">Twoje pola dodatkowe</h3>
-          <label>Wysyłka<span class="product-checkbox-field"><input type="checkbox" data-shipping-field disabled /><span>Tak</span></span></label>
-          <p>Pola oznaczone jako informacyjne są synchronizowane, gdy udostępni je połączony sklep.</p>
-        </section>
-      </section>
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-sales" aria-labelledby="product-tab-sales" data-editor-panel="sales" hidden>
-        <div class="sales-prices-grid">
-          <label>Cena domyślna<span class="field-with-suffix"><input name="regular_price" type="text" inputmode="decimal" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
-          <label>Cena promocyjna<span class="field-with-suffix"><input name="sale_price" type="text" inputmode="decimal" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
-          <label>Cena aktualna<span class="field-with-suffix"><input name="price_display" readonly /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
-          <label>Status produktu<select name="status"><option value="publish">Opublikowany</option><option value="draft">Szkic</option><option value="private">Prywatny</option><option value="pending">Oczekujący</option></select></label>
-        </div>
-        <div class="sales-tax-field"><label>Stawka VAT<span class="tax-rate-control"><input name="tax_rate" readonly value="Brak danych" /><span class="tax-rate-option is-selected">23%</span><span class="tax-rate-option">8%</span><span class="tax-rate-option">5%</span><span class="tax-rate-option">0%</span></span></label></div>
-        <section class="inventory-section" aria-labelledby="inventory-section-title">
-          <h3 id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</h3>
-          <div class="inventory-grid">
-            <label>Stan<span class="field-with-suffix"><input name="stock_quantity" type="number" min="0" step="1" /><span class="field-suffix">szt.</span></span></label>
-            <label>Rezerwacja<span class="field-with-suffix"><input name="reserved_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
-            <label>Stan zamówiony<span class="field-with-suffix"><input name="ordered_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
-            <label>Stan – próg<span class="field-with-suffix"><input name="stock_threshold" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
-            <label>Lokalizacja<input name="stock_location" readonly placeholder="Brak lokalizacji" /></label>
-          </div>
-        </section>
-        <section class="purchase-price-section" aria-labelledby="purchase-price-title">
-          <h3 id="purchase-price-title">Cena zakupu</h3>
-          <div class="purchase-price-grid">
-            <label>Cena zakupu (średnia)<span class="field-with-suffix"><input name="purchase_price" readonly value="0.00" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
-            <label>Koszt dodatkowy (średni)<span class="field-with-suffix"><input name="additional_cost" readonly value="0.00" /><span class="field-suffix" data-editor-currency>PLN</span></span></label>
-          </div>
-          <p>Ceny zakupu, rezerwacje i lokalizacje pojawią się po udostępnieniu ich przez połączony system magazynowy.</p>
-        </section>
-        <dl class="product-editor-details sales-system-details" data-editor-sales></dl>
-      </section>
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
-        <div class="information-context">
-          <label>Kanał<select data-information-channel><option>Domyślny</option></select></label>
-          <button class="button ai-description-open" type="button" data-ai-description-open>Generuj opis z AI</button>
-        </div>
-        <div class="information-accordions">
-          <details class="information-card" open>
-            <summary>Nazwa i opisy<span aria-hidden="true">⌄</span></summary>
-            <div class="information-card-content">
-              <div class="rich-description-editor" data-rich-editor="short_description">
-                <div class="rich-editor-heading"><label>Krótki opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji krótkiego opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
-                <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie krótkiego opisu"><button type="button" data-editor-command="formatBlock" data-editor-value="h2" aria-label="Nagłówek poziomu 2">H2</button><button type="button" data-editor-command="formatBlock" data-editor-value="h3" aria-label="Nagłówek poziomu 3">H3</button><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
-                <div class="rich-editor-visual" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Krótki opis - edytor wizualny" data-editor-visual></div>
-                <textarea name="short_description" rows="7" aria-label="Krótki opis - kod HTML" data-editor-html hidden></textarea>
-              </div>
-              <div class="rich-description-editor" data-rich-editor="description">
-                <div class="rich-editor-heading"><label>Opis</label><div class="rich-editor-modes" role="group" aria-label="Tryb edycji opisu"><button type="button" class="is-active" data-editor-mode="visual">Wizualny</button><button type="button" data-editor-mode="html">HTML</button></div></div>
-                <div class="rich-editor-toolbar" role="toolbar" aria-label="Formatowanie opisu"><button type="button" data-editor-command="formatBlock" data-editor-value="h2" aria-label="Nagłówek poziomu 2">H2</button><button type="button" data-editor-command="formatBlock" data-editor-value="h3" aria-label="Nagłówek poziomu 3">H3</button><button type="button" data-editor-command="bold" aria-label="Pogrubienie"><strong>B</strong></button><button type="button" data-editor-command="italic" aria-label="Kursywa"><em>I</em></button><button type="button" data-editor-command="insertUnorderedList" aria-label="Lista punktowana">• Lista</button><button type="button" data-editor-command="insertOrderedList" aria-label="Lista numerowana">1. Lista</button><button type="button" data-editor-command="createLink" aria-label="Dodaj link">Link</button></div>
-                <div class="rich-editor-visual rich-editor-visual-large" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Opis - edytor wizualny" data-editor-visual></div>
-                <textarea name="description" rows="12" aria-label="Opis - kod HTML" data-editor-html hidden></textarea>
-              </div>
-            </div>
-          </details>
-          <details class="information-card"><summary>Parametry<span aria-hidden="true">⌄</span></summary><div class="information-card-content"><dl class="product-editor-details" data-editor-information></dl></div></details>
-          <details class="information-card"><summary>Media<span aria-hidden="true">⌄</span></summary><div class="information-card-content"><p class="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</p></div></details>
-        </div>
-      </section>
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
-        <p class="sr-only">Galeria zdjęć produktu zaimportowanych z WooCommerce.</p>
-        <div class="product-media-toolbar"><label class="button product-media-upload" data-media-upload-label>Dodaj zdjęcia<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-media-upload hidden /></label><p data-media-feedback role="status" aria-live="polite">Możesz dodać maksymalnie 16 zdjęć. Zmiany galerii zapisz przyciskiem „Zapisz”.</p></div>
-        <div class="product-editor-gallery" data-editor-media></div>
-      </section>
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants" data-editor-panel="variants" hidden>
-        <div class="product-panel-heading"><h3>Warianty produktu</h3><p>Atrybuty wariantów i powiązane pozycje z aktualnie załadowanego katalogu.</p></div>
-        <dl class="product-editor-details" data-editor-attributes></dl>
-        <div data-editor-variants></div>
-      </section>
-      <section class="product-editor-panel" role="tabpanel" id="product-panel-relations" aria-labelledby="product-tab-relations" data-editor-panel="relations" hidden>
-        <div class="product-panel-heading"><h3>Relacje produktu</h3><p>Powiązania i kategorie odczytane ze sklepu źródłowego.</p></div>
-        <dl class="product-editor-details" data-editor-relations></dl>
-        <p class="product-editor-empty">Powiązania z ofertami marketplace nie są jeszcze dostępne.</p>
-      </section>
-    </div>
-    <div class="product-editor-footer">
-      <p class="integration-feedback" role="status" data-editor-feedback></p>
-      <div class="product-editor-actions"><button class="button product-editor-delete" type="button" data-editor-delete><Icon name="trash" size={15} />Usuń produkt</button><span></span><button class="button" type="button" data-editor-cancel>Anuluj</button><button class="button button-primary" type="submit">Zapisz</button></div>
-    </div>
-  </form>
 </div>
 <dialog class="ai-description-dialog" data-product-save-popup aria-labelledby="product-save-title">
   <div class="ai-description-header"><div><h2 id="product-save-title">Zapisywanie produktu</h2><p data-product-save-summary></p></div></div>
@@ -161,27 +46,7 @@ const editorTabs = [
   </div>
   <div class="ai-description-footer"><button class="button" type="button" data-bulk-ai-stop disabled>Zatrzymaj po bieżącym produkcie</button><button class="button button-primary" type="button" data-bulk-ai-start>Generuj i zapisz opisy</button></div>
 </dialog>
-<dialog class="ai-description-dialog" data-ai-description-dialog aria-labelledby="ai-description-title">
-  <form method="dialog" class="ai-description-header"><div><h2 id="ai-description-title">Generator opisów AI</h2><p data-ai-configuration-label>Sprawdzam konfigurację…</p></div><button class="icon-button" value="cancel" aria-label="Zamknij generator">×</button></form>
-  <div class="ai-description-content">
-    <section class="ai-generation" aria-labelledby="ai-generation-title">
-      <div class="ai-generation-heading"><div><h3 id="ai-generation-title">Opis dla: <span data-ai-product-name></span></h3><p>Możesz zmienić prompt tylko dla tego generowania. <a href="/admin/model-opisow-ai">Konfiguracja modelu</a></p></div><button class="button button-primary" type="button" data-ai-generate>Generuj</button></div>
-      <label class="ai-prompt-choice" for="ai-prompt-select">Wybierz zapisany prompt<select id="ai-prompt-select" data-ai-prompt-select><option value="">Domyślny prompt</option></select></label>
-      <div class="ai-prompt-editor">
-        <div class="ai-prompt-toolbar"><label for="ai-product-prompt">Prompt dla tego produktu</label><div role="group" aria-label="Widok promptu"><button type="button" data-prompt-mode="edit" aria-pressed="false">Edycja</button><button type="button" data-prompt-mode="preview" aria-pressed="true">Podgląd Markdown</button></div></div>
-        <p id="ai-prompt-help">Nagłówki, listy, pogrubienia i bloki kodu w Markdown. Podgląd nie zmienia treści wysyłanej do AI.</p>
-        <textarea id="ai-product-prompt" data-ai-prompt maxlength="20000" rows="10" aria-describedby="ai-prompt-help" hidden></textarea>
-        <div data-prompt-markdown class="ai-prompt-markdown" role="region" aria-label="Podgląd promptu" tabindex="0"></div>
-      </div>
-      <p class="integration-feedback" role="status" data-ai-generation-feedback></p>
-      <div class="ai-preview" data-ai-preview hidden>
-        <section><h4>Krótki opis</h4><div data-ai-short-preview></div></section>
-        <section><h4>Pełny opis</h4><div data-ai-long-preview></div></section>
-      </div>
-    </section>
-  </div>
-  <form method="dialog" class="ai-description-footer"><button class="button" value="cancel">Anuluj</button><button class="button button-primary" type="button" data-ai-apply disabled>Zastosuj w edytorze</button></form>
-</dialog>
+<AIDescriptionModal client:only="react" />
 <dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
   <form method="dialog" class="associations-header">
     <h2 id="product-associations-title" data-associations-title>Powiązania produktu</h2>
@@ -204,10 +69,10 @@ const editorTabs = [
 <script>
   import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
   import type { CatalogQuery } from '../lib/products-table-store';
-  import { renderPromptMarkdown } from '../lib/prompt-markdown';
   import { authenticatedFetch } from "../lib/auth";
   import { productTable, productKey } from "../lib/products-table-store";
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string; credentials: { backend_url?: string } };
+  window.addEventListener('product-editor:ready', () => {
   const feedback = document.querySelector<HTMLElement>('[data-products-feedback]')!;
   const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
   const editorForm = document.querySelector<HTMLFormElement>('[data-product-editor-form]')!;
@@ -229,30 +94,6 @@ const editorTabs = [
   let editorProduct: Record<string, any> | null = null;
   let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
   let editorMediaDirty = false;
-  const aiDialog = document.querySelector<HTMLDialogElement>('[data-ai-description-dialog]')!;
-  const aiGenerationFeedback = aiDialog.querySelector<HTMLElement>('[data-ai-generation-feedback]')!;
-  const aiPrompt = aiDialog.querySelector<HTMLTextAreaElement>('[data-ai-prompt]')!;
-  const promptPreview = aiDialog.querySelector<HTMLElement>('[data-prompt-markdown]')!;
-  const refreshPromptPreview = () => renderPromptMarkdown(promptPreview, aiPrompt.value);
-  aiPrompt.addEventListener('input', refreshPromptPreview);
-  aiDialog.querySelectorAll<HTMLButtonElement>('[data-prompt-mode]').forEach(button => button.addEventListener('click', () => {
-    const editing = button.dataset.promptMode === 'edit';
-    aiPrompt.hidden = !editing; promptPreview.hidden = editing;
-    aiDialog.querySelectorAll<HTMLButtonElement>('[data-prompt-mode]').forEach(other => other.setAttribute('aria-pressed', String(other === button)));
-    refreshPromptPreview();
-    if (editing) aiPrompt.focus();
-  }));
-  const aiPromptSelect = aiDialog.querySelector<HTMLSelectElement>('[data-ai-prompt-select]')!;
-  const aiApply = aiDialog.querySelector<HTMLButtonElement>('[data-ai-apply]')!;
-  let generatedDescriptions: { shortDescription: string; description: string } | null = null;
-  let aiSavedPrompts: Array<{ id: string; name: string; prompt: string }> = [];
-  function setAIPromptOptions(prompts: Array<{ id: string; name: string; prompt: string }>, defaultPrompt: string) {
-    aiSavedPrompts = prompts;
-    aiPromptSelect.replaceChildren(new Option('Domyślny prompt', ''));
-    for (const saved of prompts) aiPromptSelect.add(new Option(saved.name, saved.id));
-    aiPromptSelect.disabled = prompts.length === 0;
-    aiPromptSelect.dataset.defaultPrompt = defaultPrompt;
-  }
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
@@ -260,6 +101,7 @@ const editorTabs = [
   const tabs = Array.from(editor.querySelectorAll<HTMLButtonElement>('[data-editor-tab]'));
   const panels = Array.from(editor.querySelectorAll<HTMLElement>('[data-editor-panel]'));
   function selectTab(id: string, focus = false) {
+    window.dispatchEvent(new CustomEvent('product-editor:tab', { detail: id }));
     for (const tab of tabs) {
       const selected = tab.dataset.editorTab === id;
       tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
@@ -280,6 +122,7 @@ const editorTabs = [
       event.preventDefault(); selectTab(tabs[next].dataset.editorTab!, true);
     });
   });
+  window.addEventListener('product-editor:select-tab', event => selectTab((event as CustomEvent<string>).detail));
   function sanitizeEditorHtml(value: string) {
     const template = document.createElement('template'); template.innerHTML = value;
     template.content.querySelectorAll('script, style, iframe, object, embed, form').forEach(element => element.remove());
@@ -293,49 +136,27 @@ const editorTabs = [
     if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji AI.');
     return data;
   }
-  async function loadAISettings() {
-    generatedDescriptions = null; aiApply.disabled = true;
-    aiDialog.querySelector<HTMLElement>('[data-ai-preview]')!.hidden = true;
-    const label = aiDialog.querySelector<HTMLElement>('[data-ai-configuration-label]')!;
-    try {
-      const settings = await aiRequest('/v1/admin/ai/settings');
-      aiPrompt.value = settings.prompt; refreshPromptPreview(); setAIPromptOptions(Array.isArray(settings.prompts) ? settings.prompts : [], settings.prompt);
-      label.textContent = !settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.';
-      aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.disabled = !settings.configured || !settings.serverReady;
-    } catch (error) { label.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'; }
-  }
-  aiPromptSelect.addEventListener('change', async () => {
-    if (!aiPromptSelect.value) { aiPrompt.value = aiPromptSelect.dataset.defaultPrompt || ''; refreshPromptPreview(); return; }
-    const selected = aiSavedPrompts.find(item => item.id === aiPromptSelect.value);
-    if (selected) { aiPrompt.value = selected.prompt; refreshPromptPreview(); }
-  });
   document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
-    if (!editorProduct) return; aiDialog.querySelector<HTMLElement>('[data-ai-product-name]')!.textContent = editorProduct.name || 'Produkt';
-    aiGenerationFeedback.textContent = ''; aiDialog.showModal(); void loadAISettings();
-  });
-  aiDialog.querySelector<HTMLButtonElement>('[data-ai-generate]')!.addEventListener('click', async event => {
-    if (!editorProduct) return; const button = event.currentTarget as HTMLButtonElement; button.disabled = true; aiApply.disabled = true; generatedDescriptions = null;
-    aiGenerationFeedback.textContent = 'Generuję opisy…'; aiDialog.setAttribute('aria-busy', 'true');
+    if (!editorProduct) return;
+    const value = (name: string) => (editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement).value;
     const categories = Array.isArray(editorProduct.categories) ? editorProduct.categories.map((item: Record<string, any>) => String(item.name || item)).filter(Boolean) : [];
     const attributes = Array.isArray(editorProduct.attributes) ? editorProduct.attributes.map((item: Record<string, any>) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`) : [];
-    try {
-      const result = await aiRequest('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: aiPrompt.value, product: { name: editorName.value, sku: (editorForm.elements.namedItem('sku') as HTMLInputElement).value, categories, attributes, currentShortDescription: (editorForm.elements.namedItem('short_description') as HTMLTextAreaElement).value, currentDescription: (editorForm.elements.namedItem('description') as HTMLTextAreaElement).value } }) });
-      generatedDescriptions = { shortDescription: sanitizeEditorHtml(result.shortDescription), description: sanitizeEditorHtml(result.description) };
-      aiDialog.querySelector<HTMLElement>('[data-ai-short-preview]')!.innerHTML = generatedDescriptions.shortDescription;
-      aiDialog.querySelector<HTMLElement>('[data-ai-long-preview]')!.innerHTML = generatedDescriptions.description;
-      aiDialog.querySelector<HTMLElement>('[data-ai-preview]')!.hidden = false; aiApply.disabled = false;
-      aiGenerationFeedback.textContent = `Gotowe${result.usage ? ` · ${result.usage.inputTokens + result.usage.outputTokens} tokenów` : ''}. Sprawdź treść przed zastosowaniem.`;
-    } catch (error) { aiGenerationFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wygenerować opisu.'; }
-    finally { button.disabled = false; aiDialog.removeAttribute('aria-busy'); }
-  });
-  aiApply.addEventListener('click', () => {
-    if (!generatedDescriptions) return;
-    for (const [field, value] of [['short_description', generatedDescriptions.shortDescription], ['description', generatedDescriptions.description]] as const) {
-      const container = richEditors.find(item => item.dataset.richEditor === field)!;
-      container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!.value = value; syncRichEditor(container, 'html');
-    }
-    window.dispatchEvent(new Event('product-editor:sync-from-legacy'));
-    editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.'; aiDialog.close(); selectTab('information');
+    const sourceProduct = editorProduct;
+    window.dispatchEvent(new CustomEvent('product-ai:open', { detail: {
+      product: { name: value('name'), sku: value('sku'), categories, attributes, currentShortDescription: value('short_description'), currentDescription: value('description') },
+      apply: (result: { shortDescription: string; description: string }) => {
+        if (editorProduct !== sourceProduct) return;
+        for (const [field, content] of [['short_description', result.shortDescription], ['description', result.description]]) {
+          const container = richEditors.find(item => item.dataset.richEditor === field)!;
+          const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+          html.value = sanitizeEditorHtml(content);
+          syncRichEditor(container, 'html');
+        }
+        window.dispatchEvent(new Event('product-editor:sync-from-legacy'));
+        editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.';
+        selectTab('information');
+      },
+    } }));
   });
   function ensureRichEditorParagraph(visual: HTMLElement) {
     const children = Array.from(visual.children);
@@ -360,7 +181,7 @@ const editorTabs = [
   richEditors.forEach(container => {
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
     const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
-    const toolbar = container.querySelector<HTMLElement>('.rich-editor-toolbar')!;
+    const toolbar = container.querySelector<HTMLElement>('.product-copy-toolbar')!;
     if (!toolbar.querySelector('[data-editor-value="p"]')) {
       const paragraphButton = document.createElement('button');
       paragraphButton.type = 'button';
@@ -695,7 +516,23 @@ const editorTabs = [
     const index = navigationProducts.indexOf(product); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
     updateNameCount();
     renderProductDetails(product); selectTab(initialTab);
+    const editorValues = new Map(Array.from(editorForm.elements).flatMap(element => {
+      const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+      return field.name ? [[field.name, field.value] as const] : [];
+    }));
+    const notifyEditorValues = () => editorForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(input => {
+      const value = editorValues.get(input.name);
+      if (value !== undefined) {
+        // Notify React's input tracker as well as the DOM so subsequent renders retain the data.
+        input.value = '';
+        const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, value);
+      }
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    notifyEditorValues();
     window.dispatchEvent(new Event('product-editor:open'));
+    requestAnimationFrame(() => requestAnimationFrame(notifyEditorValues));
   }
   const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;
   const mediaInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
@@ -843,4 +680,5 @@ const editorTabs = [
     },
   });
   void reloadProducts(false);
+  });
 </script>

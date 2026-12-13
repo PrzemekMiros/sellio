@@ -1,5 +1,6 @@
 ---
 import GuideLayout from './GuideLayout.astro';
+import { site } from '../config/site';
 import '../styles/marketing-pages.css';
 import '../styles/public-content-light.css';
 interface Props { title: string; description: string; heading: string; intro: string; }
@@ -12,7 +13,7 @@ const { title, description, heading, intro } = Astro.props;
       <header class="container marketing-intro">
         <span class="guide-kicker">SELLNEXO · {title}</span>
         <h1>{heading}</h1><p>{intro}</p>
-        <div class="marketing-actions"><a class="button" href="/admin/">Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>
+        <div class="marketing-actions"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>
       </header>
     </div>
   </div>
