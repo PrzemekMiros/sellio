@@ -7,7 +7,7 @@ test('save modal uses animated token-colored Ant progress and handles completion
   for (const mode of ['light', 'dark']) {
     await page.evaluate(async mode => {
       document.documentElement.dataset.theme = mode;
-      const path = '/src/lib/product-save-store.ts';
+      const path = performance.getEntriesByType('resource').map(entry => entry.name).filter(name => name.includes('/src/lib/product-save-store.ts')).at(-1) || '/src/lib/product-save-store.ts';
       const { productSave } = await import(path);
       productSave.start('Produkt testowy');
     }, mode);
@@ -23,7 +23,7 @@ test('save modal uses animated token-colored Ant progress and handles completion
     await page.keyboard.press('Escape');
     await expect(modal).toBeVisible();
     await page.evaluate(async () => {
-      const path = '/src/lib/product-save-store.ts';
+      const path = performance.getEntriesByType('resource').map(entry => entry.name).filter(name => name.includes('/src/lib/product-save-store.ts')).at(-1) || '/src/lib/product-save-store.ts';
       (await import(path)).productSave.finish('Produkt testowy');
     });
     await expect(modal.locator('.ant-alert-success')).toBeVisible();
@@ -33,7 +33,7 @@ test('save modal uses animated token-colored Ant progress and handles completion
     await expect(modal).toBeHidden();
   }
   await page.evaluate(async () => {
-    const path = '/src/lib/product-save-store.ts';
+    const path = performance.getEntriesByType('resource').map(entry => entry.name).filter(name => name.includes('/src/lib/product-save-store.ts')).at(-1) || '/src/lib/product-save-store.ts';
     (await import(path)).productSave.finish('Produkt testowy', 'Nie udało się połączyć ze sklepem.');
   });
   await expect(modal.locator('.ant-alert-error')).toContainText('Nie udało się połączyć ze sklepem.');
@@ -47,4 +47,6 @@ test('save modal uses animated token-colored Ant progress and handles completion
   await modal.getByRole('button', { name: 'Gotowe' }).click();
   await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect(modal.locator('.ant-alert-success')).toBeVisible();
+  await modal.getByRole('button', { name: 'Gotowe' }).click();
+  await expect(page.locator('[data-editor-feedback]')).toBeEmpty();
 });

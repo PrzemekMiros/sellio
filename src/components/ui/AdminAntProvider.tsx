@@ -50,17 +50,40 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
     components: { ...config.components, Pagination: { itemActiveBg: activePageBg } },
   };
   return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>
-    <style>{`.admin-panel .ant-pagination .ant-pagination-item-active > a,
+    <style>{`.admin-panel .products-warehouse-select.ant-select-outlined:has(.ant-select-selection-item) > .ant-select-selector {
+        border-color: ${tokens.colorPrimary} !important;
+      }
+      .admin-panel .ant-pagination .ant-pagination-item-active > a,
       .admin-panel .ant-pagination .ant-pagination-item-active:hover > a { color: ${tokens.colorText}; }
       .admin-panel .offers-current-page, .admin-panel .ao-pagination .ao-current-tab,
       .admin-panel .products-result > .ao-pagination .ao-current-tab {
         background: ${activePageBg}; color: ${tokens.colorText}; border-color: ${tokens.colorPrimary};
       }
-      .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
+      .admin-panel .sellnexo-table-price {
+        font-size: ${tokens.fontSizeSM}px;
+        line-height: ${tokens.lineHeightSM};
+        font-variant-numeric: tabular-nums;
+      }
+      .admin-panel .ant-select-outlined:not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
         border-color: ${tokens.colorPrimary} !important;
       }
       .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item):hover > .ant-select-selector {
         border-color: ${tokens.colorPrimaryHover} !important;
+      }
+      .admin-panel .ant-checkbox-inner {
+        background-color: ${tokens.colorBgContainer} !important;
+        border-color: ${tokens.colorBorder} !important;
+      }
+      .admin-panel .ant-checkbox-checked .ant-checkbox-inner,
+      .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner {
+        background-color: ${tokens.colorPrimary} !important;
+        border-color: ${tokens.colorPrimary} !important;
+      }
+      .admin-panel .ant-checkbox-checked .ant-checkbox-inner::after {
+        border-color: ${tokens.colorTextLightSolid} !important;
+      }
+      .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner::after {
+        background-color: ${tokens.colorTextLightSolid} !important;
       }`}</style>
     {children}
   </ConfigProvider>;

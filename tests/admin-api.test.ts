@@ -326,6 +326,10 @@ test('product descriptions are stored as Sellio overrides without updating the s
   assert.equal(sourceStoreRequests, 0);
   assert.equal(records.get('product:wp_own:product-1').description, 'Source description');
   assert.equal(records.get('product-override:wp_own:product-1').description, '<h2>Sellio description</h2>');
+  const savedEvent = [...records.entries()].find(([key]) => key.startsWith('user:owner-1:event:product-save-'))?.[1];
+  assert.equal(savedEvent?.action, 'Zapisano produkt: Stored product');
+  assert.equal(savedEvent?.status, 'OK');
+  assert.match(savedEvent?.details, /description/);
   const listed = await handler(request('/wp_own/products'));
   assert.equal((await listed.json()).products[0].description, '<h2>Sellio description</h2>');
 });

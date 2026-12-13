@@ -3,6 +3,7 @@ import { Alert, Button, Card, Col, ConfigProvider, Empty, Input, Row, Select, St
 import type { TableColumnsType } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
+import { useTablePreference } from '../lib/use-table-preference';
 import '../styles/activity-history.css';
 
 type Activity = { id?: string; created_at?: string; action?: string; module?: string; type?: string; status?: string; details?: string };
@@ -12,7 +13,7 @@ const date = (value?: string) => { const parsed = new Date(value || 0); return N
 export default function ActivityHistory() {
   const [events, setEvents] = useState<Activity[]>([]);
   const [search, setSearch] = useState('');
-  const [type, setType] = useState('');
+  const [type, setType] = useTablePreference('eventType', '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const load = async () => {

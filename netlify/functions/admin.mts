@@ -1082,8 +1082,19 @@ export default async (request: Request) => {
       const currentOverrides = await blobs.get(overrideKey, { type: 'json' }) as Record<string, unknown> | null;
       const overrides = { ...currentOverrides, ...productUpdate(input), sellio_modified_at: new Date().toISOString() };
       await blobs.setJSON(overrideKey, overrides);
-      const product = { ...existing, ...overrides };
-      return json({ product });
+      const product: Record<string, unknown> = { ...existing, ...overrides };
+      let activityWarning: string | undefined;
+      try {
+        const id = `product-save-${randomBytes(12).toString('hex')}`;
+        await activityStore.setJSON(`user:${user.id}:event:${id}`, {
+          id, created_at: new Date().toISOString(), module: 'Produkty', type: 'user', status: 'OK',
+          action: `Zapisano produkt: ${String(product.name || productId).slice(0, 150)}`,
+          details: `Magazyn: ${productMatch[1]}; produkt: ${productId}; pola: ${Object.keys(productUpdate(input)).join(', ')}`.slice(0, 500),
+        }, { onlyIfNew: true });
+      } catch {
+        activityWarning = 'Produkt zapisano w bazie, ale nie udało się dodać wpisu do historii. Sprawdź konfigurację i migracje bazy historii.';
+      }
+      return json({ product, ...(activityWarning ? { activityWarning } : {}) });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
   }
   return json({ error: 'Not found' }, 404);

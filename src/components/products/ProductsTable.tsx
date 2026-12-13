@@ -6,6 +6,7 @@ import { type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
+import { useTablePreference } from '../../lib/use-table-preference';
 import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 function ProductEditorLoading() {
@@ -41,12 +42,22 @@ export default function ProductsTable() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
   const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
-  const [store, setStore] = useState<string>();
-  const [status, setStatus] = useState<string>();
-  const [stock, setStock] = useState<string>();
+  const [store, setStore] = useState<string | undefined>(() => {
+    try { return sessionStorage.getItem(`${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`) || undefined; }
+    catch { return undefined; }
+  });
+  useEffect(() => {
+    try {
+      const key = `${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`;
+      if (store) sessionStorage.setItem(key, store);
+      else sessionStorage.removeItem(key);
+    } catch { /* Storage can be unavailable in private browser contexts. */ }
+  }, [store]);
+  const [status, setStatus] = useTablePreference('status', '');
+  const [stock, setStock] = useTablePreference('stock', '');
   const [sort, setSort] = useState<{ key: 'price' | 'stock_quantity'; order: 'ascend' | 'descend' }>();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [pageSize, setPageSize] = useTablePreference('pageSize', 50);
   const [editing, setEditing] = useState(false);
   const [bulkError, setBulkError] = useState('');
   const [associationProduct, setAssociationProduct] = useState<CatalogProduct | null>(null);
@@ -126,7 +137,7 @@ export default function ProductsTable() {
           <div className="text-xs opacity-60">SKU: {p.sku || '—'} · ID: {p.id}</div></div>
       </div> },
     { title: 'Magazyn', key: 'store', width: 190, render: (_, p) => <span className="text-xs text-[var(--muted)]">{state.stores.find(s => s.value === productStoreKey(p))?.label || '—'}</span> },
-    { title: 'Cena', key: 'price', dataIndex: 'price', width: 120, align: 'right', sorter: !locked, render: (_, p) => p.price == null && p.regular_price == null ? '—' : `${price(p).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${p.currency || 'PLN'}` },
+    { title: 'Cena', key: 'price', dataIndex: 'price', width: 120, align: 'right', sorter: !locked, render: (_, p) => p.price == null && p.regular_price == null ? '—' : <span className="sellnexo-table-price">{price(p).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {p.currency || 'PLN'}</span> },
     { title: 'Stan', dataIndex: 'stock_quantity', width: 90, align: 'right',
       sorter: !locked,
       render: (_, p) => p.stock_quantity ?? '—' },
@@ -168,18 +179,18 @@ export default function ProductsTable() {
     finally { setAllegroMatchesLoading(false); }
   }
   return <AdminAntProvider>
-<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-checkbox-inner]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-checkbox-inner]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
+<div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
           allowClear disabled={locked} value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
-        <Select className="!h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
-        <Select className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status} options={statuses}
-          onChange={value => { setStatus(value); filterChanged(); }} />
+        <Select className="products-warehouse-select !h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" loading={locked} disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
+        <Select className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status || undefined} options={statuses}
+          onChange={value => { setStatus(value || ''); filterChanged(); }} />
         <div className="flex min-w-0 items-center gap-3">
-        <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock}
+        <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined}
           options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
-          onChange={value => { setStock(value); filterChanged(); }} />
+          onChange={value => { setStock(value || ''); filterChanged(); }} />
         <Button className="!h-[42px] shrink-0" disabled={locked} aria-expanded={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
           icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>}>
           Filtry{filterCount ? ` (${filterCount})` : ''}

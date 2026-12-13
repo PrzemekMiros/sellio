@@ -1,4 +1,5 @@
 import { authenticatedFetch, isLocalPreview } from './auth';
+import { readTablePreference, writeTablePreference } from './table-preferences';
 import type { WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
 import type { AllegroParameter, AllegroParameterDefinition } from './allegro-parameters';
@@ -778,8 +779,16 @@ export function initAllegroListing() {
   if (filtersBound || !root.querySelector('[data-products-filters] input') || !root.querySelector('[data-products-stock-native]')) return;
     filtersBound = true;
     storePicker = root.querySelector<HTMLSelectElement>('[data-products-store-native]');
-    for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => { page = 1; render(); });
-    storePicker?.addEventListener('change', () => { store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });
+    for (const name of ['stock', 'page-size']) {
+      const select = field(name) as HTMLSelectElement;
+      const saved = readTablePreference(name, select.value);
+      if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+    }
+    for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => {
+      if (name !== 'search') writeTablePreference(name, field(name).value);
+      page = 1; render();
+    });
+    storePicker?.addEventListener('change', () => { writeTablePreference('store', storePicker!.value); store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });
     render();
   };
   bindFilters();
@@ -820,7 +829,9 @@ export function initAllegroListing() {
           const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
           select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
         }
-        select.value = '';
+        const savedStore = readTablePreference('store', '');
+        select.value = stores.some(item => item.id === savedStore) ? savedStore : '';
+        store = stores.find(item => item.id === select.value);
         window.dispatchEvent(new CustomEvent('allegro:filters-stores', { detail: { stores: [...select.options].slice(1).map(option => ({ value: option.value, label: option.textContent || option.value })) } }));
       }
       await loadCatalog();

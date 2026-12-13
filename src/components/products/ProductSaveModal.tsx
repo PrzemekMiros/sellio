@@ -10,7 +10,9 @@ function ProductSaveContent() {
   const saving = state.phase === 'saving';
   const failed = state.phase === 'error';
   return <Modal open={state.open} title="Zapisywanie produktu" centered width={720}
-    className="product-save-ant-modal" zIndex={1200} closable={false} maskClosable={false}
+    className="product-save-ant-modal" wrapClassName="product-save-ant-modal-wrap"
+    getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body}
+    zIndex={token.zIndexPopupBase + 100} closable={false} maskClosable={false}
     keyboard={!saving} onCancel={productSave.close}
     footer={<Button type="primary" disabled={saving} onClick={productSave.close} data-product-save-close>Gotowe</Button>}>
     <Space direction="vertical" size={token.paddingLG} style={{ width: '100%' }} data-product-save-popup>
@@ -31,7 +33,8 @@ function ProductSaveContent() {
           data-product-save-progress />
       </div>
       {!saving && <Alert showIcon type={failed ? 'error' : 'success'} data-product-save-results
-        message={failed ? state.error : 'Zmiany produktu zapisano w połączonym sklepie.'} />}
+        message={failed ? state.error : 'Zmiany produktu zapisano w katalogu Sellnexo.'} />}
+      {state.warning && <Alert showIcon type="warning" message={state.warning} />}
     </Space>
   </Modal>;
 }

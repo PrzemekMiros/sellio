@@ -1,4 +1,5 @@
 import { authenticatedFetch } from './auth';
+import { readTablePreference, writeTablePreference } from './table-preferences';
 import { readAllegroResponse } from './allegro-response';
 import { createContentUpdates } from './allegro-content-updates';
 import { createOfferRepair } from './allegro-offer-repair';
@@ -14,10 +15,19 @@ export const initialOffersState: OffersState = {
 
 /** Keeps the existing publication, source-update and repair workflows behind the React list. */
 export function createOffersController(root: HTMLElement, notify: (state: OffersState) => void) {
-  let state = { ...initialOffersState, busy: false };
+  const savedStatus = readTablePreference('status', 'ACTIVE');
+  const savedPageSize = readTablePreference('pageSize', 50);
+  let state = { ...initialOffersState, busy: false,
+    status: ['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE', 'ERROR'].includes(savedStatus) ? savedStatus : 'ACTIVE',
+    pageSize: [25, 50, 100].includes(savedPageSize) ? savedPageSize : 50 };
   let phrase = '', countsNeeded = true, disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const patch = (value: Partial<OffersState>) => { state = { ...state, ...value }; if (!disposed) notify(state); };
+  const patch = (value: Partial<OffersState>) => {
+    state = { ...state, ...value };
+    if (value.status !== undefined) writeTablePreference('status', value.status);
+    if (value.pageSize !== undefined) writeTablePreference('pageSize', value.pageSize);
+    if (!disposed) notify(state);
+  };
   const api = async (path = '', init?: RequestInit) => {
     const endpoint = path.startsWith('/catalog/') || path.startsWith('/categories/') ? `/v1/admin/allegro${path}` : path.startsWith('/stores/') ? `/v1/admin/${path.slice(1)}` : `/v1/admin/allegro/offers${path}`;
     return readAllegroResponse(await authenticatedFetch(endpoint, init), !!init?.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()));

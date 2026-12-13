@@ -138,6 +138,7 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
+  import { readTablePreference, writeTablePreference } from '../lib/table-preferences';
   import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
@@ -292,10 +293,12 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
     storeSelect.add(new Option('Wszystkie sklepy', '', true, true));
     for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'allegro' ? 'Allegro' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
     const deepLinkedStore = orderStores.find(store => store.external_id === requestedStore());
+    const rememberedStore = readTablePreference('store', '');
     if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
+    else if (orderStores.some(store => store.id === rememberedStore)) storeSelect.value = rememberedStore;
     await load();
   }
-  storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
+  storeSelect.addEventListener('change', () => { writeTablePreference('store', storeSelect.value); void load(); }); refresh.addEventListener('click', load);
   // Give the browser one paint for the page shell and the table skeleton before
   // starting store, Allegro and shop API requests.
   const start = () => { void initialize().catch(error => { window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; }); };

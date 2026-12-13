@@ -575,8 +575,9 @@ import '../styles/product-list.css';
   const openProductSavePopup = (name: string) => {
     productSave.start(name);
   };
-  const finishProductSavePopup = (name: string, error?: string) => {
-    productSave.finish(name, error);
+  const finishProductSavePopup = (name: string, error?: string, warning?: string) => {
+    editorFeedback.textContent = '';
+    productSave.finish(name, error, warning);
   };
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
@@ -603,7 +604,7 @@ import '../styles/product-list.css';
         products[index] = data.product; editorProduct = data.product;
       }
       editorMediaDirty = false; keepEditorOpenAfterSave = true;
-      renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName);
+      renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName, undefined, data.activityWarning);
       await loadCatalog();
     } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
   });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, Select } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
+import { readTablePreference } from '../../lib/table-preferences';
 
 type StoreOption = { value: string; label: string };
 
@@ -15,7 +16,7 @@ export default function AllegroCatalogFilters() {
   const stockRef = useRef<HTMLSelectElement>(null);
   const [query, setQuery] = useState('');
   const [store, setStore] = useState('');
-  const [stock, setStock] = useState<string>();
+  const [stock, setStock] = useState<string>(() => readTablePreference('stock', ''));
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [locked, setLocked] = useState(false);
 
@@ -23,6 +24,7 @@ export default function AllegroCatalogFilters() {
     const updateStores = (event: Event) => {
       const options = (event as CustomEvent<{ stores?: StoreOption[] }>).detail.stores || [];
       setStores(options);
+      setStore(storeRef.current?.value || '');
     };
     const updateLock = (event: Event) => setLocked((event as CustomEvent<{ locked: boolean }>).detail.locked);
     window.addEventListener('allegro:filters-stores', updateStores);
@@ -47,12 +49,12 @@ export default function AllegroCatalogFilters() {
         setStore(value);
         if (storeRef.current) { storeRef.current.value = value; notify(storeRef.current, 'change'); }
       }} />
-      <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock} options={stockOptions} onChange={value => {
+      <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined} options={stockOptions} onChange={value => {
         setStock(value);
         if (stockRef.current) { stockRef.current.value = value || ''; notify(stockRef.current, 'change'); }
       }} />
       <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option></select>
-      <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Każda dostępność</option></select>
+      <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue={stock}><option value="">Każda dostępność</option>{stockOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
     </div>
   </AdminAntProvider>;
 }

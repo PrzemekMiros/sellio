@@ -272,7 +272,31 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
 }
 
 export default function ProductEditorBody() {
-  return <AdminAntProvider><ConfigProvider componentSize="middle" theme={{ token: { controlHeight: 40, fontSize: 14 } }}><ProductEditorContent /></ConfigProvider></AdminAntProvider>;
+  return <AdminAntProvider><ProductEditorTheme /></AdminAntProvider>;
+}
+
+function ProductEditorTheme() {
+  const { token } = theme.useToken();
+  const fieldBackground = `color-mix(in srgb, ${token.colorText} 4%, ${token.colorBgContainer})`;
+  return <ConfigProvider componentSize="middle" theme={{
+    token: { controlHeight: 40, fontSize: 14 },
+    components: {
+      Input: { colorBgContainer: fieldBackground, hoverBg: fieldBackground, activeBg: fieldBackground },
+      InputNumber: { colorBgContainer: fieldBackground },
+      Select: { selectorBg: fieldBackground },
+    },
+  }}>
+    <style>{`
+      .product-editor-ant-modal .ant-modal-content,
+      .product-editor-ant-host .product-editor,
+      .product-editor-ant-host .product-editor-form,
+      .product-editor-ant-host .product-editor-content,
+      .product-editor-ant-host .ant-tabs { background: ${token.colorBgContainer}; }
+      .product-editor-ant-host .rich-editor-visual,
+      .product-editor-ant-host .rich-editor-code-highlight { background: ${fieldBackground}; }
+    `}</style>
+    <ProductEditorContent />
+  </ConfigProvider>;
 }
 
 function ProductEditorContent() {

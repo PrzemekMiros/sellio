@@ -1,4 +1,4 @@
-type SaveState = { open: boolean; name: string; phase: 'saving' | 'done' | 'error'; error?: string };
+type SaveState = { open: boolean; name: string; phase: 'saving' | 'done' | 'error'; error?: string; warning?: string };
 const initial: SaveState = { open: false, name: '', phase: 'saving' };
 let state = initial;
 const listeners = new Set<() => void>();
@@ -8,6 +8,6 @@ export const productSave = {
   snapshot: () => state,
   serverSnapshot: () => initial,
   start(name: string) { update({ open: true, name, phase: 'saving' }); },
-  finish(name: string, error?: string) { update({ open: true, name, phase: error ? 'error' : 'done', error }); },
+  finish(name: string, error?: string, warning?: string) { update({ open: true, name, phase: error ? 'error' : 'done', error, warning }); },
   close() { if (state.phase !== 'saving') update({ ...state, open: false }); },
 };

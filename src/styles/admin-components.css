@@ -1,4 +1,16 @@
 /* Shared controls; feature styles only own layout and specialized variants. */
+body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="switch"]) {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  color-scheme: light;
+  cursor: pointer;
+}
+body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="switch"]):disabled {
+  cursor: not-allowed;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
