@@ -1,6 +1,5 @@
 ---
 import ProductsTable from './products/ProductsTable';
-import ProductsTableFallback from './products/ProductsTableFallback.astro';
 import ProductEditorBody from './products/ProductEditorBody';
 import AIDescriptionModal from './products/AIDescriptionModal';
 import ProductSaveModal from './products/ProductSaveModal';
@@ -11,9 +10,7 @@ import '../styles/product-list.css';
 <section class="wordpress-products" aria-labelledby="wordpress-products-title">
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
   <p class="integration-feedback" role="status" data-products-feedback></p>
-  <ProductsTable client:only="react">
-    <div slot="fallback"><ProductsTableFallback /></div>
-  </ProductsTable>
+  <ProductsTable client:load />
 </section>
 <div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
   <ProductEditorBody client:only="react" />
