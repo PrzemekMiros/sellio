@@ -167,6 +167,9 @@ import '../styles/product-list.css';
     html.value = visual.innerHTML;
   }
   richEditors.forEach(container => {
+    // React owns editing and selection in the Ant editor. Binding the legacy
+    // HTML input handler here replaces contentEditable's DOM on every keystroke.
+    if (container.hasAttribute('data-react-rich-editor')) return;
     const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
     const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
     const toolbar = container.querySelector<HTMLElement>('.product-copy-toolbar')!;

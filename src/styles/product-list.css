@@ -177,6 +177,10 @@
 .products-table-wrap tbody tr:hover td { background: var(--list-hover); }
 .products-catalog-table .ant-table-thead > tr > th,
 .products-catalog-table .ant-table-tbody > tr > td { font-size: var(--list-font); }
+.products-catalog-table .ant-table-container table { table-layout: fixed; }
+.products-catalog-table .products-title-cell { width: 310px; max-width: 310px; }
+.products-catalog-table .products-title-cell > div { min-width: 0; }
+.products-catalog-table .products-title-cell .ant-btn-link { max-width: 100%; overflow-wrap: anywhere; }
 .products-catalog-table .ant-table-thead > tr > th {
   font-size: 13px;
   font-weight: 600;

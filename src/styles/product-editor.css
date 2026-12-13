@@ -170,7 +170,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .rich-editor-visual li { display: list-item; }
 .rich-editor-visual ul ul { list-style-type: circle; }
 .rich-editor-visual ul ul ul { list-style-type: square; }
-.product-copy-toolbar { position: sticky; top: 0; z-index: 2; }
+.product-copy-toolbar { position: sticky; top: calc(-1 * var(--editor-content-padding, 0px)); z-index: 2; }
 .product-editor-ant-host .information-accordions > .ant-collapse-item > .ant-collapse-content { overflow: visible; }
 .rich-editor-visual:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
 :root[data-theme="dark"] .product-editor-ant-host .rich-editor-visual :is(p, strong, li) { color: var(--text); }

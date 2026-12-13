@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { ConfigProvider, Menu, type MenuProps } from 'antd';
+import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { ConfigProvider, Menu, theme, type MenuProps } from 'antd';
 import {
   ApiOutlined, AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined,
   FileTextOutlined, HistoryOutlined, InfoCircleOutlined, MailOutlined,
@@ -23,23 +23,24 @@ const iconMap: Record<string, ReactNode> = {
 const groupKey = (item: NavigationItem) => item.children?.[0]?.slug.split('/')[0] || '';
 const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug);
 
-function linkLabel(entry: Module) {
-  return <a href={entry.href} title={entry.name}>{entry.name}</a>;
+function linkLabel(entry: Module, activeHref: string) {
+  return <a href={entry.href} title={entry.name} aria-current={entry.href === activeHref ? 'page' : undefined}>{entry.name}</a>;
 }
 
-function buildItems(): NonNullable<MenuProps['items']> {
+function buildItems(activeHref: string): NonNullable<MenuProps['items']> {
   const items: NonNullable<MenuProps['items']> = [];
   let section: string | undefined;
   let sectionItems: NonNullable<MenuProps['items']> | undefined;
 
   const add = (item: NavigationItem) => {
+    const activeGroup = Boolean(item.children?.some(child => child.href === activeHref));
     const node = item.children ? {
       key: groupKey(item), icon: iconMap[item.icon], label: item.name,
       'data-nav-group': groupKey(item),
-      className: item.children.every(isPreparing) ? 'sidebar-menu-preparing' : undefined,
-      children: item.children.map(child => ({ key: child.href, label: linkLabel(child), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
+      className: [item.children.every(isPreparing) ? 'sidebar-menu-preparing' : '', activeGroup ? 'sidebar-menu-active-group' : ''].filter(Boolean).join(' ') || undefined,
+      children: item.children.map(child => ({ key: child.href, label: linkLabel(child, activeHref), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
     } : item.module ? {
-      key: item.module.href, icon: iconMap[item.icon], label: linkLabel(item.module),
+      key: item.module.href, icon: iconMap[item.icon], label: linkLabel(item.module, activeHref),
       className: isPreparing(item.module) ? 'sidebar-menu-preparing' : undefined,
     } : null;
     if (!node) return;
@@ -68,6 +69,17 @@ function readOpenKeys() {
   } catch { return []; }
 }
 
+function TokenizedMenu(props: MenuProps) {
+  const { token } = theme.useToken();
+  return <Menu {...props} style={{
+    background: 'transparent', borderInlineEnd: 0, color: token.colorTextSecondary,
+    '--sidebar-child-font-size': `${(token.fontSize + token.fontSizeSM) / 2}px`,
+    '--sidebar-selected-weight': token.fontWeightStrong,
+    '--sidebar-selected-marker': 'var(--accent)',
+    '--sidebar-selected-bg': token.colorPrimaryBg,
+  } as CSSProperties} />;
+}
+
 function SidebarMenuContent({ module }: Props) {
   const [openKeys, setOpenKeys] = useState<string[]>(readOpenKeys);
   useClientLayoutEffect(() => {
@@ -77,7 +89,7 @@ function SidebarMenuContent({ module }: Props) {
       if (sidebar && Number.isFinite(saved?.scrollTop)) sidebar.scrollTop = saved.scrollTop;
     } catch { /* Storage is optional. */ }
   }, []);
-  const items = useMemo(buildItems, []);
+  const items = useMemo(() => buildItems(module.href), [module.href]);
   const activeParent = navigation.find(item => item.children?.some(child => child.href === module.href));
 
   const saveOpenKeys = (keys: string[]) => {
@@ -97,6 +109,7 @@ function SidebarMenuContent({ module }: Props) {
         itemSelectedBg: activeBackground, itemSelectedColor: 'var(--text)',
         subMenuItemSelectedColor: 'var(--accent)',
         groupTitleColor: 'var(--muted)', itemHeight: 44, itemBorderRadius: 12,
+        iconSize: 18, collapsedIconSize: 20,
       },
     },
     token: {
@@ -107,16 +120,15 @@ function SidebarMenuContent({ module }: Props) {
   };
   return <nav aria-label="Nawigacja główna" data-sidebar-ant-nav>
     <ConfigProvider theme={sidebarTheme}>
-      <Menu
+      <TokenizedMenu
         className="sidebar-ant-menu"
         mode="inline"
         forceSubMenuRender
-        inlineIndent={16}
+        inlineIndent={24}
         items={items}
         selectedKeys={[module.href]}
         openKeys={activeParent && !openKeys.includes(groupKey(activeParent)) ? [...openKeys, groupKey(activeParent)] : openKeys}
         onOpenChange={keys => saveOpenKeys(keys.map(String))}
-        style={{ background: 'transparent', borderInlineEnd: 0, color: 'var(--muted)' }}
       />
     </ConfigProvider>
   </nav>;

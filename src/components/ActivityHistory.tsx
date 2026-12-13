@@ -46,7 +46,6 @@ export default function ActivityHistory() {
   ];
   return <AdminAntProvider>
     <div className="activity-history-ant">
-      <Typography.Paragraph type="secondary">Historia obejmuje ostatnie 7 dni. Starsze wpisy są automatycznie usuwane z bazy danych.</Typography.Paragraph>
       <Row gutter={[14, 14]}>
         <Col xs={24} md={8}><Card><Statistic title="Wszystkie zdarzenia" value={events.length} /></Card></Col>
         <Col xs={24} md={8}><Card><Statistic title="Dzisiaj" value={todayCount} /></Card></Col>
@@ -64,6 +63,7 @@ export default function ActivityHistory() {
         {error && <Alert className="activity-history-ant-alert" type="warning" showIcon message={error} description="Nie udało się odczytać historii. Spróbuj ponownie przyciskiem Odśwież." />}
         <Table<Activity> rowKey={(item, index) => item.id || `${item.created_at}-${index}`} loading={loading} columns={columns} dataSource={filtered} pagination={{ pageSize: 25, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak zarejestrowanych działań" /> }} scroll={{ x: 'max-content' }} />
       </Card>
+      <Typography.Paragraph className="activity-retention-note" type="secondary">Historia obejmuje ostatnie 7 dni. Starsze wpisy są automatycznie usuwane z bazy danych.</Typography.Paragraph>
     </div>
   </AdminAntProvider>;
 }

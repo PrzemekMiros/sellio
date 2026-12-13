@@ -86,7 +86,6 @@ export const navigation: NavigationItem[] = [
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),
   submenu('Ceneo', 'ceneo', 'store', marketplaceEntries, 'Marketplace'),
   submenu('ERLI', 'erli', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('Skroutz V2', 'skroutz-v2', 'store', marketplaceEntries, 'Marketplace'),
   submenu('InPost Von Halsky', 'inpost-von-halsky', 'store', marketplaceEntries, 'Marketplace'),
 ];
 

@@ -1,5 +1,5 @@
 import { getStore } from '../lib/app-store.ts';
-import { databaseRequest } from '../lib/database-store.ts';
+import { DatabaseStore, databaseRequest } from '../lib/database-store.ts';
 import { pruneActivity, readActivity } from '../lib/activity-history.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
@@ -20,7 +20,9 @@ import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
-const activityStore = getStore({ name: 'sellio-activity', consistency: 'strong' });
+// Activity history is read from app_records, so writes must use the same
+// Supabase-backed store instead of the legacy Netlify Blob Store.
+const activityStore = new DatabaseStore('sellio-activity');
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (item: T) => Promise<R>) {

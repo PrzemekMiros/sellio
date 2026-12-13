@@ -130,7 +130,7 @@ export default function ProductsTable() {
   }, [state.total, state.loading, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
   const columns: ProColumns<CatalogProduct>[] = [
-    { title: 'Produkt', dataIndex: 'name', width: 310,
+    { title: 'Produkt', dataIndex: 'name', width: 310, onCell: () => ({ className: 'products-title-cell' }),
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
         {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
         <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !border-0 !p-0 !text-left !text-sm !text-[var(--text)]" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
@@ -217,7 +217,7 @@ export default function ProductsTable() {
         </div>
       </div>
       <div ref={tableHost} aria-busy={loadingRows || state.busy} data-products-table className={`products-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
-      <ProTable<CatalogProduct> columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
+      <ProTable<CatalogProduct> tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
         onRow={(_, index) => loadingRows ? { ...((index ?? 99) < 6 ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
         options={false}

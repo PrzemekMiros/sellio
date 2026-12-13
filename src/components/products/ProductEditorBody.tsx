@@ -64,7 +64,6 @@ function syncRichEditorValue(container: HTMLElement) {
   const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
   const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]');
   if (!visual || !html) return;
-  ensureRichEditorParagraph(visual);
   html.value = visual.innerHTML;
   html.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -231,7 +230,7 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
     const html = containerRef.current?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
     if (html) { html.value = formatted; html.dispatchEvent(new Event('input', { bubbles: true })); }
   };
-  return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name}>
+  return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name} data-react-rich-editor>
     <div className="rich-editor-heading">
       <Typography.Text strong>{label}</Typography.Text>
       <Space role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
@@ -482,7 +481,7 @@ function ProductEditorContent() {
     <Tabs activeKey={activeTab} style={{ paddingInline: token.paddingLG }} onChange={id => window.dispatchEvent(new CustomEvent('product-editor:select-tab', { detail: id }))} items={tabs.map(([id, label]) => ({ key: id, label: <span id={`product-tab-${id}`}>{label}{id === 'variants' && <Tag style={{ marginInlineStart: token.marginXS }}><span data-editor-variant-count>0</span></Tag>}</span> }))} />
     <Form component="form" layout="vertical" className="product-editor-form" data-product-editor-form autoComplete="off" noValidate>
       <input type="hidden" name="id" />
-      <div className="product-editor-content" style={{ padding: token.paddingLG }}>
+      <div className="product-editor-content" style={{ padding: token.paddingLG, '--editor-content-padding': `${token.paddingLG}px` } as React.CSSProperties}>
         <section className="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
           <div className="product-primary-grid">
             <Field label="Nazwa produktu (PL)" className="product-field-name"><Input name="name" required maxLength={255} addonAfter={<span data-name-count>Liczba znaków: 0</span>} /></Field>

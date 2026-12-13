@@ -17,7 +17,9 @@
 .activity-history-ant-toolbar .ant-select { width: 100%; min-width: 0; }
 .activity-history-ant-toolbar .ant-btn { white-space: nowrap; }
 .activity-history-ant .ant-table-wrapper { min-width: 0; }
+.activity-history-ant .ant-table-container table { table-layout: fixed; }
 .activity-history-ant-alert { margin-bottom: 16px; }
+.activity-history-ant .activity-retention-note { margin: 0; }
 .activity-history-ant .ant-table { background: transparent; }
 .activity-history-ant .ant-table-thead > tr > th { color: var(--muted); background: var(--list-header); border-color: var(--border); font-size: .72rem; }
 .activity-history-ant .ant-table-tbody > tr > td { color: var(--text); border-color: var(--border); font-size: .8rem; }

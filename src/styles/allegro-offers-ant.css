@@ -53,10 +53,14 @@
 .offers-ant-panel .ant-table { font-size: 14px; }
 .offers-ant-panel .ant-table-thead > tr > th { height: 44px; padding: 8px 16px; background: var(--list-header); color: var(--text); font-size: 12px; font-weight: 600; }
 .offers-ant-panel .ant-table-tbody > tr > td { padding: 12px 16px; border-color: var(--border); }
+.offers-ant-panel .ant-table-container table { width: 100%; table-layout: fixed; }
+.offers-ant-panel .offer-title-cell { width: 330px; max-width: 330px; }
+.offers-ant-panel .ant-table-cell { min-width: 0; }
 .offers-ant-panel .ant-table small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .offers-ant-panel .offer-thumbnail { width: 54px; height: 44px; object-fit: contain; }
 .offers-ant-panel .offer-no-image { display: grid; place-items: center; color: var(--muted); }
 .offers-ant-panel .offer-title { color: var(--text); font-weight: 600; }
+.offers-ant-panel .offer-title { display: block; overflow-wrap: anywhere; }
 .offers-ant-panel .offer-title:hover { color: var(--accent); }
 .offers-ant-panel .offer-status { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .offers-ant-panel .ant-select-selection-search-input { border: 0 !important; padding: 0 !important; outline: none !important; box-shadow: none !important; }
@@ -66,4 +70,11 @@
   .offers-ant-search > .ant-input-affix-wrapper { flex-basis: 100%; }
   .offers-ant-search > .ant-btn { width: 100%; }
   .offers-ant-pagination { width: 100%; }
+}
+@media (max-width: 767px) {
+  .offers-ant-panel .ant-table-tbody > tr > td,
+  .offers-ant-panel .ant-table-thead > tr > th { padding-inline: 8px; }
+  .offers-ant-panel .ant-table { font-size: 13px; }
+  .offers-ant-panel .ant-table-cell.offer-duration { white-space: normal; overflow-wrap: anywhere; }
+  .offers-ant-panel .ant-table small { font-size: 11px; }
 }
