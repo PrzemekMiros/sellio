@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Space, Table, Tag } from 'antd';
+import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Pagination, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
 import { type ProductFilters } from '../../lib/product-filters';
@@ -7,6 +7,14 @@ import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
 import { tableSkeletonRowCount } from '../../lib/table-skeleton';
+
+function ProductEditorLoading() {
+  const { token } = theme.useToken();
+  return <div data-product-editor-loading role="status" aria-label="Wczytywanie produktu"
+    style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'grid', placeItems: 'center', background: token.colorBgMask, borderRadius: token.borderRadiusLG }}>
+    <Spin size="large" />
+  </div>;
+}
 
 const statuses = [
   { value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' },
@@ -220,7 +228,8 @@ export default function ProductsTable() {
       </div>
     </div>
     <Modal open={productEditorOpen} onCancel={() => window.dispatchEvent(new Event('product-editor:close'))} closable={false} footer={null} title={null} width="min(1520px, calc(100vw - var(--sidebar-width) - 32px))" className="product-editor-ant-modal" wrapClassName="product-editor-ant-modal-wrap" getContainer={() => document.querySelector('.page-shell') as HTMLElement} styles={{ body: { padding: 0 } }}>
-      <div ref={productEditorHost} className="product-editor-ant-host" />
+      <div ref={productEditorHost} className="product-editor-ant-host" aria-busy={state.busy} {...(state.busy ? { inert: '' } : {})} />
+      {state.busy && <ProductEditorLoading />}
     </Modal>
     <Modal title={`Edycja ${state.selected.length} produktów`} open={editing} onCancel={() => { if (!state.busy) setEditing(false); }} onOk={() => form.submit()} okText="Zapisz zmiany" cancelText="Anuluj" confirmLoading={state.busy} cancelButtonProps={{ disabled: state.busy }} closable={!state.busy} maskClosable={!state.busy}>
       <p>Zmienione zostaną tylko uzupełnione pola w katalogu Sellnexo. Pozostałe wartości pozostaną bez zmian.</p>

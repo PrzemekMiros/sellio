@@ -12,6 +12,12 @@ test('history controls use consistent 40px sizing and fit mobile screens', async
         await expect(control).toHaveCSS('height', '40px');
       }
       expect(await toolbar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const input = toolbar.getByRole('searchbox', { name: 'Szukaj w historii' });
+      await input.focus();
+      await expect(input).toHaveCSS('border-top-width', '0px');
+      await expect(input).toHaveCSS('outline-style', 'none');
+      await expect(input).toHaveCSS('box-shadow', 'none');
+      await expect(toolbar.locator('.ant-input-affix-wrapper')).toHaveCSS('border-top-width', '1px');
     }
   }
 });

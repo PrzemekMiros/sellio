@@ -4,11 +4,12 @@ import '../styles/orders-list.css';
 import '../styles/product-list.css';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
+import OrdersStorePicker from './orders/OrdersStorePicker.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <div class="orders-commandbar">
     <p class="orders-count" data-orders-count></p>
-    <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
+    <div class="orders-store-picker"><select data-orders-store hidden aria-hidden="true" tabindex="-1"><option value="">Wszystkie sklepy</option></select><OrdersStorePicker /></div>
     <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
@@ -48,7 +49,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
   .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); background: var(--surface); }
   .orders-store-picker { margin-left: auto; }
-  .orders-store-picker select { min-width: 220px; min-height: var(--control-height); padding: 0 32px 0 11px; border: 1px solid var(--border); border-radius: var(--list-control-radius); color: var(--text); background: var(--surface); }
+  .orders-store-picker { width: 300px; min-width: 0; }
   .orders-refresh-button { padding: 0 13px; font-size: .75rem; font-weight: 700; }
   .orders-settings-link { color: var(--accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
@@ -133,7 +134,6 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
-  .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
   @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-count { width: 100%; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>

@@ -1,0 +1,7 @@
+@media (prefers-reduced-motion: reduce) {
+  .product-save-ant-modal .ant-progress-bg,
+  .product-save-ant-modal .ant-progress-bg::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

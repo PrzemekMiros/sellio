@@ -3,6 +3,7 @@ import ProductsTable from './products/ProductsTable';
 import ProductsTableFallback from './products/ProductsTableFallback.astro';
 import ProductEditorBody from './products/ProductEditorBody';
 import AIDescriptionModal from './products/AIDescriptionModal';
+import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
@@ -17,17 +18,7 @@ import '../styles/product-list.css';
 <div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
   <ProductEditorBody client:only="react" />
 </div>
-<dialog class="ai-description-dialog" data-product-save-popup aria-labelledby="product-save-title">
-  <div class="ai-description-header"><div><h2 id="product-save-title">Zapisywanie produktu</h2><p data-product-save-summary></p></div></div>
-  <div class="bulk-ai-content">
-    <section class="bulk-ai-progress-section" aria-label="Postęp zapisywania produktu">
-      <div class="bulk-ai-progress-heading"><p role="status" aria-live="polite" data-product-save-status>Przygotowywanie zapisu…</p><span data-product-save-count>0 / 1</span></div>
-      <progress data-product-save-progress value="0" max="1" aria-label="Postęp zapisywania produktu"></progress>
-    </section>
-    <ul class="bulk-ai-results" data-product-save-results></ul>
-  </div>
-  <div class="ai-description-footer"><button class="button button-primary" type="button" data-product-save-close disabled>Gotowe</button></div>
-</dialog>
+<ProductSaveModal client:only="react" />
 <dialog class="ai-description-dialog" data-bulk-ai-dialog aria-labelledby="bulk-ai-title">
   <div class="ai-description-header"><div><h2 id="bulk-ai-title">Generuj opisy z AI</h2><p data-bulk-ai-summary></p></div><button class="icon-button" type="button" data-bulk-ai-close aria-label="Zamknij generowanie zbiorcze">×</button></div>
   <div class="bulk-ai-content">
@@ -71,6 +62,7 @@ import '../styles/product-list.css';
   import type { CatalogQuery } from '../lib/products-table-store';
   import { authenticatedFetch } from "../lib/auth";
   import { productTable, productKey } from "../lib/products-table-store";
+  import { productSave } from '../lib/product-save-store';
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string; credentials: { backend_url?: string } };
   window.addEventListener('product-editor:ready', () => {
   const feedback = document.querySelector<HTMLElement>('[data-products-feedback]')!;
@@ -79,13 +71,6 @@ import '../styles/product-list.css';
   const editorTitle = document.querySelector<HTMLElement>('[data-editor-title]')!;
   const editorId = document.querySelector<HTMLElement>('[data-editor-id]')!;
   const editorFeedback = document.querySelector<HTMLElement>('[data-editor-feedback]')!;
-  const productSavePopup = document.querySelector<HTMLDialogElement>('[data-product-save-popup]')!;
-  const productSaveSummary = productSavePopup.querySelector<HTMLElement>('[data-product-save-summary]')!;
-  const productSaveStatus = productSavePopup.querySelector<HTMLElement>('[data-product-save-status]')!;
-  const productSaveCount = productSavePopup.querySelector<HTMLElement>('[data-product-save-count]')!;
-  const productSaveProgress = productSavePopup.querySelector<HTMLProgressElement>('[data-product-save-progress]')!;
-  const productSaveResults = productSavePopup.querySelector<HTMLElement>('[data-product-save-results]')!;
-  const productSaveClose = productSavePopup.querySelector<HTMLButtonElement>('[data-product-save-close]')!;
   const editorPrevious = document.querySelector<HTMLButtonElement>('[data-editor-previous]')!;
   const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
   const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
@@ -100,7 +85,10 @@ import '../styles/product-list.css';
   const associationsFeedback = associationsDialog.querySelector<HTMLElement>('[data-associations-feedback]')!;
   const tabs = Array.from(editor.querySelectorAll<HTMLButtonElement>('[data-editor-tab]'));
   const panels = Array.from(editor.querySelectorAll<HTMLElement>('[data-editor-panel]'));
+  let activeEditorTab = 'product';
   function selectTab(id: string, focus = false) {
+    if (!panels.some(panel => panel.dataset.editorPanel === id)) return;
+    activeEditorTab = id;
     window.dispatchEvent(new CustomEvent('product-editor:tab', { detail: id }));
     for (const tab of tabs) {
       const selected = tab.dataset.editorTab === id;
@@ -573,8 +561,7 @@ import '../styles/product-list.css';
     const index = navigationProducts.indexOf(editorProduct);
     if (index < 0) return;
     const next = navigationProducts[index + direction];
-    const activeTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.dataset.editorTab || 'product';
-    if (next) openEditor(next, activeTab);
+    if (next) openEditor(next, activeEditorTab);
   };
   editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
   editorNext.addEventListener('click', () => openAdjacentProduct(1));
@@ -586,19 +573,11 @@ import '../styles/product-list.css';
   document.querySelectorAll<HTMLElement>('[data-editor-cancel]').forEach(button => button.addEventListener('click', closeProductEditor));
   document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) closeProductEditor(); });
   const openProductSavePopup = (name: string) => {
-    productSaveSummary.textContent = `Produkt: ${name}`;
-    productSaveStatus.textContent = 'Zapisywanie zmian…'; productSaveCount.textContent = '0 / 1'; productSaveProgress.value = 0;
-    productSaveResults.replaceChildren(); productSaveClose.disabled = true;
-    if (!productSavePopup.open) productSavePopup.showModal();
+    productSave.start(name);
   };
   const finishProductSavePopup = (name: string, error?: string) => {
-    productSaveProgress.value = 1; productSaveCount.textContent = '1 / 1';
-    productSaveStatus.textContent = error ? 'Nie udało się zapisać zmian.' : 'Zapis zakończony.';
-    productSaveSummary.textContent = error ? `Produkt: ${name} — zapis wymaga poprawy.` : `Produkt: ${name} — zmiany zostały zapisane.`;
-    const item = document.createElement('li'); item.dataset.state = error ? 'error' : 'done'; item.textContent = error || 'Zmiany produktu zapisano w połączonym sklepie.'; productSaveResults.append(item);
-    productSaveClose.disabled = false;
+    productSave.finish(name, error);
   };
-  productSaveClose.addEventListener('click', () => productSavePopup.close());
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
