@@ -258,14 +258,15 @@ export default function ProductEditorBody() {
     const legacyForm = root?.querySelector<HTMLFormElement>('form[data-legacy-editor]');
     const antForm = root?.querySelector<HTMLFormElement>('form.product-editor-form:not([data-legacy-editor])');
     if (!root || !legacyForm || !antForm) return;
-    const copy = (from: HTMLFormElement, to: HTMLFormElement) => {
+    const copy = (from: HTMLFormElement, to: HTMLFormElement, notify = false) => {
+      const changed: Array<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> = [];
       Array.from(from.elements).forEach(element => {
         const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
         if (!field.name) return;
         const target = to.elements.namedItem(field.name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
         if (!target) return;
         if (field instanceof HTMLInputElement && field.type === 'checkbox' && target instanceof HTMLInputElement) {
-          target.checked = field.checked;
+          if (target.checked !== field.checked) { target.checked = field.checked; changed.push(target); }
           return;
         }
         if (target.value === field.value) return;
@@ -273,8 +274,9 @@ export default function ProductEditorBody() {
         const valueSetter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
         if (valueSetter) valueSetter.call(target, field.value);
         else target.value = field.value;
-        target.dispatchEvent(new Event('input', { bubbles: true }));
+        changed.push(target);
       });
+      if (notify) changed.forEach(target => target.dispatchEvent(new Event('input', { bubbles: true })));
     };
     const rememberAntValues = () => {
       Array.from(antForm.elements).forEach(element => {
@@ -310,7 +312,7 @@ export default function ProductEditorBody() {
       antForm.querySelectorAll<HTMLElement>('[data-editor-panel]').forEach(panel => { panel.hidden = panel.dataset.editorPanel !== id; });
     };
     const syncFromLegacy = () => {
-      copy(legacyForm, antForm);
+      copy(legacyForm, antForm, true);
       const legacyStatus = legacyForm.elements.namedItem('status') as HTMLInputElement | HTMLSelectElement | null;
       setStatusValue(legacyStatus?.value || 'publish');
       hydrateRichEditors();
