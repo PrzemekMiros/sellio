@@ -1,6 +1,6 @@
 import { getStore } from '../lib/app-store.ts';
-import { DatabaseStore, databaseRequest } from '../lib/database-store.ts';
-import { pruneActivity, readActivity } from '../lib/activity-history.ts';
+import { databaseRequest } from '../lib/database-store.ts';
+import { deleteUserActivity, readActivity, writeActivity } from '../lib/activity-history.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
@@ -20,9 +20,6 @@ import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
-// Activity history is read from app_records, so writes must use the same
-// Supabase-backed store instead of the legacy Netlify Blob Store.
-const activityStore = new DatabaseStore('sellio-activity');
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (item: T) => Promise<R>) {
@@ -34,15 +31,6 @@ async function mapConcurrent<T, R>(items: T[], concurrency: number, mapper: (ite
 }
 async function listBlobEntries(prefix: string): Promise<Array<{ key: string }>> {
   const listing = blobs.list({ prefix, paginate: true }) as unknown as AsyncIterable<{ blobs: Array<{ key: string }> }> | Promise<{ blobs: Array<{ key: string }> }>;
-  if (Symbol.asyncIterator in Object(listing)) {
-    const entries: Array<{ key: string }> = [];
-    for await (const page of listing as AsyncIterable<{ blobs: Array<{ key: string }> }>) entries.push(...page.blobs);
-    return entries;
-  }
-  return (await listing as { blobs: Array<{ key: string }> }).blobs;
-}
-async function listActivityEntries(prefix: string): Promise<Array<{ key: string }>> {
-  const listing = activityStore.list({ prefix, paginate: true }) as unknown as AsyncIterable<{ blobs: Array<{ key: string }> }> | Promise<{ blobs: Array<{ key: string }> }>;
   if (Symbol.asyncIterator in Object(listing)) {
     const entries: Array<{ key: string }> = [];
     for await (const page of listing as AsyncIterable<{ blobs: Array<{ key: string }> }>) entries.push(...page.blobs);
@@ -304,21 +292,18 @@ export default async (request: Request) => {
     } catch { return json({ error: 'Nie udało się pobrać strony katalogu. Sprawdź migrację bazy danych.' }, 503); }
   }
   if (url.pathname === '/v1/admin/activity') {
-    const prefix = `user:${user.id}:event:`;
     if (request.method === 'GET') {
       const requestedLimit = Number(url.searchParams.get('limit') || 250);
       const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(Math.floor(requestedLimit), 1), 500) : 250;
       const requestedOffset = Number(url.searchParams.get('offset') || 0);
       const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
       try {
-        await pruneActivity(user.id);
-        return json(await readActivity(user.id, limit, offset));
+        return json(await readActivity(request, limit, offset));
       } catch { return json({ error: 'Nie udało się pobrać historii z bazy danych.' }, 503); }
     }
     if (request.method === 'DELETE') {
-      const entries = await listActivityEntries(prefix);
-      await Promise.all(entries.map(entry => activityStore.delete(entry.key)));
-      return json({ deleted: entries.length });
+      await deleteUserActivity(request, user.id);
+      return json({ deleted: true });
     }
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let input: Record<string, unknown>;
@@ -335,8 +320,7 @@ export default async (request: Request) => {
     const id = /^[a-zA-Z0-9_-]{1,120}$/.test(requestedId) ? requestedId : `${createdAt.replace(/\D/g, '')}-${randomBytes(6).toString('hex')}`;
     const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}) };
     try {
-      await pruneActivity(user.id);
-      await activityStore.setJSON(`${prefix}${id}`, event, { onlyIfNew: true });
+      await writeActivity(request, user.id, event);
     } catch { return json({ error: 'Nie udało się zapisać historii w bazie danych.' }, 503); }
     return json({ event }, 201);
   }
@@ -1088,11 +1072,11 @@ export default async (request: Request) => {
       let activityWarning: string | undefined;
       try {
         const id = `product-save-${randomBytes(12).toString('hex')}`;
-        await activityStore.setJSON(`user:${user.id}:event:${id}`, {
+        await writeActivity(request, user.id, {
           id, created_at: new Date().toISOString(), module: 'Produkty', type: 'user', status: 'OK',
           action: `Zapisano produkt: ${String(product.name || productId).slice(0, 150)}`,
           details: `Magazyn: ${productMatch[1]}; produkt: ${productId}; pola: ${Object.keys(productUpdate(input)).join(', ')}`.slice(0, 500),
-        }, { onlyIfNew: true });
+        });
       } catch {
         activityWarning = 'Produkt zapisano w bazie, ale nie udało się dodać wpisu do historii. Sprawdź konfigurację i migracje bazy historii.';
       }

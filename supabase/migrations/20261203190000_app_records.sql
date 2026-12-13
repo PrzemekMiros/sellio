@@ -1,7 +1,7 @@
 -- Server-only application records. Existing HTTP endpoints enforce tenant access.
 -- No client-side policy: tokens/connector secrets must never be readable via user JWTs.
 create table public.app_records (
-  namespace text not null check (namespace in ('sellio-connector', 'sellio-allegro', 'sellio-ebay', 'sellio-ai')),
+  namespace text not null check (namespace in ('sellio-connector', 'sellio-allegro', 'sellio-ebay', 'sellio-ai', 'sellio-activity')),
   record_key text not null check (length(record_key) between 1 and 2048),
   payload jsonb not null,
   version uuid not null default gen_random_uuid(),

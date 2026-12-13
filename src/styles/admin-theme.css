@@ -142,7 +142,7 @@ html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arro
 .sidebar-bottom { border-color: color-mix(in srgb, var(--paper) 15%, var(--ink)); padding: 20px 23px; }
 .sidebar-bottom strong { font-size: 14px; }
 .avatar { background: color-mix(in srgb, var(--accent) 25%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 50%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-.small { background: var(--accent); color: color-mix(in srgb, var(--paper) 5%, var(--ink)); border: 0; width: 39px; height: 39px; font-size: 16px; }
+.small { background: var(--accent); color: color-mix(in srgb, var(--paper) 5%, var(--ink)); border: 0; width: 39px; height: 39px; font-size: 13px; letter-spacing: -.2px; white-space: nowrap; }
 .topbar { min-height: 74px; background: var(--surface); border: 0; padding-inline: 25px; }
 .breadcrumbs { font-size: 12px; }
 .breadcrumb-parent { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); }

@@ -1,46 +1,43 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
-const calls: Array<{ path: string; init: RequestInit }> = [];
+process.env.PUBLIC_SUPABASE_URL = 'https://db.example';
+process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test';
+
+const calls: Array<{ url: string; init: RequestInit }> = [];
 let rows: unknown[] = [];
-mock.module('../netlify/lib/database-store.ts', { namedExports: {
-  databaseRequest: async (path: string, init: RequestInit = {}) => {
-    calls.push({ path, init });
-    return Response.json(rows);
-  },
-} });
+mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
+  calls.push({ url: String(input), init });
+  return Response.json(rows);
+});
+
 const { activityCutoff, pruneActivity, readActivity } = await import('../netlify/lib/activity-history.ts');
+const request = new Request('https://app.example/v1/admin/activity', { headers: { Authorization: 'Bearer user-token' } });
 const now = Date.parse('2026-12-13T16:00:00Z');
 
 test('seven days is an exact UTC duration', () => {
   assert.equal(activityCutoff(now), '2026-12-06T16:00:00.000Z');
 });
-test('cleanup is namespace-scoped, uses strict cutoff and optionally restricts owner', async () => {
-  await pruneActivity('owner-1', now);
-  const { path, init } = calls.at(-1)!;
-  const query = new URL(path, 'https://db.example').searchParams;
+
+test('cleanup targets only expired activity events', async () => {
+  await pruneActivity(request, now);
+  const { url, init } = calls.at(-1)!;
+  const query = new URL(url).searchParams;
   assert.equal(init.method, 'DELETE');
-  assert.equal(query.get('namespace'), 'eq.sellio-activity');
-  assert.equal(query.get('record_key'), 'like.user:owner-1:event:*');
+  assert.equal(new URL(url).pathname, '/rest/v1/activity_events');
   assert.equal(query.get('created_at'), 'lt.2026-12-06T16:00:00.000Z');
-  await pruneActivity(undefined, now);
-  assert.equal(new URL(calls.at(-1)!.path, 'https://db.example').searchParams.has('record_key'), false);
+  assert.equal((init.headers as Headers).get('Authorization'), 'Bearer user-token');
 });
-test('history pages use database time rather than arbitrary client ids and tolerate row caps', async () => {
-  rows = [{ payload: { id: 'z' } }, { payload: { id: 'a' } }];
-  const result = await readActivity('owner-1', 250, 250, now);
+
+test('history pages use database timestamps and map event_id to the API id', async () => {
+  rows = [{ event_id: 'z', created_at: '2026-12-13T15:00:00Z', module: 'Produkty', type: 'user', status: 'OK', action: 'Zapisano' }, { event_id: 'a', created_at: '2026-12-13T14:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }];
+  const result = await readActivity(request, 250, 250, now);
   assert.equal(result.nextOffset, 252);
   assert.equal(result.retentionDays, 7);
-  const query = new URL(calls.at(-1)!.path, 'https://db.example').searchParams;
+  assert.equal(result.events[0].id, 'z');
+  const query = new URL(calls.at(-1)!.url).searchParams;
   assert.equal(query.get('created_at'), 'gte.2026-12-06T16:00:00.000Z');
-  assert.equal(query.get('order'), 'created_at.desc,record_key.desc');
-  assert.equal(query.get('record_key'), 'like.user:owner-1:event:*');
+  assert.equal(query.get('order'), 'created_at.desc,event_id.desc');
   rows = [];
-  assert.equal((await readActivity('owner-1', 250, 252, now)).nextOffset, null);
-});
-test('owner cannot inject wildcards into tenant scope', async () => {
-  const count = calls.length;
-  await assert.rejects(() => readActivity('*', 250, 0, now));
-  await assert.rejects(() => pruneActivity('owner_%', now));
-  assert.equal(calls.length, count);
+  assert.equal((await readActivity(request, 250, 252, now)).nextOffset, null);
 });
