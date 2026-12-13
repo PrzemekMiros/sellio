@@ -44,6 +44,7 @@ const initial = () => ({
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
+  activity: [] as Record<string, any>[],
   managedAllegroOffers: demoOffers as Record<string, any>[],
   orders: Array.from({ length: 14 }, (_, index) => 101 + index).map(id => ({
     id: String(id), number: `TEST-${id}`, status: id % 6 === 0 ? 'completed' : id % 5 === 0 ? 'on-hold' : id % 3 === 0 ? 'pending' : 'processing',
@@ -88,6 +89,17 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if (url.pathname === '/v1/admin/activity') {
+    if (method === 'GET') {
+      const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
+      const requestedLimit = Number(url.searchParams.get('limit')) || 250;
+      const limit = Math.min(250, Math.max(1, Math.floor(requestedLimit)));
+      const events = (data.activity || []).slice(offset, offset + limit);
+      return Response.json({ events, nextOffset: events.length === limit ? offset + events.length : null, retentionDays: 7 });
+    }
+    if (method === 'DELETE') { data.activity = []; save(data); return Response.json({ deleted: true }); }
+    return blocked();
+  }
   const sourceMatch = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/source$/);
   if (method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
     const { matchesProductFilters, filterValues, productFilterValue } = await import('./product-filters');

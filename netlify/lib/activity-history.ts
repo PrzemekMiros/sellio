@@ -37,7 +37,9 @@ export async function pruneActivity(request?: Request, now = Date.now()) {
 }
 
 export async function readActivity(request: Request, limit: number, offset: number, now = Date.now()) {
-  await pruneActivity(request, now);
+  // Cleanup is maintenance work. A denied/temporarily unavailable DELETE must
+  // not prevent the user from reading the still-available history.
+  try { await pruneActivity(request, now); } catch { /* read below remains authoritative */ }
   const query = new URLSearchParams({ select: 'event_id,created_at,module,type,status,action,details', created_at: `gte.${activityCutoff(now)}`, order: 'created_at.desc,event_id.desc', limit: String(limit), offset: String(offset) });
   const response = await activityRequest(`?${query}`, request);
   const rows = await response.json() as Array<ActivityEvent & { event_id: string }>;

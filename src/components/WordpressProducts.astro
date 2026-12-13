@@ -504,7 +504,7 @@ import '../styles/product-list.css';
     const variants: Record<string, any>[] = product.__catalogVariants || [];
     editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
     const navigationProducts = filteredProducts();
-    const index = navigationProducts.indexOf(product); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
+    const index = navigationProducts.findIndex(item => selectionKey(item) === selectionKey(product)); editorPrevious.disabled = index <= 0; editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
     updateNameCount();
     renderProductDetails(product); selectTab(initialTab);
     const editorValues = new Map(Array.from(editorForm.elements).flatMap(element => {
@@ -559,9 +559,10 @@ import '../styles/product-list.css';
     finally { mediaInput.disabled = editorConnection?.provider !== 'wordpress' || editorImages.length >= 16; }
   });
   const openAdjacentProduct = (direction: number) => {
-    if (!editorProduct) return;
+    const currentProduct = editorProduct;
+    if (!currentProduct) return;
     const navigationProducts = filteredProducts();
-    const index = navigationProducts.indexOf(editorProduct);
+    const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(currentProduct));
     if (index < 0) return;
     const next = navigationProducts[index + direction];
     if (next) openEditor(next, activeEditorTab);

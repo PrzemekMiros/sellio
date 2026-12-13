@@ -41,3 +41,14 @@ test('history pages use database timestamps and map event_id to the API id', asy
   rows = [];
   assert.equal((await readActivity(request, 250, 252, now)).nextOffset, null);
 });
+
+test('history remains readable when cleanup cannot delete expired rows', async () => {
+  mock.restoreAll();
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
+    calls.push({ url: String(input), init });
+    if (init.method === 'DELETE') return new Response('forbidden', { status: 403 });
+    return Response.json([{ event_id: 'kept', created_at: '2026-12-13T15:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }]);
+  });
+  const result = await readActivity(request, 250, 0, now);
+  assert.equal(result.events[0].id, 'kept');
+});

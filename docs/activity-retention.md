@@ -1,8 +1,9 @@
 # Historia i logi: 7 dni
 
-1. Wykonaj migrację `supabase/migrations/20261213170000_activity_history.sql`.
-   Dodaje ona brakującą przestrzeń `sellio-activity` w istniejącej tabeli
-   `app_records` oraz indeks. Nie zmienia dostępu RLS ani innych danych.
+1. Wykonaj migrację `supabase/migrations/20261213190000_activity_events.sql`.
+   Tworzy ona tabelę `activity_events`, indeks i polityki RLS używane przez
+   endpoint `/v1/admin/activity`. Starsza migracja `20261213170000_activity_history.sql`
+   dotyczy poprzedniego, niewykorzystywanego już magazynu `app_records`.
 2. Wdróż frontend i funkcje Netlify, w tym `activity-maintenance`.
 3. Sprawdź zapis działania i odczyt `/v1/admin/activity` po zalogowaniu.
 

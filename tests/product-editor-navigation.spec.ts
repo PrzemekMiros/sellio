@@ -37,4 +37,12 @@ test('previous and next products preserve every active Ant tab', async ({ page }
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(modal.locator(`[data-editor-panel="${id}"]`)).toBeVisible();
   }
+  await modal.getByRole('button', { name: 'Zapisz', exact: true }).click();
+  const saveModal = page.locator('.product-save-ant-modal');
+  await expect(saveModal).toBeVisible();
+  await expect(saveModal.getByRole('button', { name: 'Gotowe', exact: true })).toBeEnabled();
+  await saveModal.getByRole('button', { name: 'Gotowe', exact: true }).click();
+  await expect(saveModal).toBeHidden();
+  await modal.getByRole('button', { name: 'Następny produkt', exact: true }).click();
+  await expect(modal.locator('[data-editor-title]')).toHaveText('Produkt 2');
 });

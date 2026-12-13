@@ -12,6 +12,12 @@ test('save modal uses animated token-colored Ant progress and handles completion
       productSave.start('Produkt testowy');
     }, mode);
     await expect(modal).toBeVisible();
+    const beforeScroll = await modal.boundingBox();
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await expect.poll(async () => {
+      const box = await modal.boundingBox();
+      return box && beforeScroll ? { x: box.x, y: box.y } : null;
+    }).toEqual({ x: beforeScroll!.x, y: beforeScroll!.y });
     await expect(modal.locator('.ant-progress-status-active')).toBeVisible();
     const bar = modal.locator('.ant-progress-bg');
     await expect.poll(() => bar.evaluate(el => getComputedStyle(el, '::before').animationName)).not.toBe('none');
