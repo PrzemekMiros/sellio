@@ -94,7 +94,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
       const requestedLimit = Number(url.searchParams.get('limit')) || 250;
       const limit = Math.min(250, Math.max(1, Math.floor(requestedLimit)));
-      const events = (data.activity || []).slice(offset, offset + limit);
+      const events = (data.activity || []).map(event => ({ user_email: 'Podgląd lokalny', ...event })).slice(offset, offset + limit);
       return Response.json({ events, nextOffset: events.length === limit ? offset + events.length : null, retentionDays: 7 });
     }
     if (method === 'DELETE') { data.activity = []; save(data); return Response.json({ deleted: true }); }

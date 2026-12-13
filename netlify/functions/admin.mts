@@ -49,7 +49,7 @@ async function currentUser(request: Request) {
     const response = await fetch(`${supabaseUrl.replace(/\/$/, '')}/auth/v1/user`, { headers: { Authorization: `Bearer ${accessToken}`, apikey: supabaseKey }, signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     const user = await response.json();
-    return typeof user?.id === 'string' ? user as { id: string } : null;
+    return typeof user?.id === 'string' ? user as { id: string; email?: string } : null;
   } catch { return null; }
 }
 async function getOrganizationMemberIds(request: Request, userId: string) {
@@ -318,7 +318,7 @@ export default async (request: Request) => {
     const createdAt = new Date().toISOString();
     const requestedId = String(input.id || '').trim();
     const id = /^[a-zA-Z0-9_-]{1,120}$/.test(requestedId) ? requestedId : `${createdAt.replace(/\D/g, '')}-${randomBytes(6).toString('hex')}`;
-    const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}) };
+    const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}), ...(user.email ? { user_email: user.email } : {}) };
     try {
       await writeActivity(request, user.id, event);
     } catch { return json({ error: 'Nie udało się zapisać historii w bazie danych.' }, 503); }
@@ -1076,6 +1076,7 @@ export default async (request: Request) => {
           id, created_at: new Date().toISOString(), module: 'Produkty', type: 'user', status: 'OK',
           action: `Zapisano produkt: ${String(product.name || productId).slice(0, 150)}`,
           details: `Magazyn: ${productMatch[1]}; produkt: ${productId}; pola: ${Object.keys(productUpdate(input)).join(', ')}`.slice(0, 500),
+          ...(user.email ? { user_email: user.email } : {}),
         });
       } catch {
         activityWarning = 'Produkt zapisano w bazie, ale nie udało się dodać wpisu do historii. Sprawdź konfigurację i migracje bazy historii.';

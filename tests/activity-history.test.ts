@@ -30,11 +30,12 @@ test('cleanup targets only expired activity events', async () => {
 });
 
 test('history pages use database timestamps and map event_id to the API id', async () => {
-  rows = [{ event_id: 'z', created_at: '2026-12-13T15:00:00Z', module: 'Produkty', type: 'user', status: 'OK', action: 'Zapisano' }, { event_id: 'a', created_at: '2026-12-13T14:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }];
+  rows = [{ event_id: 'z', created_at: '2026-12-13T15:00:00Z', module: 'Produkty', type: 'user', status: 'OK', action: 'Zapisano', user_email: 'admin@example.com' }, { event_id: 'a', created_at: '2026-12-13T14:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }];
   const result = await readActivity(request, 250, 250, now);
   assert.equal(result.nextOffset, 252);
   assert.equal(result.retentionDays, 7);
   assert.equal(result.events[0].id, 'z');
+  assert.equal(result.events[0].user_email, 'admin@example.com');
   const query = new URL(calls.at(-1)!.url).searchParams;
   assert.equal(query.get('created_at'), 'gte.2026-12-06T16:00:00.000Z');
   assert.equal(query.get('order'), 'created_at.desc,event_id.desc');

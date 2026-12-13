@@ -11,8 +11,8 @@ import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 function ProductEditorLoading() {
   const { token } = theme.useToken();
-  return <div data-product-editor-loading role="status" aria-label="Wczytywanie produktu"
-    style={{ position: 'absolute', inset: 0, zIndex: 2, display: 'grid', placeItems: 'center', background: token.colorBgMask, borderRadius: token.borderRadiusLG }}>
+  return <div data-product-editor-loading className="product-editor-loading" role="status" aria-label="Wczytywanie produktu"
+    style={{ zIndex: 2, display: 'grid', placeItems: 'center', background: token.colorBgMask, borderRadius: token.borderRadiusLG }}>
     <Spin size="large" />
   </div>;
 }

@@ -213,6 +213,12 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .information-card .product-editor-details { margin: 0; }
 .information-card-note { margin: 0; color: var(--muted); font-size: .82rem; }
 .product-editor-ant-modal-wrap { left: var(--sidebar-width) !important; width: calc(100% - var(--sidebar-width)) !important; }
+.product-editor-loading {
+  position: fixed;
+  inset: 0 0 0 var(--sidebar-width);
+  z-index: 1001;
+  border-radius: 0 !important;
+}
 .product-editor-ant-modal { top: 16px !important; height: calc(100dvh - 32px) !important; max-width: calc(100vw - var(--sidebar-width) - 32px); margin: 0 auto; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-card) !important; box-shadow: var(--shadow-card) !important; overflow: hidden; }
 .product-editor-ant-modal .ant-modal-content,
 .product-editor-ant-modal .ant-modal-body { height: calc(100dvh - 32px) !important; box-sizing: border-box; }

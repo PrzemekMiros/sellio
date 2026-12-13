@@ -4,7 +4,8 @@
    Tworzy ona tabelę `activity_events`, indeks i polityki RLS używane przez
    endpoint `/v1/admin/activity`. Starsza migracja `20261213170000_activity_history.sql`
    dotyczy poprzedniego, niewykorzystywanego już magazynu `app_records`.
-2. Wdróż frontend i funkcje Netlify, w tym `activity-maintenance`.
+2. Wykonaj również migrację dodającą `user_email` do `activity_events`, a następnie
+   wdróż frontend i funkcje Netlify, w tym `activity-maintenance`.
 3. Sprawdź zapis działania i odczyt `/v1/admin/activity` po zalogowaniu.
 
 Serwer ustala czas wpisu. Historia użytkownika jest filtrowana do ostatnich
