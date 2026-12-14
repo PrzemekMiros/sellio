@@ -60,6 +60,9 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .orders-loading-row { animation: none; } }
   .orders-ant-table { min-height: 480px; }
+  /* Ant Table uses this technical row to measure columns. During SSR it can
+     briefly expose the header labels before Ant's runtime styles hydrate. */
+  .orders-ant-table .ant-table-measure-row { display: none !important; }
   .orders-ant-table .ant-table { color: var(--text); background: transparent; font-size: .78rem; }
   .orders-ant-table .ant-table-container { border-inline: 0 !important; }
   .orders-ant-table .ant-table-thead > tr > th { color: var(--muted); background: var(--list-header); border-bottom-color: var(--border); font-size: .68rem; font-weight: 600; }
