@@ -95,6 +95,7 @@ const editorTabs = [
           <h3 id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</h3>
           <div class="inventory-grid">
             <label>Stan<span class="field-with-suffix"><input name="stock_quantity" type="number" min="0" step="1" /><span class="field-suffix">szt.</span></span></label>
+            <button type="button" class="button" data-presta-refresh-stock hidden>Odczytaj aktualny stan z PrestaShop</button>
             <label>Rezerwacja<span class="field-with-suffix"><input name="reserved_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
             <label>Stan zamówiony<span class="field-with-suffix"><input name="ordered_stock" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
             <label>Stan – próg<span class="field-with-suffix"><input name="stock_threshold" readonly value="0" /><span class="field-suffix">szt.</span></span></label>
@@ -795,6 +796,7 @@ const editorTabs = [
     editorMediaDirty = false;
     editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
     editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
+    editorForm.querySelector<HTMLElement>('[data-presta-refresh-stock]')!.hidden = editorConnection?.provider !== 'prestashop';
     for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
     richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
     editor.querySelector<HTMLElement>('[data-information-name]')!.textContent = product.name || 'Produkt bez nazwy';
@@ -883,6 +885,20 @@ const editorTabs = [
     productSaveClose.disabled = false;
   };
   productSaveClose.addEventListener('click', () => productSavePopup.close());
+  editorForm.querySelector<HTMLButtonElement>('[data-presta-refresh-stock]')!.addEventListener('click', async event => {
+    const connection = editorConnection, product = editorProduct;
+    if (!product || connection?.provider !== 'prestashop') return;
+    const button = event.currentTarget as HTMLButtonElement; button.disabled = true;
+    try {
+      const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(product.id)}/stock`);
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się odczytać stanu.');
+      if (editorProduct !== product) return;
+      product.stock_quantity = data.quantity;
+      (editorForm.elements.namedItem('stock_quantity') as HTMLInputElement).value = String(data.quantity);
+      editorFeedback.textContent = 'Odczytano stan nadrzędny z PrestaShop. Zmiana ilości przy zapisie produktu zostanie wysłana do sklepu.';
+    } catch (error) { editorFeedback.textContent = (error as Error).message; }
+    finally { button.disabled = false; }
+  });
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
@@ -898,6 +914,7 @@ const editorTabs = [
     payload.price = payload.sale_price || payload.regular_price;
     if (editorMediaDirty) payload.images = editorImages;
     if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
+    if (saved.provider === 'prestashop') payload.expected_stock_quantity = editorProduct?.stock_quantity;
     openProductSavePopup(productName);
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });

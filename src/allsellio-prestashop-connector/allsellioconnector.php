@@ -14,7 +14,7 @@ class AllsellioConnector extends Module
     {
         $this->name = 'allsellioconnector';
         $this->tab = 'administration';
-        $this->version = '1.0.2';
+        $this->version = '1.1.0';
         $this->author = 'Allsellio';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -26,10 +26,7 @@ class AllsellioConnector extends Module
 
     public function install()
     {
-        return parent::install()
-            && $this->registerHook('actionValidateOrder')
-            && $this->registerHook('actionOrderStatusPostUpdate')
-            && $this->registerHook('actionProductSave');
+        return parent::install();
     }
 
     public function uninstall()
@@ -98,8 +95,8 @@ class AllsellioConnector extends Module
         Configuration::updateValue(self::LAST_ERROR, $result['ok'] ? '' : $result['error']);
     }
 
-    public function hookActionValidateOrder($params) { if (!empty($params['order'])) { $this->sendOrder($params['order']->id, 'order.created'); } }
-    public function hookActionOrderStatusPostUpdate($params) { if (!empty($params['id_order'])) { $this->sendOrder($params['id_order'], 'order.updated'); } }
+    public function hookActionValidateOrder($params) { /* No outbound requests in checkout. */ }
+    public function hookActionOrderStatusPostUpdate($params) { /* Status changes are explicit API operations. */ }
     public function hookActionProductSave() { /* Katalog jest pobierany przez zabezpieczony endpoint modułu. */ }
 
     private function rotateCatalogToken()

@@ -1,6 +1,7 @@
 import { getStore } from '../lib/app-store.ts';
 import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
+import { prestaStock } from '../lib/prestashop-stock.ts';
 import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
@@ -222,7 +223,7 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
       const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
       if (current.metadata.platform === 'prestashop') catalogUrl.searchParams.set('action', 'products');
       if (current.metadata.platform === 'prestashop') for (const categoryId of categoryIds) catalogUrl.searchParams.append('category_ids[]', categoryId);
-      catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter) catalogUrl.searchParams.set('modified_after', modifiedAfter);
+      catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter && current.metadata.platform !== 'prestashop') catalogUrl.searchParams.set('modified_after', modifiedAfter);
       const response = await fetch(catalogUrl, { headers: { 'X-Sellio-Catalog-Token': catalogToken }, signal: AbortSignal.timeout(15_000) });
       const products = await response.json().catch(() => null);
       if (!response.ok) {
@@ -834,7 +835,7 @@ export default async (request: Request) => {
         const productId = String(product.id ?? entry.key.slice(productPrefix.length));
         if (!overrideIds.has(productId)) return product;
         const overrides = await blobs.get(`${overridePrefix}${productId}`, { type: 'json' }) as Record<string, unknown> | null;
-        return overrides ? { ...product, ...overrides } : product;
+        return overrides ? { ...product, ...overrides, ...(current.metadata.platform === 'prestashop' ? { stock_quantity: product.stock_quantity, stock_status: product.stock_status } : {}) } : product;
       })).filter((product): product is Record<string, unknown> => product !== null);
       products.sort((left, right) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
       return json({ products, total: keys.length, store: current.metadata.name });
@@ -869,6 +870,21 @@ export default async (request: Request) => {
       if (!response.ok || !Array.isArray(statuses)) throw new Error(`PrestaShop zwrócił HTTP ${response.status}.`);
       return json({ statuses });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać statusów PrestaShop.' }, 502); }
+  }
+  const prestaStockMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/products\/([^/]+)\/stock$/);
+  if (prestaStockMatch && request.method === 'GET') {
+    const current = await findOwned(prestaStockMatch[1], user.id, getMembers);
+    if (!current || current.metadata.platform !== 'prestashop') return json({ error: 'Store not found' }, 404);
+    try {
+      const id = decodeURIComponent(prestaStockMatch[2]);
+      const key = `product:${prestaStockMatch[1]}:${id}`;
+      const product = await blobs.get(key, { type: 'json' }) as Record<string, unknown> | null;
+      if (!product) return json({ error: 'Product not found' }, 404);
+      const result = await prestaStock(current.metadata, id);
+      if (result.conflict) return json(result, 409);
+      await blobs.setJSON(key, { ...product, stock_quantity: result.quantity, stock_status: result.quantity > 0 ? 'instock' : 'outofstock' });
+      return json(result);
+    } catch (error) { return json({ error: (error as Error).message }, 502); }
   }
   const prestaOrderStatusMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/orders\/(\d+)\/status$/);
   if (request.method === 'POST' && prestaOrderStatusMatch) {
@@ -939,7 +955,16 @@ export default async (request: Request) => {
     try {
       const overrideKey = `product-override:${productMatch[1]}:${productId}`;
       const currentOverrides = await blobs.get(overrideKey, { type: 'json' }) as Record<string, unknown> | null;
-      const overrides = { ...currentOverrides, ...productUpdate(input), sellio_modified_at: new Date().toISOString() };
+      const overrides: Record<string, unknown> = { ...currentOverrides, ...productUpdate(input), sellio_modified_at: new Date().toISOString() };
+      if (current.metadata.platform === 'prestashop') {
+        if ('stock_quantity' in input && input.stock_quantity !== existing.stock_quantity) {
+          const result = await prestaStock(current.metadata, productId, { quantity: input.stock_quantity as number, expected_quantity: input.expected_stock_quantity as number });
+          if (result.conflict) return json(result, 409);
+          existing.stock_quantity = result.quantity; existing.stock_status = result.quantity > 0 ? 'instock' : 'outofstock';
+          await blobs.setJSON(`product:${productMatch[1]}:${productId}`, existing);
+        }
+        delete overrides.stock_quantity; delete overrides.stock_status;
+      }
       await blobs.setJSON(overrideKey, overrides);
       const product = { ...existing, ...overrides };
       return json({ product });

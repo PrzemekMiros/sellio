@@ -1,6 +1,21 @@
 # Allsellio Connector dla PrestaShop 8.0.1
 
-Moduł łączy katalog produktów i zamówienia PrestaShop z Allsellio.
+Wersja 1.1.0: odczyt polskiego katalogu, zmiana statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga aktualizacji backendu i panelu Sellnexo razem z modułem.
+
+## Zakres 1.1.0
+
+- Język polski jest wymagany i wybierany niezależnie od sesji sklepu. Brak aktywnego polskiego języka blokuje API.
+- Standardowe pola: nazwa, opisy, SKU, EAN, MPN, ISBN, UPC, zdjęcia, kategorie, cechy, atrybuty wariantów, producent, waga, wymiary, SEO, ceny netto/brutto i regularna, waluta, stan oraz dostępność. Warianty mają osobne ID `produkt:wariant`. Pola własne innych modułów, załączniki oraz wewnętrzne dane dostawców nie są eksportowane.
+- Import w Sellnexo odczytuje cały wskazany zakres także w trybie przyrostowym, ponieważ zmiana samego stanu nie zawsze zmienia datę modyfikacji kartoteki.
+- W edytorze Sellnexo przycisk „Odczytaj aktualny stan z PrestaShop” odświeża ilość. Zapis zmienionej ilości wysyła ją do sklepu z poprzednią wartością. Konflikt HTTP 409 wymaga ponownego odczytu i decyzji użytkownika. Nie ma automatycznego nadpisywania ani ponawiania niepotwierdzonych zapisów.
+- Odczyt i zapis stanów odbywają się na żądanie; ta wersja nie instaluje cyklicznego zadania synchronizacji.
+- Zapis stanu wymaga istniejącego rekordu stock_available w InnoDB. Porównanie i zapis używają transakcji oraz blokady wiersza; zapis wykonuje API StockAvailable. Zestawy, zbiorczy stan produktu wariantowego oraz stany zarządzane przez depends_on_stock nie są nadpisywane.
+- Statusy zamówień zmieniane są przez OrderHistory w kontekście bieżącego sklepu. Może to uruchomić standardowe skutki PrestaShop, np. e-mail i zmianę stanów. Ponowienie tego samego statusu nie tworzy kolejnego wpisu.
+- Brak wysyłania zamówień podczas checkoutu. Aktualizacja wyrejestrowuje stare hooki; ich metody są również nieaktywne. Nowe zamówienia nie są automatycznie importowane do Sellnexo przez ten moduł.
+
+## Próba przed produkcją
+
+Na kopii sklepu z Base.com sprawdź polskie opisy, warianty i zdjęcia, kategorie, zmianę stanu w obu kierunkach, jednoczesną zmianę przez Base.com (oczekiwany konflikt), zmianę statusu oraz ponowienie po przerwanym połączeniu. Nie potwierdzono zgodności wykonawczej PHP ani współpracy z modułami sklepu na produkcji.
 
 ## Instalacja
 
@@ -14,11 +29,21 @@ Token API jest szyfrowany AES-256-GCM przy użyciu klucza instalacji PrestaShop.
 
 ## Endpoint katalogu
 
+Wersja 1.0.3 dodaje wybór kategorii. W Sellnexo: Produkty → Import/Eksport → wybrany sklep PrestaShop → Kategorie do synchronizacji. Zaznacz jedną lub kilka kategorii i wybierz Importuj produkty. Bez zaznaczenia importowany jest cały katalog.
+
+Filtr obejmuje bezpośrednie przypisania produktów do zaznaczonych kategorii (dowolnej z wybranych); podkategorie zaznacz osobno. Produkt przypisany do kilku wybranych kategorii jest pobierany raz. Import wybranych kategorii zachowuje już zaimportowane produkty spoza zakresu. Kategorie techniczne o ID 1 i 2 nie są wyświetlane. Lista i filtr dotyczą bieżącego sklepu w PrestaShop.
+
+Kategorie zachowują zasady z wersji 1.0.3.
+
 Adres jest widoczny w konfiguracji modułu. Wywołania wymagają nagłówka `X-Sellio-Catalog-Token`.
 
 - `?action=connection`
+- `?action=categories`
+- `?action=products&category_ids[]=3&category_ids[]=7&page=1&per_page=100`
 - `?action=products&page=1&per_page=100&modified_after=2026-01-01T00:00:00Z`
 - `?action=order-statuses`
 - `?action=order-status&id=123` (POST JSON: `{"status": 4}`)
 
-Nowe zamówienia i zmiany statusu są wysyłane do `/v1/connector/events` z kluczem idempotencji.
+- `?action=stock&id=123&attribute_id=0` (GET: bieżąca quantity; POST JSON: `{"quantity": 3, "expected_quantity": 5}`)
+
+Token katalogu upoważnia do opisanych operacji odczytu i zapisu. Nie udostępniaj go aplikacjom, które mają mieć wyłącznie dostęp do odczytu.

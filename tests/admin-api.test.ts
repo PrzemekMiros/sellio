@@ -8,6 +8,7 @@ const batchReads: string[][] = [];
 let failDatabase = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
+let lastPrestaCategories: string[] = [];
 mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => { singleReads.push(key); return records.get(key) ?? null; },
   getMany: async (keys: string[]) => { batchReads.push(keys); return new Map(keys.filter(key => records.has(key)).map(key => [key, records.get(key)])); },
@@ -57,6 +58,7 @@ beforeEach(() => {
       if (url.searchParams.get('action') === 'order-statuses') return Response.json([{ value: '2', label: 'Płatność zaakceptowana' }, { value: '4', label: 'Wysłane' }]);
       if (url.searchParams.get('action') === 'order-status' && init.method === 'POST') return Response.json({ id: url.searchParams.get('id'), status: JSON.parse(String(init.body)).status });
       if (url.searchParams.get('action') === 'products') {
+        lastPrestaCategories = url.searchParams.getAll('category_ids[]');
         catalogRequests++;
         lastCatalogToken = new Headers(init.headers).get('X-Sellio-Catalog-Token');
         return Response.json([{ id: 'presta-product-1', name: 'PrestaShop product' }], { headers: { 'X-WP-TotalPages': '1' } });
@@ -259,6 +261,20 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
   const products = await handler(prestaRequest(`/${result.store_id}/products?limit=100`));
   assert.equal(products.status, 200);
   assert.equal((await products.json()).products[0].name, 'PrestaShop product');
+});
+
+test('PrestaShop category import forwards selection and preserves products outside its scope', async () => {
+  const result = await (await handler(prestaRequest('', 'POST', { name: 'Presta', site_url: 'https://presta.example.com', catalog_url: 'https://presta.example.com/module/allsellioconnector/api', catalog_token: 'secret' }))).json();
+  records.set(`product:${result.store_id}:outside`, { id: 'outside' });
+  const response = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full', category_ids: ['7', '3', '7'] }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(lastPrestaCategories, ['3', '7']);
+  assert.equal(records.has(`product:${result.store_id}:outside`), true);
+  assert.equal((await response.json()).category_count, 2);
+  const count = catalogRequests;
+  const invalid = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full', category_ids: ['invalid'] }));
+  assert.equal(invalid.status, 400);
+  assert.equal(catalogRequests, count);
 });
 
 test('reconnecting the same WooCommerce site updates one catalog instead of creating duplicates', async () => {

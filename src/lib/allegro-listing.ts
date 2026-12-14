@@ -299,7 +299,15 @@ export function initAllegroListing() {
   }
   function openEditor(ids: string[]) {
     if (busy || !ids.length) return;
-    editing = ids.map(id => structuredClone(drafts.get(id) || fromProduct(products.find(item => String(item.id) === id)!)));
+    editing = ids.map(id => {
+      const product = products.find(item => String(item.id) === id)!;
+      const saved = drafts.get(id);
+      const draft = structuredClone(saved || fromProduct(product));
+      // The product description is the source of truth. A saved listing draft
+      // may otherwise keep an older HTML table after the store description was fixed.
+      if (saved) draft.description = String(product.description || product.short_description || '');
+      return draft;
+    });
     for (const draft of editing) if (draft.sku === undefined) draft.sku = String(products.find(item => String(item.id) === draft.productId)?.sku || '');
     dirty = editing.some(draft => !drafts.has(draft.productId));
     get('save-state').textContent = dirty ? 'Niezapisane zmiany' : 'Wczytano zapisane szkice';

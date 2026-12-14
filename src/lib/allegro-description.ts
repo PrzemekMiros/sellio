@@ -20,6 +20,11 @@ function plain(value: string) {
 type Node = { tag: string; children: Array<Node | string> };
 export function normalizeAllegroText(input: string): string {
   const source = input.replace(/\r\n?/g, '\n').replace(/^\s*```[^\n]*$/gm, '').trim();
+  // Editors and importers sometimes preserve rejected markup as escaped text.
+  // Decode just angle brackets for detection so the error points to the stale tag.
+  const detectable = source.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
+  const rejectedTable = detectable.match(/<\/?\s*table\b/i);
+  if (rejectedTable) throw new Error('Opis nadal zawiera znacznik <table> (także zapisany jako &lt;table&gt;). Usuń całą tabelę z opisu produktu i odśwież produkt przed ponownym wystawieniem.');
   if (!/<\/?[a-z][^>]*>/i.test(source)) return plain(source);
   const root: Node = { tag: 'root', children: [] }, stack = [root];
   const tokens = source.split(/(<!--[\s\S]*?-->|<\/?[a-z][^>]*>)/gi);
