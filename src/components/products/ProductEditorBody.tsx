@@ -515,6 +515,7 @@ function ProductEditorContent() {
           <div className="sales-tax-field"><Field label="Stawka VAT"><div style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}><Input name="tax_rate" readOnly defaultValue="Brak danych" style={{ flex: '1 1 160px', width: 'auto' }} /><Space.Compact><Button type="primary">23%</Button><Button>8%</Button><Button>5%</Button><Button>0%</Button></Space.Compact></div></Field></div>
           <section className="inventory-section" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid">
             <Field label="Stan"><SuffixField name="stock_quantity" suffix="szt." type="number" /></Field>
+            <button type="button" className="button" data-presta-refresh-stock hidden>Odczytaj aktualny stan z PrestaShop</button>
             <Field label="Rezerwacja"><SuffixField name="reserved_stock" suffix="szt." readOnly /></Field>
             <Field label="Stan zamówiony"><SuffixField name="ordered_stock" suffix="szt." readOnly /></Field>
             <Field label="Stan – próg"><SuffixField name="stock_threshold" suffix="szt." readOnly /></Field>
