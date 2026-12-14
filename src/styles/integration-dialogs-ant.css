@@ -193,7 +193,6 @@
 :root .ant-modal-wrap:not(.integration-picker-modal-wrap) .ant-modal {
   top: 0;
   margin: 0;
-  width: min(760px, 100%) !important;
   max-width: 100%;
 }
 
