@@ -3,6 +3,7 @@ import ProductsTable from './products/ProductsTable';
 import ProductsTableFallback from './products/ProductsTableFallback.astro';
 import ProductEditorBody from './products/ProductEditorBody';
 import AIDescriptionModal from './products/AIDescriptionModal';
+import BulkAIDescriptionModal from './products/BulkAIDescriptionModal';
 import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
@@ -17,24 +18,7 @@ import '../styles/product-list.css';
   <ProductEditorBody client:only="react" />
 </div>
 <ProductSaveModal client:only="react" />
-<dialog class="ai-description-dialog" data-bulk-ai-dialog aria-labelledby="bulk-ai-title">
-  <div class="ai-description-header"><div><h2 id="bulk-ai-title">Generuj opisy z AI</h2><p data-bulk-ai-summary></p></div><button class="icon-button" type="button" data-bulk-ai-close aria-label="Zamknij generowanie zbiorcze">×</button></div>
-  <div class="bulk-ai-content">
-    <div class="bulk-ai-notice"><strong>Opisy zostaną zastąpione</strong><p>Nowe treści zastąpią krótki i pełny opis zaznaczonych produktów w katalogu Sellnexo. Generowanie może zużywać płatne tokeny.</p></div>
-    <div class="bulk-ai-prompt-field">
-      <label for="bulk-ai-prompt">Prompt dla zaznaczonych produktów</label>
-      <p id="bulk-ai-prompt-help">Ten sam prompt zostanie użyty dla każdego produktu, wraz z jego danymi. Zmiany dotyczą tylko tej partii i nie zmieniają <a href="/admin/model-opisow-ai">konfiguracji AI</a>. Puste pole użyje zapisanego promptu.</p>
-      <textarea id="bulk-ai-prompt" data-bulk-ai-prompt rows="7" maxlength="20000" aria-describedby="bulk-ai-prompt-help" placeholder="Np. pisz językiem korzyści, stosuj krótkie akapity i nie dodawaj niepotwierdzonych informacji." disabled></textarea>
-    </div>
-    <section class="bulk-ai-progress-section" aria-label="Postęp generowania">
-      <div class="bulk-ai-progress-heading"><p role="status" aria-live="polite" data-bulk-ai-status></p><span data-bulk-ai-count>0 / 0</span></div>
-      <progress data-bulk-ai-progress value="0" max="1" aria-label="Przetworzone produkty"></progress>
-      <p class="bulk-ai-empty" data-bulk-ai-empty>Po rozpoczęciu pojawią się tutaj wyniki generowania i zapisu.</p>
-      <ul data-bulk-ai-results class="bulk-ai-results"></ul>
-    </section>
-  </div>
-  <div class="ai-description-footer"><button class="button" type="button" data-bulk-ai-stop disabled>Zatrzymaj po bieżącym produkcie</button><button class="button button-primary" type="button" data-bulk-ai-start>Generuj i zapisz opisy</button></div>
-</dialog>
+<BulkAIDescriptionModal client:only="react" />
 <AIDescriptionModal client:only="react" />
 <dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
   <form method="dialog" class="associations-header">
@@ -276,48 +260,37 @@ import '../styles/product-list.css';
   let viewKeys: string[] | null = null;
   const selectedProducts = new Set<string>();
   const selectionKey = productKey;
-  const bulkAI = document.querySelector<HTMLDialogElement>('[data-bulk-ai-dialog]')!;
-  const bulkStart = bulkAI.querySelector<HTMLButtonElement>('[data-bulk-ai-start]')!;
-  const bulkStop = bulkAI.querySelector<HTMLButtonElement>('[data-bulk-ai-stop]')!;
-  const bulkStatus = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-status]')!;
-  const bulkProgress = bulkAI.querySelector<HTMLProgressElement>('[data-bulk-ai-progress]')!;
-  const bulkResults = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-results]')!;
-  const bulkPrompt = bulkAI.querySelector<HTMLTextAreaElement>('[data-bulk-ai-prompt]')!;
-  const bulkCount = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-count]')!;
-  const bulkEmpty = bulkAI.querySelector<HTMLElement>('[data-bulk-ai-empty]')!;
   let bulkRunning = false, bulkStopRequested = false;
   let bulkQueue: Array<{ product: Record<string, any>; connection: CatalogConnection | null }> = [];
+  let currentBulkResults: Array<{ state?: 'success' | 'error'; text: string }> = [];
+  const bulkAIEvent = (name: string, detail?: unknown) => window.dispatchEvent(new CustomEvent(`bulk-ai:${name}`, { detail }));
+  const updateBulkAI = (detail: Record<string, unknown>) => bulkAIEvent('update', detail);
   async function openBulkAI() {
     if (bulkRunning) return;
     bulkQueue = products.filter(product => selectedProducts.has(selectionKey(product))).map(product => ({ product: structuredClone(product), connection: product.__sellioConnection || currentConnection }));
-    bulkAI.querySelector<HTMLElement>('[data-bulk-ai-summary]')!.textContent = `Zaznaczone produkty: ${bulkQueue.length}`;
-    bulkPrompt.value = ''; bulkPrompt.disabled = true; bulkEmpty.hidden = false;
-    bulkCount.textContent = `0 / ${bulkQueue.length}`;
-    bulkResults.replaceChildren(); bulkProgress.max = bulkQueue.length || 1; bulkProgress.value = 0;
-    bulkStart.disabled = true; bulkStop.disabled = true; bulkStatus.textContent = 'Sprawdzam konfigurację AI…'; bulkAI.showModal();
+    currentBulkResults = [];
+    bulkAIEvent('open', { summary: `Zaznaczone produkty: ${bulkQueue.length}`, count: `0 / ${bulkQueue.length}`, max: bulkQueue.length || 1, status: 'Sprawdzam konfigurację AI…' });
     try {
       const settings = await aiRequest('/v1/admin/ai/settings');
       if (!settings.configured || !settings.serverReady) throw new Error('Najpierw skonfiguruj model i klucz w zakładce Model opisów AI.');
-      bulkPrompt.value = settings.prompt || ''; bulkPrompt.disabled = false;
-      bulkStatus.textContent = `Model: ${settings.model}. Gotowe do rozpoczęcia.`; bulkStart.disabled = !bulkQueue.length;
-    } catch (error) { bulkStatus.textContent = (error as Error).message; }
+      updateBulkAI({ prompt: settings.prompt || '', promptDisabled: false, status: `Model: ${settings.model}. Gotowe do rozpoczęcia.`, startDisabled: !bulkQueue.length });
+    } catch (error) { updateBulkAI({ status: (error as Error).message }); }
   }
-  function closeBulkAI() { if (bulkRunning) { bulkStopRequested = true; bulkStop.disabled = true; bulkStatus.textContent = 'Zatrzymuję po zakończeniu bieżącego produktu…'; } else bulkAI.close(); }
-  bulkAI.querySelector('[data-bulk-ai-close]')!.addEventListener('click', closeBulkAI);
-  bulkAI.addEventListener('cancel', event => { if (bulkRunning) { event.preventDefault(); closeBulkAI(); } });
-  bulkStop.addEventListener('click', closeBulkAI);
+  function closeBulkAI() { if (bulkRunning) { bulkStopRequested = true; updateBulkAI({ stopDisabled: true, status: 'Zatrzymuję po zakończeniu bieżącego produktu…' }); } else bulkAIEvent('close'); }
+  window.addEventListener('bulk-ai:close-request', closeBulkAI);
+  window.addEventListener('bulk-ai:stop', closeBulkAI);
   window.addEventListener('beforeunload', event => { if (bulkRunning) { event.preventDefault(); event.returnValue = ''; } });
-  bulkStart.addEventListener('click', async () => {
+  window.addEventListener('bulk-ai:start', async event => {
     if (bulkRunning) return;
-    const prompt = bulkPrompt.value.trim();
-    bulkPrompt.disabled = true; bulkEmpty.hidden = true;
-    bulkRunning = true; productTable.update({ busy: true }); bulkStopRequested = false; bulkStart.disabled = true; bulkStop.disabled = false;
+    const prompt = ((event as CustomEvent<{ prompt?: string }>).detail?.prompt || '').trim();
+    updateBulkAI({ promptDisabled: true, empty: false, running: true, startDisabled: true, stopDisabled: false });
+    bulkRunning = true; productTable.update({ busy: true }); bulkStopRequested = false;
     let completed = 0, failed = 0;
     try {
       for (const { product, connection } of bulkQueue) {
         if (bulkStopRequested) break;
-        const row = document.createElement('li'); row.textContent = `${product.name || product.id}: generowanie…`; bulkResults.append(row);
-        bulkStatus.textContent = `Przetwarzanie ${completed + failed + 1} z ${bulkQueue.length}`;
+        const row: { state?: 'success' | 'error'; text: string } = { text: `${product.name || product.id}: generowanie…` };
+        updateBulkAI({ status: `Przetwarzanie ${completed + failed + 1} z ${bulkQueue.length}`, results: [...currentBulkResults, row] });
         try {
           if (!connection?.backend_url || !connection.store_id) throw new Error('Brakuje połączenia z katalogiem.');
           Object.defineProperty(product, '__sellioConnection', { value: connection, configurable: true });
@@ -335,15 +308,16 @@ import '../styles/product-list.css';
           if (!response.ok) throw new Error(data?.error || 'Nie udało się zapisać wygenerowanego opisu.');
           const target = products.find(item => String(item.id) === String(product.id) && (item.__sellioConnection || currentConnection)?.store_id === connection.store_id && (item.__sellioConnection || currentConnection)?.provider === connection.provider);
           if (target) Object.assign(target, payload);
-          completed++; row.dataset.state = 'success'; row.textContent = `${product.name || product.id}: zapisano opisy.`;
-        } catch (error) { failed++; row.dataset.state = 'error'; row.textContent = 'Błąd - '; row.textContent += `${product.name || product.id}: ${(error as Error).message}`; }
-        bulkProgress.value = completed + failed;
-        bulkCount.textContent = `${completed + failed} / ${bulkQueue.length}`;
+          completed++; row.state = 'success'; row.text = `${product.name || product.id}: zapisano opisy.`;
+        } catch (error) { failed++; row.state = 'error'; row.text = `Błąd - ${product.name || product.id}: ${(error as Error).message}`; }
+        currentBulkResults = [...currentBulkResults.slice(0, -1), row];
+        updateBulkAI({ progress: completed + failed, count: `${completed + failed} / ${bulkQueue.length}`, results: currentBulkResults });
       }
     } finally {
-      bulkRunning = false; productTable.update({ busy: false }); bulkStop.disabled = true; renderProducts();
-      bulkStatus.textContent = `${bulkStopRequested ? 'Zatrzymano' : 'Zakończono'}. Zapisano: ${completed}, błędy: ${failed}, pominięto: ${bulkQueue.length - completed - failed}.`;
-      feedback.textContent = bulkStatus.textContent;
+      bulkRunning = false; productTable.update({ busy: false }); renderProducts();
+      const status = `${bulkStopRequested ? 'Zatrzymano' : 'Zakończono'}. Zapisano: ${completed}, błędy: ${failed}, pominięto: ${bulkQueue.length - completed - failed}.`;
+      updateBulkAI({ running: false, promptDisabled: true, stopDisabled: true, status });
+      feedback.textContent = status;
     }
   });
   async function deleteProduct(product: Record<string, any>) {

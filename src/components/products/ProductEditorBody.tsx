@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
-import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, HighlightOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined, DragOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
 
 const tabs = [
   ['product', 'Produkt'],
@@ -233,34 +233,33 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name} data-react-rich-editor>
     <div className="rich-editor-heading">
       <Typography.Text strong>{label}</Typography.Text>
-      <Space role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
-        <Button type={editorMode === 'visual' ? 'primary' : 'default'} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
-        <Button type={editorMode === 'html' ? 'primary' : 'default'} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
-        {editorMode === 'html' && <Button aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
-      </Space>
     </div>
-    <Space hidden={editorMode === 'html'} wrap className="product-copy-toolbar" style={{ display: editorMode === 'html' ? 'none' : 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
-      <Button type="text" aria-label="Przenieś blok" title="Przenieś blok" icon={<DragOutlined />} />
-      <Button type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
-      <Space wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
+    <Space wrap className="product-copy-toolbar" style={{ display: 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+      <Space className="product-editor-mode-controls" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
+        <Button type="text" className={editorMode === 'visual' ? 'is-active' : undefined} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
+        <Button type="text" className={editorMode === 'html' ? 'is-active' : undefined} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
+        {editorMode === 'html' && <Button type="text" aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
+      </Space>
+      <span className="product-editor-toolbar-divider" aria-hidden="true" />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
+      <Space hidden={editorMode === 'html'} wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
         <Button type="text" aria-label="Akapit P" title="Akapit" onClick={event => runRichEditorCommand(event, 'formatBlock', 'p')}>P</Button>
         <Button type="text" aria-label="Nagłówek H2" title="Nagłówek H2" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h2')}>H2</Button>
         <Button type="text" aria-label="Nagłówek H3" title="Nagłówek H3" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h3')}>H3</Button>
         <Button type="text" aria-label="Cytat" title="Cytat" onClick={event => runRichEditorCommand(event, 'formatBlock', 'blockquote')}>Cytat</Button>
       </Space>
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'hiliteColor', 'yellow')} aria-label="Kolor zaznaczenia" title="Kolor zaznaczenia" icon={<HighlightOutlined />} />
-      <Space wrap size={token.marginXXS}>
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
+      <Space hidden={editorMode === 'html'} wrap size={token.marginXXS}>
         <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana" icon={<UnorderedListOutlined />} />
         <Button type="text" onClick={event => runRichEditorCommand(event, 'insertOrderedList')} aria-label="Lista numerowana" title="Lista numerowana" icon={<OrderedListOutlined />} />
         <Button type="text" onClick={event => runRichEditorCommand(event, 'justifyLeft')} aria-label="Wyrównaj do lewej" title="Wyrównaj tekst" icon={<AlignLeftOutlined />} />
       </Space>
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link" icon={<LinkOutlined />} />
-      <Button type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę" icon={<TableOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link" icon={<LinkOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę" icon={<TableOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
     </Space>
     <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
     <div hidden={editorMode === 'visual'} className="rich-editor-code-shell" aria-label={`${label} - uproszczony edytor HTML`}>

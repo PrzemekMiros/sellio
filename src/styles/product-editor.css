@@ -142,17 +142,23 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .rich-editor-toolbar { display: flex; flex-wrap: wrap; gap: 2px; min-height: 40px; align-items: center; padding: 4px 6px; border: 1px solid var(--border); border-bottom: 0; border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--surface) 95%, var(--text)); }
 .rich-editor-toolbar button { min-width: 34px; min-height: 30px; padding: 0 9px; border: 0; border-radius: 4px; color: var(--text); background: transparent; font-size: .72rem; }
 .rich-editor-toolbar button:hover { color: var(--accent); background: color-mix(in srgb, var(--text) 7%, transparent); }
-.product-editor-ant-host .rich-editor-toolbar { width: 100%; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 5px 6px; overflow-x: auto; border-color: var(--border); border-radius: var(--radius-control) var(--radius-control) 0 0; background: color-mix(in srgb, var(--surface) 95%, var(--text)); scrollbar-width: thin; }
-.product-editor-ant-host .rich-editor-toolbar .ant-space-item { display: flex; flex: 0 0 auto; align-items: center; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) { width: 100%; gap: 4px; min-height: 44px; box-sizing: border-box; padding: 5px 6px; overflow-x: auto; border-color: var(--border); border-radius: var(--radius-control) var(--radius-control) 0 0; background: color-mix(in srgb, var(--surface) 95%, var(--text)); scrollbar-width: thin; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-space-item { display: flex; flex: 0 0 auto; align-items: center; }
 .product-editor-ant-host .rich-editor-toolbar .ant-space-item:nth-child(3),
 .product-editor-ant-host .rich-editor-toolbar .ant-space-item:nth-child(4),
 .product-editor-ant-host .rich-editor-toolbar .ant-space-item:nth-child(8),
 .product-editor-ant-host .rich-editor-toolbar .ant-space-item:nth-child(9) { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--border); }
-.product-editor-ant-host .rich-editor-toolbar .ant-btn { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid var(--border) !important; border-radius: var(--radius-control) !important; color: var(--text) !important; background: color-mix(in srgb, var(--surface) 97%, var(--text)) !important; box-shadow: none !important; font-size: .78rem; line-height: 1; transition: border-color .16s ease, color .16s ease, background .16s ease; }
-.product-editor-ant-host .rich-editor-toolbar .ant-btn:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: var(--list-hover) !important; }
-.product-editor-ant-host .rich-editor-toolbar .ant-btn:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
-.product-editor-ant-host .rich-editor-toolbar .ant-btn:active { color: var(--ink) !important; background: var(--accent) !important; }
-.product-editor-ant-host .rich-editor-toolbar .ant-btn sup { margin-left: 1px; font-size: .55rem; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid var(--border) !important; border-radius: var(--radius-control) !important; color: var(--text) !important; background: color-mix(in srgb, var(--surface) 97%, var(--text)) !important; box-shadow: none !important; font-size: .78rem; line-height: 1; transition: border-color .16s ease, color .16s ease, background .16s ease; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: var(--list-hover) !important; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:active { color: var(--ink) !important; background: var(--accent) !important; }
+.product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn sup { margin-left: 1px; font-size: .55rem; }
+.product-editor-ant-host .product-copy-toolbar { align-items: center; }
+.product-editor-ant-host .product-editor-mode-controls { flex: 0 0 auto; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-control); background: color-mix(in srgb, var(--surface) 94%, var(--text)); }
+.product-editor-ant-host .product-editor-mode-controls .ant-btn { border-color: transparent !important; }
+.product-editor-ant-host .product-editor-mode-controls .ant-btn.is-active { color: var(--accent) !important; background: transparent !important; border-color: var(--accent) !important; box-shadow: none !important; }
+.product-editor-ant-host .product-editor-mode-controls .ant-btn:not(.is-active):hover { border-color: var(--border) !important; }
+.product-editor-ant-host .product-editor-toolbar-divider { align-self: stretch; width: 1px; margin: 3px 2px; background: var(--border); }
 .product-editor-ant-host .rich-editor-toolbar .ant-select { min-width: 52px; height: 32px; }
 .product-editor-ant-host .rich-editor-toolbar .ant-select-selector { min-height: 32px !important; padding: 0 9px !important; border: 1px solid var(--border) !important; border-radius: var(--radius-control) !important; color: var(--text) !important; background: color-mix(in srgb, var(--surface) 97%, var(--text)) !important; box-shadow: none !important; }
 .product-editor-ant-host .rich-editor-toolbar .ant-select:hover .ant-select-selector { border-color: var(--accent) !important; }
