@@ -77,7 +77,7 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
     components: { ...config.components, Pagination: { itemActiveBg: activePageBg } },
   };
   return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>
-    <style>{`.admin-panel .products-warehouse-select.ant-select-outlined:has(.ant-select-selection-item) > .ant-select-selector {
+    <style dangerouslySetInnerHTML={{ __html: `.admin-panel .products-warehouse-select.ant-select-outlined:has(.ant-select-selection-item) > .ant-select-selector {
         border-color: ${tokens.colorPrimary} !important;
       }
       .admin-panel .ant-pagination .ant-pagination-item-active > a,
@@ -120,7 +120,7 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
       }
       .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner::after {
         background-color: ${tokens.colorTextLightSolid} !important;
-      }`}</style>
+      }` }} />
     {children}
   </ConfigProvider>;
 }
