@@ -149,7 +149,10 @@ export function initAllegroListing() {
   function updateSelection() {
     get('selected-top').textContent = `${selected.size} zaznaczonych`;
     get('selected').textContent = `Zaznaczono: ${selected.size}`;
-    get<HTMLButtonElement>('open-selected').disabled = !selected.size || busy;
+    const openSelected = get<HTMLButtonElement>('open-selected');
+    openSelected.hidden = !selected.size;
+    openSelected.setAttribute('aria-hidden', String(!selected.size));
+    openSelected.disabled = !selected.size || busy;
     get<HTMLButtonElement>('run-batch').disabled = !selected.size || busy;
     get<HTMLButtonElement>('clear-selection').disabled = !selected.size || busy;
     get<HTMLButtonElement>('select-filtered').disabled = !filtered().length || busy;

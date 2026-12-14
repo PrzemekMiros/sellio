@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">WooCommerce</title><desc id="desc">Logo WooCommerce</desc>
+  <circle cx="128" cy="128" r="116" fill="#96588a"/>
+  <path fill="#fff" d="M72 86c-8 0-14 7-14 16 0 36 11 67 31 88 4 5 11 5 15 0l24-34 25 34c4 5 11 5 15 0 20-21 31-52 31-88 0-9-6-16-14-16-8 0-13 6-14 15-1 16-5 31-12 44l-20-32c-5-8-16-8-21 0l-20 32c-7-13-11-28-12-44-1-9-6-15-14-15Z"/>
+</svg>

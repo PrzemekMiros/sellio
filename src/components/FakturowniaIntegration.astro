@@ -5,7 +5,7 @@ import Icon from './Icon.astro';
   <button type="button" class="integration-dialog-close" data-fakturownia-close aria-label="Zamknij konfigurację">×</button>
   <div class="section-heading"><div><span class="eyebrow">FAKTURY I KLIENCI</span><h2 id="fakturownia-setup-title">Połącz Fakturownię</h2></div><span class="integration-state" data-fakturownia-state>Nie skonfigurowano</span></div>
   <p class="setup-intro">Podaj adres swojego konta oraz kod autoryzacyjny API. Sellio sprawdzi dostęp i zapisze token wyłącznie w bezpiecznym magazynie po stronie serwera.</p>
-  <form class="integration-form" data-fakturownia-form>
+  <form class="integration-form ant-form" data-fakturownia-form>
     <label>Nazwa połączenia<input name="name" value="Fakturownia" required maxlength="100" /></label>
     <label>Adres konta Fakturowni<input name="account_url" type="url" placeholder="https://twojafirma.fakturownia.pl" required /><small>Adres widoczny po zalogowaniu do Fakturowni.</small></label>
     <label class="full-width">Kod autoryzacyjny API<input name="api_token" type="password" autocomplete="new-password" required /><small>Znajdziesz go w: Ustawienia → Ustawienia konta → Integracja → Kod autoryzacyjny API.</small></label>

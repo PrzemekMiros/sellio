@@ -53,7 +53,7 @@ export default function AllegroCatalogFilters() {
         setStock(value);
         if (stockRef.current) { stockRef.current.value = value || ''; notify(stockRef.current, 'change'); }
       }} />
-      <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option></select>
+      <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option>{stores.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue={stock}><option value="">Każda dostępność</option>{stockOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
     </div>
   </AdminAntProvider>;
