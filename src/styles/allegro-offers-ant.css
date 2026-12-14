@@ -50,9 +50,11 @@
 .offers-ant-tools .offers-actions { display: flex; justify-content: space-between; align-items: center; width: 176px; }
 .offers-selected { color: var(--muted); white-space: nowrap; }
 .offers-ant-pagination { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.offers-ant-pagination .ant-select { width: 80px; height: 36px; }
-.offers-ant-pagination > .ant-btn,.offers-current-page { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
-.offers-current-page { border: 1px solid var(--border); border-radius: 6px; font-weight: 600; }
+.offers-ant-pagination .ant-select { width: 80px !important; height: 40px !important; }
+.offers-ant-pagination .ant-select-selector { height: 40px !important; min-height: 40px !important; border-radius: 6px !important; background: transparent !important; }
+.offers-ant-pagination > .ant-btn,.offers-current-page { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: transparent !important; }
+.offers-ant-pagination > .ant-btn { border-color: var(--border) !important; border-radius: 6px; }
+.offers-current-page { border: 1px solid var(--accent); border-radius: 6px; color: var(--text); font-weight: 600; }
 [data-offer-manager] .offers-list-message { padding: 8px 12px; font-size: 12px; }
 .offers-list-message:empty { display: none; }
 .offers-ant-panel .ant-table { font-size: 14px; }
