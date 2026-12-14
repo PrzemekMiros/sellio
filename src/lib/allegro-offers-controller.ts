@@ -20,7 +20,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   let state = { ...initialOffersState, busy: false,
     status: ['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE', 'ERROR'].includes(savedStatus) ? savedStatus : 'ACTIVE',
     pageSize: [25, 50, 100].includes(savedPageSize) ? savedPageSize : 50 };
-  let phrase = '', countsNeeded = true, disposed = false;
+  let phrase = '', countsNeeded = true, disposed = false, pendingSearch = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const patch = (value: Partial<OffersState>) => {
     state = { ...state, ...value };
@@ -53,7 +53,10 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         counts: data.statusCounts || state.counts, message: data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.' });
       if (data.statusCounts) countsNeeded = false;
     } catch (error) { patch({ total: null, message: (error as Error).message }); }
-    finally { patch({ loading: false }); lock(false); }
+    finally {
+      patch({ loading: false }); lock(false);
+      if (pendingSearch && !disposed) { pendingSearch = false; void load(); }
+    }
   }
   async function linkSource(id: string) {
     if (state.busy) return;
@@ -97,7 +100,13 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   window.addEventListener('beforeunload', beforeUnload);
   void load();
   return {
-    search(value: string) { phrase = value; clearTimeout(timer); timer = setTimeout(() => { countsNeeded = true; patch({ page: 1 }); void load(); }, 300); },
+    search(value: string) {
+      phrase = value; clearTimeout(timer);
+      timer = setTimeout(() => {
+        countsNeeded = true; patch({ page: 1 });
+        if (state.busy) pendingSearch = true; else void load();
+      }, 300);
+    },
     refresh() { clearTimeout(timer); countsNeeded = true; patch({ page: 1 }); void load(); },
     status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },

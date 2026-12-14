@@ -21,7 +21,7 @@
 .activity-history-ant-toolbar .ant-btn { white-space: nowrap; }
 .activity-history-ant .ant-table-wrapper { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; }
 .activity-history-ant .ant-table-container { min-width: 0; }
-.activity-history-ant .ant-table-container table { table-layout: fixed; }
+.activity-history-ant .ant-table-container table { width: 100% !important; min-width: 900px; table-layout: fixed; }
 .activity-history-ant-alert { margin-bottom: 16px; }
 .activity-history-ant .activity-retention-note { margin: 0; }
 .activity-history-ant .ant-table { background: transparent; }

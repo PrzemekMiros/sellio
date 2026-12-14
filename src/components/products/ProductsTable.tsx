@@ -25,16 +25,30 @@ const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
 const skeletonRows: CatalogProduct[] = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
-function SkeletonCell({ column }: { column: number }) {
-  if (column === 0) return <div aria-hidden="true" className="flex items-center gap-3 py-1">
+type SkeletonColumn = 'product' | 'store' | 'price' | 'stock' | 'status' | 'actions';
+
+function SkeletonCell({ column }: { column: SkeletonColumn }) {
+  if (column === 'product') return <div aria-hidden="true" className="products-skeleton-cell flex items-center gap-3 py-1">
     <span className={`${skeletonClass} size-10 shrink-0`} />
-    <div className="flex w-full flex-col gap-2">
-      <span className={`${skeletonClass} h-3 w-3/4`} />
-      <span className={`${skeletonClass} h-2 w-1/2`} />
+    <div className="flex min-w-0 w-full flex-col gap-2">
+      <span className={`${skeletonClass} h-3 w-full max-w-[242px]`} />
+      <span className={`${skeletonClass} h-2 w-3/5 max-w-[160px]`} />
     </div>
   </div>;
-  return <span aria-hidden="true" className={`${skeletonClass} h-3 ${column === 2 || column === 3 ? 'ml-auto w-12' : column === 5 ? 'w-8' : 'w-2/3'}`} />;
+
+  const alignment = column === 'price' || column === 'stock' ? 'ml-auto' : 'mx-auto';
+  const width = {
+    store: 'w-[72%] max-w-[158px]',
+    price: 'w-14',
+    stock: 'w-16',
+    status: 'w-24',
+    actions: 'w-10',
+  }[column];
+
+  return <span aria-hidden="true" className={`${skeletonClass} ${alignment} h-3 ${width}`} />;
 }
+
+const skeletonColumns: SkeletonColumn[] = ['product', 'store', 'price', 'stock', 'status', 'actions'];
 
 export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
@@ -182,9 +196,9 @@ export default function ProductsTable() {
   return <AdminAntProvider>
 <div className="min-w-0 [&_.ant-input-affix-wrapper]:!bg-[var(--surface)] [&_.ant-input]:!bg-transparent [&_.ant-select-selector]:!bg-[var(--surface)] [&_.ant-btn:not(.ant-btn-link)]:!bg-[var(--surface)] [&_.ant-btn-link]:!bg-transparent [&_.ant-table-thead_th]:!bg-[var(--surface)] [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-select-selection-item]:!text-[var(--muted)] [&_.ant-btn]:!text-[var(--muted)] [&_.ant-input-affix-wrapper]:!border-[var(--border)] [&_.ant-btn]:!border-[var(--border)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
-        <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
+        <Input className="products-search-ant !h-[42px] !text-sm" classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" disabled={!state.ready || state.busy}
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
-          allowClear disabled={locked} value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
+          allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
         <Select data-filter-selected={chosenFilters.store && !!store} onSelect={() => setChosenFilters(current => ({ ...current, store: true }))} className="products-warehouse-select !h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" loading={locked} disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
         <Select data-filter-selected={chosenFilters.status && !!status} onSelect={() => setChosenFilters(current => ({ ...current, status: true }))} className="!h-[42px] !text-sm" aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status || undefined} options={statuses}
           onChange={value => { setStatus(value || ''); filterChanged(); }} />
@@ -218,7 +232,7 @@ export default function ProductsTable() {
         </div>
       </div>
       <div ref={tableHost} aria-busy={loadingRows || state.busy} data-products-table className={`products-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
-      <ProTable<CatalogProduct> tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
+      <ProTable<CatalogProduct> tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={skeletonColumns[index]} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
         onRow={(_, index) => loadingRows ? { ...((index ?? 99) < 6 ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
         options={false}

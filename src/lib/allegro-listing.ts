@@ -2,6 +2,7 @@ import { authenticatedFetch, isLocalPreview } from './auth';
 import { readTablePreference, writeTablePreference } from './table-preferences';
 import type { WordpressStore } from './wordpress';
 import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
+import { combineProductDescription } from './allegro-description';
 import type { AllegroParameter, AllegroParameterDefinition } from './allegro-parameters';
 import type { AllegroTemplate } from './allegro-templates';
 
@@ -275,7 +276,7 @@ export function initAllegroListing() {
   }
   function fromProduct(product: Product): AllegroDraft {
     return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
-      categoryId: '', ean: String(product.ean || product.global_unique_id || ''), description: String(product.description || product.short_description || ''),
+      categoryId: '', ean: String(product.ean || product.global_unique_id || ''), description: combineProductDescription(product.short_description, product.description),
       images: (product.images || []).map((image: Product) => image.url).filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 16),
       condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '' };
   }
@@ -337,7 +338,7 @@ export function initAllegroListing() {
       const draft = structuredClone(saved || fromProduct(product));
       // The product description is the source of truth. A saved listing draft
       // may otherwise keep an older HTML table after the store description was fixed.
-      if (saved) draft.description = String(product.description || product.short_description || '');
+      if (saved) draft.description = combineProductDescription(product.short_description, product.description);
       return draft;
     });
     for (const draft of editing) if (draft.sku === undefined) draft.sku = String(products.find(item => String(item.id) === draft.productId)?.sku || '');
