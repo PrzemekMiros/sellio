@@ -6,7 +6,8 @@
 .activity-history-ant .ant-statistic-title { color: var(--muted); font-size: .76rem; }
 .activity-history-ant .ant-statistic-content { color: var(--text); font-size: 1.5rem; }
 .activity-history-ant-list .ant-card-body { min-width: 0; max-width: 100%; overflow: hidden; }
-.activity-history-ant-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 220px) auto auto; align-items: end; gap: 12px; width: 100%; min-width: 0; margin-bottom: 16px; }
+/* Reserve action columns so the refresh spinner cannot resize the search field. */
+.activity-history-ant-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 220px) 152px 112px; align-items: end; gap: 12px; width: 100%; min-width: 0; margin-bottom: 16px; }
 .activity-history-ant-toolbar .ant-input-search { width: 100%; min-width: 0; }
 .activity-history-ant-toolbar .ant-input-search .ant-input-affix-wrapper { border: 1px solid var(--border); box-shadow: none; }
 .activity-history-ant-toolbar .ant-input-search .ant-input-affix-wrapper > input.ant-input,

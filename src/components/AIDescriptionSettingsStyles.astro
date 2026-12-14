@@ -1,0 +1,13 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import AIDescriptionSettings from './AIDescriptionSettingsApp';
+
+// Ship Ant's initial styles with HTML, outside the hydrated React island.
+// Only CSS is emitted here; the form itself is rendered once by client:load.
+const cache = createCache();
+renderToString(createElement(StyleProvider, { cache }, createElement(AIDescriptionSettings)));
+const styles = extractStyle(cache);
+---
+<Fragment set:html={styles} />

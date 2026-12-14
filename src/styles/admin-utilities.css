@@ -1,0 +1,18 @@
+/* Shared utilities belong to the panel layout, independently of its pages. */
+@import "tailwindcss";
+
+@theme {
+  --animate-loading-slide: loading-slide 1.6s linear infinite;
+  @keyframes loading-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(400%); }
+  }
+}
+
+@theme inline {
+  --color-ds-text: var(--text);
+  --color-ds-muted: var(--muted);
+  --color-ds-surface: var(--surface);
+  --color-ds-border: var(--border);
+  --color-ds-accent: var(--accent);
+}

@@ -23,6 +23,8 @@ for (const width of [1920, 1024, 768, 320]) {
     await expect(table).toHaveCount(1);
     await expect(table.locator('.ant-table-thead')).toHaveCount(1);
     await expect(page.locator('[data-products-skeleton-row]')).toHaveCount(6);
+    await expect(page.locator('[data-products-filters]')).toHaveCSS('display', 'grid');
+    await expect(page.locator('[data-products-actions]')).toHaveCSS('display', 'flex');
     await expect(page.locator('.products-warehouse-select .ant-select-selector')).toHaveCSS('border-top-width', '1px');
     await expect(page.locator('.products-warehouse-select .ant-select-selector')).toHaveCSS('display', 'flex');
     await expect(table.locator('.ant-table-thead th').nth(1)).toHaveCSS('text-align', 'start');
@@ -33,7 +35,8 @@ for (const width of [1920, 1024, 768, 320]) {
       const sample = () => {
         const tables = document.querySelectorAll('[data-products-table]');
         const selector = document.querySelector('.products-warehouse-select .ant-select-selector');
-        if (tables.length !== 1 || !selector || getComputedStyle(selector).borderTopWidth !== '1px') {
+        const filters = document.querySelector('[data-products-filters]');
+        if (tables.length !== 1 || !selector || getComputedStyle(selector).borderTopWidth !== '1px' || !filters || getComputedStyle(filters).display !== 'grid') {
           (window as any).badProductFrames.push({ tables: tables.length, border: selector && getComputedStyle(selector).borderTopWidth });
         }
         (window as any).productFrame = requestAnimationFrame(sample);
@@ -44,6 +47,12 @@ for (const width of [1920, 1024, 768, 320]) {
     await expect(page.locator('astro-island[component-url*="ProductsTable"][ssr]')).toHaveCount(0);
     await expect(page.getByLabel('Filtruj produkty', { exact: true })).toBeEnabled();
     await expect(table.locator('.ant-table-row').first()).toBeVisible();
+    await expect(page.locator('[data-products-skeleton-row]')).toHaveCount(0);
+    await expect(page.locator('[data-products-filters]')).toHaveCSS('display', 'grid');
+    await expect(page.locator('[data-products-actions]')).toHaveCSS('display', 'flex');
+    await expect(table.locator('.products-title-cell .ant-btn-link').first()).toHaveCSS('border-top-width', '0px');
+    await expect(table.locator('.products-title-cell .h-10').first()).toHaveCSS('width', '40px');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect(await page.evaluate(() => {
       cancelAnimationFrame((window as any).productFrame);
       return (window as any).badProductFrames;

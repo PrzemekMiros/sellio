@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Collapse, Form, Input, Row, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Collapse, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
@@ -22,6 +22,10 @@ function AIDescriptionSettingsContent() {
   const [status, setStatus] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [activePrompt, setActivePrompt] = useState<string>();
+  const [focusPrompt, setFocusPrompt] = useState<string>();
+  const [dirty, setDirty] = useState(false);
+  const markDirty = () => { setDirty(true); setFeedback(''); };
   const [feedback, setFeedback] = useState('');
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
 
@@ -30,6 +34,7 @@ function AIDescriptionSettingsContent() {
     setPrompts(Array.isArray(settings.prompts) ? settings.prompts : []);
     setKeyHint(settings.keyHint || '');
     setStatus(settings);
+    setDirty(false);
   };
 
   const load = async () => {
@@ -53,10 +58,14 @@ function AIDescriptionSettingsContent() {
   const addPrompt = () => {
     const prompt = { id: `prompt-${Date.now()}`, name: '', prompt: '' };
     setPrompts(current => [...current, prompt]);
+    setActivePrompt(prompt.id);
+    setFocusPrompt(prompt.id);
+    markDirty();
   };
 
   const updatePrompt = (id: string, field: 'name' | 'prompt', value: string) => {
     setPrompts(current => current.map(item => item.id === id ? { ...item, [field]: value } : item));
+    markDirty();
   };
 
   const ready = Boolean(status?.serverReady && status.configured);
@@ -65,7 +74,7 @@ function AIDescriptionSettingsContent() {
   return <div className="ai-settings-app" aria-busy={loading || saving}>
     {!status?.serverReady && status && <Alert type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
 
-    <Form form={form} layout="vertical" onFinish={save} requiredMark="optional" data-ai-settings-form>
+    <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving} requiredMark={false} data-ai-settings-form>
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={17}>
           <Card className="ai-settings-card" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
@@ -87,11 +96,28 @@ function AIDescriptionSettingsContent() {
         </Col>
         <Col span={24}>
           <Card className="ai-settings-card ai-prompts-card" title={<div><Typography.Title level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
-            {prompts.length ? <Collapse items={prompts.map(item => ({ key: item.id, label: item.name.trim() || 'Nowy prompt', children: <div className="saved-prompt-fields"><Form.Item label="Nazwa promptu"><Input value={item.name} maxLength={100} onChange={event => updatePrompt(item.id, 'name', event.target.value)} /></Form.Item><Form.Item label="Treść promptu"><Input.TextArea value={item.prompt} rows={7} maxLength={20000} showCount onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} /></Form.Item><Button danger type="text" icon={<DeleteOutlined />} onClick={() => setPrompts(current => current.filter(prompt => prompt.id !== item.id))}>Usuń prompt</Button></div> }))} /> : <div className="ai-empty-prompts"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
+            {prompts.length ? <Collapse accordion activeKey={activePrompt} onChange={keys => { setActivePrompt(Array.isArray(keys) ? keys[0] : keys); setFocusPrompt(undefined); }} items={prompts.map(item => ({
+              key: item.id,
+              label: <div className="saved-prompt-heading"><span>{item.name.trim() || 'Nowy prompt'}</span><Typography.Text type="secondary">{item.prompt.trim() ? `${item.prompt.length.toLocaleString('pl-PL')} znaków` : 'Uzupełnij treść'}</Typography.Text></div>,
+              children: <div className="saved-prompt-fields">
+                <Form.Item label="Nazwa promptu" htmlFor={`prompt-name-${item.id}`} extra="Krótka nazwa ułatwi znalezienie promptu w generatorze.">
+                  <Input id={`prompt-name-${item.id}`} ref={input => { if (input && focusPrompt === item.id) { input.focus({ cursor: 'end', preventScroll: true }); setFocusPrompt(undefined); } }} value={item.name} maxLength={100} placeholder="Np. Opisy akcesoriów 4×4" onChange={event => updatePrompt(item.id, 'name', event.target.value)} />
+                </Form.Item>
+                <Form.Item label="Treść promptu" htmlFor={`prompt-content-${item.id}`}>
+                  <Input.TextArea id={`prompt-content-${item.id}`} value={item.prompt} rows={9} maxLength={20000} placeholder="Opisz styl, strukturę i zasady tworzenia opisów produktów…" onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} />
+                </Form.Item>
+                <div className="saved-prompt-actions">
+                  <Popconfirm title="Usunąć ten prompt?" description="Zmiana zostanie utrwalona po zapisaniu konfiguracji." okText="Usuń prompt" cancelText="Anuluj" okButtonProps={{ danger: true }} onConfirm={() => { setPrompts(current => current.filter(prompt => prompt.id !== item.id)); setActivePrompt(undefined); markDirty(); }}>
+                    <Button danger type="text" icon={<DeleteOutlined />}>Usuń prompt</Button>
+                  </Popconfirm>
+                  <Typography.Text type="secondary">{item.prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</Typography.Text>
+                </div>
+              </div>
+            }))} /> : <div className="ai-empty-prompts"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
           </Card>
         </Col>
       </Row>
-      <div className="ai-settings-footer"><Typography.Text type={feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
+      <div className="ai-settings-footer"><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
     </Form>
   </div>;
 }

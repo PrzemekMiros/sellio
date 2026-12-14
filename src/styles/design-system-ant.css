@@ -1,0 +1,19 @@
+.design-ant { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; min-width: 0; color: var(--text); }
+.design-ant > .ant-tabs { min-width: 0; max-width: 100%; }
+.design-ant-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.design-ant-heading .ant-typography { margin: 0; }
+.design-ant-heading .ant-typography + .ant-typography { margin-top: 6px; }
+.design-ant-section { min-width: 0; }
+.design-ant .ant-card-head-title { white-space: normal; }
+.design-ant-color { height: 56px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+.design-ant .ant-col .ant-typography { display: block; overflow-wrap: anywhere; }
+.design-ant .ant-typography code { font-size: 11px; }
+.design-ant-full { width: 100%; }
+.design-ant .ant-input-number { width: 100%; }
+.design-ant .ant-table-wrapper { min-width: 0; }
+.design-ant .ant-tabs-content-holder, .design-ant .ant-tabs-tabpane, .design-ant .ant-space-item { min-width: 0; }
+.design-catalog-example { border: 1px solid var(--border); }
+.design-catalog-example .ant-table-thead > tr > th { background: var(--surface); }
+.design-catalog-example .ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next) { width: 36px; height: 36px; line-height: 34px; background: transparent; }
+.design-catalog-example .ant-pagination .ant-pagination-item-link { border: 1px solid var(--border); border-radius: 6px; background: transparent; }
+@media (max-width: 520px) { .design-ant-heading { flex-direction: column; } .design-ant .ant-card-body { padding: 16px; } }

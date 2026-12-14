@@ -84,6 +84,14 @@ function TokenizedMenu(props: MenuProps) {
 function SidebarMenuContent({ module }: Props) {
   const [openKeys, setOpenKeys] = useState<string[]>(readOpenKeys);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useClientLayoutEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(preference.matches);
+    sync();
+    preference.addEventListener('change', sync);
+    return () => preference.removeEventListener('change', sync);
+  }, []);
   useClientLayoutEffect(() => {
     const sidebar = document.getElementById('sidebar');
     try {
@@ -116,7 +124,9 @@ function SidebarMenuContent({ module }: Props) {
       },
     },
     token: {
-      motion: false,
+      motion: !reducedMotion,
+      motionDurationSlow: '0.24s',
+      motionDurationMid: '0.18s',
       colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
       colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
     },
