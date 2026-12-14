@@ -12,11 +12,12 @@ import AccountSettings from './AccountSettings.astro';
 import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
 import MailboxMessages from './MailboxMessages.astro';
-import AIDescriptionSettings from './AIDescriptionSettings.astro';
+import AIDescriptionSettings from './AIDescriptionSettingsApp';
 import AllegroTemplates from './AllegroTemplates.astro';
 import ActivityHistory from './ActivityHistory';
 import ActivityHistoryFallback from './ActivityHistoryFallback.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
+import '../styles/ai-description-settings.css';
 interface Props { module: Module; }
 const { module } = Astro.props;
 ---
@@ -31,7 +32,7 @@ const { module } = Astro.props;
 {module.slug === 'allegro/oferty' && <AllegroOffers />}
 {module.slug === 'allegro/szablony-ofert' && <AllegroTemplates />}
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
-{module.slug === 'model-opisow-ai' && <AIDescriptionSettings />}
+{module.slug === 'model-opisow-ai' && <AIDescriptionSettings client:load />}
 {module.slug === 'ustawienia/dane-konta' && <AccountSettings />}
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}

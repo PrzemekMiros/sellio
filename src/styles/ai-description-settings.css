@@ -1,0 +1,27 @@
+.ai-settings-app { max-width: 1360px; color: var(--text); }
+.ai-settings-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; white-space: nowrap; }
+.ai-settings-status > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ai-settings-app > .ant-alert { margin-bottom: 16px; }
+.ai-settings-card { height: 100%; }
+.ai-settings-card .ant-card-head { min-height: 62px; padding-inline: 24px; }
+.ai-settings-card .ant-card-body { padding: 26px 24px; }
+.ai-settings-card .ant-card-head-title { font-weight: 700; }
+.ai-settings-card .ant-card-head-title .anticon { color: var(--accent); }
+.ai-settings-card h3 { margin: 0 0 4px; font-size: 16px; }
+.ai-settings-card h3 + p { margin: 0; font-size: 13px; font-weight: 400; }
+.ai-settings-card .ant-form-item-label > label { font-size: 14px; font-weight: 650; }
+.ai-settings-card .ant-input,
+.ai-settings-card .ant-input-affix-wrapper { min-height: 48px; padding-inline: 13px; font-size: 15px; }
+.ai-settings-card .ant-input-affix-wrapper input.ant-input { min-height: auto; padding-inline: 0; font-size: 15px; }
+.ai-settings-card textarea.ant-input { min-height: 360px; padding: 14px; font-size: 15px; line-height: 1.65; }
+.ai-settings-card .ant-form-item-extra { margin-top: 7px; font-size: 13px; line-height: 1.5; }
+.ai-settings-card .ant-input-textarea-show-count::after { padding-inline: 14px; font-size: 12px; }
+.ai-security-card .ant-alert { border: 0; }
+.ai-security-points { display: grid; gap: 9px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 13px; }
+.saved-prompt-fields { display: grid; gap: 8px; }
+.saved-prompt-fields .ant-form-item { margin-bottom: 8px; }
+.saved-prompt-fields > .ant-btn { justify-self: start; }
+.ai-empty-prompts { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
+.ai-settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 16px 0 4px; }
+.ai-settings-footer [role="status"] { min-height: 22px; }
+@media (max-width: 700px) { .ai-settings-card .ant-card-head { padding-inline: 18px; }.ai-settings-card .ant-card-body { padding: 20px 18px; }.ai-settings-card textarea.ant-input { min-height: 280px; }.ai-settings-card .ant-card-extra .ant-tag:last-child { display: none; }.ai-settings-footer { align-items: stretch; flex-direction: column; }.ai-settings-footer .ant-btn { width: 100%; }.ai-empty-prompts { align-items: stretch; flex-direction: column; gap: 4px; } }
