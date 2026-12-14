@@ -686,7 +686,9 @@ export function initAllegroListing() {
   get('publish').addEventListener('click', async () => {
     if (busy) return;
     if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', true); return; }
-    if (dirty || editing.some(draft => !drafts.has(draft.productId))) { feedback('Najpierw zapisz wszystkie szkice.', true); return; }
+    let payloads: AllegroDraft[];
+    try { payloads = editing.map(draft => normalizeDraft(draft)); }
+    catch (error) { feedback((error as Error).message, true); get<HTMLButtonElement>('check').click(); return; }
     const invalid = editing.map((draft, index) => ({ index, issues: publicationIssues(draft) }));
     editing.forEach((_, index) => highlightPublicationIssues(index, []));
     const blocking = invalid.filter(item => item.issues.length);
@@ -701,9 +703,23 @@ export function initAllegroListing() {
     if (!window.confirm(`Opublikować ${editing.length} ${editing.length === 1 ? 'ofertę' : 'oferty'} na połączonym koncie Allegro? Ta operacja może naliczyć opłaty zgodnie z cennikiem Allegro.`)) return;
     busy = true;
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
-    controls.forEach(control => control.disabled = true); get('save-state').textContent = 'Publikowanie ofert…';
+    controls.forEach(control => control.disabled = true); get('save-state').textContent = 'Zapisywanie szkiców przed publikacją…';
     let published = 0, existingOffers = 0, awaitingConfirmation = 0;
     try {
+      for (const [index, draft] of payloads.entries()) {
+        try {
+          const source = sourceForProduct(products.find(item => String(item.id) === draft.productId));
+          const saved = await api(`${base(source)}/${encodeURIComponent(draft.productId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, source);
+          drafts.set(draft.productId, saved.draft); Object.assign(editing[index], saved.draft);
+        } catch (error) {
+          cardFeedback(index, `Nie zapisano opisu przed publikacją: ${(error as Error).message}`);
+          dirty = true; get('save-state').textContent = 'Nie zapisano wszystkich szkiców';
+          feedback('Publikacja wstrzymana, bo nie udało się zapisać aktualnej treści szkicu. Sprawdź błąd przy produkcie.', true);
+          return;
+        }
+      }
+      dirty = false;
+      get('save-state').textContent = 'Publikowanie ofert…';
       for (const [index, draft] of editing.entries()) {
         try {
           const source = sourceForProduct(products.find(item => String(item.id) === draft.productId));

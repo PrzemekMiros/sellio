@@ -6,6 +6,10 @@ import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
 import '../styles/product-list.css';
+const editorTabs = [
+  ['product', 'Produkt'], ['sales', 'Sprzedaż'], ['information', 'Informacje'],
+  ['media', 'Media'], ['variants', 'Warianty'], ['relations', 'Relacje'],
+] as const;
 ---
 <section class="wordpress-products" aria-labelledby="wordpress-products-title">
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
@@ -15,7 +19,6 @@ import '../styles/product-list.css';
 <div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
   <ProductEditorBody client:only="react" />
 </div>
-<<<<<<< HEAD
 <dialog class="product-editor catalog-product-editor" data-product-editor aria-labelledby="product-editor-title">
   <form method="dialog" class="product-editor-header">
     <div class="product-editor-identity"><h2 id="product-editor-title" data-editor-title>Produkt</h2><span data-editor-id></span></div>
@@ -132,20 +135,7 @@ import '../styles/product-list.css';
     </div>
   </form>
 </dialog>
-<dialog class="ai-description-dialog" data-product-save-popup aria-labelledby="product-save-title">
-  <div class="ai-description-header"><div><h2 id="product-save-title">Zapisywanie produktu</h2><p data-product-save-summary></p></div></div>
-  <div class="bulk-ai-content">
-    <section class="bulk-ai-progress-section" aria-label="Postęp zapisywania produktu">
-      <div class="bulk-ai-progress-heading"><p role="status" aria-live="polite" data-product-save-status>Przygotowywanie zapisu…</p><span data-product-save-count>0 / 1</span></div>
-      <progress data-product-save-progress value="0" max="1" aria-label="Postęp zapisywania produktu"></progress>
-    </section>
-    <ul class="bulk-ai-results" data-product-save-results></ul>
-  </div>
-  <div class="ai-description-footer"><button class="button button-primary" type="button" data-product-save-close disabled>Gotowe</button></div>
-</dialog>
-=======
 <ProductSaveModal client:only="react" />
->>>>>>> 60b402a0618562581ebbb88dcb72d523d9c6fd91
 <dialog class="ai-description-dialog" data-bulk-ai-dialog aria-labelledby="bulk-ai-title">
   <div class="ai-description-header"><div><h2 id="bulk-ai-title">Generuj opisy z AI</h2><p data-bulk-ai-summary></p></div><button class="icon-button" type="button" data-bulk-ai-close aria-label="Zamknij generowanie zbiorcze">×</button></div>
   <div class="bulk-ai-content">
@@ -717,8 +707,6 @@ import '../styles/product-list.css';
     editorFeedback.textContent = '';
     productSave.finish(name, error, warning);
   };
-<<<<<<< HEAD
-  productSaveClose.addEventListener('click', () => productSavePopup.close());
   editorForm.querySelector<HTMLButtonElement>('[data-presta-refresh-stock]')!.addEventListener('click', async event => {
     const connection = editorConnection, product = editorProduct;
     if (!product || connection?.provider !== 'prestashop') return;
@@ -733,8 +721,6 @@ import '../styles/product-list.css';
     } catch (error) { editorFeedback.textContent = (error as Error).message; }
     finally { button.disabled = false; }
   });
-=======
->>>>>>> 60b402a0618562581ebbb88dcb72d523d9c6fd91
   editorForm.addEventListener('submit', async event => {
     event.preventDefault();
     const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
