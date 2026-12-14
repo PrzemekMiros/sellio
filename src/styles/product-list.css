@@ -7,6 +7,44 @@
   background: var(--surface);
 }
 
+/*
+ * Critical first-paint rules for the Ant product table.
+ *
+ * Ant renders a measure row in the SSR table and normally hides it from its
+ * CSS-in-JS bundle.  That bundle can arrive after the first browser paint,
+ * which briefly exposes a second set of column labels and leaves the form
+ * controls unstyled.  Keep these layout invariants in the page stylesheet so
+ * the loading snapshot is correct before hydration as well.
+ */
+.products-catalog-table .ant-table-measure-row {
+  visibility: collapse;
+}
+.products-catalog-table .ant-table-container table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+[data-products-filters] .ant-input-affix-wrapper,
+[data-products-filters] .ant-select-selector,
+[data-products-actions] .ant-btn {
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface);
+}
+[data-products-filters] .ant-input-affix-wrapper {
+  display: flex;
+  align-items: center;
+}
+[data-products-filters] .ant-select-selector {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+}
+.products-catalog-table .ant-table-thead > tr > th,
+.products-catalog-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--border);
+}
+
 .products-store-picker { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--list-label); font-weight: 600; }
 .product-advanced-filters .ant-input-affix-wrapper,
 .product-advanced-filters .ant-input-number,

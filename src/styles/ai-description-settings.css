@@ -3,6 +3,24 @@
 .ai-settings-status > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .ai-settings-app > .ant-alert { margin-bottom: 16px; }
 .ai-settings-card { height: 100%; }
+.ai-settings-card .ant-card-head-wrapper,
+.ai-settings-card .ant-card-head-title {
+  min-width: 0;
+}
+.ai-settings-card .ant-card-head-title {
+  width: 0;
+  overflow-wrap: anywhere;
+}
+.ai-settings-card .ant-card-head-title > div {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.ai-settings-card .ant-card-head-title h3,
+.ai-settings-card .ant-card-head-title .ant-typography {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .ai-settings-card .ant-card-head { min-height: 62px; padding-inline: 24px; }
 .ai-settings-card .ant-card-body { padding: 26px 24px; }
 .ai-settings-card .ant-card-head-title { font-weight: 700; }

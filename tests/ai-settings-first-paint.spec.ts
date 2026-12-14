@@ -20,13 +20,17 @@ for (const width of [1920, 768, 320]) {
     await expect(page.locator('.ai-security-card')).toHaveCSS('border-top-width', '1px');
     await expect(form.locator('.ant-row').first()).toHaveCSS('display', 'flex');
     await expect(form.locator('.ant-input-password')).toHaveCSS('border-top-width', '1px');
+    const mainCardHead = page.locator('.ai-settings-card').first().locator('.ant-card-head');
+    await expect(mainCardHead).toHaveCSS('min-height', '62px');
+    expect(await mainCardHead.evaluate(element => element.getBoundingClientRect().height)).toBe(62);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/ai-settings-ssr-${width}.png` });
     await page.evaluate(() => {
       (window as any).badAIFrames = [];
       const sample = () => {
         const card = document.querySelector('.ai-security-card');
-        if (!card || getComputedStyle(card).borderTopWidth !== '1px' || document.querySelectorAll('[data-ai-settings-form]').length !== 1) (window as any).badAIFrames.push('unstyled or duplicate');
+        const head = document.querySelector('.ai-settings-card .ant-card-head');
+        if (!card || getComputedStyle(card).borderTopWidth !== '1px' || document.querySelectorAll('[data-ai-settings-form]').length !== 1 || !head || Math.round(head.getBoundingClientRect().height) !== 62) (window as any).badAIFrames.push('unstyled, jumping or duplicate');
         (window as any).aiFrame = requestAnimationFrame(sample);
       };
       sample();

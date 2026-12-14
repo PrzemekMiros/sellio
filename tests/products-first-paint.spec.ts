@@ -27,6 +27,7 @@ for (const width of [1920, 1024, 768, 320]) {
     await expect(page.locator('[data-products-actions]')).toHaveCSS('display', 'flex');
     await expect(page.locator('.products-warehouse-select .ant-select-selector')).toHaveCSS('border-top-width', '1px');
     await expect(page.locator('.products-warehouse-select .ant-select-selector')).toHaveCSS('display', 'flex');
+    await expect(page.locator('[data-products-table] .ant-table-measure-row')).toHaveCSS('visibility', 'collapse');
     await expect(table.locator('.ant-table-thead th').nth(1)).toHaveCSS('text-align', 'start');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `test-results/products-ssr-${width}.png` });
