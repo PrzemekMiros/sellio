@@ -197,6 +197,14 @@
   max-width: 100%;
 }
 
+/* The bulk AI editor needs a wider content area than the generic admin modal. */
+:root .ant-modal-wrap.bulk-ai-modal-wrap .bulk-ai-modal {
+  width: min(980px, 100%) !important;
+  max-width: 100% !important;
+  margin: 0;
+  top: 0;
+}
+
 :root .ant-modal-wrap .ant-modal-content {
   border-radius: 10px;
 }

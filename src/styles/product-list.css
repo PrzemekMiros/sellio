@@ -24,7 +24,10 @@
 .page-shell .product-associations-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
 .page-shell .product-ai-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
 .page-shell .product-ai-modal { max-width: calc(100% - 2 * var(--ai-space)); }
+.page-shell .bulk-ai-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
+.page-shell .bulk-ai-modal { max-width: calc(100% - 48px); }
 @media (max-width: 900px) { .page-shell .product-ai-modal-wrap { left: 0; width: 100%; } }
+@media (max-width: 900px) { .page-shell .bulk-ai-modal-wrap { left: 0; width: 100%; } }
 @media (max-width: 900px) { .page-shell .product-associations-modal { max-width: calc(100vw - 24px); } }
 @media (max-width: 900px) { .page-shell .product-associations-modal-wrap { left: 0; width: 100%; } }
 #products-advanced-filters .ant-input-affix-wrapper { padding: 0 10px; align-items: center; }

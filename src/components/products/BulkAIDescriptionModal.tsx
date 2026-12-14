@@ -57,6 +57,9 @@ function BulkAIDescriptionModalContent() {
     title={<div><Typography.Title level={3} style={{ margin: 0 }}>Generuj opisy z AI</Typography.Title><Typography.Text type="secondary">{state.summary}</Typography.Text></div>}
     width={980}
     centered
+    getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body}
+    wrapClassName="bulk-ai-modal-wrap"
+    className="bulk-ai-modal"
     onCancel={() => dispatch('close-request')}
     closable
     maskClosable={!state.running}
