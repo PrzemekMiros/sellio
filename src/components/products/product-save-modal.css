@@ -4,9 +4,11 @@
 }
 
 .page-shell .product-save-ant-modal-wrap {
-  inset: 0;
-  width: 100%;
+  inset: 0 0 0 var(--sidebar-width);
+  width: auto;
   position: fixed;
+  box-sizing: border-box;
+  padding: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -17,6 +19,11 @@
 }
 
 @media (max-width: 900px) {
+  .page-shell .product-save-ant-modal-wrap {
+    inset: 0;
+    padding: 16px;
+  }
+
   .page-shell .product-save-ant-modal {
     max-width: calc(100% - 24px);
   }

@@ -258,10 +258,6 @@
   padding-inline: 16px;
 }
 
-:root .ant-modal-wrap .ant-form-item {
-  margin-bottom: 20px;
-}
-
 :root .ant-modal-wrap .ant-form-item-label > label {
   font-size: 14px;
 }

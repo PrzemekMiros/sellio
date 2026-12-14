@@ -7,7 +7,6 @@ import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
 import { useTablePreference } from '../../lib/use-table-preference';
-import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 
 function ProductEditorLoading() {
   const { token } = theme.useToken();
@@ -22,7 +21,8 @@ const statuses = [
   { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' },
 ];
 const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
-const skeletonRows: CatalogProduct[] = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
+// The first client render must match SSR at every viewport height.
+const skeletonRows: CatalogProduct[] = Array.from({ length: 12 }, (_, index) => ({ id: `loading-${index}` }));
 const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
 
 type SkeletonColumn = 'product' | 'store' | 'price' | 'stock' | 'status' | 'actions';

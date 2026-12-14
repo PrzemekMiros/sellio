@@ -18,9 +18,18 @@
 .ai-settings-card .ant-input-textarea-show-count::after { padding-inline: 14px; font-size: 12px; }
 .ai-security-card .ant-alert { border: 0; }
 .ai-security-points { display: grid; gap: 9px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 13px; }
+.ai-prompts-card .ant-card-head { min-height: 76px; padding-inline: 24px; }
+.ai-prompts-card .ant-card-body { padding: 20px 24px 24px; }
+.ai-prompts-card .ant-collapse { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: transparent; }
+.ai-prompts-card .ant-collapse-item { border-bottom: 1px solid var(--border); }
+.ai-prompts-card .ant-collapse-item:last-child { border-bottom: 0; }
+.ai-prompts-card .ant-collapse-header { min-height: 52px; box-sizing: border-box; align-items: center !important; padding: 14px 16px !important; color: var(--text) !important; font-size: 14px; font-weight: 650; transition: background .16s ease; }
+.ai-prompts-card .ant-collapse-header:hover { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.ai-prompts-card .ant-collapse-content { border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 96%, var(--text)); }
+.ai-prompts-card .ant-collapse-content-box { padding: 20px 16px !important; }
 .saved-prompt-fields { display: grid; gap: 8px; }
 .saved-prompt-fields .ant-form-item { margin-bottom: 8px; }
-.saved-prompt-fields > .ant-btn { justify-self: start; }
+.saved-prompt-fields > .ant-btn { justify-self: start; min-height: 36px; padding-inline: 12px; border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--border)); border-radius: 6px; }
 .ai-empty-prompts { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
 .ai-settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 16px 0 4px; }
 .ai-settings-footer [role="status"] { min-height: 22px; }

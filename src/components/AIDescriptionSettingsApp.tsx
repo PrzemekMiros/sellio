@@ -67,7 +67,7 @@ function AIDescriptionSettingsContent() {
 
     <Form form={form} layout="vertical" onFinish={save} requiredMark="optional" data-ai-settings-form>
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={15}>
+        <Col xs={24} xl={17}>
           <Card className="ai-settings-card" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
             <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
             <Row gutter={[16, 0]}>
@@ -79,14 +79,14 @@ function AIDescriptionSettingsContent() {
             </Form.Item>
           </Card>
         </Col>
-        <Col xs={24} xl={9}>
+        <Col xs={24} xl={7}>
           <Card className="ai-settings-card ai-security-card" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
             <Alert type="info" showIcon message="Klucz jest chroniony" description="Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie." />
             <div className="ai-security-points"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
           </Card>
         </Col>
         <Col span={24}>
-          <Card className="ai-settings-card" title={<div><Typography.Title level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
+          <Card className="ai-settings-card ai-prompts-card" title={<div><Typography.Title level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
             {prompts.length ? <Collapse items={prompts.map(item => ({ key: item.id, label: item.name.trim() || 'Nowy prompt', children: <div className="saved-prompt-fields"><Form.Item label="Nazwa promptu"><Input value={item.name} maxLength={100} onChange={event => updatePrompt(item.id, 'name', event.target.value)} /></Form.Item><Form.Item label="Treść promptu"><Input.TextArea value={item.prompt} rows={7} maxLength={20000} showCount onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} /></Form.Item><Button danger type="text" icon={<DeleteOutlined />} onClick={() => setPrompts(current => current.filter(prompt => prompt.id !== item.id))}>Usuń prompt</Button></div> }))} /> : <div className="ai-empty-prompts"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
           </Card>
         </Col>
