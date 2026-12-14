@@ -1,0 +1,27 @@
+---
+import Section from './Section.astro';
+import Panel from './Panel.astro';
+import Button from '../ui/Button.astro';
+---
+
+<Section id="buttons" title="Przyciski" source="Button.astro · wspólne akcje panelu">
+  <p class="mb-5 text-[.78rem] text-[var(--muted)]">Wspólne warianty przycisków używane w panelu. Każdy wariant ma widoczny focus klawiatury i stan nieaktywny.</p>
+
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <Panel title="Warianty akcji">
+      <div class="flex flex-wrap items-center gap-3">
+        <Button variant="primary" type="button" data-ds-message="Akcja główna — przykład bez zapisu danych.">Główna akcja</Button>
+        <Button variant="secondary" type="button" data-ds-message="Akcja drugorzędna — przykład bez zapisu danych.">Drugorzędna</Button>
+        <Button variant="danger" type="button" data-ds-message="Akcja destrukcyjna — przykład bez zmiany danych.">Destrukcyjna</Button>
+        <Button variant="quiet" type="button" data-ds-message="Cicha akcja — przykład bez zapisu danych.">Cicha akcja</Button>
+      </div>
+    </Panel>
+
+    <Panel title="Stany">
+      <div class="flex flex-wrap items-center gap-3">
+        <Button variant="primary" type="button" disabled>Nieaktywna</Button>
+        <Button variant="secondary" type="button" disabled><span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true"></span>Zapisywanie…</Button>
+      </div>
+    </Panel>
+  </div>
+</Section>

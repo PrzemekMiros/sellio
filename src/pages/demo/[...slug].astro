@@ -1,0 +1,10 @@
+---
+import AdminPage from '../admin/[...slug].astro';
+import { modules } from '../../config/modules';
+export function getStaticPaths() {
+  return modules.map(module => ({ params: { slug: module.slug || undefined }, props: { module } }));
+}
+const { module } = Astro.props;
+if (module.slug === 'ustawienia') return Astro.redirect('/demo/ustawienia/dane-konta');
+---
+<AdminPage module={module} />

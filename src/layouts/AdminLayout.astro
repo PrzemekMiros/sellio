@@ -12,7 +12,8 @@ import AccountMenu from '../components/AccountMenu.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
-import SidebarNav from '../components/SidebarNav.astro';
+import SidebarNav from '../components/SidebarNav';
+import SidebarNavStyles from '../components/SidebarNavStyles.astro';
 interface Props { module: Module; }
 const { module } = Astro.props;
 ---
@@ -51,7 +52,9 @@ const { module } = Astro.props;
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
       <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
       <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial">M</span></div>
-      <SidebarNav module={module} />
+      <SidebarNav module={module} client:only="react">
+        <SidebarNavStyles module={module} slot="fallback" />
+      </SidebarNav>
       <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
     </aside>
     <script is:inline>
@@ -60,34 +63,44 @@ const { module } = Astro.props;
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
         const key = 'sellnexo-sidebar-navigation';
-        const groups = sidebar.querySelectorAll('details[data-nav-group]');
+        const groups = sidebar.querySelectorAll('.ant-menu-submenu[data-nav-group]');
         try {
           const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
           if (saved && typeof saved.groups === 'object' && saved.groups) {
+            const activeGroup = Array.from(groups).find(group => group.classList.contains('ant-menu-submenu-selected'))?.dataset.navGroup;
+            const savedGroup = Object.entries(saved.groups).reverse().find(([, open]) => open === true)?.[0];
+            const openGroup = activeGroup || savedGroup;
             groups.forEach(group => {
-              const open = saved.groups[group.dataset.navGroup];
-              if (typeof open === 'boolean') group.open = open;
-              // Direct links should also reveal their active navigation item.
-              if (group.querySelector('[aria-current="page"]')) group.open = true;
+              const expanded = group.dataset.navGroup === openGroup;
+              group.classList.toggle('ant-menu-submenu-open', expanded);
+              const title = group.querySelector('.ant-menu-submenu-title');
+              const list = group.querySelector('ul.ant-menu-sub');
+              title?.setAttribute('aria-expanded', String(expanded));
+              if (list) {
+                list.classList.toggle('ant-menu-hidden', !expanded);
+                list.style.display = expanded ? '' : 'none';
+              }
             });
             if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;
           }
         } catch { /* Navigation still works if browser storage is unavailable. */ }
-        const save = () => {
+        const persist = () => {
           try {
             sessionStorage.setItem(key, JSON.stringify({
-              groups: Object.fromEntries(Array.from(groups, group => [group.dataset.navGroup, group.open])),
+              groups: Object.fromEntries(Array.from(sidebar.querySelectorAll('.ant-menu-submenu[data-nav-group]'), group => [group.dataset.navGroup, group.classList.contains('ant-menu-submenu-open')])),
               scrollTop: sidebar.scrollTop,
             }));
           } catch { /* Storage is optional. */ }
         };
-        groups.forEach(group => group.addEventListener('toggle', save));
+        let saveTimer = 0;
+        const save = () => { window.clearTimeout(saveTimer); saveTimer = window.setTimeout(persist, 120); };
+        const flush = () => { window.clearTimeout(saveTimer); persist(); };
         sidebar.addEventListener('scroll', save, { passive: true });
         // Save synchronously before following a link, including links outside the menu.
         document.addEventListener('click', event => {
-          if (event.target instanceof Element && event.target.closest('a[href]')) save();
+          if (event.target instanceof Element && event.target.closest('a[href]')) flush();
         }, { capture: true });
-        window.addEventListener('pagehide', save);
+        window.addEventListener('pagehide', flush);
       })();
     </script>
     <div class="page-shell">
@@ -143,15 +156,15 @@ const { module } = Astro.props;
 
     </script>
     <script>
-      import { authClient, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
+      import { authClient, isDemo, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
       const avatar = document.querySelector<HTMLElement>('[data-user-avatar]');
       const nameTarget = document.querySelector<HTMLElement>('[data-user-name]');
       async function loadAccount() {
         if (isLocalPreview()) {
-          if (nameTarget) nameTarget.textContent = 'Podgląd lokalny';
-          if (avatar) { avatar.textContent = 'DEV'; avatar.setAttribute('aria-label', 'Podgląd lokalny'); }
+          if (nameTarget) nameTarget.textContent = isDemo() ? 'Panel demonstracyjny' : 'Podgląd lokalny';
+          if (avatar) { avatar.textContent = isDemo() ? 'DEMO' : 'DEV'; avatar.setAttribute('aria-label', 'Dane demonstracyjne'); }
           const badge = document.querySelector<HTMLElement>('.prototype-badge');
-          if (badge) { badge.textContent = 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
+          if (badge) { badge.textContent = isDemo() ? 'Demo · dane przykładowe · zmiany tylko w przeglądarce' : 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
           document.body.classList.remove('auth-pending');
           return;
         }
@@ -171,6 +184,28 @@ const { module } = Astro.props;
         document.body.classList.remove('auth-pending');
       }
       loadAccount().catch(() => { location.replace('/logowanie'); });
+      if (isDemo()) {
+        const updateLinks = () => document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(link => {
+          const url = new URL(link.href, location.origin);
+          if (url.origin === location.origin && /^\/admin(?:\/|$)/.test(url.pathname)) {
+            link.href = url.pathname.replace(/^\/admin/, '/demo') + url.search + url.hash;
+          }
+        });
+        updateLinks();
+        new MutationObserver(updateLinks).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+      }
+    </script>
+    <script>
+      import { authenticatedFetch } from '../lib/auth';
+      const activityLabel = (element: Element) => (element.getAttribute('aria-label') || element.getAttribute('title') || element.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 180);
+      function recordActivity(action: string, element?: Element) {
+        if (!action || location.pathname.includes('/historia-i-logi') || element?.closest('[data-activity-ignore]')) return;
+        const event = { id: `local-${Date.now()}-${Math.random().toString(16).slice(2)}`, created_at: new Date().toISOString(), action, module: location.pathname.replace(/^\/admin\/?/, '').replaceAll('/', ' / ') || 'Pulpit', type: 'user', status: 'OK' };
+        void authenticatedFetch('/v1/admin/activity', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) }).catch(() => {});
+      }
+      document.addEventListener('click', event => { const target = event.target instanceof Element ? event.target.closest('button, a, [role="button"]') : null; const label = target ? activityLabel(target) : ''; if (target && label) recordActivity(label, target); }, true);
+      document.addEventListener('submit', event => { const form = event.target instanceof HTMLFormElement ? event.target : null; if (form) recordActivity(`Wysłano formularz${form.getAttribute('aria-label') ? `: ${form.getAttribute('aria-label')}` : ''}`, form); }, true);
+      document.addEventListener('change', event => { const target = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ? event.target : null; if (target && (target.type === 'checkbox' || target.type === 'radio' || target instanceof HTMLSelectElement)) recordActivity(`Zmieniono ustawienie: ${target.getAttribute('aria-label') || target.name || 'pole'}`, target); }, true);
     </script>
   </body>
 </html>

@@ -70,7 +70,7 @@ export function initCatalogEditor(root: HTMLElement) {
   prompt.addEventListener('input',updateCount); updateCount();
   const list=root.querySelector<HTMLElement>('[data-ds-template-sections]')!;
   root.querySelectorAll<HTMLElement>('[data-ds-add-section]').forEach(button => button.addEventListener('click', () => {
-    const row=document.createElement('div'); row.className='ds-template-row';
+    const row=document.createElement('div'); row.className='flex items-center justify-between rounded border border-[var(--border)] px-3 py-2 text-[.8rem]';
     const label=document.createElement('span'); label.textContent=button.dataset.dsAddSection!;
     const remove=document.createElement('button'); remove.type='button'; remove.textContent='×'; remove.dataset.dsRemoveSection=''; remove.setAttribute('aria-label',`Usuń sekcję ${label.textContent}`);
     row.append(label,remove); list.append(row);

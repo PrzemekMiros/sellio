@@ -342,6 +342,10 @@ test('product descriptions are stored as Sellio overrides without updating the s
   assert.equal(sourceStoreRequests, 0);
   assert.equal(records.get('product:wp_own:product-1').description, 'Source description');
   assert.equal(records.get('product-override:wp_own:product-1').description, '<h2>Sellio description</h2>');
+  const savedEvent = [...records.entries()].find(([key]) => key.startsWith('user:owner-1:event:product-save-'))?.[1];
+  assert.equal(savedEvent?.action, 'Zapisano produkt: Stored product');
+  assert.equal(savedEvent?.status, 'OK');
+  assert.match(savedEvent?.details, /description/);
   const listed = await handler(request('/wp_own/products'));
   assert.equal((await listed.json()).products[0].description, '<h2>Sellio description</h2>');
 });
@@ -443,18 +447,18 @@ for (const scenario of ['receipt', 'explicit', 'sku', 'missing', 'ambiguous', 'f
     if (valid) assert.deepEqual(writes[0], { description: { sections: [{ items: [{ type: 'TEXT', content: description }] }] }, publication: { status: 'ACTIVE' } });
   });
 }
-for (const scenario of ['valid', 'foreign', 'wrong-seller', 'missing', 'ambiguous'] as const) {
+for (const scenario of ['valid', 'unnamed', 'foreign', 'wrong-seller', 'missing', 'ambiguous'] as const) {
   test(`offer update source resolves exact owned product: ${scenario}`, async t => {
     t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
     records.set('store:wp_own', connection(scenario === 'foreign' ? 'foreign-owner' : 'owner-1'));
     records.set(publicationKey, { offerId: '123', sellerId: scenario === 'wrong-seller' ? 'other-seller' : 'seller-1' });
-    if (scenario !== 'missing') records.set('product:wp_own:product-1', { description: '<p>Stary opis</p>', images: [{ src: 'https://example.com/new.jpg' }] });
+    if (scenario !== 'missing') records.set('product:wp_own:product-1', { name: scenario === 'unnamed' ? undefined : 'Produkt testowy', short_description: '<p>Krótki opis Sellnexo</p>', description: '<p>Stary opis</p>', images: [{ src: 'https://example.com/new.jpg' }] });
     records.set('product-override:wp_own:product-1', { description: '<h2>Aktualny opis Sellnexo</h2>' });
     if (scenario === 'ambiguous') records.set('allegro-publication:owner-1:wp_own:product-2', { offerId: '123', sellerId: 'seller-1' });
     const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/source', { headers: { Authorization: 'Bearer test-session' } }));
-    if (scenario === 'valid') {
+    if (scenario === 'valid' || scenario === 'unnamed') {
       assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), { images: ['https://example.com/new.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Aktualny opis Sellnexo</h2>' }] }] } });
+      assert.deepEqual(await response.json(), { productName: scenario === 'unnamed' ? '' : 'Produkt testowy', images: ['https://example.com/new.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Krótki opis Sellnexo</p><h2>Aktualny opis Sellnexo</h2>' }] }] } });
     } else assert.equal(response.status, scenario === 'missing' ? 404 : 409);
   });
 }

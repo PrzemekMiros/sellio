@@ -1,0 +1,31 @@
+/* Render the save feedback inside the application shell, never over the sidebar. */
+.page-shell {
+  position: relative;
+}
+
+.page-shell .product-save-ant-modal-wrap {
+  inset: 0;
+  width: 100%;
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-shell .product-save-ant-modal {
+  max-width: calc(100% - 32px);
+}
+
+@media (max-width: 900px) {
+  .page-shell .product-save-ant-modal {
+    max-width: calc(100% - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-save-ant-modal .ant-progress-bg,
+  .product-save-ant-modal .ant-progress-bg::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

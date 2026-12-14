@@ -26,8 +26,8 @@ test('bulk AI saves selected descriptions, isolates stores and continues after e
   await page.getByLabel('Zaznacz Błąd', { exact: true }).check();
   await page.getByLabel('Zaznacz Produkt C', { exact: true }).check();
   await expect(page.getByLabel('Zaznacz Produkt B', { exact: true })).not.toBeChecked();
-  await page.getByRole('button', { name: 'Akcje', exact: false }).filter({ hasText: 'Akcje' }).first().click();
-  await page.getByRole('button', { name: 'Generuj opisy z AI', exact: true }).click();
+  await page.getByRole('button', {name:'Akcje',exact:true}).click();
+  await page.getByRole('menuitem', { name: 'Generuj opisy z AI', exact: true }).click();
   await expect(page.locator('[data-bulk-ai-start]')).toBeEnabled();
   await expect(page.getByLabel('Prompt dla zaznaczonych produktów')).toHaveValue('Domyślny prompt');
   await page.getByLabel('Prompt dla zaznaczonych produktów').fill('Pisz krótko i konkretnie.');

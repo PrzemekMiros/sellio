@@ -31,8 +31,9 @@ test('save product then publish draft uses latest description without separate u
   await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect(page.locator('[data-product-editor]')).not.toBeVisible();
   await page.goto('/admin/allegro/oferty/');
-  await page.locator('[data-select-offer][value="102"]').check();
-  await page.getByRole('button', { name: 'Wystaw zaznaczone szkice', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Zaznacz ofertę Szkic 2', exact: true }).check();
+  await page.getByRole('button', { name: 'Akcje', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Wystaw szkice', exact: true }).click();
   await expect(page.locator('[data-list-message]')).toHaveText('Wysłano do publikacji: 1. Błędy: 0');
   const offer = await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).managedAllegroOffers[2]);
   expect(offer.publication.status).toBe('ACTIVE');
@@ -46,7 +47,8 @@ test('save product then publish draft uses latest description without separate u
 test('batch does not publish missing or invalid sources and continues with next draft', async ({ page }) => {
   await page.goto('/admin/allegro/oferty/');
   await page.getByLabel('Zaznacz wszystko', { exact: true }).check();
-  await page.getByRole('button', { name: 'Wystaw zaznaczone szkice', exact: true }).click();
+  await page.getByRole('button', { name: 'Akcje', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Wystaw szkice', exact: true }).click();
   await expect(page.locator('[data-list-message]')).toContainText('Wysłano do publikacji: 1. Błędy: 2');
   await expect(page.locator('[data-list-message]')).toContainText('Brak jednoznacznego powiązania');
   await expect(page.locator('[data-list-message]')).toContainText('Popraw opis produktu');

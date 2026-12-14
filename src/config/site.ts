@@ -1,4 +1,4 @@
-export const site = { name: 'Sellnexo', demoUrl: '/admin' };
+export const site = { name: 'Sellnexo', demoUrl: '/demo/' };
 export const landingLinks = [
   { name: 'Funkcje', href: '/funkcje/' },
   { name: 'Integracje', href: '/integracje/' },

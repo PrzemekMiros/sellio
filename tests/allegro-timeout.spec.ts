@@ -12,7 +12,8 @@ test('publication HTML timeout shows uncertainty and never retries the write', a
   ` }));
   await page.goto('/admin/allegro/oferty/');
   await page.getByLabel('Zaznacz wszystko', { exact: true }).check();
-  await page.getByRole('button', { name: 'Wystaw zaznaczone szkice', exact: true }).click();
+  await page.getByRole('button', { name: 'Akcje', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Wystaw szkice', exact: true }).click();
   const message = page.locator('[data-list-message]');
   await expect(message).toContainText('Przekroczono czas oczekiwania');
   await expect(message).toContainText('HTTP 504');

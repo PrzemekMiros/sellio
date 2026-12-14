@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Alert, Button, Card, Col, Form, Input, Modal, Row, Segmented, Select, Skeleton, Space, Typography, theme } from 'antd';
+import './ai-description-modal.css';
+import AdminAntProvider from '../ui/AdminAntProvider';
+import { authenticatedFetch } from '../../lib/auth';
+import { renderPromptMarkdown } from '../../lib/prompt-markdown';
+
+type Descriptions = { shortDescription: string; description: string };
+type Context = {
+  product: { name: string; sku: string; categories: string[]; attributes: string[]; currentShortDescription: string; currentDescription: string };
+  apply: (result: Descriptions) => void;
+};
+type Settings = { configured: boolean; serverReady: boolean; model: string; keyHint: string; prompt: string; prompts?: { id: string; name: string; prompt: string }[] };
+
+function safeHtml(value: string) {
+  const template = document.createElement('template');
+  template.innerHTML = value;
+  template.content.querySelectorAll('script,style,iframe,object,embed,form').forEach(node => node.remove());
+  template.content.querySelectorAll('*').forEach(node => {
+    for (const attr of Array.from(node.attributes)) {
+      if (/^on/i.test(attr.name) || (['href', 'src', 'xlink:href'].includes(attr.name) && !/^(https?:|mailto:|tel:|\/|#)/i.test(attr.value.trim()))) node.removeAttribute(attr.name);
+    }
+  });
+  return template.innerHTML;
+}
+
+async function request(path: string, init?: RequestInit) {
+  const response = await authenticatedFetch(path, init);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji AI.');
+  return data;
+}
+
+function MarkdownPreview({ value }: { value: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (ref.current) renderPromptMarkdown(ref.current, value); }, [value]);
+  return <div ref={ref} data-prompt-markdown className="product-ai-markdown product-ai-content" role="region" aria-label="Podgląd promptu" tabIndex={0} />;
+}
+
+export default function AIDescriptionModal() {
+  return <AdminAntProvider><AIDescriptionModalContent /></AdminAntProvider>;
+}
+
+function AIDescriptionModalContent() {
+  const { token } = theme.useToken();
+  const tokenStyles = {
+    '--ai-bg': token.colorBgContainer, '--ai-text': token.colorText,
+    '--ai-heading': token.colorTextHeading, '--ai-secondary': token.colorTextSecondary,
+    '--ai-border': token.colorBorder, '--ai-primary': token.colorPrimary,
+    '--ai-link': token.colorLink, '--ai-code-bg': token.colorFillAlter,
+    '--ai-radius': `${token.borderRadius}px`, '--ai-space': `${token.padding}px`,
+    '--ai-space-sm': `${token.paddingSM}px`, '--ai-space-lg': `${token.paddingLG}px`,
+    '--ai-font': token.fontFamily, '--ai-font-code': token.fontFamilyCode,
+    '--ai-font-size': `${token.fontSize}px`, '--ai-line-height': token.lineHeight,
+    '--ai-heading-size': `${token.fontSizeHeading4}px`, '--ai-heading-line': token.lineHeightHeading4,
+    '--ai-line-width': `${token.lineWidth}px`, '--ai-line-type': token.lineType,
+    '--ai-focus-width': `${token.lineWidthFocus}px`,
+  } as CSSProperties;
+  const [context, setContext] = useState<Context | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [selected, setSelected] = useState('');
+  const [mode, setMode] = useState<string>('edit');
+  const [result, setResult] = useState<Descriptions | null>(null);
+  const [notice, setNotice] = useState('');
+  const revision = useRef(0);
+  const close = () => { revision.current++; setContext(null); };
+  useEffect(() => {
+    const open = async (event: Event) => {
+      const current = ++revision.current;
+      setContext((event as CustomEvent<Context>).detail);
+      setSettings(null); setLoading(true); setGenerating(false); setError(''); setPrompt(''); setSelected(''); setMode('edit'); setResult(null); setNotice('');
+      try {
+        const data = await request('/v1/admin/ai/settings') as Settings;
+        if (current !== revision.current) return;
+        setSettings(data); setPrompt(data.prompt || '');
+      } catch (reason) { if (current === revision.current) setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać konfiguracji.'); }
+      finally { if (current === revision.current) setLoading(false); }
+    };
+    window.addEventListener('product-ai:open', open);
+    return () => { revision.current++; window.removeEventListener('product-ai:open', open); };
+  }, []);
+  const generate = async () => {
+    if (!context || generating || !settings?.configured || !settings.serverReady) return;
+    const current = revision.current;
+    setGenerating(true); setError(''); setResult(null); setNotice('');
+    try {
+      const data = await request('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, product: context.product }) });
+      if (current !== revision.current) return;
+      if (typeof data?.shortDescription !== 'string' || typeof data?.description !== 'string') throw new Error('Generator zwrócił nieprawidłowe opisy. Spróbuj ponownie.');
+      setResult({ shortDescription: safeHtml(data.shortDescription), description: safeHtml(data.description) });
+      setNotice(`Gotowe${data.usage ? ` · ${data.usage.inputTokens + data.usage.outputTokens} tokenów` : ''}. Sprawdź treść przed zastosowaniem.`);
+    } catch (reason) { if (current === revision.current) setError(reason instanceof Error ? reason.message : 'Nie udało się wygenerować opisu.'); }
+    finally { if (current === revision.current) setGenerating(false); }
+  };
+  return <Modal open={!!context} title="Generator opisów AI" onCancel={close} width={1100} zIndex={token.zIndexPopupBase + 100} getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body} wrapClassName="product-ai-modal-wrap" className="product-ai-modal" style={tokenStyles} styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }} footer={[
+    <Button key="cancel" onClick={close}>Anuluj</Button>,
+    <Button key="apply" type="primary" disabled={!result || generating} onClick={() => { if (context && result) { context.apply(result); close(); } }}>Zastosuj w edytorze</Button>,
+  ]}>
+    <div data-ai-description-dialog aria-busy={loading || generating}>
+      {error && <Alert type="error" showIcon message={error} role="alert" style={{ marginBottom: token.margin }} />}
+      {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : <>
+        {settings && <Typography.Paragraph type="secondary">{!settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.'}</Typography.Paragraph>}
+        <Card title={`Opis dla: ${context?.product.name || 'Produkt'}`} extra={<Button type="primary" loading={generating} disabled={!settings?.configured || !settings.serverReady} onClick={() => void generate()}>Generuj</Button>}>
+          <Typography.Paragraph>Możesz zmienić prompt tylko dla tego generowania. <Typography.Link href="/admin/model-opisow-ai">Konfiguracja modelu</Typography.Link></Typography.Paragraph>
+          <Form layout="vertical" disabled={generating}>
+            <Form.Item label="Wybierz zapisany prompt" htmlFor="ai-prompt-select"><Select id="ai-prompt-select" value={selected} disabled={!settings || generating} options={[{ value: '', label: 'Domyślny prompt' }, ...(settings?.prompts || []).map(item => ({ value: item.id, label: item.name }))]} onChange={value => { setSelected(value); setPrompt(value ? settings?.prompts?.find(item => item.id === value)?.prompt || '' : settings?.prompt || ''); }} /></Form.Item>
+            <Space wrap size={token.marginXS} style={{ width: '100%', justifyContent: 'space-between', marginBottom: token.marginSM }}><Typography.Text strong>Prompt dla tego produktu</Typography.Text><Segmented aria-label="Widok promptu" value={mode} options={[{ value: 'edit', label: 'Edycja' }, { value: 'preview', label: 'Podgląd Markdown' }]} onChange={setMode} /></Space>
+            <Typography.Paragraph type="secondary">Nagłówki, listy, pogrubienia i bloki kodu w Markdown. Podgląd nie zmienia treści wysyłanej do AI.</Typography.Paragraph>
+            {mode === 'edit' ? <Input.TextArea aria-label="Prompt dla tego produktu" placeholder="Wpisz własny prompt lub wybierz zapisany powyżej i dostosuj jego treść…" value={prompt} maxLength={20000} rows={10} onChange={event => setPrompt(event.target.value)} /> : <MarkdownPreview value={prompt} />}
+          </Form>
+          {notice && <Alert style={{ marginTop: token.margin }} type="success" message={notice} role="status" />}
+          {result && <Row gutter={[token.margin, token.margin]} style={{ marginTop: token.margin }} data-ai-preview>
+            <Col xs={24} md={9}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>
+            <Col xs={24} md={15}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
+          </Row>}
+        </Card>
+      </>}
+    </div>
+  </Modal>;
+}

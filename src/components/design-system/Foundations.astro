@@ -1,26 +1,80 @@
 ---
 import Section from './Section.astro';
+import Panel from './Panel.astro';
 import Icon from '../Icon.astro';
+
 const colors = [
   ['page-background', 'Tło strony'], ['surface', 'Karty i panele'], ['surface-deep', 'Głębokie tło'],
   ['text', 'Tekst główny'], ['muted', 'Tekst pomocniczy'], ['border', 'Obramowania'],
   ['accent', 'Akcje i wyróżnienia'], ['success', 'Sukces'], ['warning', 'Ostrzeżenie'],
   ['danger', 'Błąd i usuwanie'], ['info', 'Informacja'], ['list-selected', 'Zaznaczony wiersz'],
 ];
+
+const radii = ['control', 'compact', 'card', 'dialog'];
 const icons = ['logout','moon','sun','dashboard','bag','box','sliders','tag','layout','truck','file','return','bolt','plug','chart','activity','settings','menu','close','chevron','clock','info','shield','inbox','check','store','edit','link','copy','trash','users'];
 ---
+
 <Section id="foundations" title="Fundamenty interfejsu" source="palette.css · admin-tokens.css · admin-light.css · admin-dark.css">
-  <p class="ds-note">Próbki korzystają z aktualnych tokenów panelu. Zmień motyw przyciskiem w górnym pasku, aby porównać jasny i ciemny wariant.</p>
-  <div class="ds-swatches">{colors.map(([token, label]) => <div class="ds-swatch"><i style={`background:var(--${token})`} aria-hidden="true"></i><strong>{label}</strong><code>--{token}</code></div>)}</div>
-  <div class="ds-grid ds-spaced">
-    <article class="ds-box"><h3>Typografia</h3><div class="ds-type-xl">Nagłówek strony</div><div class="ds-type-lg">Nagłówek sekcji</div><p>Treść panelu: Arial, Segoe UI, sans-serif.</p><small>Tekst pomocniczy · --text-small</small><p class="ds-number">12 490,00 zł</p><code>SKU: SNX-001 · kod i identyfikatory</code></article>
-    <article class="ds-box"><h3>Odstępy</h3><div class="ds-spacing">{Array.from({ length: 8 }, (_, i) => <div><code>--space-{i+1}</code><i style={`width:var(--space-${i+1})`} aria-hidden="true"></i><small>{(i+1)*4} px</small></div>)}</div></article>
-    <article class="ds-box"><h3>Zaokrąglenia i cień</h3><div class="ds-stack">{['control','compact','card','dialog'].map(radius => <div class="ds-radius" style={`border-radius:var(--radius-${radius})`}><code>--radius-{radius}</code></div>)}</div><p class="ds-note">Wszystkie karty używają --radius-card; wartość zależy od motywu. Cień: --shadow-card.</p></article>
-    <article class="ds-box"><h3>Gęstość list</h3><dl class="ds-definition"><dt>Kontrolki</dt><dd>--control-height · 42 px</dd><dt>Komórki</dt><dd>--list-cell-padding</dd><dt>Nagłówki</dt><dd>--list-label · 0,75 rem</dd><dt>Treść tabeli</dt><dd>--list-font · 0,875 rem</dd><dt>Focus</dt><dd>Widoczny obrys klawiatury</dd></dl><p class="ds-note">Kolor uzupełnia etykietę — nigdy nie zastępuje statusu tekstowego.</p></article>
+  <p class="mb-3 text-[.78rem] text-[var(--muted)]">Próbki korzystają z aktualnych tokenów panelu. Zmień motyw przyciskiem w górnym pasku, aby porównać jasny i ciemny wariant.</p>
+
+  <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    {colors.map(([token, label]) => (
+      <div class="grid min-w-0 gap-1">
+        <i class="mb-1 h-[54px] rounded-[var(--radius-card)] border border-[var(--border)]" style={`background:var(--${token})`} aria-hidden="true"></i>
+        <strong class="text-[.8rem]">{label}</strong>
+        <code class="break-words text-[.74rem]">--{token}</code>
+      </div>
+    ))}
+  </div>
+
+  <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <Panel title="Typografia">
+      <div class="text-[1.5rem] font-bold leading-tight">Nagłówek strony</div>
+      <div class="my-3 text-[1.1rem] font-bold leading-tight">Nagłówek sekcji</div>
+      <p class="mb-3">Treść panelu: Arial, Segoe UI, sans-serif.</p>
+      <small class="mb-3 block text-[.78rem] text-[var(--muted)]">Tekst pomocniczy · --text-small</small>
+      <p class="mb-3 tabular-nums whitespace-nowrap">12 490,00 zł</p>
+      <code class="break-words text-[.74rem]">SKU: SNX-001 · kod i identyfikatory</code>
+    </Panel>
+
+    <Panel title="Odstępy">
+      <div class="grid gap-1">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div class="my-1 flex items-center gap-3">
+            <code class="w-20 text-[.74rem]">--space-{i + 1}</code>
+            <i class="h-3 shrink-0 bg-[var(--accent)]" style={`width:var(--space-${i + 1})`} aria-hidden="true"></i>
+            <small class="text-[.78rem] text-[var(--muted)]">{(i + 1) * 4} px</small>
+          </div>
+        ))}
+      </div>
+    </Panel>
+
+    <Panel title="Zaokrąglenia i cień">
+      <div class="grid gap-3">
+        {radii.map(radius => <div class="border border-[var(--border)] px-3 py-2 shadow-[var(--shadow-card)]" style={`border-radius:var(--radius-${radius})`}><code class="text-[.74rem]">--radius-{radius}</code></div>)}
+      </div>
+      <p class="mt-3 mb-0 text-[.78rem] text-[var(--muted)]">Wszystkie karty używają --radius-card; wartość zależy od motywu. Cień: --shadow-card.</p>
+    </Panel>
+
+    <Panel title="Gęstość list">
+      <dl class="mb-4 grid grid-cols-2 gap-2 text-[.875rem]">
+        <dt class="text-[var(--muted)]">Kontrolki</dt><dd class="m-0 break-words">--control-height · 42 px</dd>
+        <dt class="text-[var(--muted)]">Komórki</dt><dd class="m-0 break-words">--list-cell-padding</dd>
+        <dt class="text-[var(--muted)]">Nagłówki</dt><dd class="m-0 break-words">--list-label · 0,75 rem</dd>
+        <dt class="text-[var(--muted)]">Treść tabeli</dt><dd class="m-0 break-words">--list-font · 0,875 rem</dd>
+        <dt class="text-[var(--muted)]">Focus</dt><dd class="m-0 break-words">Widoczny obrys klawiatury</dd>
+      </dl>
+      <p class="mb-0 text-[.78rem] text-[var(--muted)]">Kolor uzupełnia etykietę — nigdy nie zastępuje statusu tekstowego.</p>
+    </Panel>
   </div>
 </Section>
+
 <Section id="icons" title="Biblioteka ikon" source="Icon.astro · wszystkie 31 nazw używanych przez komponent">
-  <p class="ds-note">Siatka 24 × 24, obrys 1,65, currentColor. Ikony dekoracyjne są ukryte przed czytnikiem; samodzielny przycisk musi mieć nazwę dostępną.</p>
-  <div class="ds-icons">{icons.map(name => <div><Icon name={name} /><code>{name}</code></div>)}</div>
-  <div class="ds-row ds-spaced">{[14,16,20,24,32].map(size => <span class="ds-inline"><Icon name="box" size={size} /><small>{size} px</small></span>)}</div>
+  <p class="mb-3 text-[.78rem] text-[var(--muted)]">Siatka 24 × 24, obrys 1,65, currentColor. Ikony dekoracyjne są ukryte przed czytnikiem; samodzielny przycisk musi mieć nazwę dostępną.</p>
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-2">
+    {icons.map(name => <div class="grid justify-items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border)] p-3"><Icon name={name} /><code class="text-[.74rem]">{name}</code></div>)}
+  </div>
+  <div class="mt-5 flex flex-wrap items-center gap-3">
+    {[14,16,20,24,32].map(size => <span class="inline-flex items-center gap-2"><Icon name="box" size={size} /><small class="text-[.78rem] text-[var(--muted)]">{size} px</small></span>)}
+  </div>
 </Section>

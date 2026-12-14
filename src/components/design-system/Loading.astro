@@ -1,0 +1,8 @@
+---
+import Section from './Section.astro';
+---
+<Section id="loading" title="Ładowanie" source="DataSkeleton · AdminLayout loader · import i AI">
+  <div class="grid gap-4 md:grid-cols-2"><article class="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"><h3 class="font-semibold">Skeleton danych</h3><div class="mt-4 animate-pulse space-y-3" aria-label="Ładowanie produktów" role="status"><div class="h-3 w-2/3 rounded bg-[var(--list-hover)]"></div><div class="h-3 w-full rounded bg-[var(--list-hover)]"></div><div class="h-3 w-5/6 rounded bg-[var(--list-hover)]"></div></div></article><article class="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"><h3 class="font-semibold">Postęp operacji</h3><label class="mt-4 block text-[.8rem]">Import produktów · 60 ze 100<progress class="mt-2 h-2 w-full accent-[var(--accent)]" value="60" max="100">60%</progress></label><label class="mt-4 block text-[.8rem]">Przygotowywanie danych…<progress class="mt-2 h-2 w-full accent-[var(--accent)]" aria-label="Postęp nieokreślony">W toku</progress></label></article></div>
+  <div class="mt-4 flex items-center gap-3 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4" role="status"><span class="size-4 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"></span><span class="text-[.8rem]">Pobieranie danych…</span></div>
+  <p class="mt-3 text-[.78rem] text-[var(--muted)]">Nagłówki i pasek narzędzi pozostają widoczne podczas ładowania. Animacje respektują prefers-reduced-motion.</p>
+</Section>

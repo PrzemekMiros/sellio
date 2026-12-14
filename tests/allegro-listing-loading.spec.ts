@@ -13,9 +13,9 @@ test('listing finishes loading with the products toolbar and preserves drafts', 
   await expect(page.locator('[data-products] tr')).toHaveCount(1, {timeout:3000});
   await expect(page.locator('[data-data-skeleton]')).toBeHidden();
   expect(Date.now()-start).toBeLessThan(4000);
-  await expect(page.locator('[data-products-search]')).toBeVisible();
+  await expect(page.locator('[data-products-filters] input[aria-label="Filtruj produkty"]')).toBeVisible();
   await expect(page.locator('[data-products-store]')).toBeVisible();
-  await expect(page.locator('[data-products-sort]')).toBeVisible();
+  await expect(page.getByRole('combobox', {name:'Filtruj dostępność'})).toBeVisible();
   await expect(page.locator('[data-products]')).toContainText('Produkt testowy');
   await page.getByRole('button',{name:'Formularz wystawiania',exact:true}).click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Zapisany tytuł szkicu');

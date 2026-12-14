@@ -2,26 +2,21 @@
 import '../styles/product-editor.css';
 import '../styles/orders-list.css';
 import '../styles/product-list.css';
+import OrdersTable from './orders/OrdersTable';
+import OrdersTableFallback from './orders/OrdersTableFallback.astro';
+import OrdersStorePicker from './orders/OrdersStorePicker.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
   <div class="orders-commandbar">
-    <label class="products-select-all"><input type="checkbox" data-products-select-all /><span>Zaznacz wszystko</span></label>
-    <label class="orders-store-picker"><span class="sr-only">Sklep z zamówieniami</span><select data-orders-store aria-label="Sklep z zamówieniami"></select></label>
+    <p class="orders-count" data-orders-count></p>
+    <div class="orders-store-picker"><select data-orders-store hidden aria-hidden="true" tabindex="-1"><option value="">Wszystkie sklepy</option></select><OrdersStorePicker /></div>
     <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
     <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
-  <div class="orders-loading" data-orders-loading role="status" aria-live="polite">
-    <span class="orders-loading-title">Ładowanie zamówień…</span>
-    <span class="orders-loading-row"></span><span class="orders-loading-row"></span><span class="orders-loading-row"></span>
-  </div>
-  <div class="orders-result" data-orders-result hidden>
-    <div class="orders-result-meta"><p data-orders-count></p></div>
+  <div class="orders-result" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
-      <table class="orders-operations-table" aria-label="Zamówienia ze sklepów">
-        <thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">Numer<small>w sklepie</small></th><th scope="col">Imię i nazwisko<small>źródło</small></th><th scope="col">Przedmioty</th><th scope="col">Kwota</th><th scope="col">Informacje dodatkowe<small>status · sposób wysyłki</small></th><th scope="col">Data złożenia<small>ostatnia zmiana</small></th><th scope="col">Akcje</th></tr></thead>
-        <tbody data-orders-body></tbody>
-      </table>
+      <OrdersTable client:only="react"><OrdersTableFallback slot="fallback" /></OrdersTable>
     </div>
   </div>
 </section>
@@ -54,7 +49,7 @@ import '../styles/product-list.css';
   .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
   .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); background: var(--surface); }
   .orders-store-picker { margin-left: auto; }
-  .orders-store-picker select { min-width: 220px; min-height: var(--control-height); padding: 0 32px 0 11px; border: 1px solid var(--border); border-radius: var(--list-control-radius); color: var(--text); background: var(--surface); }
+  .orders-store-picker { width: 300px; min-width: 0; }
   .orders-refresh-button { padding: 0 13px; font-size: .75rem; font-weight: 700; }
   .orders-settings-link { color: var(--accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
@@ -65,13 +60,39 @@ import '../styles/product-list.css';
   .orders-loading[hidden] { display: none; }
   @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .orders-loading-row { animation: none; } }
-  .orders-result-meta { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; }
-  .orders-result-meta p { margin: 0; color: var(--muted); font-size: .75rem; }
+  .orders-ant-table { min-height: 480px; }
+  .orders-ant-table .ant-table { color: var(--text); background: transparent; font-size: .78rem; }
+  .orders-ant-table .ant-table-container { border-inline: 0 !important; }
+  .orders-ant-table .ant-table-thead > tr > th { color: var(--muted); background: var(--list-header); border-bottom-color: var(--border); font-size: .68rem; font-weight: 600; }
+  .orders-ant-table .ant-table-thead > tr > th small { display: block; margin-top: 4px; color: var(--accent); font-size: .65rem; font-weight: 500; }
+  .orders-ant-table .ant-table-tbody > tr > td { color: var(--text); background: var(--surface); border-bottom-color: var(--border); vertical-align: middle; }
+  .orders-ant-table .ant-table-tbody > tr:hover > td { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+  .orders-ant-table .ant-btn-link { color: var(--accent); }
+  .orders-ant-table .ant-btn-primary { border-color: var(--accent); background: var(--accent); color: var(--ink); }
+  .orders-customer-cell, .orders-items-cell, .orders-status-cell, .orders-date-cell { display: grid; gap: 4px; min-width: 0; }
+  .orders-customer-cell small, .orders-items-cell small, .orders-status-cell > span, .orders-date-cell small { color: var(--muted); font-size: .7rem; line-height: 1.35; }
+  .orders-items-cell strong { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+  .orders-status-cell .ant-select { width: 100%; }
+  .orders-status-cell .ant-select-selector { color: var(--text) !important; background: var(--surface) !important; border-color: var(--border) !important; }
+  .orders-amount-cell { display: block; text-align: right; font-weight: 650; white-space: nowrap; }
+  .orders-skeleton-table { min-width: 1180px; }
+  .orders-skeleton-table .ant-table-tbody > tr > td { height: 80px; }
+  .orders-skeleton-table .ant-skeleton { display: block; width: 100%; }
+  .orders-skeleton-table .ant-skeleton-input { width: 76%; min-width: 0; height: 13px; }
+  .orders-skeleton-table .ant-table-selection-column .ant-skeleton-button { width: 20px; height: 20px; }
+  .orders-skeleton-stack { display: grid; gap: 7px; min-width: 0; }
+  .orders-skeleton-stack .ant-skeleton-input:last-child { width: 58%; }
+  .orders-skeleton-table .ant-skeleton-button { width: 74px; height: 32px; }
+  .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.8s ease-in-out infinite !important; }
+  @media (prefers-reduced-motion: reduce) { .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { animation: none; } }
+  .orders-count { margin: 0; color: var(--muted); font-size: .75rem; }
   .orders-pagination { display: flex; }
   .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
   .orders-pagination button:last-child { border-left: 0; border-radius: 0 999px 999px 0; }
-  .orders-table-wrap { overflow-x: auto; overflow-y: hidden; border: 0; border-radius: 0; scrollbar-gutter: stable; overscroll-behavior-inline: contain; }
+  .orders-table-wrap { overflow-x: auto; overflow-y: hidden; border: 0; border-radius: 0; scrollbar-gutter: auto; overscroll-behavior-inline: contain; scrollbar-width: none; -ms-overflow-style: none; }
+  .orders-table-wrap::-webkit-scrollbar, .orders-table-wrap .ant-table-content::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  .orders-table-wrap .ant-table-content { scrollbar-width: none; -ms-overflow-style: none; }
   .orders-table-wrap .orders-operations-table { width: 100%; min-width: 1180px; border-collapse: collapse; table-layout: auto; font-size: .78rem; }
   .orders-operations-table th, .orders-operations-table td { padding: 12px 10px; overflow: hidden; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
   .orders-operations-table th { color: var(--muted); background: var(--list-header); font-size: .68rem; font-weight: 600; letter-spacing: .02em; text-transform: none; }
@@ -113,20 +134,17 @@ import '../styles/product-list.css';
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
-  .orders-store-picker select { min-width: 240px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; color: inherit; background: var(--surface); }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-result-meta { align-items: flex-start; flex-direction: column; justify-content: center; gap: 8px; padding-block: 12px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-count { width: 100%; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
+  import { readTablePreference, writeTablePreference } from '../lib/table-preferences';
   import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
-  const loading = section.querySelector<HTMLElement>('[data-orders-loading]')!;
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
-  const body = section.querySelector<HTMLTableSectionElement>('[data-orders-body]')!;
   const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
   const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
-  const selectionToggle = section.querySelector<HTMLInputElement>('[data-products-select-all]')!;
   const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
@@ -138,13 +156,6 @@ import '../styles/product-list.css';
   type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
   let selectedConfig: OrderConfig | null = null;
   let orderStores: OrderStore[] = [];
-  function updateSelectionToggle() {
-    const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
-    const allSelected = checkboxes.length > 0 && checkboxes.every(checkbox => checkbox.checked);
-    selectionToggle.disabled = checkboxes.length === 0;
-    selectionToggle.checked = allSelected;
-    selectionToggle.indeterminate = checkboxes.some(checkbox => checkbox.checked) && !allSelected;
-  }
   const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
   const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider, name: store.name });
@@ -228,34 +239,20 @@ import '../styles/product-list.css';
       const response = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders/${encodeURIComponent(order.id)}/status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać statusu.');
       Object.assign(order, data.order || { status });
-      for (const select of body.querySelectorAll<HTMLSelectElement>('select[data-order-id]')) if (select.dataset.orderId === String(order.id) && select.dataset.storeId === config.storeId) select.value = order.status;
+      window.dispatchEvent(new CustomEvent('orders:table-status-sync', { detail: { order, config } }));
       if (selectedOrder === order) renderDetails(order, config);
       message.textContent = isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
     } catch (error) { message.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać statusu.'; } finally { button.disabled = false; }
   }
-  function render(orders: Record<string, any>[], config: OrderConfig, statuses: [string, string][]) {
-    for (const order of orders) {
-      const items = Array.isArray(order.items) ? order.items : [];
-      const itemCount = items.reduce((sum: number, item: Record<string, any>) => sum + Number(item.quantity || 0), 0);
-      const statusCell = document.createElement('td'); statusCell.className = 'order-status-cell'; const select = document.createElement('select'); select.className = 'order-status-select';
-      select.dataset.orderId = String(order.id); select.dataset.storeId = config.storeId; select.setAttribute('aria-label', `Status zamówienia ${order.number || order.id}`); statusOptions(select, order.status, statuses);
-      select.disabled = config.provider === 'allegro'; statusCell.append(select); const shipping = document.createElement('span'); shipping.className = 'order-shipping'; shipping.textContent = order.shipping_method || 'Brak danych o wysyłce'; statusCell.append(shipping);
-      const actionCell = document.createElement('td'); const save = document.createElement('button'); save.type = 'button'; save.className = 'order-save-button'; save.textContent = 'Zapisz'; save.disabled = config.provider === 'allegro'; if (config.provider === 'allegro') save.title = 'Status Allegro zmieniaj w Centrum Sprzedaży Allegro'; save.addEventListener('click', () => updateStatus(config, order, select.value, save)); actionCell.append(save);
-      const selectCell = document.createElement('td'); const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'order-select'; checkbox.setAttribute('aria-label', `Zaznacz zamówienie ${order.number || order.id}`); checkbox.addEventListener('change', updateSelectionToggle); selectCell.append(checkbox);
-      const numberCell = document.createElement('td'); numberCell.className = 'order-number-cell'; const open = document.createElement('button'); open.type = 'button'; open.className = 'product-name-button'; open.textContent = String(order.number || order.id); open.setAttribute('aria-label', `Otwórz zamówienie ${order.number || order.id}`); open.addEventListener('click', () => openOrder(order, config)); numberCell.append(open);
-      const itemsCell = document.createElement('td'); itemsCell.className = 'order-items'; if (items.length) { items.slice(0, 2).forEach((item: Record<string, any>) => { const line = document.createElement('strong'); line.textContent = `${item.quantity || 1}× ${item.name || 'Produkt'}`; itemsCell.append(line); }); if (items.length > 2) { const more = document.createElement('small'); more.textContent = `oraz ${items.length - 2} więcej`; itemsCell.append(more); } } else { const empty = document.createElement('small'); empty.textContent = `${itemCount} pozycji`; itemsCell.append(empty); }
-      const amountCell = cell(money(order.total, order.currency || '')); amountCell.className = 'order-amount';
-      const datesCell = document.createElement('td'); datesCell.className = 'order-dates'; const created = document.createElement('span'); created.className = 'order-created-date'; created.textContent = displayDate(order.created_at); const modified = document.createElement('small'); modified.textContent = displayDate(order.modified_at || order.created_at); datesCell.append(created, modified);
-      const customerCell = document.createElement('td'); customerCell.className = 'order-customer';
-      const customerName = document.createElement('span'); customerName.textContent = [order.billing?.first_name || order.customer?.first_name, order.billing?.last_name || order.customer?.last_name].filter(Boolean).join(' ') || order.billing?.company || 'Brak danych klienta';
-      const source = document.createElement('small'); source.textContent = `${config.provider === 'allegro' ? 'Allegro' : config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${config.name}`;
-      customerCell.append(customerName, source);
-      save.setAttribute('aria-label', `Zapisz status zamówienia ${order.number || order.id}`); actionCell.className = 'order-action-cell';
-      const row = document.createElement('tr'); row.append(selectCell, numberCell, customerCell, itemsCell, amountCell, statusCell, datesCell, actionCell); body.append(row);
-    }
+  window.addEventListener('orders:open', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) openOrder(detail.order, detail.config); });
+  window.addEventListener('orders:status-change', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig; status: string }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.status, document.createElement('button')); });
+  window.addEventListener('orders:status-save', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.order.status, document.createElement('button')); });
+  function render(rows: { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] }[]) {
+    (window as Window & { __ordersTableRows?: typeof rows }).__ordersTableRows = rows;
+    window.dispatchEvent(new CustomEvent('orders:table-update', { detail: rows }));
   }
   async function load() {
-    result.hidden = true; loading.hidden = false; feedback.textContent = '';
+    result.hidden = false; (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = true; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: true })); feedback.textContent = '';
     try {
         const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
       const results = await Promise.allSettled(configs.map(async config => {
@@ -274,8 +271,7 @@ import '../styles/product-list.css';
       const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (!loaded.length && failures.length) throw failures[0].reason instanceof Error ? failures[0].reason : new Error('Nie udało się pobrać zamówień.');
       const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
-      body.replaceChildren(); for (const item of orders) render([item.order], item.config, item.statuses);
-      updateSelectionToggle();
+      render(orders);
       const total = loaded.reduce((sum, group) => sum + group.total, 0); count.textContent = `Wyświetlono ${orders.length} z ${total} zamówień.`; result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
@@ -284,7 +280,7 @@ import '../styles/product-list.css';
       const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
-    finally { loading.hidden = true; }
+    finally { (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = false; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); }
   }
   async function initialize() {
     orderStores = await loadOrderStores();
@@ -297,22 +293,14 @@ import '../styles/product-list.css';
     storeSelect.add(new Option('Wszystkie sklepy', '', true, true));
     for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'allegro' ? 'Allegro' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
     const deepLinkedStore = orderStores.find(store => store.external_id === requestedStore());
+    const rememberedStore = readTablePreference('store', '');
     if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
+    else if (orderStores.some(store => store.id === rememberedStore)) storeSelect.value = rememberedStore;
     await load();
   }
-  selectionToggle.disabled = true;
-  selectionToggle.checked = false;
-  selectionToggle.addEventListener('change', () => {
-    const checkboxes = [...body.querySelectorAll<HTMLInputElement>('.order-select')];
-    const selectAll = !checkboxes.every(checkbox => checkbox.checked);
-    for (const checkbox of checkboxes) checkbox.checked = selectAll;
-    updateSelectionToggle();
-  });
-  storeSelect.addEventListener('change', load); refresh.addEventListener('click', load);
+  storeSelect.addEventListener('change', () => { writeTablePreference('store', storeSelect.value); void load(); }); refresh.addEventListener('click', load);
   // Give the browser one paint for the page shell and the table skeleton before
   // starting store, Allegro and shop API requests.
-  const start = () => { void initialize().catch(error => { loading.hidden = true; feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; }); };
-  const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-  if (idle) idle(start, { timeout: 800 });
-  else setTimeout(start, 0);
+  const start = () => { void initialize().catch(error => { window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; }); };
+  setTimeout(start, 0);
 </script>

@@ -18,7 +18,7 @@ const legacyModules = [
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
-export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('ustawienia/dane-konta');
 completedModuleSlugs.add('ustawienia/design-system');
@@ -71,6 +71,7 @@ export const navigation: NavigationItem[] = [
     ['Design system', 'design-system', 'Standard interfejsu Sellnexo.'],
   ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
+  link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],
@@ -85,7 +86,6 @@ export const navigation: NavigationItem[] = [
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),
   submenu('Ceneo', 'ceneo', 'store', marketplaceEntries, 'Marketplace'),
   submenu('ERLI', 'erli', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('Skroutz V2', 'skroutz-v2', 'store', marketplaceEntries, 'Marketplace'),
   submenu('InPost Von Halsky', 'inpost-von-halsky', 'store', marketplaceEntries, 'Marketplace'),
 ];
 

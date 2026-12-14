@@ -21,7 +21,7 @@
   --control-height: 42px;
   --shadow-card: 0 3px 9px color-mix(in srgb, var(--black) 25%, transparent);
   --radius-compact: 7px;
-  --radius-card: 10px;
+  --radius-card: var(--list-radius);
   --radius-dialog: 12px;
   --text-small: .875rem;
   --focus-width: 3px;

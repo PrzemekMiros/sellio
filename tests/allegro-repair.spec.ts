@@ -19,7 +19,7 @@ test('repair dialog has no description editor and preserves content when saving 
   const dialog=page.locator('[data-repair-popup]');
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('[name=description], [contenteditable], [data-repair-command], [data-repair-html-toggle]')).toHaveCount(0);
-  await expect(dialog.locator('[data-repair-message]')).toContainText('Opis i zdjęcia oferty pozostają bez zmian');
+  await expect(dialog.locator('[data-repair-message]')).toContainText('Parametry i informacje GPSR');
   await dialog.getByLabel('Producent odpowiedzialny (GPSR)').fill('Nowa firma');
   await dialog.getByRole('button',{name:'Zapisz poprawki'}).click();
   await expect(dialog.locator('[data-repair-message]')).toContainText('Zapisano poprawki');

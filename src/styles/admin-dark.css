@@ -1,7 +1,6 @@
 /* Reference-led dark skin. Layout, light mode and public pages stay unchanged. */
 :root[data-theme="dark"] {
   --radius-control: 10px;
-  --radius-card: 18px;
   --radius-dialog: 20px;
   --shadow-card: 0 8px 24px color-mix(in srgb, var(--black) 16%, transparent);
 }
@@ -61,6 +60,6 @@
 :root[data-theme="dark"] dialog { border-radius: var(--radius-dialog); }
 :root[data-theme="dark"] .ao-table-scroll { position: relative; }
 /* Sidebar has one appearance regardless of the page theme. */
-:root .sidebar { color-scheme: dark; color: var(--text); --radius-control: 10px; --radius-card: 18px; }
+:root .sidebar { color-scheme: dark; color: var(--text); --radius-control: 10px; }
 :root .sidebar .nav-label { color: var(--muted); }
 :root body.admin-panel .sidebar :is(.icon-button, .sidebar-collapse-toggle) { background: var(--surface); border-color: var(--border); color: var(--muted); }
