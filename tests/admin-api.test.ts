@@ -149,9 +149,14 @@ test('Allegro offer templates persist per owner and can be deleted', async () =>
   const template = { id: 'tpl_test1', name: 'Akcesoria 4x4', category: 'Motoryzacja', status: 'active', sections: [{ id: 'sec_text1', type: 'text', heading: 'Opis', content: 'Treść', imageSource: 'main', imageUrl: '', imageAlt: '', fields: [] }] };
   assert.equal((await handler(templateRequest(template.id, 'PUT', template))).status, 200);
   const body = await (await handler(templateRequest())).json();
-  assert.equal(body.templates.length, 1); assert.equal(body.templates[0].name, 'Akcesoria 4x4'); assert.ok(body.templates[0].updatedAt);
+  assert.equal(body.templates.length, 1); assert.equal(body.templates[0].name, 'Akcesoria 4x4'); assert.equal(body.templates[0].isDefault, true); assert.ok(body.templates[0].updatedAt);
+  const second = { ...template, id: 'tpl_test2', name: 'Drugi szablon', isDefault: true };
+  assert.equal((await handler(templateRequest(second.id, 'PUT', second))).status, 200);
+  const switched = await (await handler(templateRequest())).json();
+  assert.equal(switched.templates.find((item: any) => item.id === template.id).isDefault, false);
+  assert.equal(switched.templates.find((item: any) => item.id === second.id).isDefault, true);
   assert.equal((await handler(templateRequest(template.id, 'DELETE'))).status, 200);
-  assert.equal((await (await handler(templateRequest())).json()).templates.length, 0);
+  assert.equal((await (await handler(templateRequest())).json()).templates.length, 1);
 });
 
 test('AI settings accept prompts longer than the previous 5000 character limit', async () => {
@@ -462,6 +467,18 @@ for (const scenario of ['valid', 'unnamed', 'foreign', 'wrong-seller', 'missing'
     } else assert.equal(response.status, scenario === 'missing' ? 404 : 409);
   });
 }
+test('stale Allegro source link is repaired after a catalog product was replaced', async t => {
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({ id: '123', external: { id: 'OWN-SKU' } }));
+  records.set('store:wp_own', connection());
+  records.set('product:wp_own:new-product', { id: 'new-product', name: 'Nowy produkt', sku: 'OWN-SKU', description: '<p>Aktualny opis</p>', images: [{ src: 'https://example.com/new-product.jpg' }] });
+  records.set('allegro-offer-source:owner-1:123', { offerId: '123', sellerId: 'seller-1', storeId: 'wp_own', productId: 'deleted-product' });
+
+  const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/source', { headers: { Authorization: 'Bearer test-session' } }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).productName, 'Nowy produkt');
+  assert.equal(records.get('allegro-offer-source:owner-1:123').productId, 'new-product');
+});
 const republishRequest = (confirm = false) => new Request(`https://panel.example.com/v1/admin/allegro/stores/wp_own/drafts/product-1?action=publish${confirm ? '&replaceOfferId=19203702604&confirmSellerId=seller-1' : ''}`, { method: 'POST', headers: { Authorization: 'Bearer test-session' } });
 function prepareRepublication() {
   records.set('store:wp_own', connection());

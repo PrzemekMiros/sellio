@@ -72,7 +72,7 @@ test('account deletion requires confirmation and never automatically retries', a
 test('account initial production HTML has Ant styles',async({browser})=>{
   const context=await browser.newContext({javaScriptEnabled:false});
   const page=await context.newPage();
-  await page.goto('http://localhost:4326/demo/ustawienia/dane-konta');
+  await page.goto('http://localhost:4321/demo/ustawienia/dane-konta');
   await expect(page.locator('.account-ant .ant-card').first()).toHaveCSS('border-top-style','solid');
   await expect(page.locator('[data-account-fullname]')).toHaveCSS('min-height','48px');
   await context.close();

@@ -84,6 +84,25 @@ export async function previewDatabase(path: string, init: RequestInit = {}) {
   return blocked();
 }
 
+function localTemplateContent(template: any, product: Record<string, any>) {
+  const images = (product.images || []).map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter((value: unknown): value is string => typeof value === 'string' && /^https:\/\//i.test(value));
+  const values: Record<string, string> = { name: String(product.name || ''), price: `${Number(product.price ?? product.regular_price ?? 0).toFixed(2)} PLN`, sku: String(product.sku || ''), manufacturer: '', parameters: '' };
+  const tags: Record<string, string> = { nazwa: values.name, nazwa_oferty: values.name, opis: String(product.description || ''), cena: values.price, producent: '', cechy_lista: '', ean: String(product.ean || product.global_unique_id || ''), sku: values.sku };
+  const substitute = (value: string) => value.replace(/\[([a-z_]+)\]/g, (_match, key) => tags[key] ?? _match);
+  const sections: any[] = [];
+  for (const section of template.sections || []) {
+    if (section.type === 'image') {
+      const sourceImages = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? images : images.slice(section.imageSource?.startsWith('image_') ? Number(section.imageSource.slice(6)) : 0, (section.imageSource?.startsWith('image_') ? Number(section.imageSource.slice(6)) : 0) + 1);
+      for (const url of sourceImages.filter(Boolean)) sections.push({ type: 'IMAGE', url });
+    } else {
+      const content = section.type === 'product' ? (section.fields || []).filter((field: string) => values[field]).map((field: string) => `${field}: ${values[field]}`).join('\n') : section.content || '';
+      const text = substitute([section.heading, content].filter(Boolean).join('\n')).split(/\n+/).map(value => value.trim()).filter(Boolean).map(value => `<p>${value}</p>`).join('');
+      if (text) sections.push({ type: 'TEXT', content: text });
+    }
+  }
+  return { images: [...new Set([...images, ...sections.filter(item => item.type === 'IMAGE').map(item => item.url)])], description: { sections: sections.length ? sections.map(item => ({ items: [item] })) : [{ items: [{ type: 'TEXT', content: '<p></p>' }] }] } };
+}
+
 export async function previewRequest(input: string, init: RequestInit = {}) {
   const url = new URL(input, location.origin);
   // Never forward a preview request to an actual backend, even if a form contains its URL.
@@ -142,7 +161,10 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const product = data.products.find(item => String(item.id) === offer?.sourceProductId);
     if (!product) return Response.json({ error: 'Brak powiązania oferty z produktem Sellnexo.' }, { status: 409 });
     const { combineProductDescription, normalizeAllegroDescription } = await import('./allegro-description');
-    return Response.json({ images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] }), productName: product.name || '' });
+    const { templateForProduct } = await import('./allegro-templates');
+    const template = templateForProduct((data.allegroTemplates || []) as any, product, 'local-store');
+    const content = template ? localTemplateContent(template, product) : { images: (product.images || []).map((image: any) => typeof image === 'string' ? image : image.src || image.url), description: { sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] } };
+    return Response.json({ ...content, description: normalizeAllegroDescription(content.description), productName: product.name || '' });
   }
   const activation = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/activate$/);
   if (activation && method === 'POST') {
@@ -152,7 +174,9 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const product = data.products.find(item => String(item.id) === offer.sourceProductId);
     if (!product) return Response.json({ error: 'Brak jednoznacznego powiązania oferty z produktem Sellnexo. Nie zmieniono oferty.' }, { status: 409 });
     const { combineProductDescription, normalizeAllegroDescription } = await import('./allegro-description');
-    try { offer.description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] }); }
+    const { templateForProduct } = await import('./allegro-templates');
+    const template = templateForProduct((data.allegroTemplates || []) as any, product, 'local-store');
+    try { offer.description = normalizeAllegroDescription(template ? localTemplateContent(template, product).description : { sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(product.short_description, product.description) }] }] }); if (template) offer.images = localTemplateContent(template, product).images; }
     catch (error) { return Response.json({ error: `Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}` }, { status: 400 }); }
     offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
   }
@@ -284,6 +308,15 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     } catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }); }
   }
   const templateBase = '/v1/admin/allegro/templates';
+  if (method === 'GET' && url.pathname === `${templateBase}/categories`) {
+    const categories = new Map<string, any>();
+    for (const product of [...(data.products || []), ...(data.csvProducts || [])]) for (const category of Array.isArray(product.categories) ? product.categories : []) {
+      const categoryId = String(category?.id ?? category?.slug ?? category?.name ?? category).trim();
+      const categoryName = String(category?.name ?? category?.slug ?? category?.id ?? category).trim();
+      if (categoryId && categoryName) categories.set(`local-store:${categoryId}`, { storeId: 'local-store', categoryId, categoryName, storeName: data.store?.name || 'Sklep testowy' });
+    }
+    return Response.json({ categories: [...categories.values()] });
+  }
   if (method === 'GET' && url.pathname === templateBase) return Response.json({ templates: data.allegroTemplates || [] });
   if (method === 'DELETE' && url.pathname.startsWith(`${templateBase}/`)) {
     const id = decodeURIComponent(url.pathname.slice(templateBase.length + 1));
@@ -295,7 +328,11 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     try {
       const now = new Date().toISOString(), template = normalizeAllegroTemplate(JSON.parse(String(init.body)));
       const existing = (data.allegroTemplates || []).find(item => item.id === template.id);
-      const saved = { ...template, createdAt: existing?.createdAt || now, updatedAt: now };
+      const hasOtherDefault = (data.allegroTemplates || []).some(item => item.id !== template.id && item.status === 'active' && item.isDefault === true);
+      const hasOtherActive = (data.allegroTemplates || []).some(item => item.id !== template.id && item.status === 'active');
+      const isDefault = template.status === 'active' && (template.isDefault || (!hasOtherDefault && !existing?.isDefault && !hasOtherActive));
+      const saved = { ...template, isDefault, createdAt: existing?.createdAt || now, updatedAt: now };
+      if (isDefault) data.allegroTemplates = (data.allegroTemplates || []).map(item => item.id === template.id ? item : { ...item, isDefault: false });
       data.allegroTemplates = [...(data.allegroTemplates || []).filter(item => item.id !== template.id), saved];
       save(data); return Response.json({ template: saved });
     } catch (error) { return Response.json({ error: (error as Error).message }, { status: 400 }); }

@@ -79,7 +79,6 @@ const { module } = Astro.props;
               title?.setAttribute('aria-expanded', String(expanded));
               if (list) {
                 list.classList.toggle('ant-menu-hidden', !expanded);
-                list.style.display = expanded ? '' : 'none';
               }
             });
             if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;

@@ -1,4 +1,10 @@
-.ai-settings-app { max-width: 1360px; color: var(--text); }
+.ai-settings-app { width: 100%; max-width: 1360px; min-width: 0; color: var(--text); }
+.ai-settings-app > form { width: 100%; min-width: 0; }
+.ai-settings-app .ant-card,
+.ai-settings-app .ant-card-body,
+.ai-settings-app .ant-row,
+.ai-settings-app .ant-col { min-width: 0; max-width: 100%; }
+.ai-settings-app .ant-card-body { overflow-x: clip; }
 .ai-settings-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; white-space: nowrap; }
 .ai-settings-status > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .ai-settings-app > .ant-alert { margin-bottom: 16px; }

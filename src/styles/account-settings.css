@@ -36,7 +36,23 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .account-ant-danger { scroll-margin-top: 24px; border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
-.account-ant-danger-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-block: 24px 0; }
+.account-danger-heading { display: flex; align-items: center; gap: 10px; }
+.account-danger-heading > .anticon { flex: 0 0 auto; color: var(--danger); font-size: 18px; }
+.account-danger-heading > span { display: grid; gap: 2px; }
+.account-danger-heading .ant-typography { margin: 0; }
+.account-delete-intro { max-width: 760px; margin-block: 0 24px; }
+.account-delete-section-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.account-delete-section-heading > .anticon { color: var(--success, #389e0d); font-size: 16px; }
+.account-delete-section-heading-danger > .anticon { color: var(--danger); }
+.account-delete-section-heading .ant-typography { margin: 0; }
+.account-delete-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--text); font-size: 14px; line-height: 1.55; }
+.account-delete-list li { position: relative; padding-inline-start: 18px; }
+.account-delete-list li::before { position: absolute; inset-inline-start: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); content: ''; }
+.account-delete-list-muted li::before { background: var(--muted); }
+.account-delete-team-alert { margin-top: 24px; }
+.account-ant-danger-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-block: 24px 0; padding-top: 20px; border-top: 1px solid var(--border); }
+.account-delete-next-step { display: grid; gap: 4px; max-width: 720px; }
+.account-delete-next-step .ant-typography { margin: 0; }
 .account-ant-danger-footer > .ant-btn { flex-shrink: 0; }
 :root .account-ant-danger-footer > .ant-btn {
   min-width: 230px;

@@ -32,6 +32,9 @@ function link(name: string, slug: string, icon: string, description: string): Na
 function submenu(name: string, slug: string, icon: string, entries: [string, string, string][], section?: string): NavigationItem {
   return { name, icon, section, children: entries.map(([title, path, description]) => page(title, `${slug}/${path}`, icon, description, name)) };
 }
+function submenuPages(name: string, icon: string, entries: Module[], section?: string): NavigationItem {
+  return { name, icon, section, children: entries };
+}
 const marketplaceEntries: [string, string, string][] = [
   ['Wystawianie', 'wystawianie', 'Przygotowanie i publikowanie ofert na marketplace.'],
   ['Zarządzanie ofertami', 'oferty', 'Oferty Allegro i aktualizacja opisów oraz zdjęć z produktów Sellnexo.'],
@@ -64,14 +67,14 @@ export const navigation: NavigationItem[] = [
     ['Ustawienia', 'ustawienia', 'Konfiguracja katalogów i magazynów.'],
   ]),
   link('Analityka', 'analityka', 'chart', 'Analiza sprzedaży, zamówień i wyników według kanału.'),
-  link('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.'),
-  link('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.'),
-  submenu('Ustawienia', 'ustawienia', 'settings', [
-    ['Dane konta', 'dane-konta', 'Dane konta i bezpieczeństwo.'],
-    ['Design system', 'design-system', 'Standard interfejsu Sellnexo.'],
+  submenuPages('Ustawienia', 'settings', [
+    page('Dane konta', 'ustawienia/dane-konta', 'settings', 'Dane konta i bezpieczeństwo.', 'Ustawienia'),
+    page('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.', 'Ustawienia'),
+    page('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.', 'Ustawienia'),
   ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
+  link('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],
@@ -84,9 +87,6 @@ export const navigation: NavigationItem[] = [
   ], 'Marketplace'),
   submenu('eBay', 'ebay', 'store', marketplaceEntries, 'Marketplace'),
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('Ceneo', 'ceneo', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('ERLI', 'erli', 'store', marketplaceEntries, 'Marketplace'),
-  submenu('InPost Von Halsky', 'inpost-von-halsky', 'store', marketplaceEntries, 'Marketplace'),
 ];
 
 export const menuModules = navigation.flatMap(item => item.children ?? (item.module ? [item.module] : []));

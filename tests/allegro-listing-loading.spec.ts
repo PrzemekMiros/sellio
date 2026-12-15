@@ -3,23 +3,35 @@ import { test, expect } from '@playwright/test';
 test('listing finishes loading with the products toolbar and preserves drafts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror',error => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
     store: { id:'local-store', external_id:'wp_local', name:'Sklep', credentials:{backend_url:location.origin} },
     products: [{id:'product-1',name:'Produkt testowy',price:'12',stock_quantity:1}],
     allegroDrafts: [{productId:'product-1',title:'Zapisany tytuł szkicu',price:'14',quantity:1,categoryId:'123',description:'Zapisany opis',images:[]}],
   })));
   const start = Date.now();
   await page.goto('/admin/allegro/wystawianie/');
-  await expect(page.locator('[data-products] tr')).toHaveCount(1, {timeout:3000});
   await expect(page.locator('[data-data-skeleton]')).toBeHidden();
+  await expect(page.locator('[data-products]')).toContainText('Produkt testowy', { timeout: 3000 });
   expect(Date.now()-start).toBeLessThan(4000);
   await expect(page.locator('[data-products-filters] input[aria-label="Filtruj produkty"]')).toBeVisible();
   await expect(page.locator('[data-products-store]')).toBeVisible();
   await expect(page.getByRole('combobox', {name:'Filtruj dostępność'})).toBeVisible();
   await expect(page.locator('[data-products]')).toContainText('Produkt testowy');
-  await page.getByRole('button',{name:'Formularz wystawiania',exact:true}).click();
+  await page.getByRole('row', { name: /Produkt testowy/ }).getByRole('button', { name: 'Formularz wystawiania', exact: true }).click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Zapisany tytuł szkicu');
   expect(errors).toEqual([]);
+});
+
+test('opens the requested catalog product directly in the listing editor', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
+    store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep', credentials: { backend_url: location.origin } },
+    products: [{ id: 'product-1', name: 'Produkt wskazany z katalogu', price: '12', stock_quantity: 1 }],
+    allegroDrafts: [],
+  })));
+  await page.goto('/admin/allegro/wystawianie/?productId=product-1&storeId=local-store');
+  await expect(page.locator('[data-data-skeleton]')).toBeHidden({ timeout: 5000 });
+  await expect(page.locator('[data-editor]')).toBeVisible({ timeout: 3000 });
+  await expect(page.locator('[data-field=title]')).toHaveValue('Produkt wskazany z katalogu');
 });
 
 for (const scenario of ['empty','registry-error','drafts-error']) {

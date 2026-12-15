@@ -3,7 +3,7 @@ import test from 'node:test';
 import { offerPayload } from '../netlify/lib/allegro-offers.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../netlify/lib/allegro-catalog.ts';
 import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
-import { normalizeAllegroTemplate } from '../src/lib/allegro-templates.ts';
+import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
 
 const draft = {
@@ -12,6 +12,15 @@ const draft = {
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
   returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H', responsibleProducerName: 'ACME Polska'
 };
+
+test('automatically selects the category template, then the default, then the first active template', () => {
+  const fallback = normalizeAllegroTemplate({ id: 'template-default', name: 'Domyślny', status: 'active', isDefault: true, sections: [{ type: 'text', content: 'Fallback', width: 'full' }] });
+  const category = normalizeAllegroTemplate({ id: 'template-category', name: 'Kategoria', status: 'active', categoryAssignments: [{ storeId: 'store', categoryId: 'cat-1', categoryName: 'Kategoria 1' }], sections: [{ type: 'text', content: 'Category', width: 'full' }] });
+  const product = { categories: [{ id: 'cat-1' }] };
+  assert.equal(templateForProduct([fallback, category], product, 'store')?.id, 'template-category');
+  assert.equal(templateForProduct([fallback, category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-default');
+  assert.equal(templateForProduct([category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-category');
+});
 
 test('selected template renders product data and images while SKU becomes the seller reference', () => {
   const offerTemplate = normalizeAllegroTemplate({ id: 'template-1', name: 'Test', status: 'active', sections: [

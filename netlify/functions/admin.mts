@@ -5,10 +5,10 @@ import type { Config } from '@netlify/functions';
 import { createHash, randomBytes } from 'node:crypto';
 import { prestaStock } from '../lib/prestashop-stock.ts';
 import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
-import { normalizeAllegroTemplate } from '../../src/lib/allegro-templates.ts';
+import { normalizeAllegroTemplate, templateForProduct, type AllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
-import { publishOffer, offerPayload } from '../lib/allegro-offers.ts';
+import { publishOffer, offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
@@ -16,7 +16,6 @@ import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
-import { combineProductDescription } from '../../src/lib/allegro-description.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
@@ -512,33 +511,43 @@ export default async (request: Request) => {
   }
   const resolveOfferSource = async (service: AllegroOAuth, accountId: string, offerId: string, knownOffer?: { external?: { id?: string } }) => {
     const status = await service.status(accountId);
-    const explicitLinks: Array<{ storeId: string; productId: string }> = [];
+    const explicitLinks: Array<{ ownerId: string; storeId: string; productId: string }> = [];
+    let staleExplicitLink = false;
     for (const ownerId of await getMembers()) {
       const link = await blobs.get(`allegro-offer-source:${ownerId}:${offerId}`, { type: 'json' }) as any;
       if (!link || link.offerId !== offerId || link.sellerId !== status.account?.id) continue;
-      if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ storeId: link.storeId, productId: link.productId });
+      if (typeof link.storeId === 'string' && typeof link.productId === 'string' && await findOwned(link.storeId, user.id, getMembers)) explicitLinks.push({ ownerId, storeId: link.storeId, productId: link.productId });
     }
     if (explicitLinks.length > 1) throw new AllegroError('Do oferty zapisano kilka powiązań. Nie zmieniono opisu.', 409);
     if (explicitLinks.length === 1) {
       const { storeId, productId } = explicitLinks[0];
       const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
-      if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
-      const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-      const source = { ...product, ...overrides };
-      return source;
+      if (!product) {
+        // A CSV re-import can replace a product while the offer still points at
+        // the old catalog ID. Remove only this stale link and let the existing
+        // receipt/SKU resolution below repair it when the match is unique.
+        await blobs.delete(`allegro-offer-source:${explicitLinks[0].ownerId}:${offerId}`);
+        staleExplicitLink = true;
+      } else {
+        const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
+        const source = { ...product, ...overrides, __sellioStoreId: storeId };
+        return source;
+      }
     }
     // A publication receipt identifies the exact product without scanning its entire catalog.
     const matches: Array<{ storeId: string; productId: string }> = [];
-    for (const ownerId of await getMembers()) {
-      const prefix = `allegro-publication:${ownerId}:`;
-      const entries = await listBlobEntries(prefix);
-      const receipts = await blobs.getMany(entries.map(entry => entry.key));
-      for (const entry of entries) {
-        const receipt = receipts.get(entry.key);
-        if (String(receipt?.offerId) !== offerId) continue;
-        if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
-        const [storeId, productId] = entry.key.slice(prefix.length).split(':');
-        if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
+    if (!staleExplicitLink) {
+      for (const ownerId of await getMembers()) {
+        const prefix = `allegro-publication:${ownerId}:`;
+        const entries = await listBlobEntries(prefix);
+        const receipts = await blobs.getMany(entries.map(entry => entry.key));
+        for (const entry of entries) {
+          const receipt = receipts.get(entry.key);
+          if (String(receipt?.offerId) !== offerId) continue;
+          if (receipt.sellerId && receipt.sellerId !== status.account?.id) continue;
+          const [storeId, productId] = entry.key.slice(prefix.length).split(':');
+          if (storeId && productId && await findOwned(storeId, user.id, getMembers)) matches.push({ storeId, productId });
+        }
       }
     }
     if (!matches.length) {
@@ -556,7 +565,7 @@ export default async (request: Request) => {
           const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
           if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
           const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-          const source = { ...product, ...overrides };
+          const source = { ...product, ...overrides, __sellioStoreId: storeId };
           return source;
         }
       }
@@ -566,8 +575,20 @@ export default async (request: Request) => {
     const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as any;
     if (!product) throw new AllegroError('Powiązany produkt został usunięty z Sellnexo.', 404);
     const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as any;
-    const source = { ...product, ...overrides };
+    const source = { ...product, ...overrides, __sellioStoreId: storeId };
     return source;
+  };
+  const loadAssignedTemplate = async (ownerId: string, product: Record<string, unknown> | undefined, storeId: string | undefined) => {
+    if (!product || !storeId) return undefined;
+    const entries = await draftBlobs.list({ prefix: `allegro-template:${ownerId}:` });
+    const templates = (await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })))).filter((value): value is AllegroTemplate => Boolean(value && typeof value === 'object'));
+    return templateForProduct(templates, product, storeId);
+  };
+  const loadSourceProduct = async (storeId: string, productId: string) => {
+    const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
+    if (!product) return undefined;
+    const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
+    return { ...product, ...(overrides || {}), __sellioStoreId: storeId };
   };
   const offerSource = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/source$/);
   if (offerSource) {
@@ -576,8 +597,8 @@ export default async (request: Request) => {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const source = await resolveOfferSource(service, accountId, offerSource[1]);
-      const images = Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image.src || image.url) : [];
-      return json({ ...contentPatch({ images, description: { sections: [{ items: [{ type: 'TEXT', content: combineProductDescription(source.short_description, source.description) }] }] } }), productName: source.name || source.title || '' });
+      const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
+      return json({ ...contentPatch(offerContentForProduct(template, source)), productName: source.name || source.title || '' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
@@ -588,7 +609,9 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await activateAllegroOffer(service, accountId, activateOffer[1], async current => {
         const source = await resolveOfferSource(service, accountId, activateOffer[1], current);
-        return combineProductDescription(source.short_description, source.description);
+        const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
+        const rendered = offerContentForProduct(template, source);
+        return { description: rendered.description, images: rendered.images };
       }));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
@@ -687,7 +710,32 @@ export default async (request: Request) => {
       return json({ connected: true, account: account.hostname }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.' }, 400); }
   }
-  const templateMatch = url.pathname.match(/^\/v1\/admin\/allegro\/templates(?:\/([\w-]+))?$/);
+  if (request.method === 'GET' && url.pathname === '/v1/admin/allegro/templates/categories') {
+    try {
+      const categories = new Map<string, { storeId: string; categoryId: string; categoryName: string; storeName?: string }>();
+      const storeEntries = await listBlobEntries('store:');
+      for (const entry of storeEntries) {
+        const storeId = entry.key.slice('store:'.length);
+        const connection = await blobs.get(entry.key, { type: 'json' }) as Connection | null;
+        if (!connection || !await findOwned(storeId, user.id, getMembers)) continue;
+        const storeName = String(connection.metadata?.name || '').trim() || undefined;
+        const productEntries = await listBlobEntries(`product:${storeId}:`);
+        const products = await mapConcurrent(productEntries, 10, entry => blobs.get(entry.key, { type: 'json' }) as Promise<Record<string, unknown> | null>);
+        for (const product of products) {
+          if (!Array.isArray(product?.categories)) continue;
+          for (const category of product.categories) {
+            const item = (category && typeof category === 'object' ? category : { name: category }) as Record<string, unknown>;
+            const categoryId = String(item.id ?? item.slug ?? item.name ?? '').trim();
+            const categoryName = String(item.name ?? item.slug ?? item.id ?? '').trim();
+            if (!categoryId || !categoryName) continue;
+            categories.set(`${storeId}:${categoryId}`, { storeId, categoryId, categoryName, ...(storeName ? { storeName } : {}) });
+          }
+        }
+      }
+      return json({ categories: [...categories.values()].sort((a, b) => `${a.storeName || ''} ${a.categoryName}`.localeCompare(`${b.storeName || ''} ${b.categoryName}`, 'pl')) });
+    } catch { return json({ error: 'Nie udało się odczytać kategorii produktów.' }, 503); }
+  }
+  const templateMatch = url.pathname.match(/^\/v1\/admin\/allegro\/templates(?:\/(?!categories(?:\/|$))([\w-]+))?$/);
   if (templateMatch) {
     const prefix = `allegro-template:${user.id}:`;
     if (request.method === 'GET' && !templateMatch[1]) {
@@ -705,8 +753,16 @@ export default async (request: Request) => {
         if (template.id !== templateMatch[1]) return json({ error: 'Identyfikator szablonu nie pasuje do adresu.' }, 400);
         const key = `${prefix}${template.id}`;
         const existing = await draftBlobs.get(key, { type: 'json' }) as Record<string, unknown> | null;
+        const entries = await draftBlobs.list({ prefix });
+        const existingTemplates = (await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })))).filter((value): value is Record<string, unknown> => Boolean(value && typeof value === 'object'));
+        const hasOtherDefault = existingTemplates.some(item => String(item.id || '') !== template.id && item.status === 'active' && item.isDefault === true);
+        const hasOtherActive = existingTemplates.some(item => String(item.id || '') !== template.id && item.status === 'active');
+        const isDefault = template.status === 'active' && (template.isDefault || (!hasOtherDefault && !existing?.isDefault && !hasOtherActive));
+        if (isDefault) {
+          await Promise.all(existingTemplates.filter(item => String(item.id || '') !== template.id && item.isDefault === true).map(item => draftBlobs.setJSON(`${prefix}${String(item.id)}`, { ...item, isDefault: false })));
+        }
         const now = new Date().toISOString();
-        const saved = { ...template, createdAt: typeof existing?.createdAt === 'string' ? existing.createdAt : now, updatedAt: now };
+        const saved = { ...template, isDefault, createdAt: typeof existing?.createdAt === 'string' ? existing.createdAt : now, updatedAt: now };
         await draftBlobs.setJSON(key, saved);
         return json({ template: saved });
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szablon.' }, 400); }
@@ -747,6 +803,10 @@ export default async (request: Request) => {
         checkedDraft = normalizeDraft(draft);
         const issues = publicationIssues(checkedDraft);
         if (issues.length) return json({ error: `Uzupełnij przed publikacją: ${issues.join(', ')}.` }, 400);
+        if (!checkedDraft.offerTemplate) {
+          const sourceProduct = await loadSourceProduct(draftMatch[1], checkedDraft.productId);
+          checkedDraft.offerTemplate = await loadAssignedTemplate(user.id, sourceProduct, draftMatch[1]) || null;
+        }
         offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szkic.' }, 400); }
       const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) }, previousRow ? { onlyIfMatch: previousRow.etag } : { onlyIfNew: true });

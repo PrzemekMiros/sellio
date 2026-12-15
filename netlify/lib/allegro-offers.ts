@@ -55,6 +55,22 @@ function offerContent(draft: AllegroDraft) {
   return { images, description: { sections } };
 }
 
+/** Builds the same template content for an already published offer resolved to a catalog product. */
+export function offerContentForProduct(template: AllegroDraft['offerTemplate'], source: Record<string, any>) {
+  if (!template) return offerContent({
+    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: String(source.price ?? source.regular_price ?? ''), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
+    categoryId: '', ean: String(source.ean || source.global_unique_id || ''), description: [source.short_description, source.description].filter(value => typeof value === 'string' && value.trim()).join('\n'), images: Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter(Boolean) : [],
+    condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '', offerTemplate: null,
+  });
+  const attributes = Array.isArray(source.attributes) ? source.attributes.map((item: any) => ({ id: '', name: String(item?.name || 'Parametr'), product: false, values: Array.isArray(item?.options) ? item.options.map(String) : [String(item?.value || '')] })).filter(item => item.values.some(Boolean)) : [];
+  return offerContent({
+    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: String(source.price ?? source.regular_price ?? ''), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
+    categoryId: '', ean: String(source.ean || source.global_unique_id || ''), description: [source.short_description, source.description].filter(value => typeof value === 'string' && value.trim()).join('\n'),
+    images: Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter((value: unknown): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 16) : [],
+    condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '', sku: String(source.sku || ''), parameters: attributes, offerTemplate: template,
+  });
+}
+
 export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: string) {
   const missing = publicationIssues(draft);
   if (missing.length) throw new AllegroError(`Uzupełnij przed publikacją: ${missing.join(', ')}.`, 400);
