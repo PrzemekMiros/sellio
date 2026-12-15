@@ -10,7 +10,7 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.getByLabel('Nazwa szablonu').fill('Akcesoria off-road');
   await page.getByLabel('Kategoria lub zastosowanie').fill('Motoryzacja / Off-road');
   await page.getByLabel('Status').selectOption('active');
-  await page.getByLabel('Szablon domyślny').check();
+  await page.getByLabel('Domyślny').check();
   await page.locator('.at-section-card').first().getByLabel('Treść').focus();
   const tagSelect = page.locator('.at-section-card').first().getByRole('combobox', { name: 'Wstaw tag Sellnexo' });
   await tagSelect.click();

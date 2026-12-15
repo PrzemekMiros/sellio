@@ -222,8 +222,8 @@ body:has(.product-editor[open]) { overflow: hidden; }
   top: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
-  left: var(--sidebar-width) !important;
-  width: calc(100% - var(--sidebar-width)) !important;
+  left: 0 !important;
+  width: 100% !important;
   padding: 0 !important;
   align-items: flex-start !important;
   overflow: hidden !important;
@@ -234,9 +234,24 @@ body:has(.product-editor[open]) { overflow: hidden; }
   z-index: 1001;
   border-radius: 0 !important;
 }
-.product-editor-ant-modal { top: 16px !important; height: calc(100dvh - 32px) !important; max-width: calc(100vw - var(--sidebar-width) - 32px); margin: 0 auto; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-card) !important; box-shadow: var(--shadow-card) !important; overflow: hidden; }
+.product-editor-ant-modal {
+  position: fixed !important;
+  top: 16px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  left: calc(var(--sidebar-width) + 16px) !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-card) !important;
+  overflow: hidden;
+}
 .product-editor-ant-modal .ant-modal-content,
-.product-editor-ant-modal .ant-modal-body { height: calc(100dvh - 32px) !important; box-sizing: border-box; }
+.product-editor-ant-modal .ant-modal-body { height: 100% !important; box-sizing: border-box; }
 .product-editor-ant-modal .ant-modal-content,
 .product-editor-ant-modal .ant-modal-body { display: flex; flex-direction: column; min-height: 0; }
 .product-editor-ant-host { display: flex; flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
@@ -300,7 +315,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .product-editor-ant-host .rich-description-editor textarea.rich-editor-code { color: transparent !important; background: transparent !important; -webkit-text-fill-color: transparent !important; }
 @media (max-width: 900px) {
   .product-editor-ant-modal-wrap { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; padding: 0 !important; overflow: hidden !important; }
-  .product-editor-ant-modal { top: 8px !important; width: calc(100vw - 16px) !important; height: calc(100dvh - 16px) !important; max-width: calc(100vw - 16px); margin: 0 auto; }
+  .product-editor-ant-modal { top: 8px !important; right: 8px !important; bottom: 8px !important; left: 8px !important; width: auto !important; height: auto !important; max-width: none; }
 }
 .catalog-product-editor .product-editor-footer { padding: 14px max(28px, calc((100% - 1290px) / 2)); }
 .catalog-product-editor .product-editor-actions { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; }
