@@ -809,6 +809,7 @@ export default async (request: Request) => {
         }
         if (checkedDraft.offerTemplate && sourceProduct) {
           checkedDraft.description = String(sourceProduct.description || '');
+          checkedDraft.shortDescription = String(sourceProduct.short_description || '');
           checkedDraft.additionalDescriptions = Object.fromEntries([1, 2, 3, 4].map(index => [`opis_dodatkowy_${index}`, String(sourceProduct[`description_additional_${index}`] || '')]));
         }
         offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);

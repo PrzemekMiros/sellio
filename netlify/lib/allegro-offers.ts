@@ -30,6 +30,7 @@ function offerContent(draft: AllegroDraft) {
   const tags: Record<string, string> = { nazwa: draft.title, nazwa_oferty: draft.title, opis: plainText(draft.description), cena: values.price, producent: values.manufacturer, cechy_lista: values.parameters, ean: draft.ean, sku: draft.sku || '' };
   for (const index of [1, 2, 3, 4]) tags[`opis_dodatkowy_${index}`] = draft.additionalDescriptions?.[`opis_dodatkowy_${index}`] || '';
   tags.opis = draft.description;
+  tags.opis_krotki = draft.shortDescription || '';
   const substitute = (value: string) => value.replace(/\[([a-z_0-9]+)\]/g, (match, key) => tags[key] ?? match);
   for (const section of draft.offerTemplate.sections) {
     const items: Array<{ type: string; content?: string; url?: string }> = [];
@@ -69,6 +70,7 @@ export function offerContentForProduct(template: AllegroDraft['offerTemplate'], 
     productId: String(source.id || ''), title: String(source.name || source.title || ''), price: String(source.price ?? source.regular_price ?? ''), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
     categoryId: '', ean: String(source.ean || source.global_unique_id || ''), description: String(source.description || ''),
     additionalDescriptions: Object.fromEntries([1, 2, 3, 4].map(index => [`opis_dodatkowy_${index}`, String(source[`description_additional_${index}`] || '')])),
+    shortDescription: String(source.short_description || ''),
     images: Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter((value: unknown): value is string => typeof value === 'string' && /^https:\/\//i.test(value)).slice(0, 16) : [],
     condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '', sku: String(source.sku || ''), parameters: attributes, offerTemplate: template,
   });
