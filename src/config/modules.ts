@@ -71,10 +71,10 @@ export const navigation: NavigationItem[] = [
     page('Dane konta', 'ustawienia/dane-konta', 'settings', 'Dane konta i bezpieczeństwo.', 'Ustawienia'),
     page('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.', 'Ustawienia'),
     page('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.', 'Ustawienia'),
+    page('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.', 'Ustawienia'),
   ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
-  link('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],

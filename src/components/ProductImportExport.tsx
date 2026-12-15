@@ -1,0 +1,145 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Badge, Button, Card, Checkbox, Collapse, ConfigProvider, Descriptions, Empty, Form, Result, Select, Space, Spin, Steps, Tag, Typography, theme } from 'antd';
+import { CheckCircleOutlined, CloudDownloadOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons';
+import AdminAntProvider from './ui/AdminAntProvider';
+import { authenticatedFetch, databaseFetch } from '../lib/auth';
+
+type Provider = 'woocommerce' | 'prestashop';
+type InventorySettings = { inventory_source?: string; sync_stock?: boolean; sync_prices?: boolean; protect_source?: boolean };
+type Store = { id: string; external_id: string; provider: Provider; name: string; site_url: string; credentials: { backend_url?: string; inventory_sync?: InventorySettings } };
+type Category = { id: string | number; name: string };
+type ImportValues = { mode: 'incremental' | 'full'; categories?: string[] };
+type SyncValues = { inventory_source: string; sync_stock: boolean; sync_prices: boolean; protect_source: boolean };
+
+const providerMeta = (provider: Provider) => provider === 'prestashop' ? { name: 'PrestaShop', short: 'PS' } : { name: 'WooCommerce', short: 'WOO' };
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
+
+async function readJson(response: Response) {
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji.');
+  return data;
+}
+
+function ProductImportExportContent() {
+  const { token } = theme.useToken();
+  const [stores, setStores] = useState<Store[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [categories, setCategories] = useState<Record<string, Category[]>>({});
+  const [categoryLoading, setCategoryLoading] = useState<Record<string, boolean>>({});
+  const [categoryErrors, setCategoryErrors] = useState<Record<string, string>>({});
+  const [importing, setImporting] = useState<Record<string, boolean>>({});
+  const [feedback, setFeedback] = useState<Record<string, { type: 'success' | 'error' | 'info'; text: string }>>({});
+  const [syncFeedback, setSyncFeedback] = useState('');
+
+  const loadCategories = async (store: Store) => {
+    if (store.provider !== 'prestashop') return;
+    setCategoryLoading(current => ({ ...current, [store.id]: true }));
+    setCategoryErrors(current => ({ ...current, [store.id]: '' }));
+    try {
+      const backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
+      const response = await authenticatedFetch(`${backend}/v1/admin/prestashop/stores/${encodeURIComponent(store.external_id)}/categories`);
+      const data = await readJson(response);
+      if (!Array.isArray(data?.categories)) throw new Error('Nieprawidłowa odpowiedź listy kategorii.');
+      setCategories(current => ({ ...current, [store.id]: data.categories.map((item: Category) => ({ id: String(item.id), name: String(item.name) })) }));
+    } catch (reason) {
+      setCategoryErrors(current => ({ ...current, [store.id]: errorMessage(reason, 'Nie udało się pobrać kategorii.') }));
+    } finally { setCategoryLoading(current => ({ ...current, [store.id]: false })); }
+  };
+
+  const loadStores = async () => {
+    setLoading(true); setError('');
+    try {
+      const activeResponse = await authenticatedFetch('/v1/admin/integrations/stores');
+      const activeStores = await readJson(activeResponse);
+      if (!Array.isArray(activeStores)) throw new Error('Nieprawidłowa odpowiedź aktywnych integracji.');
+      const activeIds = new Set(activeStores.map((store: { id: string }) => store.id));
+      const response = await databaseFetch('stores?provider=in.(woocommerce,prestashop)&select=id,external_id,provider,name,site_url,credentials&order=updated_at.desc');
+      const records = await readJson(response);
+      if (!Array.isArray(records)) throw new Error('Nieprawidłowa odpowiedź listy sklepów.');
+      const seen = new Set<string>();
+      const nextStores = records.filter((store: Store) => store?.id && activeIds.has(store.id) && store.external_id && (store.provider === 'woocommerce' || store.provider === 'prestashop') && !seen.has(store.id) && seen.add(store.id));
+      setStores(nextStores);
+      nextStores.filter(store => store.provider === 'prestashop').forEach(store => void loadCategories(store));
+    } catch (reason) { setError(errorMessage(reason, 'Nie udało się pobrać zapisanych integracji.')); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => {
+    void loadStores();
+    const refresh = () => void loadStores();
+    window.addEventListener('sellio:integrations-changed', refresh);
+    return () => window.removeEventListener('sellio:integrations-changed', refresh);
+  }, []);
+
+  const syncStoreOptions = useMemo(() => stores.map(store => ({ value: store.id, label: `${store.name} · ${providerMeta(store.provider).name}` })), [stores]);
+
+  const importStore = async (store: Store, values: ImportValues) => {
+    setImporting(current => ({ ...current, [store.id]: true }));
+    setFeedback(current => ({ ...current, [store.id]: { type: 'info', text: 'Pobieranie katalogu…' } }));
+    try {
+      const backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
+      const path = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
+      const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: values.mode, category_ids: values.categories || [] }) });
+      const data = await readJson(response);
+      const message = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji.` : ''}`;
+      setFeedback(current => ({ ...current, [store.id]: { type: 'success', text: values.categories?.length ? `${message} Zakres: ${values.categories.length} kategorii.` : message } }));
+    } catch (reason) { setFeedback(current => ({ ...current, [store.id]: { type: 'error', text: errorMessage(reason, 'Nie udało się zaimportować katalogu.') } })); }
+    finally { setImporting(current => ({ ...current, [store.id]: false })); }
+  };
+
+  const saveSync = async (values: SyncValues) => {
+    setSyncFeedback('Zapisywanie zasad…');
+    try {
+      const store = stores.find(item => item.id === values.inventory_source);
+      const response = await databaseFetch(`stores?id=eq.${encodeURIComponent(values.inventory_source)}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ credentials: { ...store?.credentials, inventory_sync: values } }) });
+      const data = await readJson(response);
+      if (!Array.isArray(data) || !data.length) throw new Error('Nie udało się zapisać zasad synchronizacji.');
+      setStores(current => current.map(item => item.id === values.inventory_source ? { ...item, credentials: { ...item.credentials, inventory_sync: values } } : item));
+      setSyncFeedback('Zasady synchronizacji zostały zapisane.');
+    } catch (reason) { setSyncFeedback(errorMessage(reason, 'Nie udało się zapisać zasad synchronizacji.')); }
+  };
+
+  if (loading) return <Card data-catalog-state><Space><Spin size="small" />Pobieranie zapisanych integracji…</Space></Card>;
+  if (error) return <Result status="error" title="Nie udało się wczytać importu produktów" subTitle={error} extra={<Button type="primary" icon={<ReloadOutlined />} onClick={() => void loadStores()}>Spróbuj ponownie</Button>} />;
+  if (!stores.length) return <Card data-catalog-state><Empty description="Brak integracji obsługujących import produktów"><Button type="primary" href="/admin/integracje">Przejdź do integracji</Button></Empty></Card>;
+
+  return <Space direction="vertical" size={token.paddingLG} style={{ width: '100%' }} data-catalog-accordions aria-live="polite">
+    <ConfigProvider theme={{ components: { Steps: { colorText: token.colorText, colorTextDescription: token.colorTextSecondary, colorTextDisabled: token.colorTextSecondary, colorSplit: token.colorBorderSecondary } } }}>
+      <Card
+        title={<Space size={token.marginSM}><CloudDownloadOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><span><Typography.Text strong>Import produktów</Typography.Text><Typography.Text type="secondary" style={{ display: 'block', fontSize: token.fontSizeSM }}>Synchronizuj katalog z połączonym sklepem</Typography.Text></span></Space>}
+        extra={<Badge status="processing" text={`${stores.length} ${stores.length === 1 ? 'połączony sklep' : 'połączone sklepy'}`} />}
+        styles={{ header: { paddingInline: token.paddingLG }, body: { padding: token.paddingLG, background: token.colorPrimaryBg } }}
+      >
+        <Steps size="small" current={0} responsive items={[{ title: <Typography.Text strong>Wybierz sklep</Typography.Text> }, { title: 'Ustal zakres' }, { title: 'Uruchom import' }]} />
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginLG }}>Wybierz kartę sklepu poniżej, ustaw zakres danych i uruchom import.</Typography.Text>
+      </Card>
+    </ConfigProvider>
+    <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}>
+      {stores.map(store => {
+        const meta = providerMeta(store.provider); const isImporting = Boolean(importing[store.id]); const categoryOptions = (categories[store.id] || []).map(category => ({ value: String(category.id), label: category.name }));
+        return <Card key={store.id} data-store-id={store.id} title={<Space><Tag color={store.provider === 'prestashop' ? 'blue' : 'purple'}>{meta.short}</Tag><span>{store.name}</span></Space>} extra={<Typography.Text type="secondary" ellipsis={{ tooltip: `${meta.name} · ${store.site_url}` }} style={{ maxWidth: 360 }}>{meta.name} · {store.site_url}</Typography.Text>} styles={{ body: { padding: token.paddingLG } }}>
+          <Collapse ghost items={[{ key: store.id, label: 'Ustawienia importu', children: <Form layout="vertical" initialValues={{ mode: 'incremental', categories: [] }} onFinish={values => void importStore(store, values)}>
+            <Descriptions size="small" column={{ xs: 1, sm: 3 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
+            <Form.Item name="mode" label="Zakres importu" style={{ marginTop: token.marginLG }}><Select options={[{ value: 'incremental', label: 'Tylko nowe i zmienione produkty' }, { value: 'full', label: 'Cały katalog produktów' }]} /></Form.Item>
+            {store.provider === 'prestashop' && <Form.Item name="categories" label="Kategorie do synchronizacji" extra="Brak zaznaczeń oznacza wszystkie kategorie."><Select mode="multiple" allowClear placeholder={categoryLoading[store.id] ? 'Pobieranie kategorii…' : categoryErrors[store.id] ? 'Nie udało się pobrać kategorii' : categoryOptions.length ? 'Wszystkie kategorie' : 'Brak kategorii do wyboru'} loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} /></Form.Item>}
+            {categoryErrors[store.id] && <Alert type="warning" showIcon message={categoryErrors[store.id]} action={<Button size="small" icon={<ReloadOutlined />} onClick={() => void loadCategories(store)}>Ponów</Button>} />}
+            <Button type="primary" htmlType="submit" loading={isImporting} disabled={categoryLoading[store.id]} icon={<CloudDownloadOutlined />} style={{ marginTop: token.marginSM, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Importuj produkty</Button>
+            {feedback[store.id] && <Alert type={feedback[store.id].type} showIcon message={feedback[store.id].text} style={{ marginTop: token.marginLG }} />}
+          </Form> }]} />
+        </Card>;
+      })}
+    </Space>
+    <Card title={<Space><SettingOutlined />Synchronizacja magazynu → Allegro</Space>} extra={<Tag color="processing">STANY I CENY</Tag>} styles={{ body: { padding: token.paddingLG } }}>
+      <Typography.Paragraph type="secondary">Wybierz sklep będący źródłem danych dla ofert.</Typography.Paragraph>
+      <Form layout="vertical" initialValues={{ inventory_source: stores.find(store => store.credentials?.inventory_sync)?.id || stores[0].id, sync_stock: true, sync_prices: true, protect_source: true }} onFinish={saveSync}>
+        <Form.Item name="inventory_source" label="Główny magazyn"><Select options={syncStoreOptions} /></Form.Item>
+        <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}><Form.Item name="sync_stock" valuePropName="checked" noStyle><Checkbox>Synchronizuj stany magazynowe</Checkbox></Form.Item><Form.Item name="sync_prices" valuePropName="checked" noStyle><Checkbox>Synchronizuj ceny</Checkbox></Form.Item><Form.Item name="protect_source" valuePropName="checked" noStyle><Checkbox>Chroń dane sklepu źródłowego</Checkbox></Form.Item></Space>
+        <Button type="primary" htmlType="submit" icon={<CheckCircleOutlined />} style={{ marginTop: token.marginLG, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Zapisz zasady synchronizacji</Button>
+      </Form>
+      {syncFeedback && <Alert type={syncFeedback.includes('zapisane') ? 'success' : 'info'} showIcon message={syncFeedback} style={{ marginTop: token.marginLG }} />}
+    </Card>
+  </Space>;
+}
+
+export default function ProductImportExport() { return <AdminAntProvider><ProductImportExportContent /></AdminAntProvider>; }
