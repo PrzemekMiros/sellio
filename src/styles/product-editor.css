@@ -262,6 +262,11 @@ body:has(.product-editor[open]) { overflow: hidden; }
   box-shadow: var(--shadow-card) !important;
   overflow: hidden;
 }
+/* Ant's focus container must carry the fixed dialog height to the form. */
+.product-editor-ant-modal > div:has(> .ant-modal-content) {
+  height: 100%;
+  min-height: 0;
+}
 .product-editor-ant-modal .ant-modal-content,
 .product-editor-ant-modal .ant-modal-body { height: 100% !important; box-sizing: border-box; }
 .product-editor-ant-modal .ant-modal-content,
@@ -279,6 +284,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
   min-width: 0;
   margin: 0;
   transform: none !important;
+  min-height: 0;
   box-sizing: border-box;
   overflow: hidden;
   border: 0;
