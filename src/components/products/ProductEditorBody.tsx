@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
+import { authenticatedFetch } from '../../lib/auth';
+import type { AllegroTemplate } from '../../lib/allegro-templates';
 
 const tabs = [
   ['product', 'Produkt'],
@@ -14,6 +16,16 @@ const tabs = [
 
 const textField = (name: string, props: Record<string, unknown> = {}) => <Input name={name} {...props} />;
 const readOnlyField = (name: string, placeholder?: string) => <Input name={name} readOnly placeholder={placeholder} />;
+
+function additionalDescriptionIndexes(template: AllegroTemplate | undefined) {
+  if (!template) return [];
+  const indexes = new Set<number>();
+  for (const section of template.sections) {
+    const source = `${section.heading}\n${section.content}`;
+    for (const match of source.matchAll(/\[opis_dodatkowy_([1-4])\]/gi)) indexes.add(Number(match[1]));
+  }
+  return [...indexes].sort((a, b) => a - b);
+}
 
 const richEditorSelections = new WeakMap<HTMLElement, Range>();
 
@@ -317,6 +329,44 @@ function ProductEditorContent() {
   const { token } = theme.useToken();
   const [activeTab, setActiveTab] = useState('product');
   const [shipping, setShipping] = useState(true);
+  const [templates, setTemplates] = useState<AllegroTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const initialTemplateFieldsHydrated = useRef(false);
+  const selectedTemplate = templates.find(template => template.id === selectedTemplateId);
+  const additionalDescriptions = additionalDescriptionIndexes(selectedTemplate);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTemplatesLoading(true);
+    authenticatedFetch('/v1/admin/allegro/templates')
+      .then(async response => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data?.templates)) throw new Error('Nie udało się pobrać szablonów oferty.');
+        if (!cancelled) setTemplates(data.templates.filter((template: AllegroTemplate) => template.status === 'active'));
+      })
+      .catch(() => { if (!cancelled) setTemplates([]); })
+      .finally(() => { if (!cancelled) setTemplatesLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!templates.length) {
+      setSelectedTemplateId('');
+      return;
+    }
+    setSelectedTemplateId(current => current && templates.some(template => template.id === current)
+      ? current
+      : templates.find(template => template.isDefault)?.id || templates[0].id);
+  }, [templates]);
+
+  useEffect(() => {
+    if (initialTemplateFieldsHydrated.current || !selectedTemplateId || !additionalDescriptions.length) return;
+    initialTemplateFieldsHydrated.current = true;
+    window.dispatchEvent(new Event('product-editor:hydrate-values'));
+    window.dispatchEvent(new Event('product-editor:hydrate-rich-editors'));
+  }, [selectedTemplateId, additionalDescriptions.length]);
+
   useEffect(() => {
     const syncTab = (event: Event) => setActiveTab((event as CustomEvent<string>).detail);
     window.addEventListener('product-editor:tab', syncTab);
@@ -528,8 +578,8 @@ function ProductEditorContent() {
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
-          <div className="information-context"><Field label="Kanał"><Select data-information-channel defaultValue="Domyślny" options={[{ value: 'Domyślny', label: 'Domyślny' }]} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
-          <Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large /></> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
+          <div className="information-context"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
+          <Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>

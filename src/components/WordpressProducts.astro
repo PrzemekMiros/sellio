@@ -60,6 +60,7 @@ import '../styles/product-list.css';
   const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
   const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
   let editorProduct: Record<string, any> | null = null;
+  let editorValueHydrator: (() => void) | null = null;
   let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
   let editorMediaDirty = false;
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
@@ -491,6 +492,7 @@ import '../styles/product-list.css';
       const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
       return field.name ? [[field.name, field.value] as const] : [];
     }));
+    for (const [name, value] of Object.entries(product)) if (!editorValues.has(name) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) editorValues.set(name, String(value));
     const notifyEditorValues = () => editorForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(input => {
       const value = editorValues.get(input.name);
       if (value !== undefined) {
@@ -501,6 +503,9 @@ import '../styles/product-list.css';
       }
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    if (editorValueHydrator) window.removeEventListener('product-editor:hydrate-values', editorValueHydrator);
+    editorValueHydrator = notifyEditorValues;
+    window.addEventListener('product-editor:hydrate-values', editorValueHydrator);
     notifyEditorValues();
     window.dispatchEvent(new Event('product-editor:open'));
     requestAnimationFrame(() => requestAnimationFrame(notifyEditorValues));
@@ -588,7 +593,7 @@ import '../styles/product-list.css';
     editorFeedback.textContent = 'Zapisuję zmiany…';
     const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
     const values = new FormData(editorForm); const id = String(values.get('id')); const productName = String(values.get('name') || editorProduct?.name || 'Produkt'); const payload: Record<string, unknown> = {};
-    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description']) payload[field] = values.get(field) || null;
+    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) payload[field] = values.get(field) || null;
     payload.price = payload.sale_price || payload.regular_price;
     if (editorMediaDirty) payload.images = editorImages;
     if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);

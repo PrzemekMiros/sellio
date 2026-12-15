@@ -228,6 +228,14 @@ body:has(.product-editor[open]) { overflow: hidden; }
   align-items: flex-start !important;
   overflow: hidden !important;
 }
+.product-editor-ant-modal-wrap--closed {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+.product-editor-ant-modal--closed,
+.product-editor-ant-modal--closed .ant-modal-mask {
+  pointer-events: none !important;
+}
 .product-editor-loading {
   position: fixed;
   inset: 0 0 0 var(--sidebar-width);
