@@ -92,7 +92,8 @@ function localTemplateContent(template: any, product: Record<string, any>) {
   const sections: any[] = [];
   for (const section of template.sections || []) {
     if (section.type === 'image') {
-      const sourceImages = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? images : images.slice(section.imageSource?.startsWith('image_') ? Number(section.imageSource.slice(6)) : 0, (section.imageSource?.startsWith('image_') ? Number(section.imageSource.slice(6)) : 0) + 1);
+      const imageIndex = section.imageSource?.startsWith('image_') ? Number(section.imageSource.slice(6)) - 1 : 0;
+      const sourceImages = section.imageSource === 'url' ? [section.imageUrl] : section.imageSource === 'gallery' ? images : images.slice(imageIndex, imageIndex + 1);
       for (const url of sourceImages.filter(Boolean)) sections.push({ type: 'IMAGE', url });
     } else {
       const content = section.type === 'product' ? (section.fields || []).filter((field: string) => values[field]).map((field: string) => `${field}: ${values[field]}`).join('\n') : section.content || '';

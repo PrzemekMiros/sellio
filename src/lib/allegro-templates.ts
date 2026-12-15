@@ -51,6 +51,12 @@ export function templateMatchesProduct(template: AllegroTemplate, product: Recor
 
 export function templateForProduct(templates: AllegroTemplate[], product: Record<string, unknown> | undefined, storeId: string | undefined): AllegroTemplate | undefined {
   const active = templates.filter(template => template.status === 'active');
+  const selectedId = typeof product?.allegro_template_id === 'string' ? product.allegro_template_id.trim() : '';
+  if (selectedId) {
+    const selected = active.find(template => template.id === selectedId);
+    if (!selected) throw new Error('Szablon wybrany w produkcie jest niedostępny lub nieaktywny. Wybierz aktywny szablon w edycji produktu.');
+    return selected;
+  }
   return active.find(template => templateMatchesProduct(template, product, storeId))
     || active.find(template => template.isDefault)
     || active[0];

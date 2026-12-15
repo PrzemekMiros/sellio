@@ -10,7 +10,7 @@ test('AI fills all selected template descriptions and persists them', async ({ p
       if (String(input).endsWith('/ai/product-descriptions')) {
         const fields=JSON.parse(init.body).additionalFields;
         if (JSON.stringify(fields)!==JSON.stringify(['opis_dodatkowy_1','opis_dodatkowy_2','opis_dodatkowy_3'])) return Response.json({error:'Wrong template fields'},{status:400});
-        return Response.json({description:'<p>Main generated</p>',additionalDescriptions:Object.fromEntries(fields.map((f,i)=>[f,'<p>Additional '+(i+1)+'</p>']))});
+        return Response.json({shortDescription:'<p>Short generated</p>',description:'<p>Main generated</p>',additionalDescriptions:Object.fromEntries(fields.map((f,i)=>[f,'<p>Additional '+(i+1)+'</p>']))});
       }
     `);
     expect(patched).not.toBe(source);
@@ -21,14 +21,16 @@ test('AI fills all selected template descriptions and persists them', async ({ p
   await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
   await expect(page.locator('[data-rich-editor="description_additional_3"]')).toBeAttached();
   const short = page.locator('[data-rich-editor="short_description"] [data-editor-html]');
-  const original = await short.inputValue();
   await page.locator('[data-ai-description-open]').click();
   const modal = page.locator('.product-ai-modal');
   await modal.getByRole('button', { name: 'Generuj', exact: true }).click();
   await expect(modal.locator('[data-ai-additional-preview]')).toHaveCount(3);
+  await expect(modal.locator('[data-ai-short-preview]')).toHaveText('Short generated');
   await modal.getByRole('button', { name: 'Zastosuj w edytorze' }).click();
   for (let i=1;i<=3;i++) await expect(page.locator(`[data-rich-editor="description_additional_${i}"] [data-editor-html]`)).toHaveValue(`<p>Additional ${i}</p>`);
-  await expect(short).toHaveValue(original);
+  await expect(short).toHaveValue('<p>Short generated</p>');
+  await expect(page.locator('[data-rich-editor="description"] [data-editor-html]')).toHaveValue('<p>Main generated</p>');
   await page.locator('.product-editor-ant-modal').getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('sellnexo-public-demo-v2'))).toContain('Additional 3');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sellnexo-public-demo-v2'))).toContain('Short generated');
 });

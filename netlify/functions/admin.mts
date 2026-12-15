@@ -803,9 +803,13 @@ export default async (request: Request) => {
         checkedDraft = normalizeDraft(draft);
         const issues = publicationIssues(checkedDraft);
         if (issues.length) return json({ error: `Uzupełnij przed publikacją: ${issues.join(', ')}.` }, 400);
-        if (!checkedDraft.offerTemplate) {
-          const sourceProduct = await loadSourceProduct(draftMatch[1], checkedDraft.productId);
+        const sourceProduct = await loadSourceProduct(draftMatch[1], checkedDraft.productId);
+        if (sourceProduct?.allegro_template_id || !checkedDraft.offerTemplate) {
           checkedDraft.offerTemplate = await loadAssignedTemplate(user.id, sourceProduct, draftMatch[1]) || null;
+        }
+        if (checkedDraft.offerTemplate && sourceProduct) {
+          checkedDraft.description = String(sourceProduct.description || '');
+          checkedDraft.additionalDescriptions = Object.fromEntries([1, 2, 3, 4].map(index => [`opis_dodatkowy_${index}`, String(sourceProduct[`description_additional_${index}`] || '')]));
         }
         offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szkic.' }, 400); }

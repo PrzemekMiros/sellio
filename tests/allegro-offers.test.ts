@@ -20,6 +20,8 @@ test('automatically selects the category template, then the default, then the fi
   assert.equal(templateForProduct([fallback, category], product, 'store')?.id, 'template-category');
   assert.equal(templateForProduct([fallback, category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-default');
   assert.equal(templateForProduct([category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-category');
+  assert.equal(templateForProduct([fallback, category], { ...product, allegro_template_id: fallback.id }, 'store')?.id, fallback.id);
+  assert.throws(() => templateForProduct([fallback, category], { allegro_template_id: 'deleted' }, 'store'), /nieaktywny/);
 });
 
 test('selected template renders product data and images while SKU becomes the seller reference', () => {
@@ -63,9 +65,9 @@ test('numbered template images survive persistence and select individual gallery
   });
   const restored = normalizeDraft(JSON.parse(JSON.stringify({ ...draft, images, offerTemplate })));
   const payload = offerPayload(restored, 'owner', 'store');
-  assert.deepEqual(payload.description.sections.flatMap(section => section.items.map(item => item.url)), images);
+  assert.deepEqual(payload.description.sections.flatMap(section => section.items.map(item => item.url)), [images[0], ...images.slice(0, 7)]);
   const missing = offerPayload({ ...restored, images: images.slice(0, 2) }, 'owner', 'store');
-  assert.deepEqual(missing.description.sections.flatMap(section => section.items.map(item => item.url)), images.slice(0, 2));
+  assert.deepEqual(missing.description.sections.flatMap(section => section.items.map(item => item.url)), [images[0], ...images.slice(0, 2)]);
 });
 
 test('manufacturer parameters survive draft persistence and go to the product, not the offer', () => {
