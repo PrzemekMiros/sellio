@@ -16,7 +16,7 @@ test('orders Ant Design skeleton keeps its layout and animation', async ({ page 
       });
       const positions = await loader.evaluate(element => {
         const title = element.querySelector('.ant-table-thead')!;
-        const row = element.querySelector('.ant-table-tbody > tr')!;
+        const row = element.querySelector('.ant-table-tbody > tr.ant-table-row')!;
         const animated = element.querySelector('.orders-skeleton-shimmer .ant-skeleton-input')!;
         return {
           inset: title.getBoundingClientRect().top - element.getBoundingClientRect().top,
@@ -29,7 +29,8 @@ test('orders Ant Design skeleton keeps its layout and animation', async ({ page 
       expect(positions.rowGap).toBe(0);
       expect(positions.visibleLabels).toBe(1);
       expect(positions.animation).toBe('orders-loading-shimmer');
-      await expect(page.locator('.orders-commandbar')).toBeVisible();
+      await expect(page.locator('.orders-commandbar')).toHaveCount(0);
+      await expect(page.locator('.orders-filters')).toBeVisible();
     }
   }
   await page.screenshot({path:'test-results/orders-loading-spacing-dark.png'});
