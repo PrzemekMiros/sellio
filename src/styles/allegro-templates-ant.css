@@ -142,34 +142,15 @@
   display: flex;
 }
 
-.page-shell {
-  position: relative;
-}
-
-.page-shell .ant-modal-root {
-  position: absolute;
-  inset: 0;
-  z-index: 1000;
-}
-
-.page-shell .ant-modal-root .ant-modal-wrap {
-  position: absolute;
-  inset: 0;
-  overflow: auto;
-}
-
-.page-shell .ant-modal-root .ant-modal {
-  margin: 24px auto;
-}
-
 .at-ant-preview-modal-wrap {
+  --preview-dialog-gap: 24px;
   position: fixed !important;
   inset: 0 !important;
   left: var(--sidebar-width) !important;
   width: calc(100% - var(--sidebar-width)) !important;
   padding: 24px !important;
   box-sizing: border-box;
-  display: flex !important;
+  display: flex;
   align-items: center;
   justify-content: center;
   overflow: auto !important;
@@ -179,6 +160,24 @@
   top: 0 !important;
   margin: 0 !important;
   max-width: 100%;
+  padding-bottom: 0;
+}
+
+.at-ant-preview-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--preview-dialog-gap));
+  overflow: hidden;
+}
+
+.at-ant-preview-modal :is(.ant-modal-header, .ant-modal-footer) {
+  flex-shrink: 0;
+}
+
+.at-ant-preview-modal .ant-modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @media (max-width: 767px) {
@@ -197,6 +196,7 @@
 
 @media (max-width: 900px) {
   .at-ant-preview-modal-wrap {
+    --preview-dialog-gap: 8px;
     left: 0 !important;
     width: 100% !important;
     padding: 8px !important;

@@ -253,7 +253,7 @@ export default function ProductsTable() {
       />
       </div>
     </div>
-    <Modal open={productEditorOpen} onCancel={() => window.dispatchEvent(new Event('product-editor:close'))} closable={false} footer={null} title={null} width="min(1520px, calc(100vw - var(--sidebar-width) - 32px))" className={`product-editor-ant-modal${productEditorOpen ? '' : ' product-editor-ant-modal--closed'}`} wrapClassName={`product-editor-ant-modal-wrap${productEditorOpen ? '' : ' product-editor-ant-modal-wrap--closed'}`} getContainer={() => document.querySelector('.page-shell') as HTMLElement} styles={{ body: { padding: 0 } }}>
+    <Modal open={productEditorOpen} onCancel={() => window.dispatchEvent(new Event('product-editor:close'))} closable={false} footer={null} title={null} width="min(1520px, calc(100vw - var(--sidebar-width) - 32px))" className={`product-editor-ant-modal${productEditorOpen ? '' : ' product-editor-ant-modal--closed'}`} rootClassName={`product-editor-ant-root${productEditorOpen ? '' : ' product-editor-ant-root--closed'}`} wrapClassName={`product-editor-ant-modal-wrap${productEditorOpen ? '' : ' product-editor-ant-modal-wrap--closed'}`} getContainer={() => document.querySelector('.page-shell') as HTMLElement} styles={{ body: { padding: 0 } }}>
       <div ref={productEditorHost} className="product-editor-ant-host" aria-busy={state.busy} {...(state.busy ? { inert: '' } : {})} />
       {state.busy && <ProductEditorLoading />}
     </Modal>

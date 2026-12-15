@@ -232,6 +232,10 @@ body:has(.product-editor[open]) { overflow: hidden; }
   visibility: hidden !important;
   pointer-events: none !important;
 }
+.product-editor-ant-root--closed {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 .product-editor-ant-modal--closed,
 .product-editor-ant-modal--closed .ant-modal-mask {
   pointer-events: none !important;
