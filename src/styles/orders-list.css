@@ -15,7 +15,7 @@
 .wordpress-orders .orders-filters .ant-picker-input > input { font-weight: 400; }
 .wordpress-orders .orders-filters .orders-filter-label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;
