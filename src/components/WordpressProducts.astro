@@ -503,6 +503,8 @@ import '../styles/product-list.css';
     }));
     for (const [name, value] of Object.entries(product)) if (!editorValues.has(name) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) editorValues.set(name, String(value));
     const notifyEditorValues = () => editorForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(input => {
+      // The template selector is controlled by React and hydrated from the product-open event.
+      if (input.name === 'allegro_template_id') return;
       const value = editorValues.get(input.name);
       if (value !== undefined) {
         // Notify React's input tracker as well as the DOM so subsequent renders retain the data.
@@ -516,7 +518,7 @@ import '../styles/product-list.css';
     editorValueHydrator = notifyEditorValues;
     window.addEventListener('product-editor:hydrate-values', editorValueHydrator);
     notifyEditorValues();
-    window.dispatchEvent(new Event('product-editor:open'));
+    window.dispatchEvent(new CustomEvent('product-editor:open', { detail: product }));
     requestAnimationFrame(() => requestAnimationFrame(notifyEditorValues));
   }
   const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;

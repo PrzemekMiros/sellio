@@ -5,7 +5,7 @@ test('AI fills all selected template descriptions and persists them', async ({ p
     const response = await route.fetch();
     const source = await response.text();
     const patched = source.replace(/(async function previewRequest\([^)]*\)\s*\{)/, `$1
-      if (String(input).endsWith('/allegro/templates')) return Response.json({templates:[{id:'grid',name:'Siatka x4',status:'active',isDefault:true,sections:[1,2,3].map(i=>({id:String(i),type:'text',content:'[opis_dodatkowy_'+i+']',width:'full'}))}]});
+      if (String(input).endsWith('/allegro/templates')) return Response.json({templates:[{id:'default',name:'Domyślny szablon',status:'active',isDefault:true,sections:[]},{id:'grid',name:'Siatka x4',status:'active',sections:[1,2,3].map(i=>({id:String(i),type:'text',content:'[opis_dodatkowy_'+i+']',width:'full'}))}]});
       if (String(input).endsWith('/ai/settings')) return Response.json({configured:true,serverReady:true,model:'fixture',prompt:'Test'});
       if (String(input).endsWith('/ai/product-descriptions')) {
         const fields=JSON.parse(init.body).additionalFields;
@@ -19,6 +19,8 @@ test('AI fills all selected template descriptions and persists them', async ({ p
   await page.goto('/demo/produkty/lista/');
   await page.locator('.ant-table-tbody button:visible').first().click();
   await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
+  await page.locator('[data-information-template]').click();
+  await page.getByText('Siatka x4', { exact: true }).click();
   await expect(page.locator('[data-rich-editor="description_additional_3"]')).toBeAttached();
   const short = page.locator('[data-rich-editor="short_description"] [data-editor-html]');
   await page.locator('[data-ai-description-open]').click();
@@ -33,4 +35,10 @@ test('AI fills all selected template descriptions and persists them', async ({ p
   await page.locator('.product-editor-ant-modal').getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('sellnexo-public-demo-v2'))).toContain('Additional 3');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('sellnexo-public-demo-v2'))).toContain('Short generated');
+  await page.reload();
+  await page.locator('.ant-table-tbody button:visible').first().click();
+  await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
+  await expect(page.locator('[data-information-template]')).toContainText('Siatka x4');
+  await expect(page.locator('input[name="allegro_template_id"]')).toHaveValue('grid');
+  await expect(page.locator('[data-rich-editor="description_additional_3"] [data-editor-html]')).toHaveValue('<p>Additional 3</p>');
 });

@@ -3,7 +3,7 @@ import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
 import { authenticatedFetch } from '../../lib/auth';
-import type { AllegroTemplate } from '../../lib/allegro-templates';
+import { templateForProduct, type AllegroTemplate } from '../../lib/allegro-templates';
 
 const tabs = [
   ['product', 'Produkt'],
@@ -185,7 +185,7 @@ function cleanHtml(value: string) {
   return beautifyHtml(cleaned);
 }
 
-function RichEditor({ name, label, large = false }: { name: string; label: string; large?: boolean }) {
+function RichEditor({ name, label, large = false, initialProduct }: { name: string; label: string; large?: boolean; initialProduct?: Record<string, any> }) {
   const { token } = theme.useToken();
   const containerRef = useRef<HTMLDivElement>(null);
   const codeGutterRef = useRef<HTMLDivElement>(null);
@@ -193,6 +193,14 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
   const [htmlLineCount, setHtmlLineCount] = useState(1);
   const [htmlSource, setHtmlSource] = useState('');
+  useEffect(() => {
+    if (!initialProduct) return;
+    const value = String(initialProduct[name] || '');
+    const visual = containerRef.current?.querySelector<HTMLElement>('[data-editor-visual]');
+    if (visual) visual.innerHTML = value;
+    setHtmlSource(value);
+    setHtmlLineCount(Math.max(1, value.split('\n').length));
+  }, [initialProduct, name]);
   useEffect(() => {
     const container = containerRef.current;
     const input = container?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
@@ -332,7 +340,7 @@ function ProductEditorContent() {
   const [templates, setTemplates] = useState<AllegroTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(true);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-  const initialTemplateFieldsHydrated = useRef(false);
+  const [templateProduct, setTemplateProduct] = useState<Record<string, any>>();
   const selectedTemplate = templates.find(template => template.id === selectedTemplateId);
   const additionalDescriptions = additionalDescriptionIndexes(selectedTemplate);
 
@@ -355,17 +363,19 @@ function ProductEditorContent() {
       setSelectedTemplateId('');
       return;
     }
-    setSelectedTemplateId(current => current && templates.some(template => template.id === current)
-      ? current
-      : templates.find(template => template.isDefault)?.id || templates[0].id);
-  }, [templates]);
+    // Keep an explicit saved choice, even if it is unavailable; never silently replace it.
+    const savedId = String(templateProduct?.allegro_template_id || '').trim();
+    setSelectedTemplateId(savedId || templateForProduct(templates, templateProduct, templateProduct?.__sellioConnection?.store_id)?.id || '');
+  }, [templates, templateProduct]);
 
   useEffect(() => {
-    if (initialTemplateFieldsHydrated.current || !selectedTemplateId || !additionalDescriptions.length) return;
-    initialTemplateFieldsHydrated.current = true;
-    window.dispatchEvent(new Event('product-editor:hydrate-values'));
-    window.dispatchEvent(new Event('product-editor:hydrate-rich-editors'));
-  }, [selectedTemplateId, additionalDescriptions.length]);
+    const open = (event: Event) => {
+      setTemplateProduct((event as CustomEvent<Record<string, any>>).detail);
+    };
+    window.addEventListener('product-editor:open', open);
+    return () => window.removeEventListener('product-editor:open', open);
+  }, []);
+
 
   useEffect(() => {
     const syncTab = (event: Event) => setActiveTab((event as CustomEvent<string>).detail);
@@ -579,7 +589,7 @@ function ProductEditorContent() {
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
           <div className="information-context"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
-          <Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
+<Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
