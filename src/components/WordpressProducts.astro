@@ -114,12 +114,21 @@ import '../styles/product-list.css';
     const categories = Array.isArray(editorProduct.categories) ? editorProduct.categories.map((item: Record<string, any>) => String(item.name || item)).filter(Boolean) : [];
     const attributes = Array.isArray(editorProduct.attributes) ? editorProduct.attributes.map((item: Record<string, any>) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`) : [];
     const sourceProduct = editorProduct;
+    const additionalFields = [1, 2, 3, 4].filter(index => editor.querySelector(`[data-rich-editor="description_additional_${index}"]`)).map(index => `opis_dodatkowy_${index}`);
     window.dispatchEvent(new CustomEvent('product-ai:open', { detail: {
+      additionalFields,
       product: { name: value('name'), sku: value('sku'), categories, attributes, currentShortDescription: value('short_description'), currentDescription: value('description') },
-      apply: (result: { shortDescription: string; description: string }) => {
+      apply: (result: { shortDescription?: string; description: string; additionalDescriptions?: Record<string, string> }) => {
         if (editorProduct !== sourceProduct) return;
-        for (const [field, content] of [['short_description', result.shortDescription], ['description', result.description]]) {
-          const container = richEditors.find(item => item.dataset.richEditor === field)!;
+        const updates: [string, string][] = [['description', result.description]];
+        if (typeof result.shortDescription === 'string') updates.push(['short_description', result.shortDescription]);
+        for (const field of additionalFields) {
+          const content = result.additionalDescriptions?.[field];
+          if (typeof content === 'string') updates.push([field.replace('opis_dodatkowy_', 'description_additional_'), content]);
+        }
+        for (const [field, content] of updates) {
+          const container = editor.querySelector<HTMLElement>(`[data-rich-editor="${field}"]`);
+          if (!container) continue;
           const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
           html.value = sanitizeEditorHtml(content);
           syncRichEditor(container, 'html');

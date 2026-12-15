@@ -5,8 +5,9 @@ import AdminAntProvider from '../ui/AdminAntProvider';
 import { authenticatedFetch } from '../../lib/auth';
 import { renderPromptMarkdown } from '../../lib/prompt-markdown';
 
-type Descriptions = { shortDescription: string; description: string };
+type Descriptions = { shortDescription?: string; description: string; additionalDescriptions?: Record<string, string> };
 type Context = {
+  additionalFields?: string[];
   product: { name: string; sku: string; categories: string[]; attributes: string[]; currentShortDescription: string; currentDescription: string };
   apply: (result: Descriptions) => void;
 };
@@ -88,10 +89,11 @@ function AIDescriptionModalContent() {
     const current = revision.current;
     setGenerating(true); setError(''); setResult(null); setNotice('');
     try {
-      const data = await request('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, product: context.product }) });
+      const data = await request('/v1/admin/ai/product-descriptions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, product: context.product, additionalFields: context.additionalFields || [] }) });
       if (current !== revision.current) return;
-      if (typeof data?.shortDescription !== 'string' || typeof data?.description !== 'string') throw new Error('Generator zwrócił nieprawidłowe opisy. Spróbuj ponownie.');
-      setResult({ shortDescription: safeHtml(data.shortDescription), description: safeHtml(data.description) });
+      const fields = context.additionalFields || [];
+      if (typeof data?.description !== 'string' || !data.description.trim() || (!fields.length && typeof data?.shortDescription !== 'string') || fields.some(field => typeof data.additionalDescriptions?.[field] !== 'string' || !data.additionalDescriptions[field].trim())) throw new Error('Generator nie zwrócił wszystkich opisów szablonu. Spróbuj ponownie.');
+      setResult({ shortDescription: typeof data.shortDescription === 'string' ? safeHtml(data.shortDescription) : undefined, description: safeHtml(data.description), additionalDescriptions: Object.fromEntries(fields.map(field => [field, safeHtml(data.additionalDescriptions[field])])) });
       setNotice(`Gotowe${data.usage ? ` · ${data.usage.inputTokens + data.usage.outputTokens} tokenów` : ''}. Sprawdź treść przed zastosowaniem.`);
     } catch (reason) { if (current === revision.current) setError(reason instanceof Error ? reason.message : 'Nie udało się wygenerować opisu.'); }
     finally { if (current === revision.current) setGenerating(false); }
@@ -114,8 +116,9 @@ function AIDescriptionModalContent() {
           </Form>
           {notice && <Alert style={{ marginTop: token.margin }} type="success" message={notice} role="status" />}
           {result && <Row gutter={[token.margin, token.margin]} style={{ marginTop: token.margin }} data-ai-preview>
-            <Col xs={24} md={9}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>
+            {result.shortDescription !== undefined && <Col xs={24} md={9}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
             <Col xs={24} md={15}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
+            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col xs={24} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
           </Row>}
         </Card>
       </>}
