@@ -1,4 +1,5 @@
 /** Local fixtures: never forwards requests to a backend. */
+import { productTemplatePrice, formatTemplatePrice } from './template-price';
 const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v2' : 'sellio-local-preview-v2';
 const demoProducts = Array.from({ length: 24 }, (_, index) => {
   const number = index + 1;
@@ -86,7 +87,7 @@ export async function previewDatabase(path: string, init: RequestInit = {}) {
 
 function localTemplateContent(template: any, product: Record<string, any>) {
   const images = (product.images || []).map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter((value: unknown): value is string => typeof value === 'string' && /^https:\/\//i.test(value));
-  const values: Record<string, string> = { name: String(product.name || ''), price: `${Number(product.price ?? product.regular_price ?? 0).toFixed(2)} PLN`, sku: String(product.sku || ''), manufacturer: '', parameters: '' };
+  const values: Record<string, string> = { name: String(product.name || ''), price: formatTemplatePrice(productTemplatePrice(product)), sku: String(product.sku || ''), manufacturer: '', parameters: '' };
   const tags: Record<string, string> = { nazwa: values.name, nazwa_oferty: values.name, opis: String(product.description || ''), opis_dodatkowy_1: String(product.description_additional_1 || ''), opis_dodatkowy_2: String(product.description_additional_2 || ''), opis_dodatkowy_3: String(product.description_additional_3 || ''), opis_dodatkowy_4: String(product.description_additional_4 || ''), cena: values.price, producent: '', cechy_lista: '', ean: String(product.ean || product.global_unique_id || ''), sku: values.sku };
   tags.opis_krotki = String(product.short_description || '');
   const substitute = (value: string) => value.replace(/\[([a-z_0-9]+)\]/g, (_match, key) => tags[key] ?? _match);

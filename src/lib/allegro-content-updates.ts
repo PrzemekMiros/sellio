@@ -2,15 +2,16 @@ type Result = { id: string; name?: string; message: string; state: 'sending' | '
 export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean, onLinkSource: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const key = 'allegro-content-updates-v1';
-  const popup = get<HTMLDialogElement>('update-popup');
+  const popup = get<HTMLElement>('update-popup');
+  const openPopup = () => { popup.dataset.open = 'true'; window.dispatchEvent(new Event('offer-update:open')); };
+  const closePopup = () => { popup.dataset.open = 'false'; window.dispatchEvent(new Event('offer-update:close')); returnFocus?.focus({ preventScroll: true }); };
   const liveProgress = get<HTMLElement>('update-live-progress');
   const popupResults = get<HTMLUListElement>('update-popup-results');
   let liveResults: Result[] = [];
   let returnFocus: HTMLElement | null = null;
-  get('update-dismiss').onclick = () => popup.close();
-  popup.addEventListener('close', () => returnFocus?.focus({ preventScroll: true }));
+  get('update-dismiss').onclick = closePopup;
   get('update-details').onclick = () => {
-    returnFocus = get('results-panel'); popup.close();
+    returnFocus = get('results-panel'); closePopup();
     get('results-panel').scrollIntoView({ block: 'start' });
   };
   function showSummary(ids: string[]) {
@@ -24,7 +25,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
       pending ? `Oczekują na potwierdzenie Allegro: ${pending}.` : '',
       unknown ? `Niepewny wynik: ${unknown}. Sprawdź oferty w Sales Center przed ponownym zapisem.` : '',
     ].filter(Boolean).join(' ');
-    popup.showModal();
+    openPopup();
   }
   function renderPopupResults(items: Result[]) {
     popupResults.replaceChildren();
@@ -41,7 +42,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     get('update-title').textContent = title;
     get('update-summary').textContent = 'Przygotowywanie operacji…';
     liveProgress.hidden = false; liveProgress.textContent = `Przetworzono 0 z ${total}.`;
-    popupResults.hidden = false; popup.showModal();
+    popupResults.hidden = false; openPopup();
   }
   function updateProgress(completed: number, total: number, result: Result) {
     const index = liveResults.findIndex(item => item.id === result.id);

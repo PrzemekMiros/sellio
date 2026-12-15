@@ -3,6 +3,7 @@ import { publicationIssues, type AllegroDraft } from '../../src/lib/allegro-draf
 import { AllegroError, AllegroOAuth } from './allegro-oauth.ts';
 import { parameterPayload } from '../../src/lib/allegro-parameters.ts';
 import { normalizeAllegroText } from '../../src/lib/allegro-description.ts';
+import { productTemplatePrice, formatTemplatePrice } from '../../src/lib/template-price.ts';
 
 type AllegroApiError = { code?: string; message?: string; userMessage?: string; path?: string };
 
@@ -23,7 +24,7 @@ function offerContent(draft: AllegroDraft) {
   let half = false;
   const parameters = (draft.parameters || []).filter(item => item.values?.length);
   const values: Record<string, string> = {
-    name: draft.title, price: `${Number(draft.price).toFixed(2)} PLN`, sku: draft.sku || '',
+    name: draft.title, price: formatTemplatePrice(draft.price), sku: draft.sku || '',
     manufacturer: draft.manufacturer || parameters.find(item => /^(Producent|Marka)$/i.test(item.name))?.values?.join(', ') || '',
     parameters: parameters.map(item => `${item.name}: ${item.values!.join(', ')}`).join('\n'),
   };
@@ -61,13 +62,13 @@ function offerContent(draft: AllegroDraft) {
 /** Builds the same template content for an already published offer resolved to a catalog product. */
 export function offerContentForProduct(template: AllegroDraft['offerTemplate'], source: Record<string, any>) {
   if (!template) return offerContent({
-    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: String(source.price ?? source.regular_price ?? ''), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
+    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: productTemplatePrice(source), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
     categoryId: '', ean: String(source.ean || source.global_unique_id || ''), description: [source.short_description, source.description].filter(value => typeof value === 'string' && value.trim()).join('\n'), images: Array.isArray(source.images) ? source.images.map((image: any) => typeof image === 'string' ? image : image?.src || image?.url).filter(Boolean) : [],
     condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '', offerTemplate: null,
   });
   const attributes = Array.isArray(source.attributes) ? source.attributes.map((item: any) => ({ id: '', name: String(item?.name || 'Parametr'), product: false, values: Array.isArray(item?.options) ? item.options.map(String) : [String(item?.value || '')] })).filter(item => item.values.some(Boolean)) : [];
   return offerContent({
-    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: String(source.price ?? source.regular_price ?? ''), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
+    productId: String(source.id || ''), title: String(source.name || source.title || ''), price: productTemplatePrice(source), quantity: source.stock_quantity == null ? null : Number(source.stock_quantity),
     categoryId: '', ean: String(source.ean || source.global_unique_id || ''), description: String(source.description || ''),
     additionalDescriptions: Object.fromEntries([1, 2, 3, 4].map(index => [`opis_dodatkowy_${index}`, String(source[`description_additional_${index}`] || '')])),
     shortDescription: String(source.short_description || ''),

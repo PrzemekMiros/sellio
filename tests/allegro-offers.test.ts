@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerPayload } from '../netlify/lib/allegro-offers.ts';
+import { offerPayload, offerContentForProduct } from '../netlify/lib/allegro-offers.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../netlify/lib/allegro-catalog.ts';
 import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
@@ -12,6 +12,20 @@ const draft = {
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
   returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H', responsibleProducerName: 'ACME Polska'
 };
+
+test('template price uses the available product price and Polish currency formatting', () => {
+  const template = normalizeAllegroTemplate({ id: 'template-price', name: 'Price', sections: [{ type: 'product', fields: ['price'] }] });
+  for (const price of ['', null, undefined, '0', 'invalid']) {
+    const content = offerContentForProduct(template, { name: 'Namiot', price, regular_price: '9200,00' });
+    assert.match(content.description.sections[0].items[0].content!, /Cena: 9200,00[\s\u00a0]zł/);
+  }
+  const textTemplate = normalizeAllegroTemplate({ id: 'template-tag', name: 'Price tag', sections: [{ type: 'text', content: 'Cena: [cena]' }] });
+  const missing = offerContentForProduct(textTemplate, { name: 'Namiot', price: '' });
+  assert.doesNotMatch(JSON.stringify(missing), /0[.,]00/);
+  const published = offerPayload({ ...draft, price: '9200', offerTemplate: template }, 'owner', 'store');
+  assert.match(published.description.sections[0].items[0].content!, /9200,00[\s\u00a0]zł/);
+  assert.equal(published.sellingMode.price.amount, '9200.00');
+});
 
 test('automatically selects the category template, then the default, then the first active template', () => {
   const fallback = normalizeAllegroTemplate({ id: 'template-default', name: 'Domyślny', status: 'active', isDefault: true, sections: [{ type: 'text', content: 'Fallback', width: 'full' }] });

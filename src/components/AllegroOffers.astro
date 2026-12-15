@@ -1,5 +1,6 @@
 ---
 import AllegroOffersTable from './allegro/AllegroOffersTable';
+import OfferUpdateModal from './allegro/OfferUpdateModal';
 import AllegroOffersFallback from './allegro/AllegroOffersFallback.astro';
 import '../styles/allegro-offers-ant.css';
 import '../styles/table-skeleton.css';
@@ -17,7 +18,8 @@ import '../styles/allegro-management.css';
     <ul data-update-results></ul>
     <button class="al-button" type="button" data-check-updates hidden>Sprawdź wyniki</button>
   </section>
-  <dialog class="ao-update-popup" data-update-popup aria-labelledby="ao-update-title" aria-describedby="ao-update-summary">
+  <OfferUpdateModal client:load />
+  <div data-update-popup hidden aria-hidden="true">
     <div class="ao-popup-mark" aria-hidden="true">s<span>.</span></div>
     <h2 id="ao-update-title" data-update-title>Aktualizacja ofert</h2>
     <p id="ao-update-summary" data-update-summary></p>
@@ -28,7 +30,7 @@ import '../styles/allegro-management.css';
       <button class="al-button" type="button" data-update-details>Zobacz szczegóły</button>
       <button class="al-button al-primary" type="button" data-update-dismiss autofocus>Rozumiem</button>
     </div>
-  </dialog>
+  </div>
   <dialog class="ao-update-popup ao-repair-popup" data-repair-popup aria-labelledby="ao-repair-title">
     <form data-repair-form>
       <div class="ao-repair-header"><h2 id="ao-repair-title">Popraw szkic oferty</h2><button class="ao-repair-close" type="button" data-repair-close aria-label="Zamknij okno">×</button></div>

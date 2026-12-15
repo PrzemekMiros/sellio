@@ -10,7 +10,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
@@ -584,7 +584,7 @@ export default async (request: Request) => {
     const templates = (await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })))).filter((value): value is AllegroTemplate => Boolean(value && typeof value === 'object'));
     return templateForProduct(templates, product, storeId);
   };
-  const loadSourceProduct = async (storeId: string, productId: string) => {
+  const loadSourceProduct = async (storeId: string, productId: string): Promise<Record<string, unknown> | undefined> => {
     const product = await blobs.get(`product:${storeId}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
     if (!product) return undefined;
     const overrides = await blobs.get(`product-override:${storeId}:${productId}`, { type: 'json' }) as Record<string, unknown> | null;
@@ -602,6 +602,15 @@ export default async (request: Request) => {
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
+  const removeOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/(end|delete-draft)$/);
+  if (removeOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await removeAllegroOffer(service, accountId, removeOffer[1], removeOffer[2] as 'end' | 'delete-draft'));
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się wykonać operacji. Sprawdź stan oferty na Allegro przed ponowieniem.' }, error instanceof AllegroError ? error.status : 503); }
+  }
   if (activateOffer) {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {

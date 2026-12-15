@@ -97,6 +97,25 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     } finally { updates.finishProgress(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}.`); lock(false); }
   }
   const beforeUnload = (event: BeforeUnloadEvent) => { if (state.busy) event.preventDefault(); };
+  async function remove(ids: string[], action: 'end' | 'delete-draft') {
+    if (state.busy || !ids.length) return;
+    const rows = state.offers.filter(row => ids.includes(String(row.id)));
+    lock(true);
+    updates.startProgress(action === 'end' ? 'Kończenie ofert' : 'Usuwanie szkiców', rows.length);
+    let completed = 0;
+    try {
+      for (const row of rows) {
+        const id = String(row.id);
+        try {
+          const result = await api(`/${id}/${action}`, { method: 'POST' });
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : 'Szkic usunięty.' });
+        } catch (error) {
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: 'error', message: `${(error as Error).message} Sprawdź status na Allegro przed ponowieniem.` });
+        }
+      }
+      countsNeeded = true; lock(false); await load();
+    } finally { updates.finishProgress('Zakończono przetwarzanie. Sprawdź wyniki każdej oferty.'); lock(false); }
+  }
   window.addEventListener('beforeunload', beforeUnload);
   void load();
   return {
@@ -111,7 +130,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
     update(ids: string[]) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name); },
-    activate, repair: (id: string) => { if (!state.busy) void repair.open(id); },
+    activate, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
     dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
   };
 }
