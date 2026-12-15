@@ -105,24 +105,32 @@ function ProductImportExportContent() {
   if (!stores.length) return <Card data-catalog-state><Empty description="Brak integracji obsługujących import produktów"><Button type="primary" href="/admin/integracje">Przejdź do integracji</Button></Empty></Card>;
 
   return <Space direction="vertical" size={token.paddingLG} style={{ width: '100%' }} data-catalog-accordions aria-live="polite">
-    <ConfigProvider theme={{ components: { Steps: { colorText: token.colorText, colorTextDescription: token.colorTextSecondary, colorTextDisabled: token.colorTextSecondary, colorSplit: token.colorBorderSecondary } } }}>
+    <ConfigProvider theme={{ components: { Steps: { iconSize: token.controlHeightLG, iconFontSize: token.fontSizeLG, titleLineHeight: token.lineHeightLG, descriptionMaxWidth: 260, colorText: token.colorText, colorTextDescription: token.colorTextSecondary, colorTextDisabled: token.colorTextSecondary, colorSplit: token.colorBorderSecondary } } }}>
       <Card
-        title={<Space size={token.marginSM}><CloudDownloadOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><span><Typography.Text strong>Import produktów</Typography.Text><Typography.Text type="secondary" style={{ display: 'block', fontSize: token.fontSizeSM }}>Synchronizuj katalog z połączonym sklepem</Typography.Text></span></Space>}
-        extra={<Badge status="processing" text={`${stores.length} ${stores.length === 1 ? 'połączony sklep' : 'połączone sklepy'}`} />}
-        styles={{ header: { paddingInline: token.paddingLG }, body: { padding: token.paddingLG, background: token.colorPrimaryBg } }}
+        title={<Space size={token.marginSM} align="start"><CloudDownloadOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL, marginTop: token.marginXXS }} /><span><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4, lineHeight: token.lineHeightHeading4 }}>Import produktów</Typography.Title><Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginXXS, fontSize: token.fontSizeSM }}>Synchronizuj katalog z połączonym sklepem</Typography.Text></span></Space>}
+        extra={<Badge status="success" text={`${stores.length} ${stores.length === 1 ? 'połączony sklep' : 'połączone sklepy'}`} />}
+        styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px`, minHeight: token.controlHeightLG + token.paddingSM }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px`, background: token.colorBgContainer } }}
       >
-        <Steps size="small" current={0} responsive items={[{ title: <Typography.Text strong>Wybierz sklep</Typography.Text> }, { title: 'Ustal zakres' }, { title: 'Uruchom import' }]} />
+        <Steps
+          current={0}
+          responsive
+          items={[
+            { title: <Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Wybierz sklep</Typography.Text>, description: <Typography.Text type="secondary">Wybierz połączony sklep, z którego pobierzesz produkty.</Typography.Text> },
+            { title: <Typography.Text style={{ fontSize: token.fontSizeLG }}>Ustal zakres</Typography.Text>, description: <Typography.Text type="secondary">Zdecyduj, czy pobrać zmiany, czy cały katalog.</Typography.Text> },
+            { title: <Typography.Text style={{ fontSize: token.fontSizeLG }}>Uruchom import</Typography.Text>, description: <Typography.Text type="secondary">Sprawdź ustawienia i rozpocznij import produktów.</Typography.Text> },
+          ]}
+        />
         <Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginLG }}>Wybierz kartę sklepu poniżej, ustaw zakres danych i uruchom import.</Typography.Text>
       </Card>
     </ConfigProvider>
     <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}>
       {stores.map(store => {
         const meta = providerMeta(store.provider); const isImporting = Boolean(importing[store.id]); const categoryOptions = (categories[store.id] || []).map(category => ({ value: String(category.id), label: category.name }));
-        return <Card key={store.id} data-store-id={store.id} title={<Space><Tag color={store.provider === 'prestashop' ? 'blue' : 'purple'}>{meta.short}</Tag><span>{store.name}</span></Space>} extra={<Typography.Text type="secondary" ellipsis={{ tooltip: `${meta.name} · ${store.site_url}` }} style={{ maxWidth: 360 }}>{meta.name} · {store.site_url}</Typography.Text>} styles={{ body: { padding: token.paddingLG } }}>
-          <Collapse ghost items={[{ key: store.id, label: 'Ustawienia importu', children: <Form layout="vertical" initialValues={{ mode: 'incremental', categories: [] }} onFinish={values => void importStore(store, values)}>
+        return <Card key={store.id} data-store-id={store.id} title={<Space size={token.marginSM} align="center"><Tag color={store.provider === 'prestashop' ? 'blue' : 'purple'} style={{ fontSize: token.fontSizeSM, paddingInline: token.paddingSM }}>{meta.short}</Tag><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>{store.name}</Typography.Title></Space>} extra={<Typography.Text type="secondary" ellipsis={{ tooltip: `${meta.name} · ${store.site_url}` }} style={{ maxWidth: 360 }}>{meta.name} · {store.site_url}</Typography.Text>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
+          <Collapse defaultActiveKey={[]} expandIconPosition="start" ghost items={[{ key: store.id, label: <Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Ustawienia importu</Typography.Text></Space>, children: <Form layout="vertical" initialValues={{ mode: 'incremental', categories: [] }} onFinish={values => void importStore(store, values)}>
             <Descriptions size="small" column={{ xs: 1, sm: 3 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
-            <Form.Item name="mode" label="Zakres importu" style={{ marginTop: token.marginLG }}><Select options={[{ value: 'incremental', label: 'Tylko nowe i zmienione produkty' }, { value: 'full', label: 'Cały katalog produktów' }]} /></Form.Item>
-            {store.provider === 'prestashop' && <Form.Item name="categories" label="Kategorie do synchronizacji" extra="Brak zaznaczeń oznacza wszystkie kategorie."><Select mode="multiple" allowClear placeholder={categoryLoading[store.id] ? 'Pobieranie kategorii…' : categoryErrors[store.id] ? 'Nie udało się pobrać kategorii' : categoryOptions.length ? 'Wszystkie kategorie' : 'Brak kategorii do wyboru'} loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} /></Form.Item>}
+            <Form.Item name="mode" label="Zakres importu" style={{ marginTop: token.marginLG }}><Select size="middle" options={[{ value: 'incremental', label: 'Tylko nowe i zmienione produkty' }, { value: 'full', label: 'Cały katalog produktów' }]} /></Form.Item>
+            {store.provider === 'prestashop' && <Form.Item name="categories" label="Kategorie do synchronizacji" extra="Brak zaznaczeń oznacza wszystkie kategorie."><Select size="middle" mode="multiple" allowClear placeholder={categoryLoading[store.id] ? 'Pobieranie kategorii…' : categoryErrors[store.id] ? 'Nie udało się pobrać kategorii' : categoryOptions.length ? 'Wszystkie kategorie' : 'Brak kategorii do wyboru'} loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} /></Form.Item>}
             {categoryErrors[store.id] && <Alert type="warning" showIcon message={categoryErrors[store.id]} action={<Button size="small" icon={<ReloadOutlined />} onClick={() => void loadCategories(store)}>Ponów</Button>} />}
             <Button type="primary" htmlType="submit" loading={isImporting} disabled={categoryLoading[store.id]} icon={<CloudDownloadOutlined />} style={{ marginTop: token.marginSM, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Importuj produkty</Button>
             {feedback[store.id] && <Alert type={feedback[store.id].type} showIcon message={feedback[store.id].text} style={{ marginTop: token.marginLG }} />}
@@ -130,10 +138,10 @@ function ProductImportExportContent() {
         </Card>;
       })}
     </Space>
-    <Card title={<Space><SettingOutlined />Synchronizacja magazynu → Allegro</Space>} extra={<Tag color="processing">STANY I CENY</Tag>} styles={{ body: { padding: token.paddingLG } }}>
+    <Card title={<Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL }} /><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Synchronizacja magazynu → Allegro</Typography.Title></Space>} extra={<Tag color="processing" style={{ fontSize: token.fontSizeSM }}>STANY I CENY</Tag>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
       <Typography.Paragraph type="secondary">Wybierz sklep będący źródłem danych dla ofert.</Typography.Paragraph>
       <Form layout="vertical" initialValues={{ inventory_source: stores.find(store => store.credentials?.inventory_sync)?.id || stores[0].id, sync_stock: true, sync_prices: true, protect_source: true }} onFinish={saveSync}>
-        <Form.Item name="inventory_source" label="Główny magazyn"><Select options={syncStoreOptions} /></Form.Item>
+        <Form.Item name="inventory_source" label="Główny magazyn"><Select size="middle" options={syncStoreOptions} /></Form.Item>
         <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}><Form.Item name="sync_stock" valuePropName="checked" noStyle><Checkbox>Synchronizuj stany magazynowe</Checkbox></Form.Item><Form.Item name="sync_prices" valuePropName="checked" noStyle><Checkbox>Synchronizuj ceny</Checkbox></Form.Item><Form.Item name="protect_source" valuePropName="checked" noStyle><Checkbox>Chroń dane sklepu źródłowego</Checkbox></Form.Item></Space>
         <Button type="primary" htmlType="submit" icon={<CheckCircleOutlined />} style={{ marginTop: token.marginLG, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Zapisz zasady synchronizacji</Button>
       </Form>
