@@ -124,9 +124,11 @@ function SidebarMenuContent({ module }: Props) {
       },
     },
     token: {
-      motion: !reducedMotion,
-      motionDurationSlow: '0.24s',
-      motionDurationMid: '0.18s',
+      // Keep Ant's collapse lifecycle enabled. Reduced motion uses a short
+      // height transition instead of removing the requested menu feedback.
+      motion: true,
+      motionDurationSlow: reducedMotion ? '0.2s' : '0.42s',
+      motionDurationMid: reducedMotion ? '0.2s' : '0.18s',
       colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
       colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
     },

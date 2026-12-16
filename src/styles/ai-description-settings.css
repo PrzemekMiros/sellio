@@ -8,7 +8,8 @@
 .ai-settings-status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; white-space: nowrap; }
 .ai-settings-status > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .ai-settings-app > .ant-alert { margin-bottom: 16px; }
-.ai-settings-card { height: 100%; }
+.ai-settings-card { height: auto; }
+.ai-security-card { align-self: start; }
 .ai-settings-card .ant-card-head-wrapper,
 .ai-settings-card .ant-card-head-title {
   min-width: 0;
@@ -37,7 +38,7 @@
 .ai-settings-card .ant-input,
 .ai-settings-card .ant-input-affix-wrapper { min-height: 48px; padding-inline: 13px; font-size: 15px; }
 .ai-settings-card .ant-input-affix-wrapper input.ant-input { min-height: auto; padding-inline: 0; font-size: 15px; }
-.ai-settings-card textarea.ant-input { min-height: 360px; padding: 14px; font-size: 15px; line-height: 1.65; }
+.ai-settings-card textarea.ant-input { min-height: 240px; padding: 14px; font-size: 15px; line-height: 1.65; }
 .ai-settings-card .ant-form-item-extra { margin-top: 7px; font-size: 13px; line-height: 1.5; }
 .ai-settings-card .ant-input-textarea-show-count::after { padding-inline: 14px; font-size: 12px; }
 .ai-security-card .ant-alert { border: 0; }

@@ -1,14 +1,51 @@
-.account-ant { display: grid; gap: 24px; min-width: 0; }
+.account-ant {
+  --account-field-bg: color-mix(in srgb, var(--surface) 94%, var(--ink));
+  --account-field-border: color-mix(in srgb, var(--border) 82%, var(--text));
+  --account-field-hover: color-mix(in srgb, var(--accent) 42%, var(--border));
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
 .account-ant-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .account-ant .ant-card { min-width: 0; }
 /* Keep the same geometry before and after Ant replaces its SSR style hash. */
 :root .account-ant .ant-card-head { min-height: 64px; }
-.account-ant .ant-card-head-title { white-space: normal; }
+:root .account-ant .ant-card-head,
+:root .account-ant .ant-card-body { padding-inline: var(--space-7); }
+:root .account-ant .ant-card-body { padding-block: var(--space-7); }
+.account-ant .ant-card-head-title {
+  white-space: normal;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
 .account-ant .ant-card-head-wrapper { gap: 16px; }
 .account-ant .ant-form + .ant-alert { margin-top: 16px; }
 :root :is(.account-ant, .account-delete-ant-modal) .ant-input { min-height: 48px; padding-inline: 12px; font-size: 15px; }
 :root .account-ant .ant-input-affix-wrapper { min-height: 48px; padding-inline: 12px; }
 :root .account-ant .ant-input-affix-wrapper > input.ant-input { min-height: 0; padding: 0; }
+:root .account-ant :is(.ant-input, .ant-input-affix-wrapper) {
+  border-color: var(--account-field-border) !important;
+  background: var(--account-field-bg) !important;
+  color: var(--text) !important;
+}
+:root .account-ant .ant-input-affix-wrapper > input.ant-input { background: transparent !important; }
+:root .account-ant :is(.ant-input, .ant-input-affix-wrapper):hover {
+  border-color: var(--account-field-hover) !important;
+}
+:root .account-ant :is(.ant-input, .ant-input-affix-wrapper):focus,
+:root .account-ant .ant-input-affix-wrapper-focused {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent) !important;
+}
+:root .account-ant :is(.ant-input, .ant-input-affix-wrapper):disabled,
+:root .account-ant .ant-input-affix-wrapper-disabled {
+  border-color: var(--border) !important;
+  background: color-mix(in srgb, var(--surface) 94%, var(--muted)) !important;
+  color: var(--muted) !important;
+  cursor: not-allowed;
+}
+:root .account-ant .ant-input::placeholder { color: var(--muted); }
 :root :is(.account-ant, .account-delete-ant-modal) .ant-form-item-label > label { font-size: 14px; font-weight: 600; }
 :root :is(.account-ant, .account-delete-ant-modal) .ant-btn { min-height: 48px; font-size: 14px; white-space: normal; }
 :root .account-ant-grid .ant-form > .ant-btn {
@@ -33,7 +70,8 @@
   outline: 0 !important;
 }
 :root .account-ant .ant-input-affix-wrapper:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent) !important;
 }
 .account-ant-danger { scroll-margin-top: 24px; border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
 .account-danger-heading { display: flex; align-items: center; gap: 10px; }
@@ -49,7 +87,10 @@
 .account-delete-list li { position: relative; padding-inline-start: 18px; }
 .account-delete-list li::before { position: absolute; inset-inline-start: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); content: ''; }
 .account-delete-list-muted li::before { background: var(--muted); }
-.account-delete-team-alert { margin-top: 24px; }
+.account-delete-team-alert {
+  display: block !important;
+  margin-top: 24px;
+}
 .account-ant-danger-footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-block: 24px 0; padding-top: 20px; border-top: 1px solid var(--border); }
 .account-delete-next-step { display: grid; gap: 4px; max-width: 720px; }
 .account-delete-next-step .ant-typography { margin: 0; }

@@ -11,7 +11,7 @@ test(`settings opening and closing: ${reducedMotion}`, async ({ page }) => {
       (window as any).settingsFrames = [];
       const sample = () => {
         const el = document.querySelector('[data-nav-group="ustawienia"] > ul')!;
-        (window as any).settingsFrames.push({ h: el.getBoundingClientRect().height, cls: el.className, transition: getComputedStyle(el).transition });
+        (window as any).settingsFrames.push({ h: el.getBoundingClientRect().height, cls: el.className, display: getComputedStyle(el).display, duration: getComputedStyle(el).transitionDuration });
         (window as any).settingsFrame = requestAnimationFrame(sample);
       };
       sample();
@@ -25,7 +25,10 @@ test(`settings opening and closing: ${reducedMotion}`, async ({ page }) => {
     });
     const full = Math.max(...frames.map((frame: any) => frame.h));
     expect(full).toBeGreaterThan(0);
-    expect(frames.some((frame: any) => frame.h > 1 && frame.h < full - 1)).toBe(reducedMotion === 'no-preference');
+    const intermediate = frames.filter((frame: any) => frame.h > 1 && frame.h < full - 1);
+    expect(intermediate.length).toBeGreaterThan(1);
+    expect(intermediate.every((frame: any) => frame.display !== 'none')).toBe(true);
+    expect(intermediate.some((frame: any) => frame.duration.includes(reducedMotion === 'reduce' ? '0.2s' : '0.42s'))).toBe(true);
     await expect(page.locator('[data-nav-group="ustawienia"] > ul')).toBeVisible({ visible: expanded === 'true' });
   }
 });
@@ -59,7 +62,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     const full = Math.max(...samples);
     expect(full).toBeGreaterThan(0);
-    expect(samples.some(height => height > 1 && height < full - 1)).toBe(reducedMotion === 'no-preference');
+    expect(samples.filter(height => height > 1 && height < full - 1).length).toBeGreaterThan(1);
     await toggle.focus();
     await toggle.press('Enter');
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');

@@ -84,7 +84,7 @@ function AIDescriptionSettingsContent() {
               <Col xs={24} md={12}><Form.Item label="Model" name="model" rules={[{ required: true, message: 'Podaj nazwę modelu.' }]}><Input placeholder="np. gpt-5-mini" maxLength={100} /></Form.Item></Col>
             </Row>
               <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<span>Prompt jest automatycznie wstawiany w generatorze. Możesz zmienić go dla pojedynczego produktu.</span>}>
-              <Input.TextArea rows={18} maxLength={20000} showCount={{ formatter: info => `${info.count.toLocaleString('pl-PL')} / 20 000 znaków` }} placeholder="Opisz zasady tworzenia opisów produktów…" />
+              <Input.TextArea rows={10} maxLength={20000} showCount={{ formatter: info => `${info.count.toLocaleString('pl-PL')} / 20 000 znaków` }} placeholder="Opisz zasady tworzenia opisów produktów…" />
             </Form.Item>
           </Card>
         </Col>
