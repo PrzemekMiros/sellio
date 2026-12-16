@@ -57,7 +57,7 @@ export default function AdminTopbarActions() {
       <Divider type="vertical" />
       <Typography.Text className="admin-topbar-user-name" data-user-name>Moja przestrzeń</Typography.Text>
       <Dropdown menu={{ items: accountItems }} trigger={['click']} placement="bottomRight">
-        <Button type="text" shape="circle" aria-label="Menu konta"><Avatar className="admin-topbar-avatar">PM</Avatar></Button>
+        <Button type="text" shape="circle" aria-label="Menu konta"><Avatar className="admin-topbar-avatar" data-user-avatar>PM</Avatar></Button>
       </Dropdown>
     </Space>
   </AdminAntProvider>;
