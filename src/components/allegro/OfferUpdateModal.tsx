@@ -35,7 +35,7 @@ function Content() {
     <Space direction="vertical" size={token.margin} style={{ width: '100%' }}>
       {state.summary && <Typography.Paragraph style={{ margin: 0 }}>{state.summary}</Typography.Paragraph>}
       {state.progress && <Typography.Text strong role="status" aria-live="polite">{state.progress}</Typography.Text>}
-      {!!state.results.length && <List dataSource={state.results} renderItem={item => <List.Item style={{ paddingBlock: 0 }}><Alert style={{ width: '100%', padding: 0 }} showIcon type={item.state === 'error' ? 'error' : item.state === 'done' ? 'success' : item.state === 'unknown' ? 'warning' : 'info'} message={item.text} /></List.Item>} />}
+      {!!state.results.length && <List dataSource={state.results} renderItem={item => <List.Item style={{ paddingBlock: 0, paddingInline: 0 }}><Alert style={{ width: '100%', padding: 0 }} showIcon type={item.state === 'error' ? 'error' : item.state === 'done' ? 'success' : item.state === 'unknown' ? 'warning' : 'info'} message={item.text} /></List.Item>} />}
       <Typography.Text type="secondary">Szczegółowe wyniki znajdziesz pod tabelą ofert.</Typography.Text>
     </Space>
   </Modal>;
