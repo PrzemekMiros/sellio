@@ -11,7 +11,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { activateAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, relistAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
@@ -572,6 +572,7 @@ export default async (request: Request) => {
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
+  const relistOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/relist$/);
   const removeOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/(end|delete-draft)$/);
   if (removeOffer) {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -593,6 +594,19 @@ export default async (request: Request) => {
         return { description: rendered.description, images: rendered.images };
       }));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  if (relistOffer) {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await relistAllegroOffer(service, accountId, relistOffer[1], async current => {
+        const source = await resolveOfferSource(service, accountId, relistOffer[1], current);
+        const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
+        const rendered = offerContentForProduct(template, source);
+        return { description: rendered.description, images: rendered.images };
+      }));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić oferty ponownie.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);
   if (repairOffer) {

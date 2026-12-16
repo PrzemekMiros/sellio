@@ -63,6 +63,7 @@ export default function AllegroOffersTable() {
       <Dropdown trigger={['click']} menu={{ items: [
         { key: 'update', label: 'Zaktualizuj', disabled: state.busy || !ids.length, onClick: () => controller.current?.update(ids) },
         { key: 'activate', label: 'Wystaw szkice', disabled: state.busy || !drafts.length, onClick: () => void controller.current?.activate(drafts) },
+        { key: 'relist', label: 'Wystaw ponownie', disabled: state.busy || state.status !== 'ENDED' || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ENDED'), onClick: () => void controller.current?.relist(ids) },
         { key: 'end', label: 'Zakończ oferty', danger: true, disabled: state.busy || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ACTIVE'), onClick: () => setRemoval({ action: 'end', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
         { key: 'delete', label: 'Usuń szkice', danger: true, disabled: state.busy || !ids.length || drafts.length !== ids.length, onClick: () => setRemoval({ action: 'delete-draft', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
       ] }}><Button className="offers-actions" data-update-selected disabled={state.busy}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>

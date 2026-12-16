@@ -183,6 +183,13 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     catch (error) { return Response.json({ error: `Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}` }, { status: 400 }); }
     offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
   }
+  const relist = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/relist$/);
+  if (relist && method === 'POST') {
+    const offer = data.managedAllegroOffers?.find(item => item.id === relist[1]);
+    if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });
+    if (offer.publication?.status !== 'ENDED') return Response.json({ error: 'Można wystawić ponownie tylko zakończoną ofertę.' }, { status: 409 });
+    offer.publication.status = 'ACTIVE'; save(data); return Response.json({ pending: false });
+  }
   const repair = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/repair$/);
   if (repair && method === 'POST') {
     const offer = data.managedAllegroOffers?.find(item => item.id === repair[1]);

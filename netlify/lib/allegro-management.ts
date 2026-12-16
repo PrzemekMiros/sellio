@@ -17,10 +17,10 @@ export async function removeAllegroOffer(service: AllegroOAuth, account: string,
   if (response.status !== 204) await read(response);
   return { pending: false };
 }
-export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>) {
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>, expectedStatus: 'INACTIVE' | 'ENDED' = 'INACTIVE') {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
   const current = await read(currentResponse);
-  if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
+  if (current.publication?.status !== expectedStatus) throw new AllegroError(expectedStatus === 'ENDED' ? 'Można wystawić ponownie tylko zakończoną ofertę. Odśwież listę i sprawdź status.' : 'Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
   const loadedContent = await loadDescription(current);
   const savedDescription = typeof loadedContent === 'string' ? loadedContent : loadedContent.description;
   let description;
@@ -36,6 +36,9 @@ export async function activateAllegroOffer(service: AllegroOAuth, account: strin
   }
   await read(response);
   return { pending: false };
+}
+export async function relistAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>) {
+  return activateAllegroOffer(service, account, id, loadDescription, 'ENDED');
 }
 export async function repairAllegroOffer(service: AllegroOAuth, account: string, id: string, raw: any) {
   if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['manufacturerPart', 'responsibleProducerName', 'safetyInformation', 'productId', 'productCategoryId', 'version'].includes(key))) fail('Nieprawidłowe pola poprawy szkicu.');

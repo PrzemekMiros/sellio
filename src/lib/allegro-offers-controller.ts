@@ -96,6 +96,23 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
       patch({ message: `Wysłano do publikacji: ${activated}. Błędy: ${failures.length}${failures.length ? ` — ${failures.slice(0, 3).join('; ')}` : ''}` });
     } finally { updates.finishProgress(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}.`); lock(false); }
   }
+  async function relist(ids: string[]) {
+    if (state.busy || !ids.length) return;
+    lock(true); updates.startProgress('Wystawianie ofert ponownie', ids.length);
+    let completed = 0;
+    try {
+      for (const id of ids) {
+        const row = state.offers.find(item => String(item.id) === id);
+        try {
+          const result = await api(`/${id}/relist`, { method: 'POST' });
+          updates.updateProgress(++completed, ids.length, { id, name: row?.name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Allegro przetwarza ponowne wystawienie.' : 'Oferta wystawiona ponownie.' });
+        } catch (error) {
+          updates.updateProgress(++completed, ids.length, { id, name: row?.name, state: 'error', message: (error as Error).message });
+        }
+      }
+      countsNeeded = true; lock(false); await load();
+    } finally { updates.finishProgress('Zakończono ponowne wystawianie.'); lock(false); }
+  }
   const beforeUnload = (event: BeforeUnloadEvent) => { if (state.busy) event.preventDefault(); };
   async function remove(ids: string[], action: 'end' | 'delete-draft') {
     if (state.busy || !ids.length) return;
@@ -130,7 +147,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
     update(ids: string[]) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name); },
-    activate, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
+    activate, relist, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
     dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
   };
 }
