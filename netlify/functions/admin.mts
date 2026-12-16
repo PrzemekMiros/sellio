@@ -17,6 +17,7 @@ import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
+import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
@@ -568,7 +569,7 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const source = await resolveOfferSource(service, accountId, offerSource[1]);
       const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
-      return json({ ...contentPatch(offerContentForProduct(template, source)), productName: source.name || source.title || '' });
+      return json({ ...contentPatch(offerContentForProduct(template, source)), productName: source.name || source.title || '', productPrice: productTemplatePrice(source) });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się odczytać produktu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);

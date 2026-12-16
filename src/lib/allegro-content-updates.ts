@@ -66,7 +66,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     get('check-updates').hidden = !results.some(result => result.state === 'pending');
     sessionStorage.setItem(key, JSON.stringify(results));
   }
-  async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined, operations?: { content: boolean; patch: Record<string, unknown> }) {
+  async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined, operations?: { content: boolean; nameFromSource?: boolean; priceFromSource?: boolean; patch: Record<string, unknown> }) {
     if (isBusy() || (!operations && !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`))) return;
     returnFocus = get('update-selected');
     lock(true);
@@ -81,12 +81,13 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
         results.push(result); render();
         let writeStarted = false;
         try {
-          const content = !operations || operations.content ? await api(`/${id}/source`) : {};
-          const { productName, ...offerContent } = content;
+          const content = !operations || operations.content || operations.nameFromSource || operations.priceFromSource ? await api(`/${id}/source`) : {};
+          const { productName, productPrice, ...offerContent } = content;
           result.name = productName || undefined;
           const current = await api(`/${id}`);
           result.message = 'Wysyłanie aktualizacji…'; render(); writeStarted = true;
-          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify(operations ? { operationPatch: { ...offerContent, ...operations.patch }, version: current.version } : { ...offerContent, version: current.version }) });
+          const operationPatch = operations ? { ...(operations.content ? offerContent : {}), ...(operations.nameFromSource ? { name: String(productName || '').trim() } : {}), ...(operations.priceFromSource ? { sellingMode: { price: { amount: String(productPrice || '').trim(), currency: 'PLN' } } } : {}), ...operations.patch } : undefined;
+          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify(operations ? { operationPatch, version: current.version } : { ...offerContent, version: current.version }) });
           if (saved.pending) { result.state = 'pending'; result.operation = saved.operation; result.message = 'Przyjęto aktualizację. Oczekuje na potwierdzenie Allegro.'; }
           else { result.state = 'done'; result.message = 'Wykonano wybrane operacje.'; }
         } catch (error) {

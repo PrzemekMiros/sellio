@@ -80,7 +80,45 @@ function syncRichEditorValue(container: HTMLElement) {
   html.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: string, value?: string) {
+function unwrapElement(element: Element) {
+  const parent = element.parentNode;
+  if (!parent) return;
+  while (element.firstChild) parent.insertBefore(element.firstChild, element);
+  parent.removeChild(element);
+}
+
+function removeSelectedStrong(container: HTMLElement) {
+  const selection = window.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) return false;
+  const range = selection.getRangeAt(0);
+  const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
+  const common = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? range.commonAncestorContainer as Element
+    : range.commonAncestorContainer.parentElement;
+  const strong = common?.closest('strong, b');
+  if (!visual || !strong || !visual.contains(strong) || range.toString() !== strong.textContent) return false;
+  unwrapElement(strong);
+  return true;
+}
+
+type RichFormatState = { block: string; bold: boolean; italic: boolean; underline: boolean };
+
+function readRichFormatState(container: HTMLElement): RichFormatState {
+  const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
+  const selection = window.getSelection();
+  const node = selection?.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node as Element : node?.parentElement;
+  const block = element?.closest('p,h1,h2,h3,blockquote')?.tagName.toLowerCase() || '';
+  if (!visual || !node || !visual.contains(node)) return { block, bold: false, italic: false, underline: false };
+  return {
+    block,
+    bold: document.queryCommandState('bold'),
+    italic: document.queryCommandState('italic'),
+    underline: document.queryCommandState('underline'),
+  };
+}
+
+function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: string, value?: string, onFormatChange?: () => void) {
   const container = event.currentTarget.closest<HTMLElement>('.rich-description-editor');
   const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
   if (!container || !visual) return;
@@ -88,8 +126,15 @@ function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: str
   if (command === 'createLink' && !resolvedValue) return;
   visual.focus();
   restoreRichEditorSelection(container);
+  if (command === 'bold' && removeSelectedStrong(container)) {
+    syncRichEditorValue(container);
+    onFormatChange?.();
+    return;
+  }
+  if (command === 'bold') document.execCommand('styleWithCSS', false, 'false');
   document.execCommand(command, false, resolvedValue);
   syncRichEditorValue(container);
+  onFormatChange?.();
 }
 
 function insertRichEditorHtml(event: React.MouseEvent<HTMLElement>, html: string) {
@@ -193,6 +238,8 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
   const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
   const [htmlLineCount, setHtmlLineCount] = useState(1);
   const [htmlSource, setHtmlSource] = useState('');
+  const [formatState, setFormatState] = useState<RichFormatState>({ block: '', bold: false, italic: false, underline: false });
+  const refreshFormatState = () => { if (containerRef.current && editorMode === 'visual') setFormatState(readRichFormatState(containerRef.current)); };
   useEffect(() => {
     if (!initialProduct) return;
     const value = String(initialProduct[name] || '');
@@ -200,6 +247,7 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
     if (visual) visual.innerHTML = value;
     setHtmlSource(value);
     setHtmlLineCount(Math.max(1, value.split('\n').length));
+    requestAnimationFrame(refreshFormatState);
   }, [initialProduct, name]);
   useEffect(() => {
     const container = containerRef.current;
@@ -240,7 +288,7 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
       updateHtmlLineCount(html.value);
       setHtmlSource(html.value);
     }
-    else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
+    else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; requestAnimationFrame(refreshFormatState); }
     setEditorMode(mode);
   };
   const applyBeautify = () => {
@@ -263,14 +311,14 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
       <span className="product-editor-toolbar-divider" aria-hidden="true" />
       <Button hidden={editorMode === 'html'} type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
       <Space hidden={editorMode === 'html'} wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
-        <Button type="text" aria-label="Akapit P" title="Akapit" onClick={event => runRichEditorCommand(event, 'formatBlock', 'p')}>P</Button>
-        <Button type="text" aria-label="Nagłówek H2" title="Nagłówek H2" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h2')}>H2</Button>
-        <Button type="text" aria-label="Nagłówek H3" title="Nagłówek H3" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h3')}>H3</Button>
-        <Button type="text" aria-label="Cytat" title="Cytat" onClick={event => runRichEditorCommand(event, 'formatBlock', 'blockquote')}>Cytat</Button>
+        <Button type="text" className={formatState.block === 'p' ? 'is-active' : undefined} aria-pressed={formatState.block === 'p'} aria-label="Akapit P" title="Akapit" onClick={event => runRichEditorCommand(event, 'formatBlock', 'p', refreshFormatState)}>P</Button>
+        <Button type="text" className={formatState.block === 'h2' ? 'is-active' : undefined} aria-pressed={formatState.block === 'h2'} aria-label="Nagłówek H2" title="Nagłówek H2" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h2', refreshFormatState)}>H2</Button>
+        <Button type="text" className={formatState.block === 'h3' ? 'is-active' : undefined} aria-pressed={formatState.block === 'h3'} aria-label="Nagłówek H3" title="Nagłówek H3" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h3', refreshFormatState)}>H3</Button>
+        <Button type="text" className={formatState.block === 'blockquote' ? 'is-active' : undefined} aria-pressed={formatState.block === 'blockquote'} aria-label="Cytat" title="Cytat" onClick={event => runRichEditorCommand(event, 'formatBlock', 'blockquote', refreshFormatState)}>Cytat</Button>
       </Space>
-      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
-      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
-      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" className={formatState.bold ? 'is-active' : undefined} aria-pressed={formatState.bold} onClick={event => runRichEditorCommand(event, 'bold', undefined, refreshFormatState)} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" className={formatState.italic ? 'is-active' : undefined} aria-pressed={formatState.italic} onClick={event => runRichEditorCommand(event, 'italic', undefined, refreshFormatState)} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" className={formatState.underline ? 'is-active' : undefined} aria-pressed={formatState.underline} onClick={event => runRichEditorCommand(event, 'underline', undefined, refreshFormatState)} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
       <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
       <Space hidden={editorMode === 'html'} wrap size={token.marginXXS}>
         <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana" icon={<UnorderedListOutlined />} />
@@ -281,7 +329,7 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
       <Button hidden={editorMode === 'html'} type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę" icon={<TableOutlined />} />
       <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
     </Space>
-    <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
+    <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); refreshFormatState(); }} onMouseUp={() => { if (containerRef.current) { rememberRichEditorSelection(containerRef.current); refreshFormatState(); } }} onKeyUp={() => { if (containerRef.current) { rememberRichEditorSelection(containerRef.current); refreshFormatState(); } }} onSelect={refreshFormatState} />
     <div hidden={editorMode === 'visual'} className="rich-editor-code-shell" aria-label={`${label} - uproszczony edytor HTML`}>
       <div ref={codeGutterRef} className="rich-editor-code-gutter" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
       <div className="rich-editor-code-content">

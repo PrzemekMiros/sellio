@@ -45,32 +45,20 @@ export default function AllegroOffersTable() {
     { value: 'name', label: 'Zaktualizuj tytuł' },
     { value: 'content', label: 'Zaktualizuj opis i zdjęcia' },
     { value: 'price', label: 'Zaktualizuj cenę' },
-    { value: 'parameters', label: 'Zaktualizuj parametry' },
   ];
   function executeOperations() {
     try {
       const patch: Record<string, unknown> = {};
       let content = false;
+      let nameFromSource = false;
+      let priceFromSource = false;
       for (const operation of operations) {
         if (!operation.kind) throw new Error('Wybierz operację w każdym wierszu.');
         if (operation.kind === 'content') content = true;
-        if (operation.kind === 'name') {
-          if (operation.value.trim().length < 12 || operation.value.trim().length > 75) throw new Error('Tytuł musi mieć od 12 do 75 znaków.');
-          patch.name = operation.value.trim();
-        }
-        if (operation.kind === 'price') {
-          const amount = operation.value.replace(',', '.').trim();
-          if (!/^[0-9]+([.][0-9]{1,2})?$/.test(amount) || Number(amount) <= 0) throw new Error('Podaj dodatnią cenę z maksymalnie dwoma miejscami po przecinku.');
-          patch.sellingMode = { price: { amount, currency: 'PLN' } };
-        }
-        if (operation.kind === 'parameters') {
-          let parameters;
-          try { parameters = JSON.parse(operation.value); } catch { throw new Error('Parametry muszą być poprawną tablicą JSON.'); }
-          if (!Array.isArray(parameters) || !parameters.length) throw new Error('Podaj przynajmniej jeden parametr.');
-          patch.parameters = parameters;
-        }
+        if (operation.kind === 'name') nameFromSource = true;
+        if (operation.kind === 'price') priceFromSource = true;
       }
-      controller.current?.update(operationIds, { content, patch });
+      controller.current?.update(operationIds, { content, nameFromSource, priceFromSource, patch });
       setOperationIds([]);
     } catch (error) { setOperationError((error as Error).message); }
   }
@@ -144,14 +132,13 @@ export default function AllegroOffersTable() {
         <div style={{ flex: '1 1 300px', minWidth: 0 }}>
           {!operation.kind && <Alert showIcon type="info" message="Wybierz operację, którą chcesz wykonać. Możesz połączyć kilka zmian przyciskiem „Kolejna zmiana”." />}
           {operation.kind === 'content' && <Alert showIcon type="info" message="Opis i zdjęcia zostaną pobrane z powiązanego produktu Sellnexo." />}
-          {operation.kind === 'name' && <Input aria-label="Nowy tytuł" placeholder="Nowy tytuł dla wybranych ofert" maxLength={75} showCount value={operation.value} onChange={event => setOperations(items => items.map((item, other) => other === index ? { ...item, value: event.target.value } : item))} />}
-          {operation.kind === 'price' && <Input aria-label="Nowa cena PLN" placeholder="Nowa cena w PLN" inputMode="decimal" value={operation.value} onChange={event => setOperations(items => items.map((item, other) => other === index ? { ...item, value: event.target.value } : item))} />}
-          {operation.kind === 'parameters' && <><p>Parametry oferty: identyfikatory Allegro i wartości. Te same dane zostaną użyte dla wszystkich zaznaczonych ofert.</p><Input.TextArea aria-label="Parametry Allegro JSON" placeholder={'[{"id":"123","values":["wartość"]}]'} rows={4} value={operation.value} onChange={event => setOperations(items => items.map((item, other) => other === index ? { ...item, value: event.target.value } : item))} /></>}
+          {operation.kind === 'name' && <Alert showIcon type="info" message="Tytuł zostanie pobrany z powiązanego produktu Sellnexo." />}
+          {operation.kind === 'price' && <Alert showIcon type="info" message="Cena zostanie pobrana z powiązanego produktu Sellnexo." />}
         </div>
         <Button aria-label={`Usuń zmianę ${index + 1}`} disabled={operations.length === 1} onClick={() => setOperations(items => items.filter((_, other) => other !== index))}>×</Button>
       </div>)}
     </div>
-    <Button disabled={operations.length >= 4} onClick={() => setOperations(items => [...items, { value: '' }])}>+ Kolejna zmiana</Button>
+    <Button disabled={operations.length >= 3} onClick={() => setOperations(items => [...items, { value: '' }])}>+ Kolejna zmiana</Button>
     <p style={{ marginTop: 24 }}>Zmiany zostaną wykonane po kliknięciu „Wykonaj”. Pozostań na stronie do zakończenia przetwarzania.</p>
     {operationError && <Alert showIcon type="error" message={operationError} />}
   </Modal></ConfigProvider></AdminAntProvider>;

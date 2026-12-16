@@ -154,6 +154,7 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .product-editor-ant-host .rich-editor-toolbar .ant-space-item:nth-child(9) { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--border); }
 .product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn { display: inline-flex; min-width: 32px; height: 32px; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid var(--border) !important; border-radius: var(--radius-control) !important; color: var(--text) !important; background: color-mix(in srgb, var(--surface) 97%, var(--text)) !important; box-shadow: none !important; font-size: .78rem; line-height: 1; transition: border-color .16s ease, color .16s ease, background .16s ease; }
 .product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:hover { border-color: var(--accent) !important; color: var(--accent) !important; background: var(--list-hover) !important; }
+.product-editor-ant-host .product-copy-toolbar .ant-btn.is-active { border-color: var(--accent) !important; color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 12%, var(--surface)) !important; }
 .product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 1px; }
 .product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn:active { color: var(--ink) !important; background: var(--accent) !important; }
 .product-editor-ant-host :is(.rich-editor-toolbar, .product-copy-toolbar) .ant-btn sup { margin-left: 1px; font-size: .55rem; }
@@ -178,6 +179,8 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .rich-editor-visual ol { list-style-type: decimal; }
 .rich-editor-visual :is(ul, ol) { padding-inline-start: 2em; margin-block: .5em; list-style-position: outside; }
 .rich-editor-visual li { display: list-item; }
+.rich-editor-visual p { margin: 0 0 1em; }
+.rich-editor-visual p:last-child { margin-bottom: 0; }
 .rich-editor-visual ul ul { list-style-type: circle; }
 .rich-editor-visual ul ul ul { list-style-type: square; }
 .product-copy-toolbar { position: sticky; top: calc(-1 * var(--editor-content-padding, 0px)); z-index: 2; }
