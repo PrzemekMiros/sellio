@@ -32,16 +32,27 @@
   box-shadow: none !important;
   color: var(--text);
 }
+.wordpress-orders .orders-filters .ant-btn {
+  box-sizing: border-box;
+  height: 42px;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-compact);
+  background: var(--surface) !important;
+  color: var(--text);
+  box-shadow: none !important;
+}
 .wordpress-orders .orders-filters .ant-select-selector {
   display: flex;
   align-items: center;
 }
 .wordpress-orders .orders-filters :is(.ant-select:hover, .ant-picker:hover) .ant-select-selector,
-.wordpress-orders .orders-filters .ant-picker:hover {
+.wordpress-orders .orders-filters .ant-picker:hover,
+.wordpress-orders .orders-filters .ant-btn:hover:not(:disabled) {
   border-color: var(--accent) !important;
 }
 .wordpress-orders .orders-filters :is(.ant-select-focused, .ant-picker-focused) .ant-select-selector,
-.wordpress-orders .orders-filters .ant-picker-focused {
+.wordpress-orders .orders-filters .ant-picker-focused,
+.wordpress-orders .orders-filters .ant-select-open .ant-select-selector {
   border-color: var(--accent) !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent) !important;
 }
