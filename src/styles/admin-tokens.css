@@ -28,6 +28,10 @@
   /* Shared product, order and marketplace list primitives. */
   --list-font: .875rem;
   --list-title-weight: 500;
+  --list-title-font-family: Arial, "Segoe UI", sans-serif;
+  --list-title-size: var(--list-font);
+  --list-title-line-height: 1.4;
+  --list-title-letter-spacing: normal;
   --list-label: .75rem;
   --list-radius: 10px;
   --list-control-radius: 7px;
@@ -41,4 +45,15 @@
   color-scheme: light;
   color: var(--text);
   background: var(--page-background);
+}
+
+/* One typography contract for product titles, regardless of Ant link/button markup. */
+.page-shell .ant-table :is(.offer-title, .al-product-title, .products-title-cell .ant-btn-link) {
+  font-family: var(--list-title-font-family);
+  font-size: var(--list-title-size);
+  font-weight: var(--list-title-weight);
+  line-height: var(--list-title-line-height);
+  letter-spacing: var(--list-title-letter-spacing);
+  font-style: normal;
+  text-transform: none;
 }

@@ -15,6 +15,12 @@ for (const { route, title } of tables) {
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       await expect.poll(() => titles.evaluateAll(elements => [...new Set(elements.map(element => getComputedStyle(element).fontWeight))])).toEqual(['500']);
+      if (!route.includes('/zamowienia/')) {
+        await expect(titles.first()).toHaveCSS('font-size', '14px');
+        await expect(titles.first()).toHaveCSS('line-height', '19.6px');
+        await expect(titles.first()).toHaveCSS('font-family', 'Arial, "Segoe UI", sans-serif');
+        await expect(titles.first()).toHaveCSS('letter-spacing', 'normal');
+      }
       await titles.first().hover();
       await expect(titles.first()).toHaveCSS('font-weight', '500');
     }

@@ -68,7 +68,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-status-cell .ant-select { width: 100%; }
   .orders-status-cell .ant-select-selector { color: var(--text) !important; background: var(--surface) !important; border-color: var(--border) !important; }
   .orders-amount-cell { display: block; text-align: right; font-weight: 650; white-space: nowrap; }
-  .orders-skeleton-table { min-width: 1180px; }
+  .orders-skeleton-table { min-width: 0; }
   .orders-ant-table .ant-table { font-size: var(--orders-font); }
   .orders-ant-table .ant-table-tbody > tr > td { vertical-align: top; padding-block: var(--orders-cell-padding); overflow-wrap: anywhere; }
   .orders-ant-table .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--orders-selected); }
@@ -87,15 +87,15 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-state-icon { display: inline-flex; align-items: center; justify-content: center; }
   .wordpress-orders .orders-table-wrap, .wordpress-orders .orders-table-wrap .ant-table-content { scrollbar-width: thin; }
   .wordpress-orders .orders-table-wrap::-webkit-scrollbar, .wordpress-orders .orders-table-wrap .ant-table-content::-webkit-scrollbar { display: block; height: 8px; }
-  .orders-skeleton-table .ant-table-tbody > tr > td { height: 80px; }
-  .orders-skeleton-table .ant-skeleton { display: block; width: 100%; }
-  .orders-skeleton-table .ant-skeleton-input { width: 76%; min-width: 0; height: 13px; }
-  .orders-skeleton-table .ant-table-selection-column .ant-skeleton-button { width: 20px; height: 20px; }
-  .orders-skeleton-stack { display: grid; gap: 7px; min-width: 0; }
-  .orders-skeleton-stack .ant-skeleton-input:last-child { width: 58%; }
-  .orders-skeleton-table .ant-skeleton-button { width: 74px; height: 32px; }
-  .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.8s ease-in-out infinite !important; }
-  @media (prefers-reduced-motion: reduce) { .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { animation: none; } }
+  .orders-ant-table .orders-skeleton-table .ant-table-tbody > tr.ant-table-row > td { height: 80px; vertical-align: middle; }
+  /* Override Ant's element/small defaults, including its intrinsic input width. */
+  .orders-ant-table .orders-skeleton-table .ant-skeleton { display: block; width: 100%; min-width: 0; max-width: 100%; line-height: 1; }
+  .orders-ant-table .orders-skeleton-table .ant-skeleton .ant-skeleton-input { display: block; width: 76%; min-width: 0; max-width: 100%; height: var(--orders-font); }
+  .orders-skeleton-stack { display: grid; gap: var(--orders-cell-padding); min-width: 0; }
+  .orders-ant-table .orders-skeleton-stack > .ant-skeleton:last-child .ant-skeleton-input { width: 58%; }
+  .orders-ant-table .orders-skeleton-table .ant-skeleton .ant-skeleton-button { display: block; width: 50%; min-width: 0; max-width: 100%; height: calc(var(--orders-font) + var(--orders-gap) * 2); }
+  .orders-ant-table .orders-skeleton-table .ant-table-cell[style*="text-align: right"] .ant-skeleton-input { margin-left: auto; }
+  @media (prefers-reduced-motion: reduce) { .orders-ant-table .orders-skeleton-table .ant-skeleton * { animation: none !important; } }
   .orders-pagination { display: flex; }
   .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }

@@ -148,7 +148,7 @@ export default function ProductsTable() {
     { title: 'Produkt', dataIndex: 'name', width: 310, onCell: () => ({ className: 'products-title-cell' }),
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
         {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
-        <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !border-0 !p-0 !text-left !text-sm !text-[var(--text)]" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
+        <div className="min-w-0"><Button type="link" className="!h-auto !whitespace-normal !border-0 !p-0 !text-left !text-[var(--text)]" disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
           <div className="text-xs opacity-60">SKU: {p.sku || '—'} · ID: {p.id}</div></div>
       </div> },
     { title: 'Magazyn', key: 'store', width: 190, render: (_, p) => <span className="text-xs text-[var(--muted)]">{state.stores.find(s => s.value === productStoreKey(p))?.label || '—'}</span> },
