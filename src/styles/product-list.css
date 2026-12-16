@@ -40,6 +40,12 @@
   min-height: 42px;
   align-items: center;
 }
+[data-products-filters] .ant-btn[aria-expanded="true"] {
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) inset;
+}
 .products-catalog-table .ant-table-thead > tr > th,
 .products-catalog-table .ant-table-tbody > tr > td {
   border-bottom: 1px solid var(--border);

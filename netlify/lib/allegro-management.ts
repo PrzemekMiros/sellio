@@ -228,7 +228,8 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
 }
 
 const validationErrorCache = new Map<string, { expiresAt: number; offers: any[] }>();
-async function listOffersWithValidationErrors(service: AllegroOAuth, account: string): Promise<any[]> {
+export const invalidateOfferValidationCache = (account: string) => validationErrorCache.delete(account);
+export async function listOffersWithValidationErrors(service: AllegroOAuth, account: string): Promise<any[]> {
   const cached = validationErrorCache.get(account);
   if (cached && cached.expiresAt > Date.now()) return cached.offers;
   const candidates: any[] = [];

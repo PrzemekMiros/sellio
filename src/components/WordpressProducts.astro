@@ -232,7 +232,9 @@ import '../styles/product-list.css';
     const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
     const canUpload = editorConnection?.provider === 'wordpress';
     uploadLabel.hidden = !canUpload;
-    mediaFeedback.textContent = canUpload ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.` : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
+    mediaFeedback.textContent = canUpload
+      ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Nowe zdjęcia są zapisywane w Sellnexo. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.`
+      : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
     uploadInput.disabled = !canUpload || editorImages.length >= 16;
     for (let index = 0; index < 16; index++) {
       const slot = document.createElement('div'); slot.className = 'product-media-slot';
@@ -249,6 +251,14 @@ import '../styles/product-list.css';
       }
       gallery.append(slot);
     }
+  }
+  async function saveMediaToSellnexo(connection: CatalogConnection, productId: string, images: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }>) {
+    const response = await authenticatedFetch(`${String(connection.backend_url).replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(productId)}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || 'Zdjęcie wgrano, ale nie udało się zapisać go w Sellnexo.');
+    return data;
   }
   let stores: CatalogStore[] = [];
   type CatalogConnection = { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop' | 'csv' | 'subiekt'; label: string };
@@ -582,8 +592,10 @@ import '../styles/product-list.css';
         editorImages.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
         editorMediaDirty = true;
         renderProductDetails(editorProduct);
+        await saveMediaToSellnexo(saved, productId, editorImages);
+        editorProduct.images = editorImages.map(image => ({ ...image }));
       }
-      mediaFeedback.textContent = 'Zdjęcia wgrano. Kliknij „Zapisz”, aby dodać je do galerii produktu.';
+      mediaFeedback.textContent = 'Zdjęcia wgrano i zapisano w Sellnexo. Możesz zmienić ich kolejność, a następnie kliknąć „Zapisz”.';
     } catch (error) { mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
     finally { mediaInput.disabled = editorConnection?.provider !== 'wordpress' || editorImages.length >= 16; }
   });

@@ -485,6 +485,32 @@ function prepareRepublication() {
   records.set('allegro-draft:owner-1:wp_own:product-1', { ...sampleDraft(), title: 'Lampa robocza LED 12V', categoryId: '123', ean: '5901234567890', description: 'Opis produktu', images: ['https://example.com/image.jpg'], condition: 'new', shippingRatesId: 'ship', returnPolicyId: 'return', warrantyId: 'warranty', handlingTime: 'PT24H', responsibleProducerName: 'ACME' });
   records.set(publicationKey, { state: 'submitted', offerId: '19203702604', sellerId: 'seller-1' });
 }
+test('accepted publication persists an account-scoped queue record and is returned in the queue tab', async t => {
+  prepareRepublication();
+  records.delete(publicationKey);
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
+    const offer = { id: '222', name: 'Lampa robocza LED 12V', publication: { status: 'INACTIVE' } };
+    if (init?.method === 'POST') return Response.json(offer, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/222/operations/op-1' } });
+    if (path.includes('/operations/')) return Response.json({}, { status: 202 });
+    if (path.startsWith('/sale/offers?')) {
+      const status = new URL(path, 'https://example.com').searchParams.get('publication.status');
+      const offers = !status || status === 'INACTIVE' ? [offer] : [];
+      return Response.json({ offers, totalCount: offers.length });
+    }
+    return Response.json(offer);
+  });
+  const response = await handler(republishRequest());
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).publication.status, 'ACTIVATING');
+  assert.equal(records.get('allegro-pending:owner-1:222').operation, 'op-1');
+  const listing = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers?status=ACTIVATING&counts=true', { headers: { Authorization: 'Bearer test-session' } }));
+  assert.equal(listing.status, 200);
+  const result = await listing.json();
+  assert.equal(result.offers[0].id, '222');
+  assert.equal(result.statusCounts.ACTIVATING, 1);
+  assert.equal(result.statusCounts.INACTIVE, 0);
+});
 for (const status of ['ACTIVE', 'ACTIVATING', 'INACTIVE', 'ENDED', '404', '403', '500', 'malformed', 'network']) {
   test(`previous publication reconciliation: ${status}`, async t => {
     prepareRepublication(); const previous = records.get(publicationKey); let posts = 0;

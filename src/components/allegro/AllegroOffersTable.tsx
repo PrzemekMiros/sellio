@@ -73,7 +73,9 @@ export default function AllegroOffersTable() {
   const ids = selected.map(String);
   const drafts = state.offers.filter(row => ids.includes(String(row.id)) && row.publication?.status === 'INACTIVE').map(row => String(row.id));
   const exportCSV = () => {
-    const rows = state.offers.filter(row => !ids.length || ids.includes(String(row.id)));
+    if (state.busy || !ids.length) return;
+    const rows = state.offers.filter(row => ids.includes(String(row.id)));
+    if (!rows.length) return;
     const cell = (value: unknown) => `"${String(value ?? '').replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`;
     const csv = [['ID oferty', 'Nazwa', 'Sygnatura', 'Ilość', 'Cena', 'Waluta', 'Status'], ...rows.map(row => [row.id, row.name, row.external?.id, row.stock?.available, row.sellingMode?.price?.amount, row.sellingMode?.price?.currency, row.publication?.status])].map(row => row.map(cell).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
@@ -98,7 +100,7 @@ export default function AllegroOffersTable() {
         { key: 'update', label: 'Zaktualizuj', disabled: state.busy || !ids.length, onClick: () => { if (state.status !== 'ACTIVE') { controller.current?.update(ids); return; } setOperationIds([...ids]); setOperations([{ value: '' }]); setOperationError(''); } },
         { key: 'activate', label: 'Wystaw szkice', disabled: state.busy || !drafts.length, onClick: () => void controller.current?.activate(drafts) },
         { key: 'relist', label: 'Wystaw ponownie', disabled: state.busy || state.status !== 'ENDED' || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ENDED'), onClick: () => void controller.current?.relist(ids) },
-        { key: 'export', label: 'Eksportuj CSV', disabled: state.busy || !state.offers.length, onClick: exportCSV },
+        { key: 'export', label: 'Eksportuj CSV', disabled: state.busy || !ids.length, onClick: exportCSV },
         { key: 'end', label: 'Zakończ oferty', danger: true, disabled: state.busy || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ACTIVE'), onClick: () => setRemoval({ action: 'end', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
         { key: 'delete', label: 'Usuń szkice', danger: true, disabled: state.busy || !ids.length || drafts.length !== ids.length, onClick: () => setRemoval({ action: 'delete-draft', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
       ] }}><Button className="offers-actions" data-update-selected disabled={state.busy}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>

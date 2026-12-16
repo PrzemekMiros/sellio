@@ -74,11 +74,7 @@ const { module } = Astro.props;
               const expanded = group.dataset.navGroup === openGroup;
               group.classList.toggle('ant-menu-submenu-open', expanded);
               const title = group.querySelector('.ant-menu-submenu-title');
-              const list = group.querySelector('ul.ant-menu-sub');
               title?.setAttribute('aria-expanded', String(expanded));
-              if (list) {
-                list.classList.toggle('ant-menu-hidden', !expanded);
-              }
             });
             if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;
           }

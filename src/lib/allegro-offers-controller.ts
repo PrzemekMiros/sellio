@@ -22,6 +22,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     pageSize: [25, 50, 100].includes(savedPageSize) ? savedPageSize : 50 };
   let phrase = '', countsNeeded = true, disposed = false, pendingSearch = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let queueTimer: ReturnType<typeof setTimeout> | undefined;
   const patch = (value: Partial<OffersState>) => {
     state = { ...state, ...value };
     if (value.status !== undefined) writeTablePreference('status', value.status);
@@ -41,9 +42,10 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   const updates = createContentUpdates(root, api, lock, () => state.busy, id => void linkSource(id));
   const repair = createOfferRepair(root, api, lock, () => state.busy, () => { countsNeeded = true; void load(); });
 
-  async function load() {
+  async function load(quiet = false) {
     if (disposed || state.busy) return;
-    lock(true); patch({ loading: true, offers: [], message: '' });
+    clearTimeout(queueTimer);
+    lock(true); if (!quiet) patch({ loading: true, offers: [], message: '' });
     const query = new URLSearchParams({ phrase, status: state.status, offset: String((state.page - 1) * state.pageSize), limit: String(state.pageSize) });
     if (countsNeeded) query.set('counts', 'true');
     try {
@@ -56,6 +58,9 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     finally {
       patch({ loading: false }); lock(false);
       if (pendingSearch && !disposed) { pendingSearch = false; void load(); }
+      else if (!disposed && (state.status === 'ACTIVATING' || state.counts.ACTIVATING > 0)) {
+        queueTimer = setTimeout(() => { countsNeeded = true; void load(true); }, 5000);
+      }
     }
   }
   async function linkSource(id: string) {
@@ -80,13 +85,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         try {
           const name = state.offers.find(row => String(row.id) === id)?.name;
           const result = await api(`/${id}/activate`, { method: 'POST' });
-          if (result.pending && result.operation) {
-            for (let attempt = 0; attempt < 8; attempt++) {
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              if (!(await api(`/${id}/operations/${result.operation}`)).pending) break;
-            }
-          }
-          activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: 'done', message: 'Wystawiono szkic.' });
+          activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Przekazano do publikacji. Oferta jest w zakładce „W kolejce”.' : 'Wystawiono szkic.' });
         } catch (error) {
           failures.push(`${id}: ${(error as Error).message}`);
           updates.updateProgress(activated + failures.length, ids.length, { id, state: 'error', message: (error as Error).message });
@@ -148,6 +147,6 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
     update(ids: string[], operations?: { content: boolean; nameFromSource?: boolean; priceFromSource?: boolean; patch: Record<string, unknown> }) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name, operations); },
     activate, relist, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
-    dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
+    dispose() { disposed = true; clearTimeout(timer); clearTimeout(queueTimer); window.removeEventListener('beforeunload', beforeUnload); },
   };
 }

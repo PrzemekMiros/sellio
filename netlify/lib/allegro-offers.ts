@@ -117,5 +117,7 @@ export async function publishOffer(service: AllegroOAuth, userId: string, storeI
     throw new AllegroError(details || `Allegro odrzuciło ofertę (HTTP ${response.status}).`, response.status === 400 || response.status === 422 ? 400 : response.status === 403 ? 403 : 502, 'profile_rejected', response.status);
   }
   if (!data || typeof data.id !== 'string') throw new AllegroError('Allegro utworzyło ofertę, ale zwróciło nieprawidłową odpowiedź. Sprawdź konto przed ponowieniem.', 502);
-  return { offerId: data.id, status: typeof data.publication?.status === 'string' ? data.publication.status : 'PROCESSING', createdAt: new Date().toISOString() };
+  const operation = (response.headers.get('location') || '').match(/\/operations\/([a-zA-Z0-9-]+)$/)?.[1];
+  const pending = response.status === 202 || data.publication?.status === 'ACTIVATING';
+  return { offerId: data.id, pending, operation, status: pending ? 'ACTIVATING' : typeof data.publication?.status === 'string' ? data.publication.status : 'PROCESSING', createdAt: new Date().toISOString() };
 }

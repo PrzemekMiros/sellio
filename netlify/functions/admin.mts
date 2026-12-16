@@ -11,6 +11,7 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { publishOffer, offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
+import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publication-queue.ts';
 import { activateAllegroOffer, relistAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts';
@@ -588,12 +589,14 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      return json(await activateAllegroOffer(service, accountId, activateOffer[1], async current => {
+      const result = await activateAllegroOffer(service, accountId, activateOffer[1], async current => {
         const source = await resolveOfferSource(service, accountId, activateOffer[1], current);
         const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
         const rendered = offerContentForProduct(template, source);
         return { description: rendered.description, images: rendered.images };
-      }));
+      });
+      if (result.pending) await rememberPublication(draftBlobs, accountId, activateOffer[1], result.operation);
+      return json(result);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (relistOffer) {
@@ -601,12 +604,14 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      return json(await relistAllegroOffer(service, accountId, relistOffer[1], async current => {
+      const result = await relistAllegroOffer(service, accountId, relistOffer[1], async current => {
         const source = await resolveOfferSource(service, accountId, relistOffer[1], current);
         const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
         const rendered = offerContentForProduct(template, source);
         return { description: rendered.description, images: rendered.images };
-      }));
+      });
+      if (result.pending) await rememberPublication(draftBlobs, accountId, relistOffer[1], result.operation);
+      return json(result);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić oferty ponownie.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);
@@ -625,7 +630,7 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      return json(await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]));
+      return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listOffersWithQueue(draftBlobs, service, accountId, request));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (url.pathname === '/v1/admin/allegro/settings') {
@@ -818,6 +823,10 @@ export default async (request: Request) => {
         const publication = await publishOffer(service, accountId, draftMatch[1], checkedDraft);
         const saved = { ...publication, state: 'submitted', productId: draftMatch[2], sellerId: replacement?.sellerId || account.account?.id, ...(existing ? { previousPublication: existing } : {}) };
         await draftBlobs.setJSON(publicationKey, saved);
+        if (publication.pending) await rememberPublication(draftBlobs, accountId, publication.offerId, publication.operation, {
+          ...offerPayload(checkedDraft, accountId, draftMatch[1]), id: publication.offerId,
+          primaryImage: { url: checkedDraft.images[0] },
+        });
         return json({ publication: saved }, 201);
       } catch (error) {
         if (error instanceof AllegroError && error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408) {
