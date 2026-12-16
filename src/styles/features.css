@@ -32,6 +32,13 @@
   background-size: 58px 58px;
   mask-image: linear-gradient(90deg, var(--black), color-mix(in srgb, var(--black) 33%, transparent));
 }
+@media (min-width: 761px) {
+  .feature-section { position: sticky; top: 24px; z-index: 1; scroll-margin-top: 24px; }
+  .feature-section:nth-of-type(2) { z-index: 2; }
+  .feature-section:nth-of-type(3) { z-index: 3; }
+  .feature-section:nth-of-type(4) { z-index: 4; }
+  .feature-section:nth-of-type(5) { z-index: 5; }
+}
 .feature-section.reversed {
   grid-template-columns: 1fr 1.2fr;
 }

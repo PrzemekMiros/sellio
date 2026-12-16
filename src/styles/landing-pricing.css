@@ -1,0 +1,54 @@
+.sellio-pricing-section { padding: 92px 0 84px; background: #eef4fa; color: #101a2d; }
+.sellio-pricing-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 30px; }
+.sellio-pricing-heading .eyebrow { color: #ed5b25; }
+.sellio-pricing-heading h2 { max-width: 850px; margin: 10px 0 12px; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -1.8px; }
+.sellio-pricing-heading p { max-width: 850px; margin: 0; color: #52627b; font-size: 15px; line-height: 1.55; }
+.sellio-pricing-link { flex: 0 0 auto; color: #101a2d; font-size: 13px; font-weight: 650; white-space: nowrap; }
+.sellio-pricing-link span { margin-left: 8px; color: #ed5b25; font-size: 20px; vertical-align: -1px; }
+.sellio-pricing-calculator { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1.02fr); gap: 42px; padding: 42px 44px; border-radius: 20px; background: #0c1425; color: #f7f9fd; }
+.sellio-pricing-controls { min-width: 0; align-self: center; }
+.sellio-pricing-controls > label { display: block; margin-bottom: 12px; font-size: 16px; font-weight: 650; }
+.sellio-pricing-controls > label:nth-of-type(2) { margin-top: 40px; }
+.sellio-pricing-controls output { display: block; width: fit-content; min-width: 112px; margin-left: auto; margin-top: -35px; padding: 10px 18px; border: 1px solid #49546a; border-radius: 8px; font-size: 20px; font-weight: 700; text-align: center; }
+.sellio-pricing-controls input[type="range"] { display: block; width: 100%; margin: 25px 0 10px; accent-color: #ed5b25; }
+.sellio-range-labels { display: flex; justify-content: space-between; color: #aab5c7; font-size: 11px; }
+.sellio-cost-input { display: flex; align-items: center; border: 1px solid #566177; border-radius: 8px; overflow: hidden; }
+.sellio-cost-input input { min-width: 0; flex: 1; padding: 12px 14px; border: 0; outline: 0; color: #f7f9fd; background: transparent; font: inherit; font-size: 18px; font-weight: 650; }
+.sellio-cost-input span { padding-right: 14px; color: #aab5c7; font-size: 12px; white-space: nowrap; }
+.sellio-pricing-controls > p { margin: 10px 0 14px; color: #aab5c7; font-size: 12px; }
+.sellio-cost-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.sellio-cost-presets button { padding: 9px 14px; border: 1px solid #465269; border-radius: 7px; color: #f7f9fd; background: transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.sellio-cost-presets button:hover { border-color: #ed5b25; color: #fff; }
+.sellio-pricing-result { align-self: stretch; padding: 30px; border-radius: 16px; color: #101a2d; background: #fff; }
+.sellio-result-top, .sellio-comparison > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sellio-result-top strong { font-size: 16px; }
+.sellio-result-top span, .sellio-comparison span { color: #63718a; font-size: 12px; }
+.sellio-result-price { display: flex; align-items: baseline; gap: 10px; margin-top: 20px; }
+.sellio-result-price strong { font-size: 42px; letter-spacing: -1.8px; }
+.sellio-result-price span { color: #63718a; font-size: 12px; }
+.sellio-pricing-result > p { margin: 4px 0 20px; color: #52627b; font-size: 12px; }
+.sellio-comparison { padding: 16px 0; border-top: 1px solid #dce3ed; border-bottom: 1px solid #dce3ed; }
+.sellio-comparison > div:nth-of-type(3) { margin-top: 12px; }
+.sellio-comparison strong { font-size: 13px; }
+.sellio-bar { height: 6px; margin-top: 7px; border-radius: 999px; background: #e6ebf2; }
+.sellio-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: #9aa8bd; transition: width .2s ease; }
+.sellio-bar-accent span { background: #ed5b25; }
+.sellio-saving { display: block; margin-top: 18px; color: #087c57; font-size: 17px; }
+.sellio-result-actions { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+.sellio-result-actions .button { min-height: 42px; padding: 0 20px; border-radius: 22px; background: #ed5b25; color: #fff; }
+.sellio-result-actions > a:last-child { color: #52627b; font-size: 12px; font-weight: 650; }
+.sellio-pricing-note { margin: 18px 0; color: #52627b; font-size: 12px; text-align: center; }
+.sellio-pricing-note span { margin-right: 8px; color: #087c57; font-size: 16px; }
+.sellio-plan-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sellio-plan-card { min-width: 0; padding: 18px 16px; border: 1px solid #d6deea; border-radius: 10px; background: #fff; }
+.sellio-plan-card.is-featured { border-color: #ed5b25; box-shadow: inset 0 0 0 1px #ed5b25; }
+.sellio-plan-card > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sellio-plan-card > div strong { font-size: 14px; }
+.sellio-plan-card > div span { padding: 3px 6px; border-radius: 4px; color: #a84320; background: #fff0e9; font-size: 9px; font-weight: 700; }
+.sellio-plan-card small { display: block; margin-top: 8px; color: #63718a; font-size: 11px; }
+.sellio-plan-card p { margin: 12px 0 0; color: #63718a; font-size: 11px; }
+.sellio-plan-card p strong { color: #101a2d; font-size: 17px; }
+.sellio-benefits { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 22px; margin-top: 24px; color: #52627b; font-size: 11px; }
+.sellio-benefits span::first-letter { color: #087c57; }
+@media (max-width: 900px) { .sellio-pricing-calculator { grid-template-columns: 1fr; gap: 28px; } .sellio-plan-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .sellio-pricing-section { padding: 58px 0; } .sellio-pricing-heading { align-items: flex-start; flex-direction: column; gap: 16px; } .sellio-pricing-heading h2 { font-size: 32px; } .sellio-pricing-calculator { padding: 25px 18px; border-radius: 14px; } .sellio-pricing-result { padding: 22px 18px; } .sellio-result-price strong { font-size: 35px; } .sellio-plan-cards { grid-template-columns: 1fr; } .sellio-benefits { display: grid; } }
