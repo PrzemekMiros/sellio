@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Checkbox, Dropdown, Input, Select, Table, Tag } from 'antd';
+import { Alert, Button, Checkbox, Dropdown, Input, List, Modal, Select, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import CurrentPage from '../ui/CurrentPage';
@@ -24,6 +24,7 @@ export default function AllegroOffersTable() {
   const [state, setState] = useState(initialOffersState);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<React.Key[]>([]);
+  const [removal, setRemoval] = useState<{ action: 'end' | 'delete-draft'; rows: any[] } | null>(null);
   useEffect(() => {
     controller.current = createOffersController(host.current!.closest('[data-offer-manager]') as HTMLElement, next => {
       setState(next); if (next.loading) setSelected([]);
@@ -50,10 +51,10 @@ export default function AllegroOffersTable() {
   const hasNext = state.total == null ? state.offers.length === state.pageSize : state.page * state.pageSize < state.total;
   return <AdminAntProvider><div ref={host} className="offers-ant-panel">
     <div className="offers-ant-statuses" role="group" aria-label="Status ofert">
-      {statuses.map(([value, label]) => <Button key={value} type="text" className={state.status === value ? 'is-active' : undefined} disabled={state.busy} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className={`offer-count offer-count-${value.toLowerCase()}`}>{state.counts[value] ?? '—'}</span></Button>)}
+      {statuses.map(([value, label]) => <Button key={value} type="text" className={state.status === value ? 'is-active' : undefined} disabled={state.busy} aria-label={`Pokaż oferty: ${label} (${state.counts[value] ?? 0})`} aria-pressed={state.status === value} onClick={() => controller.current?.status(value)}>{label}<span className={`offer-count offer-count-${value.toLowerCase()}`}>{state.counts[value] ?? '—'}</span></Button>)}
     </div>
     <form className="offers-ant-search" onSubmit={event => { event.preventDefault(); controller.current?.refresh(); }}>
-      <Input aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear disabled={state.busy} value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
+      <Input aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
         prefix={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>} />
       <Button htmlType="submit" disabled={state.busy}>Szukaj / odśwież</Button>
     </form>
@@ -62,7 +63,8 @@ export default function AllegroOffersTable() {
       <Dropdown trigger={['click']} menu={{ items: [
         { key: 'update', label: 'Zaktualizuj', disabled: state.busy || !ids.length, onClick: () => controller.current?.update(ids) },
         { key: 'activate', label: 'Wystaw szkice', disabled: state.busy || !drafts.length, onClick: () => void controller.current?.activate(drafts) },
-        { key: 'delete', label: 'Usuń', disabled: true, title: 'Usuwanie ofert nie jest jeszcze dostępne' },
+        { key: 'end', label: 'Zakończ oferty', danger: true, disabled: state.busy || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ACTIVE'), onClick: () => setRemoval({ action: 'end', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
+        { key: 'delete', label: 'Usuń szkice', danger: true, disabled: state.busy || !ids.length || drafts.length !== ids.length, onClick: () => setRemoval({ action: 'delete-draft', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
       ] }}><Button className="offers-actions" data-update-selected disabled={state.busy}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>
       <Button disabled={state.busy || !state.offers.length} onClick={exportCSV}>Eksportuj CSV</Button>
       <span className="offers-selected" data-selected-count>Wybrano: {selected.length}</span>
@@ -79,5 +81,8 @@ export default function AllegroOffersTable() {
       onRow={(_, index) => state.loading ? { ...(((index ?? 99) < 6) ? { 'data-offers-skeleton-row': true } : { 'data-offers-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
       rowSelection={{ selectedRowKeys: state.loading ? [] : selected, onChange: setSelected, renderCell: (_checked, _record, _index, node) => state.loading ? <span className="products-skeleton-shimmer offers-skeleton offers-skeleton-checkbox" /> : node, getCheckboxProps: row => ({ disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
     </div>
-  </div></AdminAntProvider>;
+  </div><Modal open={!!removal} title={removal?.action === 'end' ? 'Zakończyć zaznaczone oferty?' : 'Trwale usunąć zaznaczone szkice?'} onCancel={() => setRemoval(null)} okText={removal?.action === 'end' ? 'Zakończ oferty' : 'Usuń szkice'} cancelText="Anuluj" okButtonProps={{ danger: true }} onOk={() => { if (!removal) return; const { rows, action } = removal; setRemoval(null); setSelected([]); void controller.current?.remove(rows.map(row => String(row.id)), action); }}>
+    <Alert showIcon type="warning" message={removal?.action === 'end' ? 'Oferty przestaną być dostępne do zakupu i trafią do zakończonych.' : 'Szkice zostaną trwale usunięte z Allegro. Tej operacji nie można cofnąć.'} />
+    <List dataSource={removal?.rows || []} style={{ maxHeight: '40vh', overflowY: 'auto' }} renderItem={row => <List.Item>{row.name} · Allegro ID: {row.id} · SKU: {row.external?.id || '—'}</List.Item>} />
+  </Modal></AdminAntProvider>;
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
-import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, HighlightOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined, DragOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
+import { authenticatedFetch } from '../../lib/auth';
+import { templateForProduct, type AllegroTemplate } from '../../lib/allegro-templates';
 
 const tabs = [
   ['product', 'Produkt'],
@@ -14,6 +16,16 @@ const tabs = [
 
 const textField = (name: string, props: Record<string, unknown> = {}) => <Input name={name} {...props} />;
 const readOnlyField = (name: string, placeholder?: string) => <Input name={name} readOnly placeholder={placeholder} />;
+
+function additionalDescriptionIndexes(template: AllegroTemplate | undefined) {
+  if (!template) return [];
+  const indexes = new Set<number>();
+  for (const section of template.sections) {
+    const source = `${section.heading}\n${section.content}`;
+    for (const match of source.matchAll(/\[opis_dodatkowy_([1-4])\]/gi)) indexes.add(Number(match[1]));
+  }
+  return [...indexes].sort((a, b) => a - b);
+}
 
 const richEditorSelections = new WeakMap<HTMLElement, Range>();
 
@@ -173,7 +185,7 @@ function cleanHtml(value: string) {
   return beautifyHtml(cleaned);
 }
 
-function RichEditor({ name, label, large = false }: { name: string; label: string; large?: boolean }) {
+function RichEditor({ name, label, large = false, initialProduct }: { name: string; label: string; large?: boolean; initialProduct?: Record<string, any> }) {
   const { token } = theme.useToken();
   const containerRef = useRef<HTMLDivElement>(null);
   const codeGutterRef = useRef<HTMLDivElement>(null);
@@ -181,6 +193,14 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   const [editorMode, setEditorMode] = useState<'visual' | 'html'>('visual');
   const [htmlLineCount, setHtmlLineCount] = useState(1);
   const [htmlSource, setHtmlSource] = useState('');
+  useEffect(() => {
+    if (!initialProduct) return;
+    const value = String(initialProduct[name] || '');
+    const visual = containerRef.current?.querySelector<HTMLElement>('[data-editor-visual]');
+    if (visual) visual.innerHTML = value;
+    setHtmlSource(value);
+    setHtmlLineCount(Math.max(1, value.split('\n').length));
+  }, [initialProduct, name]);
   useEffect(() => {
     const container = containerRef.current;
     const input = container?.querySelector<HTMLTextAreaElement>('[data-editor-html]');
@@ -233,34 +253,33 @@ function RichEditor({ name, label, large = false }: { name: string; label: strin
   return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name} data-react-rich-editor>
     <div className="rich-editor-heading">
       <Typography.Text strong>{label}</Typography.Text>
-      <Space role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
-        <Button type={editorMode === 'visual' ? 'primary' : 'default'} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
-        <Button type={editorMode === 'html' ? 'primary' : 'default'} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
-        {editorMode === 'html' && <Button aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
-      </Space>
     </div>
-    <Space hidden={editorMode === 'html'} wrap className="product-copy-toolbar" style={{ display: editorMode === 'html' ? 'none' : 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
-      <Button type="text" aria-label="Przenieś blok" title="Przenieś blok" icon={<DragOutlined />} />
-      <Button type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
-      <Space wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
+    <Space wrap className="product-copy-toolbar" style={{ display: 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+      <Space className="product-editor-mode-controls" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
+        <Button type="text" className={editorMode === 'visual' ? 'is-active' : undefined} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
+        <Button type="text" className={editorMode === 'html' ? 'is-active' : undefined} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
+        {editorMode === 'html' && <Button type="text" aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
+      </Space>
+      <span className="product-editor-toolbar-divider" aria-hidden="true" />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
+      <Space hidden={editorMode === 'html'} wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
         <Button type="text" aria-label="Akapit P" title="Akapit" onClick={event => runRichEditorCommand(event, 'formatBlock', 'p')}>P</Button>
         <Button type="text" aria-label="Nagłówek H2" title="Nagłówek H2" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h2')}>H2</Button>
         <Button type="text" aria-label="Nagłówek H3" title="Nagłówek H3" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h3')}>H3</Button>
         <Button type="text" aria-label="Cytat" title="Cytat" onClick={event => runRichEditorCommand(event, 'formatBlock', 'blockquote')}>Cytat</Button>
       </Space>
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'hiliteColor', 'yellow')} aria-label="Kolor zaznaczenia" title="Kolor zaznaczenia" icon={<HighlightOutlined />} />
-      <Space wrap size={token.marginXXS}>
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'bold')} aria-label="Pogrubienie" title="Pogrubienie" icon={<BoldOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'italic')} aria-label="Kursywa" title="Kursywa" icon={<ItalicOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'underline')} aria-label="Podkreślenie" title="Podkreślenie" icon={<UnderlineOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'removeFormat')} aria-label="Wyczyść formatowanie" title="Wyczyść formatowanie" icon={<ClearOutlined />} />
+      <Space hidden={editorMode === 'html'} wrap size={token.marginXXS}>
         <Button type="text" onClick={event => runRichEditorCommand(event, 'insertUnorderedList')} aria-label="Lista punktowana" title="Lista punktowana" icon={<UnorderedListOutlined />} />
         <Button type="text" onClick={event => runRichEditorCommand(event, 'insertOrderedList')} aria-label="Lista numerowana" title="Lista numerowana" icon={<OrderedListOutlined />} />
         <Button type="text" onClick={event => runRichEditorCommand(event, 'justifyLeft')} aria-label="Wyrównaj do lewej" title="Wyrównaj tekst" icon={<AlignLeftOutlined />} />
       </Space>
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link" icon={<LinkOutlined />} />
-      <Button type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę" icon={<TableOutlined />} />
-      <Button type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'createLink')} aria-label="Dodaj link" title="Dodaj link" icon={<LinkOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => insertRichEditorHtml(event, '<table><tbody><tr><td>Komórka</td><td>Komórka</td></tr></tbody></table>')} aria-label="Wstaw tabelę" title="Wstaw tabelę" icon={<TableOutlined />} />
+      <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
     </Space>
     <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); }} onMouseUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} onKeyUp={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }} />
     <div hidden={editorMode === 'visual'} className="rich-editor-code-shell" aria-label={`${label} - uproszczony edytor HTML`}>
@@ -318,6 +337,46 @@ function ProductEditorContent() {
   const { token } = theme.useToken();
   const [activeTab, setActiveTab] = useState('product');
   const [shipping, setShipping] = useState(true);
+  const [templates, setTemplates] = useState<AllegroTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(true);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [templateProduct, setTemplateProduct] = useState<Record<string, any>>();
+  const selectedTemplate = templates.find(template => template.id === selectedTemplateId);
+  const additionalDescriptions = additionalDescriptionIndexes(selectedTemplate);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTemplatesLoading(true);
+    authenticatedFetch('/v1/admin/allegro/templates')
+      .then(async response => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data?.templates)) throw new Error('Nie udało się pobrać szablonów oferty.');
+        if (!cancelled) setTemplates(data.templates.filter((template: AllegroTemplate) => template.status === 'active'));
+      })
+      .catch(() => { if (!cancelled) setTemplates([]); })
+      .finally(() => { if (!cancelled) setTemplatesLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!templates.length) {
+      setSelectedTemplateId('');
+      return;
+    }
+    // Keep an explicit saved choice, even if it is unavailable; never silently replace it.
+    const savedId = String(templateProduct?.allegro_template_id || '').trim();
+    setSelectedTemplateId(savedId || templateForProduct(templates, templateProduct, templateProduct?.__sellioConnection?.store_id)?.id || '');
+  }, [templates, templateProduct]);
+
+  useEffect(() => {
+    const open = (event: Event) => {
+      setTemplateProduct((event as CustomEvent<Record<string, any>>).detail);
+    };
+    window.addEventListener('product-editor:open', open);
+    return () => window.removeEventListener('product-editor:open', open);
+  }, []);
+
+
   useEffect(() => {
     const syncTab = (event: Event) => setActiveTab((event as CustomEvent<string>).detail);
     window.addEventListener('product-editor:tab', syncTab);
@@ -515,7 +574,7 @@ function ProductEditorContent() {
           <div className="sales-tax-field"><Field label="Stawka VAT"><div style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}><Input name="tax_rate" readOnly defaultValue="Brak danych" style={{ flex: '1 1 160px', width: 'auto' }} /><Space.Compact><Button type="primary">23%</Button><Button>8%</Button><Button>5%</Button><Button>0%</Button></Space.Compact></div></Field></div>
           <section className="inventory-section" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid">
             <Field label="Stan"><SuffixField name="stock_quantity" suffix="szt." type="number" /></Field>
-            <button type="button" className="button" data-presta-refresh-stock hidden>Odczytaj aktualny stan z PrestaShop</button>
+            <button type="button" className="button" data-presta-refresh-stock hidden>Odśwież</button>
             <Field label="Rezerwacja"><SuffixField name="reserved_stock" suffix="szt." readOnly /></Field>
             <Field label="Stan zamówiony"><SuffixField name="ordered_stock" suffix="szt." readOnly /></Field>
             <Field label="Stan – próg"><SuffixField name="stock_threshold" suffix="szt." readOnly /></Field>
@@ -529,8 +588,8 @@ function ProductEditorContent() {
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
-          <div className="information-context"><Field label="Kanał"><Select data-information-channel defaultValue="Domyślny" options={[{ value: 'Domyślny', label: 'Domyślny' }]} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
-          <Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large /></> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
+          <div className="information-context"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
+<Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>

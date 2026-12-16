@@ -23,6 +23,22 @@
   transform: none;
   transition: background-color .16s ease, border-color .16s ease, color .16s ease;
 }
+/* Ant Design compact actions use the same outlined treatment as the rest of
+   the admin toolbar. Keep the accent for emphasis without a filled block. */
+:root body.admin-panel .ant-btn.ant-btn-sm:is(.ant-btn-default, .ant-btn-primary):not(.ant-btn-dangerous) {
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+:root body.admin-panel .ant-btn.ant-btn-primary.ant-btn-sm {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+:root body.admin-panel .ant-btn.ant-btn-primary.ant-btn-sm:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
 :root body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button) {
   background: var(--accent);
   border-color: var(--accent);

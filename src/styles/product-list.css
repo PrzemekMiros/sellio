@@ -7,6 +7,44 @@
   background: var(--surface);
 }
 
+/*
+ * Critical first-paint rules for the Ant product table.
+ *
+ * Ant renders a measure row in the SSR table and normally hides it from its
+ * CSS-in-JS bundle.  That bundle can arrive after the first browser paint,
+ * which briefly exposes a second set of column labels and leaves the form
+ * controls unstyled.  Keep these layout invariants in the page stylesheet so
+ * the loading snapshot is correct before hydration as well.
+ */
+.products-catalog-table .ant-table-measure-row {
+  visibility: collapse;
+}
+.products-catalog-table .ant-table-container table {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+[data-products-filters] .ant-input-affix-wrapper,
+[data-products-filters] .ant-select-selector,
+[data-products-actions] .ant-btn {
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--surface);
+}
+[data-products-filters] .ant-input-affix-wrapper {
+  display: flex;
+  align-items: center;
+}
+[data-products-filters] .ant-select-selector {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+}
+.products-catalog-table .ant-table-thead > tr > th,
+.products-catalog-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--border);
+}
+
 .products-store-picker { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--list-label); font-weight: 600; }
 .product-advanced-filters .ant-input-affix-wrapper,
 .product-advanced-filters .ant-input-number,
@@ -22,9 +60,41 @@
 }
 .page-shell .product-associations-modal { max-width: calc(100vw - var(--sidebar-width) - 48px); }
 .page-shell .product-associations-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
-.page-shell .product-ai-modal-wrap { left: var(--sidebar-width); width: calc(100% - var(--sidebar-width)); }
+.page-shell .product-ai-modal-wrap,
+.page-shell .bulk-ai-modal-wrap {
+  position: fixed !important;
+  inset: 0 0 0 var(--sidebar-width) !important;
+  width: auto !important;
+  height: 100vh !important;
+  padding: 24px !important;
+  box-sizing: border-box;
+  /* Let Ant's inline display:none hide the wrapper after closing. */
+  display: flex;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: auto !important;
+}
 .page-shell .product-ai-modal { max-width: calc(100% - 2 * var(--ai-space)); }
-@media (max-width: 900px) { .page-shell .product-ai-modal-wrap { left: 0; width: 100%; } }
+.page-shell .bulk-ai-modal,
+.page-shell .product-ai-modal {
+  top: 0 !important;
+  margin: 0 !important;
+  max-height: calc(100vh - 48px);
+}
+.page-shell :is(.bulk-ai-modal-wrap, .product-ai-modal-wrap)::before { display: none; }
+.page-shell .bulk-ai-modal { width: min(980px, 100%) !important; }
+.page-shell :is(.bulk-ai-modal, .product-ai-modal) .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  overflow: hidden;
+}
+.page-shell :is(.bulk-ai-modal, .product-ai-modal) :is(.ant-modal-header, .ant-modal-footer) { flex-shrink: 0; }
+.page-shell :is(.bulk-ai-modal, .product-ai-modal) .ant-modal-body { min-height: 0; overflow-y: auto; }
+@media (max-width: 900px) {
+  .page-shell .product-ai-modal-wrap,
+  .page-shell .bulk-ai-modal-wrap { inset: 0 !important; width: auto !important; }
+}
 @media (max-width: 900px) { .page-shell .product-associations-modal { max-width: calc(100vw - 24px); } }
 @media (max-width: 900px) { .page-shell .product-associations-modal-wrap { left: 0; width: 100%; } }
 #products-advanced-filters .ant-input-affix-wrapper { padding: 0 10px; align-items: center; }

@@ -4,16 +4,30 @@ import { normalizeAllegroDescription } from '../../src/lib/allegro-description.t
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
-export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string>) {
+export async function removeAllegroOffer(service: AllegroOAuth, account: string, id: string, action: 'end' | 'delete-draft') {
+  const current = await read(await service.api(account, `/sale/product-offers/${id}`));
+  if (action === 'end' && current.publication?.status === 'ENDED') return { pending: false };
+  const expected = action === 'end' ? 'ACTIVE' : 'INACTIVE';
+  if (current.publication?.status !== expected) throw new AllegroError('Status oferty zmienił się. Odśwież listę przed wykonaniem operacji.', 409);
+  if (action === 'delete-draft' && current.publication?.startedAt) throw new AllegroError('Nie można usunąć wcześniej wystawionej oferty.', 409);
+  const response = await service.api(account, action === 'end' ? `/sale/product-offers/${id}` : `/sale/offers/${id}`, action === 'end'
+    ? { method: 'PATCH', body: JSON.stringify({ publication: { status: 'ENDED' } }) }
+    : { method: 'DELETE' });
+  if (response.status === 202) return { pending: true };
+  if (response.status !== 204) await read(response);
+  return { pending: false };
+}
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>) {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
   const current = await read(currentResponse);
   if (current.publication?.status !== 'INACTIVE') throw new AllegroError('Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
-  const savedDescription = await loadDescription(current);
+  const loadedContent = await loadDescription(current);
+  const savedDescription = typeof loadedContent === 'string' ? loadedContent : loadedContent.description;
   let description;
-  try { description = normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: savedDescription }] }] }); }
+  try { description = typeof savedDescription === 'string' ? normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: savedDescription }] }] }) : normalizeAllegroDescription(savedDescription); }
   catch (error) { throw new AllegroError(`Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}`, 400); }
   // Send the latest saved description together with activation, so Allegro never validates the stale draft text.
-  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ description, publication: { status: 'ACTIVE' } }) });
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ ...(typeof loadedContent === 'string' ? {} : loadedContent.images?.length ? { images: loadedContent.images } : {}), description, publication: { status: 'ACTIVE' } }) });
   if (response.status === 202) {
     const location = response.headers.get('location') || '';
     const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));

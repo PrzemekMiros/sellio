@@ -4,19 +4,14 @@ import '../styles/orders-list.css';
 import '../styles/product-list.css';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
-import OrdersStorePicker from './orders/OrdersStorePicker.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
-  <div class="orders-commandbar">
-    <p class="orders-count" data-orders-count></p>
-    <div class="orders-store-picker"><select data-orders-store hidden aria-hidden="true" tabindex="-1"><option value="">Wszystkie sklepy</option></select><OrdersStorePicker /></div>
-    <button class="orders-refresh-button" type="button" data-orders-refresh>↻ Odśwież</button>
-    <a href="/admin/integracje" class="orders-settings-link">Ustawienia integracji</a>
-  </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
   <div class="orders-result" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
-      <OrdersTable client:only="react"><OrdersTableFallback slot="fallback" /></OrdersTable>
+      <OrdersTable client:only="react">
+        <OrdersTableFallback slot="fallback" />
+      </OrdersTable>
     </div>
   </div>
 </section>
@@ -45,13 +40,8 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   }
   .orders-page-header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--border); }
   .orders-page-header h2 { margin: 0; font-size: 1rem; }
-  .orders-filter-button, .orders-refresh-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
+  .orders-filter-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
   .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
-  .orders-commandbar { display: flex; min-height: 62px; align-items: center; gap: 12px; padding: var(--list-toolbar-padding); border-bottom: 1px solid var(--border); background: var(--surface); }
-  .orders-store-picker { margin-left: auto; }
-  .orders-store-picker { width: 300px; min-width: 0; }
-  .orders-refresh-button { padding: 0 13px; font-size: .75rem; font-weight: 700; }
-  .orders-settings-link { color: var(--accent); font-size: .72rem; font-weight: 700; text-decoration: none; }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
   .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
   .orders-result { margin: 0; }
@@ -61,6 +51,9 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .orders-loading-row { animation: none; } }
   .orders-ant-table { min-height: 480px; }
+  /* Ant Table uses this technical row to measure columns. During SSR it can
+     briefly expose the header labels before Ant's runtime styles hydrate. */
+  .orders-ant-table .ant-table-measure-row { display: none !important; }
   .orders-ant-table .ant-table { color: var(--text); background: transparent; font-size: .78rem; }
   .orders-ant-table .ant-table-container { border-inline: 0 !important; }
   .orders-ant-table .ant-table-thead > tr > th { color: var(--muted); background: var(--list-header); border-bottom-color: var(--border); font-size: .68rem; font-weight: 600; }
@@ -76,6 +69,24 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   .orders-status-cell .ant-select-selector { color: var(--text) !important; background: var(--surface) !important; border-color: var(--border) !important; }
   .orders-amount-cell { display: block; text-align: right; font-weight: 650; white-space: nowrap; }
   .orders-skeleton-table { min-width: 1180px; }
+  .orders-ant-table .ant-table { font-size: var(--orders-font); }
+  .orders-ant-table .ant-table-tbody > tr > td { vertical-align: top; padding-block: var(--orders-cell-padding); overflow-wrap: anywhere; }
+  .orders-ant-table .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--orders-selected); }
+  .orders-ant-table .ant-table-tbody > tr:hover > td { background: var(--orders-hover); }
+  .orders-ant-table .orders-number-link { padding: 0; height: auto; white-space: normal; text-align: left; font-weight: 600; }
+  .orders-ant-table .orders-number-link > span { overflow-wrap: anywhere; }
+  .orders-ant-table .ant-tag { margin-inline-end: 0; white-space: normal; }
+  .orders-product-line { display: flex; align-items: flex-start; min-width: 0; }
+  .orders-product-line .ant-avatar { flex-shrink: 0; }
+  .orders-product-line > div { min-width: 0; }
+  .orders-items-cell { gap: var(--orders-gap); }
+  .orders-items-cell > .ant-btn { justify-self: start; }
+  .orders-amount-cell { display: grid; justify-items: end; gap: var(--orders-gap); white-space: normal; }
+  .orders-amount-cell > .ant-typography:first-child { white-space: nowrap; }
+  .orders-status-cell > .ant-btn { padding: 0; height: auto; white-space: normal; justify-content: flex-start; }
+  .orders-state-icon { display: inline-flex; align-items: center; justify-content: center; }
+  .wordpress-orders .orders-table-wrap, .wordpress-orders .orders-table-wrap .ant-table-content { scrollbar-width: thin; }
+  .wordpress-orders .orders-table-wrap::-webkit-scrollbar, .wordpress-orders .orders-table-wrap .ant-table-content::-webkit-scrollbar { display: block; height: 8px; }
   .orders-skeleton-table .ant-table-tbody > tr > td { height: 80px; }
   .orders-skeleton-table .ant-skeleton { display: block; width: 100%; }
   .orders-skeleton-table .ant-skeleton-input { width: 76%; min-width: 0; height: 13px; }
@@ -85,7 +96,6 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   .orders-skeleton-table .ant-skeleton-button { width: 74px; height: 32px; }
   .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.8s ease-in-out infinite !important; }
   @media (prefers-reduced-motion: reduce) { .orders-skeleton-shimmer .ant-skeleton-input, .orders-skeleton-shimmer.ant-skeleton-button { animation: none; } }
-  .orders-count { margin: 0; color: var(--muted); font-size: .75rem; }
   .orders-pagination { display: flex; }
   .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
   .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
@@ -134,18 +144,14 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
   .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .orders-commandbar { align-items: stretch; flex-wrap: wrap; } .orders-store-picker { width: 100%; margin-left: 0; } .orders-store-picker select { width: 100%; } .orders-count { width: 100%; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
-  import { readTablePreference, writeTablePreference } from '../lib/table-preferences';
   import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
-  const count = section.querySelector<HTMLElement>('[data-orders-count]')!;
-  const refresh = section.querySelector<HTMLButtonElement>('[data-orders-refresh]')!;
-  const storeSelect = section.querySelector<HTMLSelectElement>('[data-orders-store]')!;
   const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
   const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
   const detailFeedback = dialog.querySelector<HTMLElement>('[data-order-feedback]')!;
@@ -160,8 +166,7 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
   const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider, name: store.name });
   function connections(): OrderConfig[] {
-    const selected = orderStores.find(item => item.id === storeSelect.value);
-    return selected ? [toConfig(selected)] : orderStores.map(toConfig);
+    return orderStores.map(toConfig);
   }
   const wooStatuses: [string, string][] = [['pending', 'Oczekuje'], ['on-hold', 'Wstrzymane'], ['processing', 'W realizacji'], ['completed', 'Zrealizowane'], ['cancelled', 'Anulowane'], ['refunded', 'Zwrócone'], ['failed', 'Nieudane']];
   const allegroStatuses: [string, string][] = [['NEW', 'Nowe'], ['PROCESSING', 'W realizacji'], ['READY_FOR_SHIPMENT', 'Gotowe do wysyłki'], ['READY_FOR_PICKUP', 'Gotowe do odbioru'], ['SENT', 'Wysłane'], ['PICKED_UP', 'Odebrane'], ['CANCELLED', 'Anulowane'], ['SUSPENDED', 'Wstrzymane'], ['RETURNED', 'Zwrócone']];
@@ -272,7 +277,7 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
       if (!loaded.length && failures.length) throw failures[0].reason instanceof Error ? failures[0].reason : new Error('Nie udało się pobrać zamówień.');
       const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
       render(orders);
-      const total = loaded.reduce((sum, group) => sum + group.total, 0); count.textContent = `Wyświetlono ${orders.length} z ${total} zamówień.`; result.hidden = false;
+      result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
       if (requested && !dialog.open) openOrder(requested.order, requested.config, false);
@@ -289,16 +294,8 @@ import OrdersStorePicker from './orders/OrdersStorePicker.astro';
       const status = await response.json();
       if (response.ok && status.connected && status.account?.id) orderStores.push({ id: `allegro:${status.account.id}`, external_id: status.account.id, provider: 'allegro', name: status.account.login || 'Konto Allegro', site_url: 'https://allegro.pl', credentials: { backend_url: location.origin } });
     } catch { /* Allegro is optional; the shop order list remains available. */ }
-    storeSelect.replaceChildren();
-    storeSelect.add(new Option('Wszystkie sklepy', '', true, true));
-    for (const store of orderStores) storeSelect.add(new Option(`${store.provider === 'allegro' ? 'Allegro' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce'} · ${store.name}`, store.id));
-    const deepLinkedStore = orderStores.find(store => store.external_id === requestedStore());
-    const rememberedStore = readTablePreference('store', '');
-    if (deepLinkedStore) storeSelect.value = deepLinkedStore.id;
-    else if (orderStores.some(store => store.id === rememberedStore)) storeSelect.value = rememberedStore;
     await load();
   }
-  storeSelect.addEventListener('change', () => { writeTablePreference('store', storeSelect.value); void load(); }); refresh.addEventListener('click', load);
   // Give the browser one paint for the page shell and the table skeleton before
   // starting store, Allegro and shop API requests.
   const start = () => { void initialize().catch(error => { window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji sklepów.'; }); };

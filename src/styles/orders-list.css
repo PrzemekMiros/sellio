@@ -1,4 +1,70 @@
 /* JavaScript creates the rows: these rules intentionally do not use Astro scope attributes. */
+/* Ant owns the outer border; native input styles must not draw a second box. */
+.wordpress-orders .orders-filters .ant-picker-input > input,
+.wordpress-orders .orders-filters .ant-select-selection-search-input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+.wordpress-orders .orders-filters .ant-select-selection-item,
+.wordpress-orders .orders-filters .ant-select-selection-placeholder,
+.wordpress-orders .orders-filters .ant-picker-input > input { font-weight: 400; }
+.wordpress-orders .orders-filters .orders-filter-label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Keep order filters visually aligned with the product-list controls. */
+.wordpress-orders .orders-filters :is(.ant-select-selector, .ant-picker) {
+  box-sizing: border-box;
+  height: 42px;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-compact);
+  background: var(--surface) !important;
+  box-shadow: none !important;
+  color: var(--text);
+}
+.wordpress-orders .orders-filters .ant-select-selector {
+  display: flex;
+  align-items: center;
+}
+.wordpress-orders .orders-filters :is(.ant-select:hover, .ant-picker:hover) .ant-select-selector,
+.wordpress-orders .orders-filters .ant-picker:hover {
+  border-color: var(--accent) !important;
+}
+.wordpress-orders .orders-filters :is(.ant-select-focused, .ant-picker-focused) .ant-select-selector,
+.wordpress-orders .orders-filters .ant-picker-focused {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent) !important;
+}
+.wordpress-orders .orders-table-toolbar {
+  display: flex;
+  min-height: 62px;
+  align-items: center;
+  gap: var(--orders-toolbar-gap, 16px);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.wordpress-orders .orders-selection-count { color: var(--muted); white-space: nowrap; }
+.wordpress-orders .orders-table-toolbar > .ant-select { width: 220px; }
+.wordpress-orders .orders-table-toolbar :is(.ant-select, .ant-select-selector) { min-height: 42px; height: 42px; }
+.wordpress-orders .orders-table-toolbar .ant-select-selector { display: flex; align-items: center; }
+.wordpress-orders .orders-table-pagination { margin-left: auto; align-items: center; white-space: nowrap; }
+.wordpress-orders .orders-table-pagination .ant-pagination { display: inline-flex; align-items: center; }
+.wordpress-orders .orders-table-pagination .orders-page-size { width: 100px; }
+@media (max-width: 760px) {
+  .wordpress-orders .orders-table-toolbar { flex-wrap: wrap; }
+  .wordpress-orders .orders-table-pagination { width: 100%; margin-left: 0; justify-content: space-between; overflow-x: auto; }
+}
 :root .wordpress-orders .orders-operations-table { width: 100%; min-width: 0; table-layout: fixed; font-family: inherit; font-size: var(--list-font); }
 :root .wordpress-orders .orders-operations-table :is(th, td) { box-sizing: border-box; padding: 12px 8px; white-space: normal; overflow-wrap: anywhere; vertical-align: middle; overflow: hidden; line-height: 1.4; }
 :root .wordpress-orders .orders-operations-table th { font-size: var(--list-label); font-weight: 700; color: var(--muted); }

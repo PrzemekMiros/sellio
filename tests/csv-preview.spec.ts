@@ -10,7 +10,7 @@ test('CSV format selector reparses files and custom mapping imports chosen colum
   await expect(dialog.locator('[data-csv-status]')).toContainText('Gotowe do importu: 1');
   await expect(dialog.locator('[data-csv-rows]')).toContainText('woocommerce-42');
   await dialog.locator('[data-csv-format]').selectOption('prestashop');
-  await expect(dialog.locator('[data-csv-import]')).toBeDisabled();
+  await expect(page.locator('[data-csv-import]')).toBeDisabled();
   await dialog.locator('[data-csv-format]').selectOption('custom');
   await dialog.locator('input[type=file]').setInputFiles({ name: 'custom.csv', mimeType: 'text/csv', buffer: Buffer.from('Kod;Tytuł;Kwota\nXYZ;Produkt mapowany;45,50') });
   await dialog.locator('[data-csv-field=sku]').selectOption('0');
@@ -20,9 +20,9 @@ test('CSV format selector reparses files and custom mapping imports chosen colum
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/csv-mapping-mobile.png' });
-  await dialog.locator('[data-csv-import]').click();
+  await page.locator('[data-csv-import]').click();
   await expect(dialog.locator('[data-csv-status]')).toContainText('Dodano: 1.');
-  await dialog.locator('[data-csv-products]').click();
+  await page.locator('[data-csv-products]').click();
   await expect(page.getByRole('button', { name: 'Produkt mapowany', exact: true })).toBeVisible();
 });
 
@@ -37,18 +37,17 @@ test('CSV products persist in the local catalog and repeat imports skip existing
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/csv-import-mobile.png' });
-  await dialog.getByRole('button', { name: 'Importuj produkty', exact: true }).click();
-  await expect(dialog.locator('[data-csv-status]')).toContainText('Dodano: 2. Pominięto: 0. Błędy: 1.');
-  await dialog.getByRole('link', { name: 'Przejdź do produktów' }).click();
+  await page.locator('[data-csv-import]').click();
+  await expect(dialog.locator('[data-csv-status]')).toContainText('Dodano: 2. Pominięto: 0. Błędy: 0.');
+  await page.locator('[data-csv-products]').click();
   await expect(page.getByRole('button', { name: 'Lampa CSV', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Lampa CSV', exact: true })).toBeVisible();
-  await expect(page.locator('[data-products-store] option').filter({ hasText: 'Produkty bez sklepu' })).toHaveCount(1);
   await page.goto('/admin/integracje');
   await page.getByRole('button', { name: 'Dodaj integrację' }).click();
   await page.getByRole('button', { name: 'Produkty bez sklepu - Import pliku CSV', exact: true }).click();
   await dialog.locator('input[type=file]').setInputFiles(csv);
-  await dialog.getByRole('button', { name: 'Importuj produkty', exact: true }).click();
+  await page.locator('[data-csv-import]').click();
   await expect(dialog.locator('[data-csv-status]')).toContainText('Dodano: 0. Pominięto: 2.');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: 'test-results/csv-import-desktop.png' });

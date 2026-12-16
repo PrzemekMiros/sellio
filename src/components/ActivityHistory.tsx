@@ -10,6 +10,14 @@ type Activity = { id?: string; created_at?: string; action?: string; module?: st
 const typeLabels: Record<string, string> = { user: 'Użytkownik', system: 'System', sync: 'Synchronizacja', error: 'Błąd' };
 const date = (value?: string) => { const parsed = new Date(value || 0); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
 
+function describeAction(value?: string) {
+  const match = String(value || '').match(/^(.*?)(\d+)$/);
+  if (!match) return value || 'Nieopisane działanie';
+  const label = match[1];
+  if (/^(Trw|Zako|W kolej|Szkice|B)/.test(label)) return `Wybrano status ofert: ${label} (${match[2]})`;
+  return value || 'Nieopisane działanie';
+}
+
 export default function ActivityHistory() {
   const [events, setEvents] = useState<Activity[]>([]);
   const [search, setSearch] = useState('');
@@ -40,7 +48,7 @@ export default function ActivityHistory() {
   const columns: TableColumnsType<Activity> = [
     { title: 'Data', dataIndex: 'created_at', width: 165, render: value => date(value) },
     { title: 'Użytkownik', dataIndex: 'user_email', width: 220, render: value => value || 'Nieznany użytkownik' },
-    { title: 'Działanie', dataIndex: 'action', render: (value, item) => <div><Typography.Text>{value || 'Nieopisane działanie'}</Typography.Text>{item.details && <Typography.Text type="secondary" className="activity-details">{item.details}</Typography.Text>}</div> },
+    { title: 'Działanie', dataIndex: 'action', render: (value, item) => <div><Typography.Text>{describeAction(value)}</Typography.Text>{item.details && <Typography.Text type="secondary" className="activity-details">Szczegóły: {item.details}</Typography.Text>}</div> },
     { title: 'Moduł', dataIndex: 'module', width: 180, render: value => value || 'System' },
     { title: 'Typ', dataIndex: 'type', width: 145, render: value => <Tag>{typeLabels[value] || 'Inne'}</Tag> },
     { title: 'Status', dataIndex: 'status', width: 100, render: value => <Tag color={value === 'error' ? 'error' : 'success'}>{value || 'OK'}</Tag> },

@@ -15,6 +15,8 @@ export type AllegroDraft = {
   manufacturer?: string;
   manufacturerCode?: string;
   offerTemplate?: AllegroTemplate | null;
+  additionalDescriptions?: Record<string, string>;
+  shortDescription?: string;
 };
 export function normalizeDraft(value: unknown): AllegroDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Nieprawidłowy szkic.');

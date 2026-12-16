@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerPayload } from '../netlify/lib/allegro-offers.ts';
+import { offerPayload, offerContentForProduct } from '../netlify/lib/allegro-offers.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../netlify/lib/allegro-catalog.ts';
 import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
-import { normalizeAllegroTemplate } from '../src/lib/allegro-templates.ts';
+import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
 
 const draft = {
@@ -12,6 +12,31 @@ const draft = {
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
   returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H', responsibleProducerName: 'ACME Polska'
 };
+
+test('template price uses the available product price and Polish currency formatting', () => {
+  const template = normalizeAllegroTemplate({ id: 'template-price', name: 'Price', sections: [{ type: 'product', fields: ['price'] }] });
+  for (const price of ['', null, undefined, '0', 'invalid']) {
+    const content = offerContentForProduct(template, { name: 'Namiot', price, regular_price: '9200,00' });
+    assert.match(content.description.sections[0].items[0].content!, /Cena: 9200,00[\s\u00a0]zł/);
+  }
+  const textTemplate = normalizeAllegroTemplate({ id: 'template-tag', name: 'Price tag', sections: [{ type: 'text', content: 'Cena: [cena]' }] });
+  const missing = offerContentForProduct(textTemplate, { name: 'Namiot', price: '' });
+  assert.doesNotMatch(JSON.stringify(missing), /0[.,]00/);
+  const published = offerPayload({ ...draft, price: '9200', offerTemplate: template }, 'owner', 'store');
+  assert.match(published.description.sections[0].items[0].content!, /9200,00[\s\u00a0]zł/);
+  assert.equal(published.sellingMode.price.amount, '9200.00');
+});
+
+test('automatically selects the category template, then the default, then the first active template', () => {
+  const fallback = normalizeAllegroTemplate({ id: 'template-default', name: 'Domyślny', status: 'active', isDefault: true, sections: [{ type: 'text', content: 'Fallback', width: 'full' }] });
+  const category = normalizeAllegroTemplate({ id: 'template-category', name: 'Kategoria', status: 'active', categoryAssignments: [{ storeId: 'store', categoryId: 'cat-1', categoryName: 'Kategoria 1' }], sections: [{ type: 'text', content: 'Category', width: 'full' }] });
+  const product = { categories: [{ id: 'cat-1' }] };
+  assert.equal(templateForProduct([fallback, category], product, 'store')?.id, 'template-category');
+  assert.equal(templateForProduct([fallback, category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-default');
+  assert.equal(templateForProduct([category], { categories: [{ id: 'other' }] }, 'store')?.id, 'template-category');
+  assert.equal(templateForProduct([fallback, category], { ...product, allegro_template_id: fallback.id }, 'store')?.id, fallback.id);
+  assert.throws(() => templateForProduct([fallback, category], { allegro_template_id: 'deleted' }, 'store'), /nieaktywny/);
+});
 
 test('selected template renders product data and images while SKU becomes the seller reference', () => {
   const offerTemplate = normalizeAllegroTemplate({ id: 'template-1', name: 'Test', status: 'active', sections: [
@@ -54,9 +79,9 @@ test('numbered template images survive persistence and select individual gallery
   });
   const restored = normalizeDraft(JSON.parse(JSON.stringify({ ...draft, images, offerTemplate })));
   const payload = offerPayload(restored, 'owner', 'store');
-  assert.deepEqual(payload.description.sections.flatMap(section => section.items.map(item => item.url)), images);
+  assert.deepEqual(payload.description.sections.flatMap(section => section.items.map(item => item.url)), [images[0], ...images.slice(0, 7)]);
   const missing = offerPayload({ ...restored, images: images.slice(0, 2) }, 'owner', 'store');
-  assert.deepEqual(missing.description.sections.flatMap(section => section.items.map(item => item.url)), images.slice(0, 2));
+  assert.deepEqual(missing.description.sections.flatMap(section => section.items.map(item => item.url)), [images[0], ...images.slice(0, 2)]);
 });
 
 test('manufacturer parameters survive draft persistence and go to the product, not the offer', () => {

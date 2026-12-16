@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Card, Col, Collapse, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
+import { DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import AdminAntProvider from './ui/AdminAntProvider';
+import { authenticatedFetch } from '../lib/auth';
+
+type SavedPrompt = { id: string; name: string; prompt: string };
+type Settings = { configured: boolean; serverReady: boolean; model: string; keyHint?: string; prompt: string; prompts?: SavedPrompt[] };
+type FormValues = { apiKey: string; model: string; prompt: string };
+
+async function request(init?: RequestInit) {
+  const response = await authenticatedFetch('/v1/admin/ai/settings', init);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || 'Nie udało się obsłużyć konfiguracji modelu.');
+  return data as Settings;
+}
+
+function AIDescriptionSettingsContent() {
+  const [form] = Form.useForm<FormValues>();
+  const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
+  const [keyHint, setKeyHint] = useState('');
+  const [status, setStatus] = useState<Settings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [activePrompt, setActivePrompt] = useState<string>();
+  const [focusPrompt, setFocusPrompt] = useState<string>();
+  const [dirty, setDirty] = useState(false);
+  const markDirty = () => { setDirty(true); setFeedback(''); };
+  const [feedback, setFeedback] = useState('');
+  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success');
+
+  const display = (settings: Settings) => {
+    form.setFieldsValue({ apiKey: '', model: settings.model || '', prompt: settings.prompt || '' });
+    setPrompts(Array.isArray(settings.prompts) ? settings.prompts : []);
+    setKeyHint(settings.keyHint || '');
+    setStatus(settings);
+    setDirty(false);
+  };
+
+  const load = async () => {
+    setLoading(true); setFeedback('');
+    try { display(await request()); }
+    catch (error) { setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się pobrać konfiguracji.'); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { void load(); }, []);
+
+  const save = async (values: FormValues) => {
+    setSaving(true); setFeedback('');
+    try {
+      const settings = await request({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, prompts }) });
+      display(settings); setFeedbackType('success'); setFeedback('Konfiguracja została zapisana.');
+    } catch (error) { setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się zapisać konfiguracji.'); }
+    finally { setSaving(false); }
+  };
+
+  const addPrompt = () => {
+    const prompt = { id: `prompt-${Date.now()}`, name: '', prompt: '' };
+    setPrompts(current => [...current, prompt]);
+    setActivePrompt(prompt.id);
+    setFocusPrompt(prompt.id);
+    markDirty();
+  };
+
+  const updatePrompt = (id: string, field: 'name' | 'prompt', value: string) => {
+    setPrompts(current => current.map(item => item.id === id ? { ...item, [field]: value } : item));
+    markDirty();
+  };
+
+  const ready = Boolean(status?.serverReady && status.configured);
+  const statusLabel = !status ? 'Sprawdzanie…' : !status.serverReady ? 'Błąd konfiguracji serwera' : ready ? `Aktywny · ${status.model}` : 'Wymaga konfiguracji';
+
+  return <div className="ai-settings-app" aria-busy={loading || saving}>
+    {!status?.serverReady && status && <Alert type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
+
+    <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving} requiredMark={false} data-ai-settings-form>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={17}>
+          <Card className="ai-settings-card" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
+            <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
+            <Row gutter={[16, 0]}>
+              <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item label="Model" name="model" rules={[{ required: true, message: 'Podaj nazwę modelu.' }]}><Input placeholder="np. gpt-5-mini" maxLength={100} /></Form.Item></Col>
+            </Row>
+              <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<span>Prompt jest automatycznie wstawiany w generatorze. Możesz zmienić go dla pojedynczego produktu.</span>}>
+              <Input.TextArea rows={18} maxLength={20000} showCount={{ formatter: info => `${info.count.toLocaleString('pl-PL')} / 20 000 znaków` }} placeholder="Opisz zasady tworzenia opisów produktów…" />
+            </Form.Item>
+          </Card>
+        </Col>
+        <Col xs={24} xl={7}>
+          <Card className="ai-settings-card ai-security-card" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
+            <Alert type="info" showIcon message="Klucz jest chroniony" description="Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie." />
+            <div className="ai-security-points"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
+          </Card>
+        </Col>
+        <Col span={24}>
+          <Card className="ai-settings-card ai-prompts-card" title={<div><Typography.Title level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
+            {prompts.length ? <Collapse accordion activeKey={activePrompt} onChange={keys => { setActivePrompt(Array.isArray(keys) ? keys[0] : keys); setFocusPrompt(undefined); }} items={prompts.map(item => ({
+              key: item.id,
+              label: <div className="saved-prompt-heading"><span>{item.name.trim() || 'Nowy prompt'}</span><Typography.Text type="secondary">{item.prompt.trim() ? `${item.prompt.length.toLocaleString('pl-PL')} znaków` : 'Uzupełnij treść'}</Typography.Text></div>,
+              children: <div className="saved-prompt-fields">
+                <Form.Item label="Nazwa promptu" htmlFor={`prompt-name-${item.id}`} extra="Krótka nazwa ułatwi znalezienie promptu w generatorze.">
+                  <Input id={`prompt-name-${item.id}`} ref={input => { if (input && focusPrompt === item.id) { input.focus({ cursor: 'end', preventScroll: true }); setFocusPrompt(undefined); } }} value={item.name} maxLength={100} placeholder="Np. Opisy akcesoriów 4×4" onChange={event => updatePrompt(item.id, 'name', event.target.value)} />
+                </Form.Item>
+                <Form.Item label="Treść promptu" htmlFor={`prompt-content-${item.id}`}>
+                  <Input.TextArea id={`prompt-content-${item.id}`} value={item.prompt} rows={9} maxLength={20000} placeholder="Opisz styl, strukturę i zasady tworzenia opisów produktów…" onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} />
+                </Form.Item>
+                <div className="saved-prompt-actions">
+                  <Popconfirm title="Usunąć ten prompt?" description="Zmiana zostanie utrwalona po zapisaniu konfiguracji." okText="Usuń prompt" cancelText="Anuluj" okButtonProps={{ danger: true }} onConfirm={() => { setPrompts(current => current.filter(prompt => prompt.id !== item.id)); setActivePrompt(undefined); markDirty(); }}>
+                    <Button danger type="text" icon={<DeleteOutlined />}>Usuń prompt</Button>
+                  </Popconfirm>
+                  <Typography.Text type="secondary">{item.prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</Typography.Text>
+                </div>
+              </div>
+            }))} /> : <div className="ai-empty-prompts"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
+          </Card>
+        </Col>
+      </Row>
+      <div className="ai-settings-footer"><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
+    </Form>
+  </div>;
+}
+
+export default function AIDescriptionSettingsApp() {
+  return <AdminAntProvider><AIDescriptionSettingsContent /></AdminAntProvider>;
+}

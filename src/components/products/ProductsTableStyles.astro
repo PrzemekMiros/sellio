@@ -1,0 +1,13 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import ProductsTable from './ProductsTable';
+
+// Collect Ant CSS for the server snapshot without emitting another table.
+// Keep it outside the hydrated island so styles survive hydration.
+const cache = createCache();
+renderToString(createElement(StyleProvider, { cache }, createElement(ProductsTable)));
+const styles = extractStyle(cache);
+---
+<Fragment set:html={styles} />

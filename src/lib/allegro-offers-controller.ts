@@ -20,7 +20,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   let state = { ...initialOffersState, busy: false,
     status: ['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE', 'ERROR'].includes(savedStatus) ? savedStatus : 'ACTIVE',
     pageSize: [25, 50, 100].includes(savedPageSize) ? savedPageSize : 50 };
-  let phrase = '', countsNeeded = true, disposed = false;
+  let phrase = '', countsNeeded = true, disposed = false, pendingSearch = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const patch = (value: Partial<OffersState>) => {
     state = { ...state, ...value };
@@ -53,7 +53,10 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         counts: data.statusCounts || state.counts, message: data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.' });
       if (data.statusCounts) countsNeeded = false;
     } catch (error) { patch({ total: null, message: (error as Error).message }); }
-    finally { patch({ loading: false }); lock(false); }
+    finally {
+      patch({ loading: false }); lock(false);
+      if (pendingSearch && !disposed) { pendingSearch = false; void load(); }
+    }
   }
   async function linkSource(id: string) {
     if (state.busy) return;
@@ -94,15 +97,40 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     } finally { updates.finishProgress(`Wysłano do publikacji: ${activated}. Błędy: ${failures.length}.`); lock(false); }
   }
   const beforeUnload = (event: BeforeUnloadEvent) => { if (state.busy) event.preventDefault(); };
+  async function remove(ids: string[], action: 'end' | 'delete-draft') {
+    if (state.busy || !ids.length) return;
+    const rows = state.offers.filter(row => ids.includes(String(row.id)));
+    lock(true);
+    updates.startProgress(action === 'end' ? 'Kończenie ofert' : 'Usuwanie szkiców', rows.length);
+    let completed = 0;
+    try {
+      for (const row of rows) {
+        const id = String(row.id);
+        try {
+          const result = await api(`/${id}/${action}`, { method: 'POST' });
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : 'Szkic usunięty.' });
+        } catch (error) {
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: 'error', message: `${(error as Error).message} Sprawdź status na Allegro przed ponowieniem.` });
+        }
+      }
+      countsNeeded = true; lock(false); await load();
+    } finally { updates.finishProgress('Zakończono przetwarzanie. Sprawdź wyniki każdej oferty.'); lock(false); }
+  }
   window.addEventListener('beforeunload', beforeUnload);
   void load();
   return {
-    search(value: string) { phrase = value; clearTimeout(timer); timer = setTimeout(() => { countsNeeded = true; patch({ page: 1 }); void load(); }, 300); },
+    search(value: string) {
+      phrase = value; clearTimeout(timer);
+      timer = setTimeout(() => {
+        countsNeeded = true; patch({ page: 1 });
+        if (state.busy) pendingSearch = true; else void load();
+      }, 300);
+    },
     refresh() { clearTimeout(timer); countsNeeded = true; patch({ page: 1 }); void load(); },
     status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
     update(ids: string[]) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name); },
-    activate, repair: (id: string) => { if (!state.busy) void repair.open(id); },
+    activate, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
     dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
   };
 }

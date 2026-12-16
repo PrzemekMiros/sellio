@@ -1,0 +1,34 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import AIDescriptionSettings from './AIDescriptionSettingsApp';
+
+// Ship Ant's initial styles with HTML, outside the hydrated React island.
+// Only CSS is emitted here; the form itself is rendered once by client:load.
+const cache = createCache();
+renderToString(createElement(StyleProvider, { cache }, createElement(AIDescriptionSettings)));
+const styles = extractStyle(cache);
+const criticalStyles = `
+  .ai-settings-app { width: 100%; max-width: 1360px; min-width: 0; }
+  .ai-settings-app > form { width: 100%; min-width: 0; }
+  .ai-settings-app .ant-card, .ai-settings-app .ant-card-body,
+  .ai-settings-app .ant-row, .ai-settings-app .ant-col { min-width: 0; max-width: 100%; }
+  .ai-settings-app .ant-card-body { overflow-x: clip; }
+  .ai-settings-card .ant-card-head { box-sizing: border-box; min-height: 62px; padding-inline: 24px; }
+  .ai-settings-card .ant-card-head-wrapper, .ai-settings-card .ant-card-head-title { min-width: 0; }
+  .ai-settings-card .ant-card-head-title { width: 0; overflow-wrap: anywhere; }
+  .ai-settings-card .ant-card-head-title > div { width: 100%; min-width: 0; max-width: 100%; }
+  .ai-settings-card .ant-card-head-title h3, .ai-settings-card .ant-card-head-title .ant-typography { max-width: 100%; overflow-wrap: anywhere; }
+  .ai-prompts-card .ant-card-head { min-height: 76px; }
+  .ai-prompts-card .ant-card-head-title { white-space: normal; }
+  .ai-prompts-card .ant-card-head-wrapper { gap: 20px; padding-block: 16px; }
+  @media (max-width: 700px) {
+    .ai-settings-card .ant-card-head { padding-inline: 18px; }
+    .ai-prompts-card .ant-card-head-wrapper { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .ai-prompts-card .ant-card-extra { margin-inline-start: 0; }
+  }
+`;
+---
+<Fragment set:html={styles} />
+<Fragment set:html={`<style data-ai-settings-critical>${criticalStyles}</style>`} />

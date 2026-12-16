@@ -35,7 +35,8 @@ export default function AllegroCatalogTable() {
     observer.observe(root, { childList: true, subtree: true });
     window.addEventListener('allegro:table-update', update);
     ready();
-    return () => { observer.disconnect(); window.removeEventListener('allegro:table-update', update); };
+    const retryReady = window.setTimeout(ready, 0);
+    return () => { observer.disconnect(); window.removeEventListener('allegro:table-update', update); window.clearTimeout(retryReady); };
   }, []);
 
   const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [

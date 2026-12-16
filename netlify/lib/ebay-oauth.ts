@@ -36,7 +36,11 @@ export class EbayOAuth {
   storage = getStore({ name: 'sellio-ebay', consistency: 'strong' });
   fetcher: typeof fetch;
   constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher; }
-  private requireConfig() { if (!this.config.ready) throw new EbayError('Administrator musi skonfigurować EBAY_CLIENT_ID, EBAY_CLIENT_SECRET i EBAY_RUNAME w Netlify.', 503); }
+  private requireConfig() {
+    if (!this.config.ready) {
+      throw new EbayError('Administrator musi skonfigurować EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, EBAY_RUNAME oraz 32-bajtowy EBAY_TOKEN_ENCRYPTION_KEY w Netlify.', 503);
+    }
+  }
   private seal(userId: string, record: EbayRecord) {
     const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', this.config.key, iv); cipher.setAAD(Buffer.from(userId));
     const body = Buffer.concat([cipher.update(JSON.stringify(record), 'utf8'), cipher.final()]);
