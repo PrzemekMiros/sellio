@@ -1,0 +1,217 @@
+/* The dashboard preview is intentionally light so the product UI reads clearly on the landing page. */
+.product-preview.preview-dashboard {
+  border-color: #d6d9de;
+  background: #f1f1f1;
+  color: #172033;
+  box-shadow: 0 16px 36px rgba(16, 18, 24, .12);
+  color-scheme: light;
+}
+
+.product-preview.preview-dashboard > .preview-bar {
+  display: none;
+}
+
+.hero-preview:has(.product-preview.preview-dashboard) .preview-caption {
+  display: none;
+}
+
+.product-preview.preview-dashboard .catalog-demo,
+.product-preview.preview-dashboard .catalog-sidebar {
+  background: #0c1016;
+  color: #f7f8fa;
+}
+
+.product-preview.preview-dashboard .catalog-sidebar {
+  border-right-color: #252b35;
+}
+
+.product-preview.preview-dashboard .catalog-logo b {
+  color: #fff;
+}
+
+.product-preview.preview-dashboard .catalog-nav {
+  color: #a7b0c1;
+}
+
+.product-preview.preview-dashboard .catalog-nav.active,
+.product-preview.preview-dashboard .catalog-subnav .active,
+.product-preview.preview-dashboard .catalog-logo > span {
+  color: var(--accent);
+}
+
+.product-preview.preview-dashboard .catalog-nav.active {
+  background: #11161e;
+  border-left: 3px solid var(--accent);
+  padding-left: 5px;
+}
+
+.product-preview.preview-dashboard .catalog-subnav {
+  border-left-color: #343b47;
+  color: #8490a2;
+}
+
+.product-preview.preview-dashboard .catalog-subnav .active {
+  background: transparent;
+}
+
+.product-preview.preview-dashboard .catalog-market {
+  border-top-color: #2a303a;
+  color: #8e98aa;
+}
+
+.product-preview.preview-dashboard .catalog-main {
+  background: #f1f1f1;
+}
+
+.product-preview.preview-dashboard .catalog-top {
+  background: #fff;
+  border-bottom-color: #e2e6eb;
+  color: #7d8796;
+}
+
+.product-preview.preview-dashboard .catalog-top strong {
+  color: #172033;
+}
+
+.product-preview.preview-dashboard .catalog-demo-label {
+  background: #fff;
+  border-color: #dfe4ea;
+}
+
+.product-preview.preview-dashboard .catalog-demo-label span {
+  color: #647084;
+}
+
+.product-preview.preview-dashboard .catalog-card {
+  border-color: #d6d9de;
+  background: #fff;
+}
+
+.product-preview.preview-dashboard .catalog-heading {
+  display: none;
+}
+
+.product-preview.preview-dashboard .catalog-heading,
+.product-preview.preview-dashboard .catalog-filters,
+.product-preview.preview-dashboard .catalog-toolbar,
+.product-preview.preview-dashboard td {
+  border-color: #e8ebef;
+}
+
+.product-preview.preview-dashboard .catalog-eyebrow,
+.product-preview.preview-dashboard .catalog-store > span,
+.product-preview.preview-dashboard .catalog-product small,
+.product-preview.preview-dashboard .catalog-toolbar > span {
+  color: #8a94a3;
+}
+
+.product-preview.preview-dashboard .catalog-store > div,
+.product-preview.preview-dashboard .catalog-search,
+.product-preview.preview-dashboard .catalog-sort select,
+.product-preview.preview-dashboard .catalog-thumbnail {
+  border-color: #dfe4ea;
+  background: #f7f8fa;
+  color: #172033;
+}
+
+.product-preview.preview-dashboard .catalog-search input {
+  color: #172033;
+}
+
+.product-preview.preview-dashboard .catalog-search input::placeholder {
+  color: #9aa3b0;
+}
+
+.product-preview.preview-dashboard .catalog-sort {
+  display: block;
+  min-width: 160px;
+  font-size: 0;
+  color: #344054;
+}
+
+.product-preview.preview-dashboard .catalog-sort select {
+  width: 100%;
+  border-color: #d0d5dd !important;
+  background: #fff !important;
+  color: #344054 !important;
+  color-scheme: light;
+}
+
+
+.product-preview.preview-dashboard th {
+  background: #f7f8fa;
+  color: #7d8796;
+}
+
+.product-preview.preview-dashboard td {
+  color: #344054;
+}
+
+.product-preview.preview-dashboard .catalog-badges span {
+  background: #eee8ff;
+  color: #6941c6;
+}
+
+.product-preview.preview-dashboard .catalog-badges span + span {
+  background: #e9f8ef;
+  color: #16834b;
+}
+
+.product-preview.preview-dashboard .catalog-footnote {
+  color: #8a94a3;
+}
+
+.product-preview.preview-dashboard .catalog-toolbar {
+  background: #fff;
+}
+
+/* Extra specificity beats Astro's scoped demo styles without changing other previews. */
+.hero-preview .product-preview.preview-dashboard .catalog-demo {
+  grid-template-columns: 210px minmax(0, 1fr);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+}
+.hero-preview .preview-dashboard .catalog-main { color: #20232a; }
+.hero-preview .preview-dashboard .catalog-logo { font-size: 27px; margin-bottom: 30px; }
+.hero-preview .preview-dashboard .catalog-logo b { color: #fff; }
+.hero-preview .preview-dashboard .catalog-nav { padding-block: 12px; color: #a7afc2; }
+.hero-preview .preview-dashboard .catalog-nav.active { color: #fff; border-radius: 6px; }
+.hero-preview .preview-dashboard .catalog-nav.active svg { color: var(--accent); }
+.hero-preview .preview-dashboard .catalog-subnav { border: 0; margin-left: 28px; padding-left: 0; }
+.hero-preview .preview-dashboard .catalog-subnav .active { background: transparent; font-weight: 650; color: var(--accent); }
+.hero-preview .preview-dashboard .catalog-top { min-height: 64px; font-size: 12px; color: #606570; }
+.hero-preview .preview-dashboard .catalog-top strong { color: #20232a; font-weight: 550; }
+.hero-preview .preview-dashboard .catalog-demo-label span { color: #606570; }
+.hero-preview .preview-dashboard .catalog-card { margin: 24px 20px 0; }
+.hero-preview .preview-dashboard .catalog-filters { padding: 14px; gap: 12px; border-bottom: 0; }
+.hero-preview .preview-dashboard .catalog-search { min-width: 0; background: #fff; border-color: #d3d5d9; }
+.hero-preview .preview-dashboard .catalog-search input { height: 40px; font-size: 13px; color: #20232a; }
+.hero-preview .preview-dashboard .catalog-search input::placeholder { color: #686d77; }
+.hero-preview .preview-dashboard .catalog-extra-filters { display: flex; gap: 12px; padding: 0 14px 14px; }
+.hero-preview .preview-dashboard .catalog-extra-filters select { flex: 1; min-width: 0; height: 36px; border: 1px solid #d3d5d9; border-radius: 6px; padding: 0 10px; background: #fff; color: #505660; font: inherit; font-size: 12px; color-scheme: light; }
+.hero-preview .preview-dashboard .catalog-toolbar { min-height: 52px; border-top: 1px solid #dfe1e5; color: #505660; font-size: 12px; }
+.hero-preview .preview-dashboard .catalog-toolbar > span { color: #606570; }
+.hero-preview .preview-dashboard .catalog-toolbar > strong { color: #20232a; }
+.hero-preview .preview-dashboard input[type="checkbox"] { color-scheme: light; width: 16px; height: 16px; }
+.hero-preview .preview-dashboard table { font-size: 12px; }
+.hero-preview .preview-dashboard th { background: #fafafa; color: #20232a; font-size: 11px; padding: 13px 10px; }
+.hero-preview .preview-dashboard td { padding: 12px 10px; border-color: #dfe1e5; color: #30343c; }
+.hero-preview .preview-dashboard tbody tr:hover { background: #fff8f3; }
+.hero-preview .preview-dashboard .catalog-product strong { font-size: 13px; font-weight: 650; }
+.hero-preview .preview-dashboard .catalog-product small { font-size: 10px; color: #6d737e; }
+.hero-preview .preview-dashboard .catalog-thumbnail { width: 42px; height: 42px; background: #f3f3f3; border: 0; border-radius: 5px; }
+.hero-preview .preview-dashboard .catalog-badges { flex-direction: column; align-items: flex-start; gap: 4px; }
+.hero-preview .preview-dashboard .catalog-badges span { background: transparent; padding: 0; font-size: 10px; font-weight: 400; color: #505660; }
+.hero-preview .preview-dashboard .catalog-badges span + span { padding: 2px 6px; background: #f6ffed; border: 1px solid #b7eb8f; color: #39851b; border-radius: 4px; }
+.hero-preview .preview-dashboard .catalog-footnote { color: #6d737e; padding-block: 16px; }
+@media (max-width: 1100px) {
+  .hero-preview .product-preview.preview-dashboard .catalog-demo { grid-template-columns: 180px minmax(0, 1fr); }
+  .hero-preview .preview-dashboard .catalog-logo { font-size: 23px; }
+}
+@media (max-width: 760px) {
+  .hero-preview .product-preview.preview-dashboard .catalog-demo { grid-template-columns: minmax(0, 1fr); }
+  .hero-preview .preview-dashboard .catalog-card { margin: 12px 10px 0; }
+  .hero-preview .preview-dashboard .catalog-toolbar { flex-wrap: wrap; gap: 10px; }
+  .hero-preview .preview-dashboard .catalog-extra-filters { flex-wrap: wrap; }
+  .hero-preview .preview-dashboard .catalog-extra-filters select { flex-basis: 100%; }
+}

@@ -146,7 +146,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     refresh() { clearTimeout(timer); countsNeeded = true; patch({ page: 1 }); void load(); },
     status(value: string) { if (!state.busy) { patch({ status: value, page: 1 }); void load(); } },
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
-    update(ids: string[]) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name); },
+    update(ids: string[], operations?: { content: boolean; patch: Record<string, unknown> }) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name, operations); },
     activate, relist, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
     dispose() { disposed = true; clearTimeout(timer); window.removeEventListener('beforeunload', beforeUnload); },
   };

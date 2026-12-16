@@ -20,7 +20,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     const done = count('done'), pending = count('pending'), failed = count('error'), unknown = count('unknown') + count('sending');
     get('update-title').textContent = done === ids.length ? 'Aktualizacja zakończona' : 'Sprawdź wyniki aktualizacji';
     get('update-summary').textContent = [
-      done ? `Zaktualizowano opis i zdjęcia. Liczba ofert: ${done}.` : '',
+      done ? `Zakończono aktualizację. Liczba ofert: ${done}.` : '',
       failed ? `Nie udało się zaktualizować: ${failed}.` : '',
       pending ? `Oczekują na potwierdzenie Allegro: ${pending}.` : '',
       unknown ? `Niepewny wynik: ${unknown}. Sprawdź oferty w Sales Center przed ponownym zapisem.` : '',
@@ -66,8 +66,8 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     get('check-updates').hidden = !results.some(result => result.state === 'pending');
     sessionStorage.setItem(key, JSON.stringify(results));
   }
-  async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined) {
-    if (isBusy() || !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`)) return;
+  async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined, operations?: { content: boolean; patch: Record<string, unknown> }) {
+    if (isBusy() || (!operations && !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`))) return;
     returnFocus = get('update-selected');
     lock(true);
     startProgress('Aktualizacja ofert', ids.length);
@@ -81,14 +81,14 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
         results.push(result); render();
         let writeStarted = false;
         try {
-          const content = await api(`/${id}/source`);
+          const content = !operations || operations.content ? await api(`/${id}/source`) : {};
           const { productName, ...offerContent } = content;
           result.name = productName || undefined;
           const current = await api(`/${id}`);
           result.message = 'Wysyłanie aktualizacji…'; render(); writeStarted = true;
-          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify({ ...offerContent, version: current.version }) });
+          const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify(operations ? { operationPatch: { ...offerContent, ...operations.patch }, version: current.version } : { ...offerContent, version: current.version }) });
           if (saved.pending) { result.state = 'pending'; result.operation = saved.operation; result.message = 'Przyjęto aktualizację. Oczekuje na potwierdzenie Allegro.'; }
-          else { result.state = 'done'; result.message = 'Zaktualizowano opis i zdjęcia.'; }
+          else { result.state = 'done'; result.message = 'Wykonano wybrane operacje.'; }
         } catch (error) {
           result.state = writeStarted && ![400, 403, 404, 409, 422].includes((error as any).status) ? 'unknown' : 'error';
           result.message = (error as Error).message + (result.state === 'unknown' ? ' Wynik niepewny — sprawdź ofertę w Sales Center. Nie ponawiamy zapisu.' : '');

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import { normalizeAllegroDescription } from '../../src/lib/allegro-description.ts';
 
-export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet])).digest('hex');
+export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet, offer.name, offer.sellingMode, offer.parameters])).digest('hex');
 const fail = (message: string): never => { throw new AllegroError(message, 400); };
 export async function removeAllegroOffer(service: AllegroOAuth, account: string, id: string, action: 'end' | 'delete-draft') {
   const current = await read(await service.api(account, `/sale/product-offers/${id}`));
@@ -101,6 +101,32 @@ export async function repairAllegroOffer(service: AllegroOAuth, account: string,
   return { pending: false };
 }
 export function contentPatch(raw: any) {
+  if (raw?.operationPatch) {
+    if (Object.keys(raw).some(key => !['operationPatch', 'version'].includes(key))) fail('Nieprawidłowe pola aktualizacji.');
+    const patch = raw.operationPatch;
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !Object.keys(patch).length || Object.keys(patch).some(key => !['name', 'sellingMode', 'parameters', 'description', 'images'].includes(key))) fail('Nieprawidłowa operacja.');
+    const result: Record<string, any> = {};
+    if ('name' in patch) {
+      if (typeof patch.name !== 'string' || patch.name.trim().length < 12 || patch.name.trim().length > 75) fail('Tytuł musi mieć od 12 do 75 znaków.');
+      result.name = patch.name.trim();
+    }
+    if ('sellingMode' in patch) {
+      const price = patch.sellingMode?.price;
+      if (!price || !/^\d+(\.\d{1,2})?$/.test(String(price.amount)) || Number(price.amount) <= 0 || price.currency !== 'PLN') fail('Podaj poprawną cenę w PLN.');
+      result.sellingMode = { price: { amount: Number(price.amount).toFixed(2), currency: 'PLN' } };
+    }
+    if ('parameters' in patch) {
+      if (!Array.isArray(patch.parameters) || !patch.parameters.length || patch.parameters.length > 100) fail('Podaj parametry Allegro.');
+      result.parameters = patch.parameters.map((item: any) => {
+        if (!item || typeof item.id !== 'string' || !/^\d+$/.test(item.id)) fail('Parametr wymaga identyfikatora Allegro.');
+        const key = Array.isArray(item.valuesIds) ? 'valuesIds' : 'values';
+        if (!Array.isArray(item[key]) || !item[key].length || item[key].some((value: unknown) => typeof value !== 'string' || !value.trim())) fail('Parametr wymaga wartości.');
+        return { id: item.id, [key]: item[key] };
+      });
+    }
+    if ('description' in patch || 'images' in patch) Object.assign(result, contentPatch({ description: patch.description, images: patch.images }));
+    return result;
+  }
   if (!raw || typeof raw !== 'object' || Object.keys(raw).some(key => !['images', 'description', 'version'].includes(key))) fail('Nieprawidłowe pola aktualizacji.');
   const images = raw.images;
   if (!Array.isArray(images) || images.length < 1 || images.length > 16 || new Set(images).size !== images.length) fail('Dodaj od 1 do 16 różnych zdjęć.');

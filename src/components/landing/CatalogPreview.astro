@@ -24,6 +24,7 @@ const products = [
     <div class="catalog-card">
       <div class="catalog-heading"><div><span class="catalog-eyebrow">KATALOG PRODUKTÓW</span><h3>Lista produktów</h3><p>Produkty ze wszystkich połączonych kanałów sprzedaży w jednym miejscu.</p></div><div class="catalog-store"><span>Magazyn</span><div>Wszystkie sklepy <span>⌄</span></div></div></div>
       <div class="catalog-filters"><label class="catalog-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" aria-label="Filtruj przykładowe produkty po nazwie lub SKU" /></label><label class="catalog-sort">Sortowanie<select aria-label="Sortowanie przykładowych produktów"><option value="default">Domyślne</option><option value="asc">Cena rosnąco</option><option value="desc">Cena malejąco</option></select></label></div>
+      <div class="catalog-extra-filters"><select aria-label="Status produktów"><option value="">Wszystkie statusy</option><option value="active">Opublikowany</option></select><select aria-label="Dostępność produktów"><option value="">Każda dostępność</option><option value="available">Dostępne</option><option value="empty">Niedostępne</option></select></div>
       <div class="catalog-toolbar"><label><input type="checkbox" data-select-all /> Zaznacz wszystko</label><span data-selection aria-live="polite">0 zaznaczonych</span><strong data-count aria-live="polite">6 produktów</strong></div>
       <div class="catalog-table-scroll" tabindex="0" role="region" aria-label="Przykładowa lista produktów - przewiń, aby zobaczyć wszystkie kolumny">
         <table><thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">NAZWA, SKU, ID</th><th scope="col">STAN</th><th scope="col">CENA</th><th scope="col">INTEGRACJE</th></tr></thead><tbody>
@@ -38,7 +39,8 @@ const products = [
 <script>
   document.querySelectorAll<HTMLElement>('[data-catalog-demo]').forEach(root => {
     const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const sort = root.querySelector<HTMLSelectElement>('select')!;
+    const sort = root.querySelector<HTMLSelectElement>('.catalog-sort select')!;
+    const availability = root.querySelector<HTMLSelectElement>('[aria-label="Dostępność produktów"]')!;
     const body = root.querySelector('tbody')!;
     const rows = Array.from(body.querySelectorAll<HTMLTableRowElement>('tr'));
     const all = root.querySelector<HTMLInputElement>('[data-select-all]')!;
@@ -50,12 +52,14 @@ const products = [
       all.checked = visible().length > 0 && visible().every(row => checkbox(row).checked);
       all.indeterminate = !all.checked && visible().some(row => checkbox(row).checked);
     }
-    search.addEventListener('input', () => {
-      rows.forEach(row => row.hidden = !row.dataset.name!.includes(search.value.trim().toLocaleLowerCase('pl')));
+    function filter() {
+      rows.forEach(row => row.hidden = !row.dataset.name!.includes(search.value.trim().toLocaleLowerCase('pl')) || availability.value === 'empty');
       root.querySelector('[data-count]')!.textContent = `Wyniki: ${visible().length}`;
       root.querySelector<HTMLElement>('.catalog-empty')!.hidden = visible().length > 0;
       selection();
-    });
+    }
+    search.addEventListener('input', filter);
+    availability.addEventListener('change', filter);
     sort.addEventListener('change', () => {
       const ordered = [...rows];
       if (sort.value !== 'default') ordered.sort((a, b) => (Number(a.dataset.price) - Number(b.dataset.price)) * (sort.value === 'asc' ? 1 : -1));
