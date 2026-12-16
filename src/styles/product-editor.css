@@ -52,6 +52,10 @@ body:has(.product-editor[open]) { overflow: hidden; }
   background: var(--surface);
 }
 .product-media-slot.has-image { background: color-mix(in srgb, var(--black) 15%, var(--paper)); }
+.product-media-slot.has-image { cursor: grab; }
+.product-media-slot.has-image:active { cursor: grabbing; }
+.product-media-slot.is-dragging { opacity: .45; }
+.product-media-slot.is-drag-over { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .product-media-slot > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .product-media-number,
 .product-media-source { position: absolute; z-index: 1; top: 11px; display: grid; font-size: 10px; min-height: 30px; align-items: center; border-radius: 18px; font-size: .75rem; font-weight: 750; }

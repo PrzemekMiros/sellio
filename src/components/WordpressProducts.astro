@@ -236,14 +236,16 @@ import '../styles/product-list.css';
     const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
     const canUpload = editorConnection?.provider === 'wordpress';
     uploadLabel.hidden = !canUpload;
-    mediaFeedback.textContent = canUpload ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Zapisz zmiany przyciskiem „Zapisz”.` : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
+    mediaFeedback.textContent = canUpload ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.` : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
     uploadInput.disabled = !canUpload || editorImages.length >= 16;
     for (let index = 0; index < 16; index++) {
       const slot = document.createElement('div'); slot.className = 'product-media-slot';
+      slot.dataset.mediaIndex = String(index);
       const number = document.createElement('span'); number.className = 'product-media-number'; number.textContent = String(index + 1); slot.append(number);
       const image = editorImages[index];
       if (image) {
-        slot.classList.add('has-image'); const img = document.createElement('img'); const source = document.createElement('span');
+        slot.classList.add('has-image'); slot.draggable = true; slot.setAttribute('aria-label', `Zdjęcie ${index + 1}. Przeciągnij, aby zmienić kolejność.`);
+        const img = document.createElement('img'); const source = document.createElement('span');
         img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} - zdjęcie ${index + 1}`; img.loading = 'lazy';
       source.className = 'product-media-source'; source.textContent = (image as any).uploaded ? 'wgrane' : 'zewnętrzne';
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'product-media-remove'; remove.dataset.mediaRemove = String(index); remove.setAttribute('aria-label', `Usuń zdjęcie ${index + 1}`); remove.textContent = 'Usuń';
@@ -539,6 +541,37 @@ import '../styles/product-list.css';
     if (!Number.isInteger(index) || index < 0 || index >= editorImages.length) return;
     editorImages.splice(index, 1); editorMediaDirty = true; renderProductDetails(editorProduct);
     mediaFeedback.textContent = 'Zdjęcie usunięto z galerii. Kliknij „Zapisz”, aby zachować zmiany.';
+  });
+  mediaGallery.addEventListener('dragstart', event => {
+    const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+    if (!slot || !event.dataTransfer) return;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', slot.dataset.mediaIndex || '');
+    slot.classList.add('is-dragging');
+  });
+  mediaGallery.addEventListener('dragover', event => {
+    const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+    if (!slot || !event.dataTransfer) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    mediaGallery.querySelectorAll('.product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-drag-over'));
+    slot.classList.add('is-drag-over');
+  });
+  mediaGallery.addEventListener('drop', event => {
+    event.preventDefault();
+    const target = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+    const sourceIndex = Number(event.dataTransfer?.getData('text/plain'));
+    const targetIndex = Number(target?.dataset.mediaIndex);
+    mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
+    if (!target || !Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex) || sourceIndex === targetIndex || sourceIndex < 0 || targetIndex < 0 || sourceIndex >= editorImages.length || targetIndex >= editorImages.length) return;
+    const [image] = editorImages.splice(sourceIndex, 1);
+    editorImages.splice(targetIndex, 0, image);
+    editorMediaDirty = true;
+    renderProductDetails(editorProduct!);
+    mediaFeedback.textContent = 'Kolejność zdjęć zmieniona. Kliknij „Zapisz”, aby zachować zmiany.';
+  });
+  mediaGallery.addEventListener('dragend', () => {
+    mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
   });
   mediaInput.addEventListener('change', async () => {
     if (!editorProduct || !editorConnection) return;
