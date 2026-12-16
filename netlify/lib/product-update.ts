@@ -1,6 +1,6 @@
 const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'description', 'short_description', 'images', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4'] as const;
 
-import { sanitizeProductHtml, MAX_PRODUCT_HTML_LENGTH } from '../../src/lib/sanitize-product-html.ts';
+import { sanitizeProductHtml, MAX_PRODUCT_HTML_LENGTH } from '../generated/product-sanitizer.js';
 
 export function productUpdate(input: Record<string, unknown>) {
   const update: Record<string, unknown> = {};

@@ -23,3 +23,19 @@ Test SQL uruchamia rzeczywiste funkcje i triggery PostgreSQL w lokalnym PGlite n
 Sesja logowania Supabase nadal korzysta z istniejącego modelu klienta SPA. Ta poprawka nie migruje sesji do serwerowych cookies HttpOnly. Tokeny Allegro pozostają szyfrowane po stronie serwera. To naprawa konkretnych ustaleń audytu, nie certyfikat braku wszystkich podatności całego systemu.
 
 Źródła: [limity Allegro](https://developer.allegro.pl/faq/), [sanitize-html](https://github.com/apostrophecms/apostrophe/blob/main/packages/sanitize-html/README.md), [wydania css-what](https://github.com/fb55/css-what/releases), [PGlite](https://pglite.dev/docs/).
+# Zgodność sanitizera z Netlify Functions
+
+`sanitize-html` 2.19 używa CommonJS `require()` do ładowania ESM `htmlparser2`.
+Środowisko Lambda z wyłączonym `require(ESM)` odrzuca ten import przed obsługą
+żądania, co blokuje całą funkcję `admin`, także odczyt integracji.
+
+`npm run build` automatycznie uruchamia `prebuild`: bundluje aktualny sanitizer
+razem z zależnościami do ignorowanego `netlify/generated/product-sanitizer.js`.
+Backend importuje ten artefakt, frontend nadal korzysta ze wspólnego źródła.
+Build wykonuje test sanitizacji z `--no-experimental-require-module` i przerywa
+się przy błędzie. Nie zastępuj procesu wydania samym `astro build` ani nie pomijaj
+hooków npm przy buildzie. `npm ci --ignore-scripts` pozostaje poprawnym krokiem instalacji.
+
+Po wdrożeniu sprawdź start `/v1/admin/integrations/stores`: bez sesji powinien
+zwrócić kontrolowane 401, a w zalogowanym panelu listę dostępnych integracji.
+Lokalny test nie potwierdza jeszcze działania wdrożonej funkcji.

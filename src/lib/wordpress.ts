@@ -20,8 +20,14 @@ const HIDDEN_DUPLICATE_ORDER_STORE_IDS = new Set([
 
 export async function loadOrderStores(): Promise<OrderStore[]> {
   const activeResponse = await authenticatedFetch('/v1/admin/integrations/stores');
-  if (!activeResponse.ok) throw new Error('Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.');
-  const active: Array<{ id: string }> = await activeResponse.json();
+  const activePayload = await activeResponse.json().catch(() => null) as { error?: unknown } | Array<{ id: string }> | null;
+  if (!activeResponse.ok) {
+    const message = activePayload && !Array.isArray(activePayload) && typeof activePayload.error === 'string'
+      ? activePayload.error
+      : `Nie udało się potwierdzić aktywnych integracji (HTTP ${activeResponse.status}). Spróbuj ponownie.`;
+    throw new Error(message);
+  }
+  const active = activePayload;
   if (!Array.isArray(active)) throw new Error('Nieprawidłowa odpowiedź aktywnych integracji.');
   const activeIds = new Set(active.map(store => store.id));
   if (!activeIds.size) return [];

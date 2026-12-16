@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:function-deps": "node scripts/build-function-deps.mjs",
+    "prebackend": "npm run build:function-deps",
+    "prebuild": "npm run build:function-deps",
+    "precheck": "npm run build:function-deps",
+    "pretest:security": "npm run build:function-deps",
+    "pretest:admin-api": "npm run build:function-deps",
+    "pretest:allegro": "npm run build:function-deps",
     "dev": "astro dev --host 0.0.0.0",
     "backend": "node --experimental-strip-types backend/server.ts",
     "build": "astro build && node scripts/build-security.mjs && node scripts/verify-seo.mjs && node scripts/verify-discovery.mjs && node scripts/verify-auth-doc.mjs && node scripts/verify-poppy.mjs && node scripts/build-markdown.mjs && node --test tests/markdown.test.mjs tests/robots-policy.test.mjs",
@@ -45,6 +52,7 @@
     "css-what": "8.1.0"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "@astrojs/check": "^0.9.5",
     "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "^1.56.1",
