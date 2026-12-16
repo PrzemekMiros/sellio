@@ -152,12 +152,10 @@ const { module } = Astro.props;
     </script>
     <script>
       import { authClient, isDemo, isLocalPreview, supabaseUrl, supabaseKey } from '../lib/auth';
-      const avatar = document.querySelector<HTMLElement>('[data-user-avatar]');
-      const nameTarget = document.querySelector<HTMLElement>('[data-user-name]');
+      import { updateUserDisplay } from '../lib/admin-user-display';
       async function loadAccount() {
         if (isLocalPreview()) {
-          if (nameTarget) nameTarget.textContent = isDemo() ? 'Panel demonstracyjny' : 'Podgląd lokalny';
-          if (avatar) { avatar.textContent = isDemo() ? 'DEMO' : 'DEV'; avatar.setAttribute('aria-label', 'Dane demonstracyjne'); }
+          updateUserDisplay({ name: isDemo() ? 'Panel demonstracyjny' : 'Podgląd lokalny', initials: isDemo() ? 'DEMO' : 'DEV' });
           const badge = document.querySelector<HTMLElement>('.prototype-badge');
           if (badge) { badge.textContent = isDemo() ? 'Demo · dane przykładowe · zmiany tylko w przeglądarce' : 'Tryb lokalny · dane testowe'; badge.title = 'Zmiany nie są wysyłane na produkcję.'; }
           document.body.classList.remove('auth-pending');
@@ -169,13 +167,12 @@ const { module } = Astro.props;
         if (error) throw error;
         if (!data.session) { location.replace('/logowanie'); return; }
         const { data: account, error: accountError } = await client.auth.getUser();
-        if (accountError || !account.user || !avatar || !nameTarget) { location.replace('/logowanie'); return; }
+        if (accountError || !account.user) { location.replace('/logowanie'); return; }
         const user = account.user;
         const metadata = user.user_metadata || {};
         const name: string = metadata.full_name || [metadata.given_name, metadata.family_name].filter(Boolean).join(' ') || user.email || 'Moja przestrzeń';
-        nameTarget.textContent = name; avatar.setAttribute('aria-label', name);
-        avatar.textContent = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M';
-        if (metadata.avatar_url || metadata.picture) { const image = document.createElement('img'); image.src = metadata.avatar_url || metadata.picture; image.alt = ''; image.referrerPolicy = 'no-referrer'; avatar.replaceChildren(image); }
+        const avatar = metadata.avatar_url || metadata.picture;
+        updateUserDisplay({ name, initials: name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M', avatar: typeof avatar === 'string' && /^https:\/\//i.test(avatar) ? avatar : undefined });
         document.body.classList.remove('auth-pending');
       }
       loadAccount().catch(() => { location.replace('/logowanie'); });

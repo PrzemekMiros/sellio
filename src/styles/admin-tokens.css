@@ -27,6 +27,7 @@
   --focus-width: 3px;
   /* Shared product, order and marketplace list primitives. */
   --list-font: .875rem;
+  --list-title-weight: 500;
   --list-label: .75rem;
   --list-radius: 10px;
   --list-control-radius: 7px;

@@ -27,6 +27,15 @@ beforeEach(() => {
   response = async (url: string) => url.endsWith('/token') ? Response.json({ access_token: 'access-secret', refresh_token: 'refresh-secret', expires_in: 43200 }) : Response.json({ id: 'allegro-user', login: 'Sklep-testowy' });
 });
 const service = () => new AllegroOAuth((async (url: string, init?: RequestInit) => { requests.push({ url, init }); return response(url, init); }) as typeof fetch);
+test('REST 429 blocks other function instances and never retries a publication', async () => {
+  const first = service();
+  await first.callback((await begin(first)).request);
+  let writes = 0;
+  response = async () => { writes++; return Response.json({}, { status: 429, headers: { 'Retry-After': '120' } }); };
+  await assert.rejects(first.api('owner-1', '/sale/product-offers', { method: 'POST', body: '{}' }), { status: 429, code: 'rate_limited' });
+  await assert.rejects(service().api('owner-1', '/sale/offers'), { status: 429, code: 'rate_limited' });
+  assert.equal(writes, 1);
+});
 async function begin(client: InstanceType<typeof AllegroOAuth>, owner = 'owner-1') {
   const start = await client.start(owner), url = new URL(start.url);
   return { start, url, request: new Request(`https://allsellio.netlify.app/api/allegro/callback?state=${url.searchParams.get('state')}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } }) };
@@ -37,6 +46,34 @@ test('missing application configuration disables connect without leaking credent
   assert.equal((await client.status('owner-1')).configured, false);
   await assert.rejects(client.start('owner-1'), /skonfigurować aplikację/);
   assert.equal(records.size, 0);
+});
+
+test('seller-pinned API rejects a different seller before making a REST request', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  const count = requests.length;
+  await assert.rejects(client.api('owner-1', '/order/checkout-forms', {}, 'other-seller'), { status: 409 });
+  assert.equal(requests.length, count);
+  const result = await client.api('owner-1', '/order/checkout-forms', {}, 'allegro-user');
+  assert.equal(result.status, 200);
+});
+
+test('seller-pinned API never retries a 401 with another sellers token', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  let orderRequests = 0;
+  response = async url => {
+    if (url.endsWith('/token')) return Response.json({ access_token: 'seller-B-access', refresh_token: 'seller-B-refresh', expires_in: 43200 });
+    if (url.endsWith('/me')) return Response.json({ id: 'seller-B', login: 'Second test shop' });
+    if (url.endsWith('/order/checkout-forms')) {
+      orderRequests++;
+      await client.callback((await begin(client)).request);
+      return Response.json({}, { status: 401 });
+    }
+    throw new Error('Unexpected request');
+  };
+  await assert.rejects(client.api('owner-1', '/order/checkout-forms', {}, 'allegro-user'), { status: 409 });
+  assert.equal(orderRequests, 1);
 });
 
 test('missing or unsafe User-Agent blocks OAuth before any network or storage writes', async () => {

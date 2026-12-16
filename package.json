@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "astro dev --host 0.0.0.0",
     "backend": "node --experimental-strip-types backend/server.ts",
-    "build": "astro build && node scripts/verify-seo.mjs && node scripts/verify-discovery.mjs && node scripts/verify-auth-doc.mjs && node scripts/verify-poppy.mjs && node scripts/build-markdown.mjs && node --test tests/markdown.test.mjs tests/robots-policy.test.mjs",
+    "build": "astro build && node scripts/build-security.mjs && node scripts/verify-seo.mjs && node scripts/verify-discovery.mjs && node scripts/verify-auth-doc.mjs && node scripts/verify-poppy.mjs && node scripts/build-markdown.mjs && node --test tests/markdown.test.mjs tests/robots-policy.test.mjs",
     "verify:poppy": "node scripts/verify-poppy.mjs",
     "verify:auth-doc": "node scripts/verify-auth-doc.mjs",
     "verify:markdown": "node scripts/verify-markdown.mjs",
@@ -19,7 +19,9 @@
     "test": "playwright test",
     "test:auth": "playwright test --config playwright.auth.config.ts",
     "test:admin-api": "node --experimental-strip-types --experimental-test-module-mocks --test tests/admin-api.test.ts",
-    "test:allegro": "node --experimental-strip-types --experimental-test-module-mocks --test tests/allegro-oauth.test.ts tests/allegro-offers.test.ts tests/allegro-settings.test.ts tests/allegro-management.test.ts tests/allegro-publication-queue.test.ts",
+    "test:security": "node --experimental-strip-types --experimental-test-module-mocks --test tests/product-html-security.test.ts tests/allegro-rate-limit.test.ts tests/account-deletion.test.mjs tests/security-headers.test.mjs",
+    "test:security:browser": "playwright test --config playwright.security.config.ts",
+    "test:allegro": "node --experimental-strip-types --experimental-test-module-mocks --test tests/allegro-oauth.test.ts tests/allegro-offers.test.ts tests/allegro-settings.test.ts tests/allegro-management.test.ts tests/allegro-publication-queue.test.ts tests/allegro-connection-permissions.test.ts tests/allegro-orders.test.ts tests/allegro-orders-import.test.ts tests/allegro-documentation.test.ts",
     "test:ebay": "node --experimental-strip-types --experimental-test-module-mocks --test tests/ebay-oauth.test.ts"
   },
   "dependencies": {
@@ -36,13 +38,19 @@
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sanitize-html": "2.19.0"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",
+    "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "^1.56.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
+    "@types/sanitize-html": "2.16.2",
     "linkedom": "^0.18.15",
     "tailwindcss": "^4.3.5",
     "turndown": "^7.2.5",

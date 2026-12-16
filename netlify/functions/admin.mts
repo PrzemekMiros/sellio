@@ -648,11 +648,13 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       if (request.method === 'GET' && url.pathname.endsWith('/status')) return json(await service.status(accountId));
       if (request.method === 'POST' && url.pathname.endsWith('/connect')) {
+        if (accountId !== user.id) return json({ error: 'Tylko właściciel połączenia może ponownie połączyć konto Allegro.' }, 403);
         const result = await service.start(accountId);
         return Response.json({ url: result.url }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': result.cookie } });
       }
       if (request.method === 'POST' && url.pathname.endsWith('/check')) return json(await service.check(accountId));
       if (request.method === 'DELETE' && url.pathname.endsWith('/connection')) {
+        if (accountId !== user.id) return json({ error: 'Tylko właściciel połączenia może odłączyć konto Allegro.' }, 403);
         const result = await service.disconnect(accountId);
         return Response.json(result, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': oauthCookie('', 0) } });
       }
@@ -668,7 +670,7 @@ export default async (request: Request) => {
         return json(await importAllegroOrders(service, accountId));
       }
       if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
-      return json(await listAllegroOrders(accountId));
+      return json(await listAllegroOrders(service, accountId));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać zamówień Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
   }
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
@@ -829,7 +831,7 @@ export default async (request: Request) => {
         });
         return json({ publication: saved }, 201);
       } catch (error) {
-        if (error instanceof AllegroError && error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408) {
+        if (error instanceof AllegroError && (error.code === 'rate_limited' || (error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408))) {
           if (existing) await draftBlobs.setJSON(publicationKey, existing);
           else await draftBlobs.delete(publicationKey);
         } else await draftBlobs.setJSON(publicationKey, { state: 'unknown', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) });

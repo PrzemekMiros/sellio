@@ -6,6 +6,18 @@
   directory = "netlify/functions"
 
 [[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Strict-Transport-Security = "max-age=31536000"
+    # Script hashes are generated per HTML document by build-security.mjs.
+    # frame-ancestors requires an HTTP header (not a meta element).
+    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+
+[[headers]]
   for = "/admin"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
@@ -24,6 +36,10 @@
   for = "/logowanie/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+[[edge_functions]]
+  function = "security"
+  path = "/*"
 
 [[edge_functions]]
   function = "markdown"

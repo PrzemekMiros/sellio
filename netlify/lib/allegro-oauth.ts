@@ -1,8 +1,9 @@
 import { getStore } from './app-store.ts';
+import { AllegroRateLimit, AllegroRateLimitError, retryAfterSeconds } from './allegro-rate-limit.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AllegroErrorCode } from '../../src/lib/allegro-errors.ts';
 
-// Keep consent limited to the profile and the offer/settings calls used by Sellio.
+// Keep consent limited to the profile, offers, settings and orders used by Sellnexo.
 const scopes = ['allegro:api:profile:read', 'allegro:api:sale:offers:read', 'allegro:api:sale:offers:write', 'allegro:api:sale:settings:read', 'allegro:api:orders:read'];
 const cookieName = '__Host-sellio-allegro-oauth';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -32,6 +33,20 @@ export class AllegroOAuth {
   storage = getStore({ name: 'sellio-allegro', consistency: 'strong' });
   fetcher: typeof fetch;
   constructor(fetcher: typeof fetch = fetch) { this.fetcher = fetcher; }
+  private async restRequest(url: string, init: RequestInit) {
+    const limiter = new AllegroRateLimit(this.storage, this.config.clientId);
+    try { await limiter.take(); }
+    catch (error) {
+      if (error instanceof AllegroRateLimitError) throw new AllegroError(error.message, 429, 'rate_limited');
+      throw new AllegroError('Nie można potwierdzić limitu zapytań Allegro. Spróbuj później.', 503, 'storage_read');
+    }
+    const response = await this.fetcher(url, init);
+    if (response.status === 429) {
+      await limiter.cooldown(response.headers.get('retry-after'));
+      throw new AllegroError(new AllegroRateLimitError(retryAfterSeconds(response.headers.get('retry-after'))).message, 429, 'rate_limited', 429);
+    }
+    return response;
+  }
   private requireConfig() { if (!this.config.ready) throw new AllegroError('Administrator musi najpierw skonfigurować aplikację API Sellio w Netlify.', 503, 'configuration'); }
   private seal(userId: string, value: RecordData) {
     const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', this.config.key, iv);
@@ -95,8 +110,8 @@ export class AllegroOAuth {
   }
   private async profile(token: string): Promise<Account> {
     let response: Response;
-    try { response = await this.fetcher('https://api.allegro.pl/me', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.allegro.public.v1+json', 'User-Agent': this.config.userAgent, 'Accept-Language': 'pl-PL' }, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
-    catch { throw new AllegroError('Nie udało się połączyć z API Allegro.', 502, 'profile_network'); }
+    try { response = await this.restRequest('https://api.allegro.pl/me', { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.allegro.public.v1+json', 'User-Agent': this.config.userAgent, 'Accept-Language': 'pl-PL' }, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
+    catch (error) { if (error instanceof AllegroError) throw error; throw new AllegroError('Nie udało się połączyć z API Allegro.', 502, 'profile_network'); }
     if (!response.ok) throw new AllegroError(`Nie udało się odczytać konta Allegro (HTTP ${response.status}).`, response.status === 401 ? 401 : 502,
       response.status === 401 ? 'profile_unauthorized' : response.status === 403 ? 'profile_forbidden' : 'profile_rejected', response.status);
     const data = await response.json().catch(() => null);
@@ -127,10 +142,12 @@ export class AllegroOAuth {
     await this.write(pending.userId, { clientId: this.config.clientId, account, tokens, connectedAt: now, checkedAt: now }, claimedEtag);
     return account;
   }
-  private async activeToken(userId: string, rejectedToken?: string) {
+  private async activeToken(userId: string, rejectedToken?: string, expectedAccountId?: string) {
     this.requireConfig();
     const row = await this.read(userId), record = row?.record;
     if (!row || !record?.tokens || !record.account) throw new AllegroError('Połącz najpierw konto Allegro.', 409);
+    // Validate the seller from the same record as the token, including a 401 retry.
+    if (expectedAccountId !== undefined && record.account.id !== expectedAccountId) throw new AllegroError('Konto Allegro zmieniło się podczas operacji. Odśwież dane i spróbuj ponownie.', 409);
     if (record.reconnect) throw new AllegroError('Połącz konto Allegro ponownie, aby odnowić zgodę.', 409);
     if (record.tokens.expiresAt > Date.now() + 60000 && (!rejectedToken || rejectedToken !== record.tokens.access_token)) return record.tokens.access_token;
     if (record.lease && record.lease > Date.now()) throw new AllegroError('Trwa odświeżanie połączenia. Spróbuj ponownie za chwilę.', 409);
@@ -146,10 +163,10 @@ export class AllegroOAuth {
       throw error;
     }
   }
-  async api(userId: string, path: string, init: RequestInit = {}) {
+  async api(userId: string, path: string, init: RequestInit = {}, expectedAccountId?: string) {
     if (!path.startsWith('/')) throw new AllegroError('Nieprawidłowy adres API Allegro.', 500);
-    let token = await this.activeToken(userId);
-    const request = async (accessToken: string) => this.fetcher(`https://api.allegro.pl${path}`, {
+    let token = await this.activeToken(userId, undefined, expectedAccountId);
+    const request = async (accessToken: string) => this.restRequest(`https://api.allegro.pl${path}`, {
       ...init,
       redirect: init.redirect === 'manual' ? 'manual' : 'error',
       signal: init.signal ?? AbortSignal.timeout(20000),
@@ -158,11 +175,11 @@ export class AllegroOAuth {
     });
     let response: Response;
     try { response = await request(token); }
-    catch { throw new AllegroError('Nie udało się połączyć z API Allegro. Nie ponawiaj publikacji automatycznie.', 502, 'profile_network'); }
+    catch (error) { if (error instanceof AllegroError) throw error; throw new AllegroError('Nie udało się połączyć z API Allegro. Nie ponawiaj publikacji automatycznie.', 502, 'profile_network'); }
     if (response.status === 401) {
-      token = await this.activeToken(userId, token);
+      token = await this.activeToken(userId, token, expectedAccountId);
       try { response = await request(token); }
-      catch { throw new AllegroError('Nie udało się połączyć z API Allegro. Nie ponawiaj publikacji automatycznie.', 502, 'profile_network'); }
+      catch (error) { if (error instanceof AllegroError) throw error; throw new AllegroError('Nie udało się połączyć z API Allegro. Nie ponawiaj publikacji automatycznie.', 502, 'profile_network'); }
     }
     return response;
   }

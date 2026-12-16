@@ -56,7 +56,7 @@
 .al-table tr.is-selected { background: color-mix(in srgb,var(--surface) 94%,color-mix(in srgb, var(--accent) 90%, var(--paper))); }
 .al-product { display: flex; align-items: center; gap: 12px; min-width: 230px; max-width: 390px; }
 .al-thumb { width: 46px; height: 46px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--surface) 93%, var(--muted)); display: grid; place-items: center; color: var(--muted); flex-shrink: 0; }
-.al-product strong { display: block; white-space: normal; line-height: 1.5; font-size: 12px; }
+.al-product .al-product-title { display: block; white-space: normal; line-height: 1.5; font-size: 12px; font-weight: var(--list-title-weight); }
 .al-product small { display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
 .al-badge { border-radius: 4px; padding: 5px 8px; font-size: 10px; background: color-mix(in srgb, var(--surface) 93%, var(--muted)); color: var(--muted); }
 .al-badge.saved { background: color-mix(in srgb,var(--surface) 85%,color-mix(in srgb, var(--success) 70%, var(--paper))); color: color-mix(in srgb, var(--success) 70%, var(--ink)); }
@@ -185,7 +185,7 @@
 .al-table tbody tr:hover { background: var(--list-hover); }
 .al-table tr.is-selected { background: var(--list-selected); }
 .al-catalog-product { min-width: 280px; max-width: 780px; }
-.al-catalog-product strong { display: flex; align-items: center; gap: 8px; white-space: normal; line-height: 1.3; font-size: var(--list-font); font-weight: 600; }
+.al-catalog-product .al-product-title { display: flex; align-items: center; gap: 8px; white-space: normal; line-height: 1.3; font-size: var(--list-font); font-weight: var(--list-title-weight); }
 .al-catalog-product small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--list-label); white-space: normal; }
 .al-catalog-table { width: 100%; }
 .al-catalog-table .ant-table-container table { table-layout: fixed; }
@@ -309,7 +309,7 @@
 .al-listing [data-editor] .al-product { max-width: none; min-width: 0; gap: 8px; }
 .al-listing [data-editor] .al-product > div { min-width: 0; overflow: hidden; }
 .al-listing [data-editor] .al-thumb { width: 52px; height: 52px; border-radius: 2px; background: var(--paper); }
-.al-listing [data-editor] .al-product strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 400; }
+.al-listing [data-editor] .al-product .al-product-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 400; }
 .al-listing [data-editor] .al-product small { color: var(--muted); }
 .al-listing [data-editor] .al-offer-heading > .al-form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; min-width: 0; }
 .al-listing [data-editor] .al-offer-heading > .al-form-grid label { min-width: 0; }
@@ -393,7 +393,7 @@
 :root[data-theme=light] .al-offer-columns { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
 :root[data-theme=light] .al-listing [data-editor] .al-offer { border-color: color-mix(in srgb, var(--black) 15%, var(--paper)); background: var(--paper); box-shadow: 0 8px 20px color-mix(in srgb, color-mix(in srgb, var(--ink) 95%, var(--paper)) 8%, transparent); }
 :root[data-theme=light] .al-listing [data-editor] .al-offer-heading { border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: var(--paper); }
-:root[data-theme=light] .al-listing [data-editor] .al-product strong { color: color-mix(in srgb, var(--paper) 15%, var(--black)); }
+:root[data-theme=light] .al-listing [data-editor] .al-product .al-product-title { color: color-mix(in srgb, var(--paper) 15%, var(--black)); }
 :root[data-theme=light] .al-listing [data-editor] .al-product small { color: color-mix(in srgb, var(--ink) 60%, var(--paper)); }
 :root[data-theme=light] .al-listing [data-editor] .al-strip-options { border-color: color-mix(in srgb, var(--ink) 20%, var(--paper)); }
 :root[data-theme=light] .al-listing [data-editor] .al-strip-option { border-color: color-mix(in srgb, var(--ink) 20%, var(--paper)); color: color-mix(in srgb, var(--paper) 20%, var(--ink)); }

@@ -25,7 +25,7 @@ export default async (request: Request) => {
     if (countError || count === null) return json({ error: 'Nie udało się sprawdzić członków firmy.' }, 503);
     if (count > 0) return json({ error: 'Przed usunięciem konta głównego usuń pozostałych użytkowników w sekcji Użytkownicy.', members: count }, 409);
     // Fail closed until the atomic cleanup trigger is installed and enabled.
-    const { data: ready, error: readinessError } = await admin.rpc('account_deletion_ready');
+    const { data: ready, error: readinessError } = await admin.rpc('account_deletion_ready_v2');
     if (readinessError || ready !== true) return json({ error: 'Usuwanie kont wymaga aktualizacji bazy danych. Skontaktuj się z administratorem.' }, 503);
     if (request.method === 'GET') return json({ canDelete: true, email: auth.user.email });
     const raw = await request.text();

@@ -4,6 +4,7 @@ import { LockOutlined, SaveOutlined, UserOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import AccountDelete from './AccountDelete';
 import { authClient, databaseFetch, isLocalPreview } from '../lib/auth';
+import { updateUserDisplay } from '../lib/admin-user-display';
 
 type Feedback = { type: 'success' | 'error' | 'info'; message: string };
 const errorText = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -35,7 +36,7 @@ function AccountContent() {
       const { data, error } = await authClient().auth.updateUser({ data: { full_name: fullName } });
       if (error) throw error;
       if (data.user?.id) await databaseFetch(`profiles?id=eq.${encodeURIComponent(data.user.id)}`, { method: 'PATCH', body: JSON.stringify({ full_name: fullName }) }).catch(() => {});
-      document.querySelectorAll<HTMLElement>('[data-user-name]').forEach(node => { node.textContent = fullName; });
+      updateUserDisplay({ name: fullName, initials: fullName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'M' });
       setProfileFeedback({ type: 'success', message: 'Dane konta zostały zapisane.' });
     } catch (error) { setProfileFeedback({ type: 'error', message: errorText(error, 'Nie udało się zapisać danych.') }); }
     finally { setProfileBusy(false); }

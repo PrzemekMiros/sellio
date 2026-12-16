@@ -335,10 +335,16 @@ test('product descriptions are stored as Sellio overrides without updating the s
   records.set('store:wp_own', connection());
   records.set('product:wp_own:product-1', { id: 'product-1', name: 'Stored product', short_description: 'Source short', description: 'Source description' });
   let sourceStoreRequests = 0;
-  mock.method(globalThis, 'fetch', async (input: string | URL) => {
+  let savedEvent: any;
+  mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
     if (url.pathname === '/rest/v1/organization_members') return Response.json([]);
+    if (url.origin === 'https://database.example.com' && url.pathname === '/rest/v1/activity_events' && init.method === 'POST') {
+      assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-session');
+      savedEvent = JSON.parse(String(init.body));
+      return new Response(null, { status: 201 });
+    }
     sourceStoreRequests++;
     return Response.json({ error: 'Source store must not be called' }, { status: 500 });
   });
@@ -347,7 +353,7 @@ test('product descriptions are stored as Sellio overrides without updating the s
   assert.equal(sourceStoreRequests, 0);
   assert.equal(records.get('product:wp_own:product-1').description, 'Source description');
   assert.equal(records.get('product-override:wp_own:product-1').description, '<h2>Sellio description</h2>');
-  const savedEvent = [...records.entries()].find(([key]) => key.startsWith('user:owner-1:event:product-save-'))?.[1];
+  assert.equal(savedEvent?.user_id, 'owner-1');
   assert.equal(savedEvent?.action, 'Zapisano produkt: Stored product');
   assert.equal(savedEvent?.status, 'OK');
   assert.match(savedEvent?.details, /description/);
@@ -463,7 +469,7 @@ for (const scenario of ['valid', 'unnamed', 'foreign', 'wrong-seller', 'missing'
     const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/source', { headers: { Authorization: 'Bearer test-session' } }));
     if (scenario === 'valid' || scenario === 'unnamed') {
       assert.equal(response.status, 200);
-      assert.deepEqual(await response.json(), { productName: scenario === 'unnamed' ? '' : 'Produkt testowy', images: ['https://example.com/new.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Krótki opis Sellnexo</p><h2>Aktualny opis Sellnexo</h2>' }] }] } });
+      assert.deepEqual(await response.json(), { productName: scenario === 'unnamed' ? '' : 'Produkt testowy', productPrice: '', images: ['https://example.com/new.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<p>Krótki opis Sellnexo</p><h2>Aktualny opis Sellnexo</h2>' }] }] } });
     } else assert.equal(response.status, scenario === 'missing' ? 404 : 409);
   });
 }
@@ -542,7 +548,7 @@ test('confirmed replacement is atomic, preserves history and cannot publish twic
   assert.equal(records.get(publicationKey).offerId, '222');
   assert.equal(records.get(publicationKey).previousPublication.offerId, '19203702604');
 });
-for (const failure of ['rejected', 'timeout', 'different-account', 'reactivated']) {
+for (const failure of ['rejected', 'rate-limited', 'timeout', 'different-account', 'reactivated']) {
   test(`confirmed replacement remains safe: ${failure}`, async t => {
     prepareRepublication(); let posts = 0;
     t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
@@ -550,6 +556,7 @@ for (const failure of ['rejected', 'timeout', 'different-account', 'reactivated'
       if (init?.method === 'POST') {
         posts++;
         if (failure === 'timeout') throw new AllegroError('timeout', 502);
+        if (failure === 'rate-limited') throw new AllegroError('cooldown', 429, 'rate_limited');
         return Response.json({ errors: [{ message: 'Rejected' }] }, { status: 422 });
       }
       if (path === '/me') return Response.json({ id: failure === 'different-account' ? 'other-seller' : 'seller-1' });

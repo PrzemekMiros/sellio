@@ -131,7 +131,7 @@ export function initAllegroListing() {
   }
   function identity(product: Product) {
     const wrapper = text('div', '', 'al-product'); const details = document.createElement('div');
-    details.append(text('strong', product.name || 'Bez nazwy'), text('small', `SKU: ${product.sku || '-'} · ID: ${product.id}`));
+    details.append(text('span', product.name || 'Bez nazwy', 'al-product-title'), text('small', `SKU: ${product.sku || '-'} · ID: ${product.id}`));
     wrapper.append(thumbnail(product), details); return wrapper;
   }
   function isAllegroListed(product: Product) {
@@ -142,7 +142,7 @@ export function initAllegroListing() {
   }
   function catalogIdentity(product: Product, isListed: boolean) {
     const wrapper = text('div', '', 'al-catalog-product');
-    const title = text('strong', product.name || 'Bez nazwy');
+    const title = text('span', product.name || 'Bez nazwy', 'al-product-title');
     if (isListed) title.prepend(text('span', '1', 'al-draft-mark'));
     const identifiers = [product.ean || product.global_unique_id ? `EAN ${product.ean || product.global_unique_id}` : '', product.sku ? `SKU ${product.sku}` : ''].filter(Boolean);
     wrapper.append(title);

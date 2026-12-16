@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Avatar, Badge, Button, Divider, Dropdown, Space, Tag, Tooltip, Typography, type TooltipProps } from 'antd';
 import { BellOutlined, LogoutOutlined, MoonOutlined, RobotOutlined, SettingOutlined, SunOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authClient, isLocalPreview } from '../lib/auth';
+import { getUserDisplay, getServerUserDisplay, subscribeUserDisplay } from '../lib/admin-user-display';
 
 const actionTooltip: TooltipProps = {
   placement: 'bottom',
@@ -14,6 +15,7 @@ const actionTooltip: TooltipProps = {
 };
 
 export default function AdminTopbarActions() {
+  const userDisplay = useSyncExternalStore(subscribeUserDisplay, getUserDisplay, getServerUserDisplay);
   const [dark, setDark] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -55,9 +57,9 @@ export default function AdminTopbarActions() {
       <Badge dot offset={[-3, 3]}><Tooltip {...actionTooltip} title="Powiadomienia"><Button type="text" shape="circle" aria-label="Powiadomienia" icon={<BellOutlined />} /></Tooltip></Badge>
       <Tooltip {...actionTooltip} title={dark ? 'Tryb jasny' : 'Tryb ciemny'}><Button type="text" shape="circle" aria-label={dark ? 'Włącz tryb jasny' : 'Włącz tryb ciemny'} onClick={toggleTheme} icon={dark ? <SunOutlined /> : <MoonOutlined />} /></Tooltip>
       <Divider type="vertical" />
-      <Typography.Text className="admin-topbar-user-name" data-user-name>Moja przestrzeń</Typography.Text>
+      <Typography.Text className="admin-topbar-user-name" data-user-name>{userDisplay.name}</Typography.Text>
       <Dropdown menu={{ items: accountItems }} trigger={['click']} placement="bottomRight">
-        <Button type="text" shape="circle" aria-label="Menu konta"><Avatar className="admin-topbar-avatar" data-user-avatar>PM</Avatar></Button>
+        <Button type="text" shape="circle" aria-label="Menu konta"><Avatar className="admin-topbar-avatar" data-user-avatar aria-label={userDisplay.name} src={userDisplay.avatar ? <img src={userDisplay.avatar} alt="" referrerPolicy="no-referrer" /> : undefined}>{userDisplay.initials}</Avatar></Button>
       </Dropdown>
     </Space>
   </AdminAntProvider>;

@@ -3,6 +3,7 @@ import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
 import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
 import { authenticatedFetch } from '../../lib/auth';
+import { sanitizeProductHtml } from '../../lib/sanitize-product-html';
 import { templateForProduct, type AllegroTemplate } from '../../lib/allegro-templates';
 
 const tabs = [
@@ -140,6 +141,12 @@ function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: str
   if (!container || !visual) return;
   const resolvedValue = command === 'createLink' ? window.prompt('Wpisz adres linku (https://…)') || undefined : value;
   if (command === 'createLink' && !resolvedValue) return;
+  if (command === 'createLink' || command === 'insertImage') {
+    try {
+      const url = new URL(resolvedValue || '');
+      if (!['https:', 'http:', ...(command === 'createLink' ? ['mailto:'] : [])].includes(url.protocol)) return;
+    } catch { return; }
+  }
   visual.focus();
   restoreRichEditorSelection(container);
   if (command === 'bold' && removeSelectedStrong(container)) {
@@ -160,7 +167,7 @@ function insertRichEditorHtml(event: React.MouseEvent<HTMLElement>, html: string
   if (!container || !visual) return;
   visual.focus();
   restoreRichEditorSelection(container);
-  document.execCommand('insertHTML', false, html);
+  document.execCommand('insertHTML', false, sanitizeProductHtml(html));
   syncRichEditorValue(container);
 }
 
@@ -258,10 +265,26 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
   const [formatState, setFormatState] = useState<RichFormatState>({ block: '', bold: false, italic: false, underline: false });
   const refreshFormatState = () => { if (containerRef.current && editorMode === 'visual') setFormatState(readRichFormatState(containerRef.current)); };
   useEffect(() => {
+    const container = containerRef.current;
+    const visual = container?.querySelector<HTMLElement>('[data-editor-visual]');
+    if (!container || !visual) return;
+    const paste = (event: ClipboardEvent) => {
+      event.preventDefault();
+      const html = event.clipboardData?.getData('text/html');
+      if (html) document.execCommand('insertHTML', false, sanitizeProductHtml(html));
+      else document.execCommand('insertText', false, event.clipboardData?.getData('text/plain') || '');
+      syncRichEditorValue(container);
+    };
+    // Drop HTML must not bypass the paste/HTML-mode boundary. Images use Media upload.
+    const drop = (event: DragEvent) => event.preventDefault();
+    visual.addEventListener('paste', paste); visual.addEventListener('drop', drop);
+    return () => { visual.removeEventListener('paste', paste); visual.removeEventListener('drop', drop); };
+  }, []);
+  useEffect(() => {
     if (!initialProduct) return;
     const value = String(initialProduct[name] || '');
     const visual = containerRef.current?.querySelector<HTMLElement>('[data-editor-visual]');
-    if (visual) visual.innerHTML = value;
+    if (visual) visual.innerHTML = sanitizeProductHtml(value);
     setHtmlSource(value);
     setHtmlLineCount(Math.max(1, value.split('\n').length));
     requestAnimationFrame(refreshFormatState);
@@ -305,7 +328,7 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
       updateHtmlLineCount(html.value);
       setHtmlSource(html.value);
     }
-    else { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; requestAnimationFrame(refreshFormatState); }
+    else { visual.innerHTML = sanitizeProductHtml(html.value); ensureRichEditorParagraph(visual); html.value = visual.innerHTML; requestAnimationFrame(refreshFormatState); }
     setEditorMode(mode);
   };
   const applyBeautify = () => {
@@ -462,7 +485,7 @@ function ProductEditorContent() {
         antForm.querySelectorAll<HTMLElement>('.rich-description-editor').forEach(container => {
           const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
           const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]');
-          if (visual && html) { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
+          if (visual && html) { visual.innerHTML = sanitizeProductHtml(html.value); ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
         });
         window.dispatchEvent(new Event('product-editor:hydrate-rich-editors'));
       };
@@ -514,7 +537,7 @@ function ProductEditorContent() {
       antForm.querySelectorAll<HTMLElement>('.rich-description-editor').forEach(container => {
         const visual = container.querySelector<HTMLElement>('[data-editor-visual]');
         const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]');
-        if (visual && html) { visual.innerHTML = html.value; ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
+        if (visual && html) { visual.innerHTML = sanitizeProductHtml(html.value); ensureRichEditorParagraph(visual); html.value = visual.innerHTML; }
       });
     };
     const activateAntTab = (id: string) => {

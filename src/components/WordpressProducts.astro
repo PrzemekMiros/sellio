@@ -41,6 +41,7 @@ import '../styles/product-list.css';
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
+  import { sanitizeProductHtml as sanitizeEditorHtml } from '../lib/sanitize-product-html';
   import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
   import type { CatalogQuery } from '../lib/products-table-store';
   import { authenticatedFetch } from "../lib/auth";
@@ -95,14 +96,6 @@ import '../styles/product-list.css';
     });
   });
   window.addEventListener('product-editor:select-tab', event => selectTab((event as CustomEvent<string>).detail));
-  function sanitizeEditorHtml(value: string) {
-    const template = document.createElement('template'); template.innerHTML = value;
-    template.content.querySelectorAll('script, style, iframe, object, embed, form').forEach(element => element.remove());
-    template.content.querySelectorAll<HTMLElement>('*').forEach(element => {
-      for (const attribute of Array.from(element.attributes)) if (attribute.name.startsWith('on') || (['href', 'src'].includes(attribute.name) && /^\s*javascript:/i.test(attribute.value))) element.removeAttribute(attribute.name);
-    });
-    return template.innerHTML;
-  }
   async function aiRequest(path: string, init: RequestInit = {}) {
     const response = await authenticatedFetch(path, init); const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji AI.');

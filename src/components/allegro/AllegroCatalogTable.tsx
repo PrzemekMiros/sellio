@@ -40,7 +40,7 @@ export default function AllegroCatalogTable() {
   }, []);
 
   const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [
-    { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><strong>{row.name}</strong>{row.identifier && <small>{row.identifier}</small>}</div></div> },
+    { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><span className="al-product-title">{row.name}</span>{row.identifier && <small>{row.identifier}</small>}</div></div> },
     { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag color={row.statusKind === 'listed' ? 'success' : row.statusKind === 'draft' ? 'warning' : row.statusKind === 'activating' ? 'processing' : undefined}>{row.status.replace(/^[✓◷]\s*/, '')}</Tag> },
     { title: 'Stan', dataIndex: 'stock', key: 'stock', width: 110, align: 'right' },
     { title: 'Cena', dataIndex: 'price', key: 'price', width: 140, align: 'right', render: value => <span className="sellnexo-table-price">{value}</span> },

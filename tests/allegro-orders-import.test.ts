@@ -1,4 +1,4 @@
-import { test, mock } from 'node:test';
+import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, any>();
@@ -11,10 +11,11 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: ({ name }
   };
 } } });
 const { importAllegroOrders, listAllegroOrders } = await import('../netlify/lib/allegro-orders.ts');
+beforeEach(() => records.clear());
 
 test('imports and reads orders using a namespace supported by the deployed schema', async () => {
   const service = {
-    status: async () => ({ account: { id: 'seller' } }),
+    status: async () => ({ connected: true, account: { id: 'seller' } }),
     api: async (_account: string, path: string) => {
       if (path === '/order/checkout-forms?limit=100') return Response.json({ checkoutForms: [{ id: 'order-1', summary: { totalToPay: { amount: '25', currency: 'PLN' } } }] });
       if (path === '/order/events?limit=100') return Response.json({ events: [] });
@@ -24,6 +25,83 @@ test('imports and reads orders using a namespace supported by the deployed schem
   const result = await importAllegroOrders(service as any, 'owner');
   assert.equal(result.imported, 1);
   assert.equal(result.orders[0].id, 'order-1');
-  assert.equal((await listAllegroOrders('owner')).total, 1);
-  assert.equal((await listAllegroOrders('other-owner')).total, 0);
+  assert.equal((await listAllegroOrders(service as any, 'owner')).total, 1);
+  assert.equal((await listAllegroOrders(service as any, 'other-owner')).total, 0);
+});
+
+function fixture() {
+  let seller = 'seller-A';
+  const paths: string[] = [];
+  const service = {
+    status: async () => ({ connected: !!seller, account: seller ? { id: seller } : null }),
+    api: async (_owner: string, path: string, _init: RequestInit, expectedSeller: string) => {
+      assert.equal(expectedSeller, seller, 'every request must pin the seller that owns its token');
+      paths.push(`${seller}:${path}`);
+      if (path.startsWith('/order/checkout-forms?')) return Response.json({ checkoutForms: [{ id: `${seller}-order`, buyer: { email: `${seller}@example.invalid` } }] });
+      if (path.startsWith('/order/events?')) return Response.json({ events: [{ id: `${seller}-event` }] });
+      throw new Error('Unexpected API request');
+    },
+  };
+  return { service, paths, setSeller: (value: string) => { seller = value; } };
+}
+
+test('seller switch isolates orders and cursors; reconnecting the first seller restores its history', async () => {
+  const { service, paths, setSeller } = fixture();
+  await importAllegroOrders(service as any, 'owner');
+  setSeller('seller-B');
+  assert.equal((await listAllegroOrders(service as any, 'owner')).total, 0);
+  const result = await importAllegroOrders(service as any, 'owner');
+  assert.deepEqual(result.orders.map(order => order.id), ['seller-B-order']);
+  assert.ok(paths.includes('seller-B:/order/events?limit=100'));
+  assert.ok(!paths.some(path => path.startsWith('seller-B:') && path.includes('seller-A-event')));
+  setSeller('seller-A');
+  assert.deepEqual((await listAllegroOrders(service as any, 'owner')).orders.map(order => order.id), ['seller-A-order']);
+  await importAllegroOrders(service as any, 'owner');
+  assert.ok(paths.includes('seller-A:/order/events?limit=100&from=seller-A-event'));
+});
+
+test('unscoped legacy history is preserved but never guessed from the last sync seller', async () => {
+  const { service } = fixture();
+  records.set('order:owner:old-order', { id: 'old-order', email: 'old@example.invalid' });
+  records.set('sync:owner', { allegroAccountId: 'seller-A', eventId: 'legacy-event' });
+  assert.equal((await listAllegroOrders(service as any, 'owner')).total, 0);
+  const result = await importAllegroOrders(service as any, 'owner');
+  assert.deepEqual(result.orders.map(order => order.id), ['seller-A-order']);
+  assert.ok(records.has('order:owner:old-order'), 'do not delete legacy data during isolation');
+});
+
+test('disconnected account cannot read historical orders or start an import', async () => {
+  const { service, paths, setSeller } = fixture();
+  await importAllegroOrders(service as any, 'owner');
+  const count = paths.length;
+  setSeller('');
+  await assert.rejects(listAllegroOrders(service as any, 'owner'), { status: 409 });
+  await assert.rejects(importAllegroOrders(service as any, 'owner'), { status: 409 });
+  assert.equal(paths.length, count);
+});
+
+test('a seller change during import cannot expose or save data in the new seller partition', async () => {
+  const { service, setSeller } = fixture();
+  const original = service.api;
+  service.api = async (...args) => {
+    const result = await original(...args);
+    setSeller('seller-B');
+    return result;
+  };
+  await assert.rejects(importAllegroOrders(service as any, 'owner'), { status: 409 });
+  assert.equal((await listAllegroOrders(service as any, 'owner')).total, 0);
+  assert.ok(![...records.keys()].some(key => key.includes(':seller-B:')));
+});
+
+test('an order detail failure does not advance the seller cursor past the failed event', async () => {
+  const { service } = fixture();
+  records.set('sync:owner:seller-A', { eventId: 'previous-event', allegroAccountId: 'seller-A' });
+  service.api = async (_owner, path, _init, expectedSeller) => {
+    assert.equal(expectedSeller, 'seller-A');
+    if (path.startsWith('/order/checkout-forms?')) return Response.json({ checkoutForms: [] });
+    if (path.startsWith('/order/events?')) return Response.json({ events: [{ id: 'failed-event', checkoutForm: { id: 'order-missing' } }] });
+    return Response.json({}, { status: 429 });
+  };
+  await importAllegroOrders(service as any, 'owner');
+  assert.equal(records.get('sync:owner:seller-A').eventId, 'previous-event');
 });

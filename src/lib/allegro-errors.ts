@@ -1,5 +1,6 @@
 // Only these fixed messages/codes may cross the OAuth redirect boundary.
 export const allegroErrors = {
+  rate_limited: 'Osiągnięto limit zapytań Allegro. Odczekaj przed ponowną próbą; operacje nie są ponawiane automatycznie.',
   configuration: 'Brakuje poprawnej konfiguracji aplikacji Allegro na serwerze Sellio. Administrator musi sprawdzić ustawienia Netlify.',
   browser_session: 'Nie potwierdzono sesji łączenia w tej przeglądarce. Wróć do Sellio i rozpocznij połączenie ponownie w tej samej przeglądarce.',
   session_expired: 'Próba połączenia wygasła lub została już użyta. Kliknij „Połącz konto Allegro”, aby rozpocząć nową próbę.',

@@ -1,5 +1,7 @@
 const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'description', 'short_description', 'images', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4'] as const;
 
+import { sanitizeProductHtml, MAX_PRODUCT_HTML_LENGTH } from '../../src/lib/sanitize-product-html.ts';
+
 export function productUpdate(input: Record<string, unknown>) {
   const update: Record<string, unknown> = {};
   for (const field of editableProductFields) {
@@ -28,7 +30,9 @@ export function productUpdate(input: Record<string, unknown>) {
       update[field] = value;
     } else {
       if (value !== null && typeof value !== 'string') throw new Error('Nieprawidłowy format produktu.');
-      update[field] = value === '' ? null : value;
+      if (typeof value === 'string' && value.length > MAX_PRODUCT_HTML_LENGTH) throw new Error('Pole produktu jest zbyt długie.');
+      const clean = typeof value === 'string' && (field === 'description' || field === 'short_description' || field.startsWith('description_additional_')) ? sanitizeProductHtml(value) : value;
+      update[field] = clean === '' ? null : clean;
     }
   }
   return update;

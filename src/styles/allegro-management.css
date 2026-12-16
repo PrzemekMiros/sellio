@@ -40,7 +40,7 @@ html[data-theme=light] .ao .products-actions-menu .products-action-delete { colo
 .ao-table .ao-title-cell { min-width: 16rem; width: 100%; }
 .ao-table img,.ao-no-image { width: 3.5rem; height: 3.5rem; object-fit: contain; border-radius: .25rem; border: 1px solid var(--border); }
 .ao-no-image { display: grid; place-items: center; color: var(--muted); }
-.ao .ao-offer-title { display: block; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.ao .ao-offer-title { display: block; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: var(--list-title-weight); cursor: pointer; text-decoration: none; }
 .ao .ao-offer-title:hover,.ao .ao-offer-title:focus-visible { color: var(--accent); text-decoration: underline; }
 
 .ao-table small { display: block; color: var(--muted); font-size: var(--list-label); margin-top: .375rem; }

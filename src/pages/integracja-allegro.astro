@@ -5,9 +5,9 @@ import '../styles/palette.css';
 const contactEmail = import.meta.env.PUBLIC_ALLEGRO_CONTACT_EMAIL?.trim() || '';
 const permissions = [
   ['allegro:api:profile:read', 'Weryfikacja połączenia', 'Odczyt identyfikatora i loginu konta przez GET /me. Funkcja dostępna po autoryzacji.'],
-  ['allegro:api:sale:offers:read', 'Import ofert - planowany', 'Odczyt ofert sprzedawcy. Obecnie nie jest wykonywany.'],
-  ['allegro:api:sale:offers:write', 'Publikowanie i edycja ofert - planowane', 'Zapis ofert oraz aktualizacja cen i stanów. Obecnie nie są wykonywane.'],
-  ['allegro:api:sale:settings:read', 'Ustawienia sprzedaży - planowane', 'Odczyt cenników dostaw i warunków sprzedaży do formularza ofert. Obecnie nie jest wykonywany.'],
+  ['allegro:api:sale:offers:read', 'Odczyt ofert', 'Lista ofert sprzedawcy, szczegóły oferty i sprawdzanie stanu publikacji.'],
+  ['allegro:api:sale:offers:write', 'Publikowanie i edycja ofert', 'Publikowanie szkiców, aktualizacja ofert oraz operacje uruchamiane przez użytkownika, w tym aktualizacja tytułu, opisu, zdjęć i ceny.'],
+  ['allegro:api:sale:settings:read', 'Ustawienia sprzedaży', 'Odczyt cenników dostaw i warunków sprzedaży do formularza ofert.'],
   ['allegro:api:orders:read', 'Import zamówień', 'Pobieranie i odświeżanie zamówień Allegro na wspólnej liście zamówień.'],
 ];
 ---
@@ -15,43 +15,47 @@ const permissions = [
 <html lang="pl">
   <head><ConsentHead />
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
-    <title>Sellio - dokumentacja integracji Allegro</title>
-    <meta name="description" content="Cel, uprawnienia i sposób weryfikacji integracji Sellio z Allegro API." />
+    <title>Sellnexo - dokumentacja integracji Allegro</title>
+    <meta name="description" content="Funkcje, uprawnienia OAuth, ochrona danych i weryfikacja integracji Sellnexo z Allegro API." />
     <link rel="canonical" href={new URL('/integracja-allegro/', Astro.site)} />
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
   <body>
     <main>
-      <div class="top-links"><a class="brand" href="/">Sellio</a><a href="/docs/#allegro">← Centrum dokumentacji</a></div>
+      <div class="top-links"><a class="brand" href="/">Sellnexo</a><a href="/docs/#allegro">← Centrum dokumentacji</a></div>
       <p class="label">DOKUMENTACJA APLIKACJI · ALSELLIO 1.0</p>
       <h1>Integracja z Allegro</h1>
-      <p class="lead">Sellio to panel do obsługi sprzedaży internetowej. Integracja umożliwia połączenie konta sprzedawcy z panelem oraz przygotowanie danych do przyszłej obsługi ofert i zamówień.</p>
+      <p class="lead">Sellnexo to panel do obsługi sprzedaży internetowej. Integracja łączy konto sprzedawcy Allegro z katalogiem produktów, obsługą ofert i listą zamówień.</p>
       {!contactEmail && <aside>Dokumentacja jest w przygotowaniu: administrator musi uzupełnić adres kontaktowy przed zgłoszeniem aplikacji do weryfikacji Allegro.</aside>}
       <h2>Status i przeznaczenie</h2>
-      <p>Aplikacja jest w fazie testów. Panel może obsługiwać konta sprzedawców korzystających z Sellio. Każdy użytkownik autoryzuje własne konto Allegro; dane i połączenia użytkowników są od siebie odseparowane.</p>
-      <p>Dostępne są: autoryzacja OAuth, sprawdzanie danych konta, odnawianie dostępu i odłączenie konta. Formularz wystawiania zapisuje szkice w Sellio. Publikowanie ofert, import ofert i zamówień oraz synchronizacja cen i stanów z Allegro pozostają planowane.</p>
+      <p>Właściciel połączenia autoryzuje konto Allegro w Sellnexo. Członkowie jego zespołu mogą korzystać ze współdzielonej integracji. Ponowne połączenie i odłączenie są zastrzeżone dla właściciela połączenia; sama rola współpracownika lub administratora zespołu nie pozwala zastąpić cudzej autoryzacji.</p>
+      <p>Dostępne są: autoryzacja OAuth, sprawdzanie konta, odnawianie dostępu, odłączenie, odczyt ofert, przygotowanie i publikowanie szkiców, operacje na ofertach oraz import zamówień. Publikowanie i zmiany w Allegro wymagają działania użytkownika. Samo połączenie konta nie publikuje ofert ani nie uruchamia automatycznej synchronizacji cen i stanów.</p>
       <h2>Połączenie konta</h2>
       <ol>
-        <li>Zaloguj się na <a href="/logowanie/">stronie logowania Sellio</a>. Dostęp do panelu jest przeznaczony dla użytkowników z kontem Sellio; dostęp do testów uzgodnij z osobą kontaktową poniżej.</li>
+        <li>Zaloguj się na <a href="/logowanie/">stronie logowania Sellnexo</a>. Dostęp do testów uzgodnij z osobą kontaktową poniżej.</li>
         <li>W sekcji <a href="/admin/integracje/#allegro-connection">Integracje → Połączenie z Allegro</a> wybierz „Połącz konto Allegro”.</li>
-        <li>Zaloguj się w Allegro i zaakceptuj uprawnienia aplikacji. Sellio używa Authorization Code flow z PKCE. Hasło do Allegro podajesz wyłącznie w Allegro.</li>
-        <li>Po powrocie do Sellio sprawdź wyświetlony login i użyj przycisku „Sprawdź połączenie”.</li>
+        <li>Zaloguj się w Allegro i zaakceptuj uprawnienia aplikacji. Sellnexo używa OAuth 2 Authorization Code flow z PKCE S256 i jednorazowym state. Hasło do Allegro podajesz wyłącznie w Allegro; nie podajesz w Sellnexo Client Secret aplikacji.</li>
+        <li>Po powrocie do Sellnexo sprawdź wyświetlony login i użyj przycisku „Sprawdź połączenie”.</li>
       </ol>
       <h2>API i uprawnienia</h2>
-      <p>Obecne połączenie prosi wyłącznie o <code>allegro:api:profile:read</code> - odczyt danych konta. Pozostałe zakresy w tabeli dotyczą planowanych funkcji i nie są teraz żądane. Ich uruchomienie będzie wymagało rozszerzenia uprawnień aplikacji i ponownej zgody użytkownika.</p>
+      <p>Podczas autoryzacji aplikacja prosi o pięć zakresów wymienionych poniżej. Każdy odpowiada funkcji dostępnej w integracji. Starsze połączenie bez wymaganych uprawnień może wymagać ponownej zgody właściciela konta Allegro.</p>
       <div class="table-wrap"><table><thead><tr><th>Zakres OAuth</th><th>Funkcja</th><th>Wykorzystanie</th></tr></thead><tbody>{permissions.map(([scope, name, purpose]) => <tr><td><code>{scope}</code></td><td>{name}</td><td>{purpose}</td></tr>)}</tbody></table></div>
       <h2>Dostęp i bezpieczeństwo danych</h2>
-      <p>Panel wymaga zalogowania. Tokeny OAuth są przechowywane po stronie serwera w trwałym magazynie Netlify Blobs, zaszyfrowane AES-256-GCM i przypisane do użytkownika Sellio. Tokeny Allegro nie są udostępniane przeglądarce ani przechowywane w localStorage. Dostęp jest automatycznie odnawiany, dopóki zgoda Allegro pozostaje ważna.</p>
-      <p>Przycisk „Odłącz od Sellio” usuwa zapisane dane dostępowe. Zgodę aplikacji można również cofnąć w ustawieniach konta Allegro. Odłączenie nie usuwa ofert na Allegro.</p>
+      <p>Panel wymaga zalogowania. Tokeny OAuth są szyfrowane AES-256-GCM przed zapisem w serwerowym magazynie Supabase (app_records, przestrzeń sellio-allegro). Klucz szyfrujący i Client Secret pozostają w konfiguracji serwera. Tokeny Allegro nie są udostępniane przeglądarce ani przechowywane w localStorage. Dostęp jest odnawiany, dopóki zgoda Allegro pozostaje ważna.</p>
+      <p>Zamówienia zawierają dane potrzebne do obsługi sprzedaży, m.in. pozycje, płatność oraz dane kontaktowe i dostawy kupującego. Historia i kursor synchronizacji są rozdzielone według właściciela połączenia Sellnexo oraz identyfikatora sprzedawcy Allegro. Po zmianie konta panel nie pokazuje zamówień poprzedniego sprzedawcy. Rekordy ze starszego formatu bez pewnego przypisania nie są automatycznie przypisywane do aktualnego konta; wymagają ponownego pobrania z Allegro.</p>
+      <p>Odłączenie integracji usuwa zapisane tokeny z bieżącego rekordu połączenia, ale nie usuwa historii zamówień ani ofert w Allegro. Zgodę aplikacji można dodatkowo cofnąć w ustawieniach konta Allegro. Po ponownym połączeniu tego samego sprzedawcy dostępna jest jego wcześniej rozdzielona historia.</p>
       <h2>Weryfikacja działania</h2>
-      <p>Wymagane są konto Sellio, konto Allegro oraz skonfigurowana aplikacja API po stronie serwera Sellio. Nie są potrzebne aktywne oferty ani zamówienia do testu połączenia.</p>
+      <p>Wymagane są konto Sellnexo, konto Allegro oraz skonfigurowana aplikacja API po stronie serwera. Test połączenia i odczytu nie publikuje ofert. Lokalna wersja demonstracyjna nie łączy się z prawdziwym Allegro.</p>
       <ol>
         <li>Połącz konto według instrukcji powyżej. Sprawdź, czy panel pokazuje właściwy login Allegro.</li>
-        <li>Kliknij „Sprawdź połączenie”. Sellio wykona zapytanie GET /me i wyświetli wynik weryfikacji.</li>
+        <li>Kliknij „Sprawdź połączenie”. Sellnexo wykona zapytanie GET /me i wyświetli wynik weryfikacji.</li>
         <li>Odśwież stronę. Zapisane połączenie powinno pozostać dostępne.</li>
-        <li>Wybierz „Odłącz od Sellio” i potwierdź. Panel powinien pokazać brak połączenia.</li>
+        <li>Otwórz listę ofert i uruchom import zamówień. Sprawdź dane aktualnie połączonego sprzedawcy. Nie uruchamiaj publikowania ani zmian na rzeczywistych ofertach w ramach testu odczytu.</li>
+        <li>Na koncie współpracownika próba odłączenia lub zastąpienia współdzielonego połączenia powinna zostać odrzucona przez serwer.</li>
+        <li>Jako właściciel odłącz konto. Panel powinien pokazać brak połączenia, a lista zamówień nie może udostępniać jego historii bez połączenia.</li>
       </ol>
-      <p>Funkcji oznaczonych jako planowane nie można jeszcze przetestować. Samo połączenie konta nie publikuje ofert ani nie uruchamia sprzedaży.</p>
+      <p>Test publikowania i modyfikacji ofert wymaga osobnego, uzgodnionego scenariusza oraz świadomego wyboru konta i ofert testowych. Dokumentacja nie stanowi potwierdzenia certyfikacji aplikacji przez Allegro.</p>
+      <p>Podstawa techniczna: <a href="https://developer.allegro.pl/tutorials/uwierzytelnianie-i-autoryzacja-zlq9e75GdIR">OAuth Allegro</a> oraz <a href="https://developer.allegro.pl/tutorials/informacje-podstawowe-b21569boAI1#user-agent">identyfikacja i dokumentacja aplikacji</a>.</p>
       <h2>Kontakt</h2>
       {contactEmail ? <p>Kontakt w sprawach aplikacji i weryfikacji integracji: <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p> : <p>Adres kontaktowy oczekuje na uzupełnienie przez właściciela aplikacji.</p>}
     </main>
