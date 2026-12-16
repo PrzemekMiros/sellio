@@ -1,4 +1,4 @@
-const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'description', 'short_description', 'images', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4'] as const;
+const editableProductFields = ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'description', 'short_description', 'images', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4'] as const;
 
 export function productUpdate(input: Record<string, unknown>) {
   const update: Record<string, unknown> = {};
@@ -20,6 +20,9 @@ export function productUpdate(input: Record<string, unknown>) {
     } else if (field === 'stock_quantity') {
       if (value !== null && (!Number.isInteger(value) || Number(value) < 0)) throw new Error('Stan magazynowy musi być liczbą całkowitą nie mniejszą od zera.');
       update[field] = value;
+    } else if (['weight', 'height', 'width', 'length'].includes(field)) {
+      if (value !== null && (typeof value !== 'string' || value.trim() === '' || !Number.isFinite(Number(value)) || Number(value) < 0)) throw new Error('Wymiary produktu muszą być nieujemnymi liczbami.');
+      update[field] = value === '' ? null : value;
     } else if (field === 'status') {
       if (!['publish', 'draft', 'private', 'pending'].includes(String(value))) throw new Error('Nieprawidłowy status produktu.');
       update[field] = value;
@@ -30,4 +33,3 @@ export function productUpdate(input: Record<string, unknown>) {
   }
   return update;
 }
-

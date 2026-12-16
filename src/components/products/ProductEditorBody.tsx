@@ -101,6 +101,22 @@ function removeSelectedStrong(container: HTMLElement) {
   return true;
 }
 
+function normalizeBoldMarkup(visual: HTMLElement) {
+  visual.querySelectorAll<HTMLElement>('b, span[style*="font-weight"]').forEach(element => {
+    const isBold = element.tagName === 'B' || /^(bold|[5-9]00)$/i.test(element.style.fontWeight);
+    if (isBold) {
+      const strong = document.createElement('strong');
+      while (element.firstChild) strong.append(element.firstChild);
+      element.replaceWith(strong);
+      return;
+    }
+    if (element.tagName === 'SPAN') {
+      element.style.removeProperty('font-weight');
+      if (!element.getAttribute('style')) unwrapElement(element);
+    }
+  });
+}
+
 type RichFormatState = { block: string; bold: boolean; italic: boolean; underline: boolean };
 
 function readRichFormatState(container: HTMLElement): RichFormatState {
@@ -112,7 +128,7 @@ function readRichFormatState(container: HTMLElement): RichFormatState {
   if (!visual || !node || !visual.contains(node)) return { block, bold: false, italic: false, underline: false };
   return {
     block,
-    bold: document.queryCommandState('bold'),
+    bold: Boolean(element?.closest('strong,b')),
     italic: document.queryCommandState('italic'),
     underline: document.queryCommandState('underline'),
   };
@@ -133,6 +149,7 @@ function runRichEditorCommand(event: React.MouseEvent<HTMLElement>, command: str
   }
   if (command === 'bold') document.execCommand('styleWithCSS', false, 'false');
   document.execCommand(command, false, resolvedValue);
+  if (command === 'bold') normalizeBoldMarkup(visual);
   syncRichEditorValue(container);
   onFormatChange?.();
 }
@@ -600,10 +617,10 @@ function ProductEditorContent() {
             <Field label="ASIN">{readOnlyField('asin', 'Brak danych')}</Field>
           </div>
           <div className="product-dimensions-grid">
-            <Field label="Waga"><SuffixField name="weight" suffix="kg" readOnly /></Field>
-            <Field label="Wysokość"><SuffixField name="height" suffix="cm" readOnly /></Field>
-            <Field label="Szerokość"><SuffixField name="width" suffix="cm" readOnly /></Field>
-            <Field label="Długość"><SuffixField name="length" suffix="cm" readOnly /></Field>
+            <Field label="Waga"><SuffixField name="weight" suffix="kg" type="number" min="0" step="any" /></Field>
+            <Field label="Wysokość"><SuffixField name="height" suffix="cm" type="number" min="0" step="any" /></Field>
+            <Field label="Szerokość"><SuffixField name="width" suffix="cm" type="number" min="0" step="any" /></Field>
+            <Field label="Długość"><SuffixField name="length" suffix="cm" type="number" min="0" step="any" /></Field>
           </div>
           <section className="product-custom-fields" aria-labelledby="custom-fields-title">
             <Typography.Title level={3} id="custom-fields-title">Twoje pola dodatkowe</Typography.Title>
@@ -637,7 +654,7 @@ function ProductEditorContent() {
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
           <div className="information-context"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
-<Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }, { key: 'media', label: 'Media', children: <Typography.Paragraph className="information-card-note">Zdjęcia produktu znajdziesz w osobnej zakładce „Media”.</Typography.Paragraph> }]} />
+<Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }]} />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>

@@ -87,7 +87,7 @@ function DashboardHomeContent() {
         </Card>
       </Col>)}
     </Row>
-    <Row gutter={[token.marginLG, token.marginLG]}>
+    <Row className="dashboard-home-orders-row" gutter={[token.marginLG, token.marginLG]} align="stretch">
       <Col xs={24} xl={16}><Card title="Ostatnie zamówienia" extra={<Button type="link" href="/admin/zamowienia/lista">Zobacz wszystkie →</Button>} style={loading ? { minHeight: token.controlHeight * 12 } : undefined}>
         {loading ? <List dataSource={[1, 2, 3, 4, 5]} renderItem={item => <List.Item key={item} style={{ minHeight: token.controlHeight * 2 }}><Skeleton active title={{ width: '34%' }} paragraph={{ rows: 1, width: '68%' }} /></List.Item>} /> : recent.length ? <List dataSource={recent} renderItem={({ order, store, statuses }) => { const status = normalizedStatus(order); const label = statuses[status] || statusNames[status] || (status ? `Status ${status}` : 'Brak statusu'); return <List.Item actions={[<Typography.Text strong key="total">{formatMoney(order)}</Typography.Text>]}><List.Item.Meta title={<a href={`/admin/zamowienia/lista?order=${encodeURIComponent(String(order.id || order.number || ''))}&store=${encodeURIComponent(store.external_id)}`}>#{order.number || order.id} · {customerName(order)}</a>} description={<Space wrap><Tag>{store.name}</Tag><Tag color={statusTone(`${status} ${label}`)}>{label}</Tag><Typography.Text type="secondary">{orderDate(order).toLocaleString('pl-PL')}</Typography.Text></Space>} /></List.Item>; }} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nowe zamówienia pojawią się tutaj automatycznie." />} 
         <Typography.Text type="secondary">Wyświetlamy 5 najnowszych zamówień</Typography.Text>

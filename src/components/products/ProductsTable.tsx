@@ -17,7 +17,7 @@ function ProductEditorLoading() {
 }
 
 const statuses = [
-  { value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' },
+  { value: 'publish', label: 'Aktywny' }, { value: 'draft', label: 'Szkic' },
   { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' },
 ];
 const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
@@ -206,7 +206,7 @@ export default function ProductsTable() {
         <Select data-filter-selected={chosenFilters.stock && !!stock} onSelect={() => setChosenFilters(current => ({ ...current, stock: true }))} className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined}
           options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
           onChange={value => { setStock(value || ''); filterChanged(); }} />
-        <Button className="!h-[42px] shrink-0" disabled={locked} aria-expanded={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
+        <Button className={`!h-[42px] shrink-0 ${filtersOpen ? '!border-[var(--accent)] !text-[var(--accent)]' : ''}`} disabled={locked} aria-expanded={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
           icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>}>
           Filtry{filterCount ? ` (${filterCount})` : ''}
         </Button>

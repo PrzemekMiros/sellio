@@ -637,7 +637,7 @@ import '../styles/product-list.css';
     editorFeedback.textContent = 'Zapisuję zmiany…';
     const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
     const values = new FormData(editorForm); const id = String(values.get('id')); const productName = String(values.get('name') || editorProduct?.name || 'Produkt'); const payload: Record<string, unknown> = {};
-    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) payload[field] = values.get(field) || null;
+    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) payload[field] = values.get(field) || null;
     payload.price = payload.sale_price || payload.regular_price;
     if (editorMediaDirty) payload.images = editorImages;
     if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);

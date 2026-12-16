@@ -362,7 +362,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const product = data.products.find(product => product.id === id);
     if (!product) return Response.json({ error: 'Nie znaleziono produktu testowego.' }, { status: 404 });
     const values = JSON.parse(String(init.body || '{}'));
-    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) {
+    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) {
       if (field in values) product[field] = values[field];
     }
     save(data); return Response.json({ product });
