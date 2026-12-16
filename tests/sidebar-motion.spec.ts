@@ -1,6 +1,37 @@
 import { test, expect } from '@playwright/test';
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+test(`settings opening and closing: ${reducedMotion}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion });
+  await page.goto('/demo/ustawienia/dane-konta/');
+  await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveValue('Podgląd lokalny');
+  const toggle = page.locator('[data-nav-group="ustawienia"] > .ant-menu-submenu-title');
+  for (const expanded of ['false', 'true', 'false', 'true']) {
+    await page.evaluate(() => {
+      (window as any).settingsFrames = [];
+      const sample = () => {
+        const el = document.querySelector('[data-nav-group="ustawienia"] > ul')!;
+        (window as any).settingsFrames.push({ h: el.getBoundingClientRect().height, cls: el.className, transition: getComputedStyle(el).transition });
+        (window as any).settingsFrame = requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', expanded);
+    await page.waitForTimeout(600);
+    const frames = await page.evaluate(() => {
+      cancelAnimationFrame((window as any).settingsFrame);
+      return (window as any).settingsFrames;
+    });
+    const full = Math.max(...frames.map((frame: any) => frame.h));
+    expect(full).toBeGreaterThan(0);
+    expect(frames.some((frame: any) => frame.h > 1 && frame.h < full - 1)).toBe(reducedMotion === 'no-preference');
+    await expect(page.locator('[data-nav-group="ustawienia"] > ul')).toBeVisible({ visible: expanded === 'true' });
+  }
+});
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`sidebar nesting motion: ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await page.goto('/demo/ustawienia/dane-konta/');
