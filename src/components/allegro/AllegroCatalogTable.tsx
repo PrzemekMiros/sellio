@@ -1,5 +1,6 @@
+import CatalogPagination from '../ui/CatalogPagination';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Pagination, Select, Tag } from 'antd';
+import { Button, Select, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { tableSkeletonRowCount } from '../../lib/table-skeleton';
@@ -58,8 +59,7 @@ export default function AllegroCatalogTable() {
           const field = document.querySelector<HTMLSelectElement>('[data-allegro-listing] [data-page-size]');
           if (field) { field.value = String(size); field.dispatchEvent(new Event('change', { bubbles: true })); }
         }} />
-        <Pagination current={state.page} pageSize={state.pageSize} total={state.total} disabled={locked} showSizeChanger={false} showLessItems
-          className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]"
+        <CatalogPagination current={state.page} pageSize={state.pageSize} total={state.total} disabled={locked}
           onChange={page => window.dispatchEvent(new CustomEvent('allegro:table-page', { detail: { page } }))} />
       </div>
     </div>

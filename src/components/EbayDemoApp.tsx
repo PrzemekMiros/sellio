@@ -1,8 +1,11 @@
+import CatalogFiltersLayout from './ui/CatalogFiltersLayout';
+import CatalogPagination from './ui/CatalogPagination';
 import { useEffect, useState, type Key } from 'react';
-import { Alert, Button, ConfigProvider, Dropdown, Input, Modal, Pagination, Select, Table, Tag, Typography } from 'antd';
+import { Alert, Button, ConfigProvider, Dropdown, Input, Modal, Select, Table, Tag, Typography } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { ProTable } from '@ant-design/pro-table';
 import AdminAntProvider from './ui/AdminAntProvider';
+import CurrentPage from './ui/CurrentPage';
 import EbayListingEditor from './EbayListingEditor';
 
 type Row = { id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; category?: string; condition?: string; marketplace?: string; handlingDays?: number; imageUrl?: string };
@@ -64,8 +67,8 @@ function Content({ mode }: Props) {
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
   const visible = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const filterChanged = () => { setPage(1); setSelected([]); };
-  const search = <Input disabled={loading} className={listing ? '!h-[42px] !px-3 !text-sm' : undefined} classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Szukaj po nazwie lub SKU" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} prefix={<SearchOutlined className="mr-2 text-[var(--muted)]" />} />;
-  const sizes = <Select aria-label="Na stronę" className={listing ? '!h-9 !w-20' : undefined} disabled={loading} value={pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); filterChanged(); }} />;
+  const search = <Input disabled={loading} className={listing ? '!h-[42px] !px-3 !text-sm' : undefined} classNames={listing ? { input: 'focus:!outline-none focus:!shadow-none !text-sm' } : undefined} aria-label="Szukaj po nazwie lub SKU" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} prefix={listing ? <SearchOutlined className="mr-2 text-xl text-[var(--muted)]" /> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>} />;
+  const sizes = <Select id="ebay-offers-page-size" aria-label="Na stronę" className={listing ? '!h-9 !w-20' : undefined} disabled={loading} value={pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); filterChanged(); }} />;
   const selection = { selectedRowKeys: selected, onChange: setSelected, preserveSelectedRowKeys: true, getCheckboxProps: (row: Row) => ({ disabled: loading, 'aria-label': `Zaznacz ${row.name}` }) };
   const price = (value: number) => <span className="sellnexo-table-price">{value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN</span>;
   const badge = (value: Row['status']) => <Tag color={colors[value]}>{labels[value] || 'Brak oferty'}</Tag>;
@@ -81,16 +84,16 @@ function Content({ mode }: Props) {
     {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice('')} />}
     <div className="min-w-0" hidden={!!editing}>
     {listing ? <div className="al-card al-catalog-card">
-      <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]" data-products-filters>
+      <ConfigProvider componentSize="middle" theme={{ components: { Select: { selectorBg: 'var(--control-background)' } } }}><CatalogFiltersLayout>
         {search}
-        <Select className="!h-[42px] !text-sm !font-semibold" data-filter-selected={Boolean(store)} aria-label="Wybierz magazyn" disabled={loading} value={store} options={[{ value: '', label: 'Wszystkie magazyny' }, { value: 'wp_local', label: 'Sklep testowy' }]} onChange={value => { setStore(value); filterChanged(); }} />
+        <ConfigProvider theme={{ components: { Select: { selectorBg: 'var(--surface)' } } }}><Select className="!h-[42px] !text-sm !font-normal" data-filter-selected={Boolean(store)} aria-label="Wybierz magazyn" disabled={loading} placeholder="Wszystkie magazyny" value={store || undefined} options={[{ value: '', label: 'Wszystkie magazyny' }, { value: 'wp_local', label: 'Sklep testowy' }]} onChange={value => { setStore(value); filterChanged(); }} /></ConfigProvider>
         <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" data-filter-selected={Boolean(stock)} aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={loading} value={stock || undefined} options={[{ value: 'available', label: 'W magazynie' }, { value: 'empty', label: 'Brak w magazynie' }, { value: 'unknown', label: 'Nieokreślony stan' }]} onChange={value => { setStock(value || ''); filterChanged(); }} />
         <Select className="!h-[42px] !min-w-0 !text-sm" data-filter-selected={status !== 'all'} aria-label="Status eBay" placeholder="Status" allowClear disabled={loading} value={status === 'all' ? undefined : status} options={[{ value: 'none', label: 'Brak oferty' }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} onChange={value => { setStatus(value || 'all'); filterChanged(); }} />
-      </div>
+      </CatalogFiltersLayout></ConfigProvider>
       <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-[.8rem]">
         <span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{selected.length > 0 && actions}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3"><strong className="whitespace-nowrap">{rows.length} produktów</strong><span className="text-[var(--muted)]">Na stronę</span>{sizes}
-          <Pagination current={currentPage} pageSize={pageSize} total={rows.length} disabled={loading} showSizeChanger={false} showLessItems className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
+          <CatalogPagination current={currentPage} pageSize={pageSize} total={rows.length} disabled={loading} onChange={setPage} />
         </div>
       </div>
       <div className="al-catalog-table relative pt-px" aria-busy={loading}>
@@ -108,7 +111,7 @@ function Content({ mode }: Props) {
       </div>
       <div className="offers-ant-tools"><span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{actions}
         <form className="offers-ant-search offers-ant-search-inline" onSubmit={event => event.preventDefault()}>{search}</form>
-        <nav className="offers-ant-pagination" aria-label="Strony ofert"><strong>{rows.length} ofert</strong><span>Na stronę</span>{sizes}<Button aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</Button><Button aria-current="page">{currentPage}</Button><Button aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)}>›</Button></nav>
+        <nav className="offers-ant-pagination" aria-label="Strony ofert"><strong>{rows.length} ofert</strong><label htmlFor="ebay-offers-page-size">Na stronę</label>{sizes}<Button aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</Button><CurrentPage page={currentPage} /><Button aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)}>›</Button></nav>
       </div>
       <div data-offers-table><Table<Row> loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} scroll={{ x: 920 }} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
         { title: 'Zdjęcie', width: 72, className: 'offer-column-image', render: () => <span className="offer-thumbnail offer-no-image">—</span> },
