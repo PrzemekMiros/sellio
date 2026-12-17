@@ -17,8 +17,8 @@ test('Ant team management preserves workflows and responsive layout', async ({ p
   await page.goto('/demo/uzytkownicy');
   const rows = page.locator('.team-ant-member');
   await expect(rows).toHaveCount(2);
-  await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveCSS('min-height', '48px');
-  await expect(page.locator('.team-ant-actions .ant-select').first()).toHaveCSS('height', '48px');
+  await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveCSS('min-height', '42px');
+  await expect(page.locator('.team-ant-actions .ant-select').first()).toHaveCSS('height', '42px');
   await expect(rows.first().getByRole('button', { name: /Usuń/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Wyślij zaproszenie' }).click();
   await expect(page.getByText('Podaj poprawny adres e-mail.')).toBeVisible();
@@ -30,6 +30,11 @@ test('Ant team management preserves workflows and responsive layout', async ({ p
   await expect(page.locator('[data-team-feedback]')).toContainText('Operacja zakończona');
   await page.getByRole('combobox', { name: 'Rola użytkownika Jan Kowalski' }).press('ArrowDown');
   await page.getByTitle('Administrator', { exact: true }).click();
+  await rows.nth(1).getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(rows.nth(1).locator('.ant-select-selection-item')).toHaveText('Współpracownik');
+  await page.getByRole('combobox', { name: 'Rola użytkownika Jan Kowalski' }).press('ArrowDown');
+  await page.getByTitle('Administrator', { exact: true }).click();
+  await rows.nth(1).getByRole('button', { name: 'Zapisz rolę', exact: true }).click();
   await expect(rows.nth(1).locator('.ant-select-selection-item')).toHaveText('Administrator');
   for (const width of [320,768,1024,1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -37,6 +42,9 @@ test('Ant team management preserves workflows and responsive layout', async ({ p
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   }
   await page.screenshot({path:'test-results/team-ant.png', fullPage:true});
+  await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
+  await page.waitForTimeout(500); // Wait for the shared theme transition and Ant token update.
+  await page.screenshot({path:'test-results/team-ant-dark.png', fullPage:true});
   await page.getByRole('button', {name:'Usuń użytkownika Jan Kowalski',exact:true}).click();
   await page.getByRole('button', {name:'Anuluj',exact:true}).click();
   await expect(rows).toHaveCount(3);
@@ -53,10 +61,10 @@ test('demo displays blocked operations honestly', async ({page}) => {
   await expect(page.locator('.team-ant .ant-alert')).toContainText('To wersja demo');
 });
 
-test('team form is styled before hydration', async ({browser}) => {
-  const context = await browser.newContext({javaScriptEnabled:false});
+test('team form is styled before hydration', async ({browser, baseURL}) => {
+  const context = await browser.newContext({javaScriptEnabled:false, baseURL});
   const page = await context.newPage();
-  await page.goto('http://localhost:4326/demo/uzytkownicy');
+  await page.goto('/demo/uzytkownicy');
   await expect(page.locator('.team-ant .ant-card').first()).toHaveCSS('border-top-style','solid');
   await expect(page.locator('.team-ant input').first()).toHaveCSS('border-top-width','1px');
   await context.close();

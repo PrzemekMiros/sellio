@@ -1,21 +1,27 @@
 .team-ant { min-width: 0; }
 .team-ant > .ant-alert { margin-bottom: 16px; }
-:root .team-ant .ant-input { min-height: 48px; padding-inline: 12px; font-size: 15px; }
-:root .team-ant .ant-select-single { height: 48px; font-size: 15px; }
+:root .team-ant .ant-input { min-height: 42px; padding-inline: 12px; font-size: 14px; }
+:root .team-ant .ant-select-single { height: 42px; font-size: 14px; }
 :root .team-ant .ant-select-single .ant-select-selector { height: 100%; padding-inline: 12px; font-size: 15px; }
 :root .team-ant .ant-form-item-label > label { font-size: 14px; font-weight: 600; }
 :root .team-ant .ant-btn { min-height: 40px; font-size: 14px; }
-:root .team-ant .ant-form .ant-btn { min-height: 48px; font-size: 15px; }
+:root .team-ant .ant-form .ant-btn { min-height: 42px; font-size: 14px; }
 .team-ant-grid { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .team-ant-grid > .ant-card { min-width: 0; }
-.team-ant .ant-card-head { min-height: 64px; }
+.team-ant .ant-card-head { min-height: 56px; }
 .team-ant .ant-card-head-title { white-space: normal; }
 .team-ant .ant-card-head-wrapper { gap: 12px; }
-.team-ant .ant-list-item.team-ant-member { display: flex; flex-wrap: wrap; gap: 16px; padding-block: 20px; }
+.team-ant .ant-list-item.team-ant-member { display: flex; flex-wrap: wrap; gap: 16px; padding-block: 16px; border-color: var(--border); }
+.team-ant .ant-form-item { margin-bottom: 20px; }
+.team-ant .ant-form-item-extra { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+.team-ant .ant-list-item-meta-title { margin-bottom: 4px; }
+.team-ant .ant-tag { margin-inline-end: 0; }
+.admin-panel .team-ant .ant-btn-primary:not(:disabled) { background: var(--accent) !important; color: var(--admin-ant-text-on-primary) !important; border-color: var(--accent) !important; }
+:root .admin-panel .team-ant .ant-select.ant-select-outlined:not(.ant-select-focused):not(.ant-select-open):not(.ant-select-status-error):not(.ant-select-status-warning) > .ant-select-selector { border-color: var(--border) !important; }
 .team-ant .ant-list-item-meta { min-width: 180px; margin: 0; }
 .team-ant .ant-list-item-meta-content { min-width: 0; }
 .team-ant .ant-list-item-meta-title, .team-ant .ant-typography { overflow-wrap: anywhere; }
-.team-ant-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.team-ant-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
 .team-ant-actions .ant-select { width: 184px; }
 .team-ant .ant-skeleton + .ant-skeleton { margin-top: 24px; }
 @media (max-width: 1100px) { .team-ant-grid { grid-template-columns: minmax(0, 1fr); } }
