@@ -24,10 +24,12 @@ MOCK
 chmod +x "$fixture/bin/"*
 export PATH="$fixture/bin:$PATH"
 if SSH_ORIGINAL_COMMAND=whoami bash "$fixture/deploy.sh" </dev/null; then exit 1; fi
+if printf 'invalid token\n' | SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh"; then exit 1; fi
+[[ ! -e "$fixture/docker.log" ]]
 if printf 'test_token\n' | FAIL_DEPLOY=1 SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh"; then exit 1; fi
 [[ $(readlink -f "$fixture/current") == "$fixture/releases/previous" ]]
 grep -q 'previous/release.env.* up ' "$fixture/docker.log"
-printf 'test_token\n' | SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh"
+printf 'test_token.part-with-hyphen.signature' | SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh"
 [[ $(readlink -f "$fixture/current") == "$fixture/releases/$TEST_SHA" ]]
 SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh" </dev/null
 echo 'PASS: rejected arbitrary command, restored failed deployment, promoted healthy release, skipped duplicate.'
