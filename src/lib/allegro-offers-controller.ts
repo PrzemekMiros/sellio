@@ -23,6 +23,8 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   let phrase = '', countsNeeded = true, disposed = false, pendingSearch = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let queueTimer: ReturnType<typeof setTimeout> | undefined;
+  let countsRequest: AbortController | undefined;
+  let countsGeneration = 0;
   const patch = (value: Partial<OffersState>) => {
     state = { ...state, ...value };
     if (value.status !== undefined) writeTablePreference('status', value.status);
@@ -34,6 +36,11 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     return readAllegroResponse(await authenticatedFetch(endpoint, init), !!init?.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()));
   };
   function lock(busy: boolean) {
+    if (busy) {
+      countsGeneration++;
+      countsRequest?.abort();
+      countsRequest = undefined;
+    }
     root.setAttribute('aria-busy', String(busy));
     patch({ busy });
     const check = root.querySelector<HTMLButtonElement>('[data-check-updates]');
@@ -42,12 +49,36 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   const updates = createContentUpdates(root, api, lock, () => state.busy, id => void linkSource(id));
   const repair = createOfferRepair(root, api, lock, () => state.busy, () => { countsNeeded = true; void load(); });
 
+  function scheduleQueueRefresh() {
+    clearTimeout(queueTimer);
+    if (!disposed && !state.busy && (state.status === 'ACTIVATING' || state.counts.ACTIVATING > 0)) {
+      queueTimer = setTimeout(() => { countsNeeded = true; void load(true); }, 5000);
+    }
+  }
+
+  async function loadCounts() {
+    if (!countsNeeded || disposed || state.busy) return;
+    const generation = countsGeneration;
+    const controller = new AbortController();
+    countsRequest = controller;
+    try {
+      // Counters can inspect inactive offers; they must never block the visible page.
+      const data = await api('?counts=true&status=ACTIVE&limit=1', { signal: controller.signal });
+      if (disposed || generation !== countsGeneration || controller.signal.aborted) return;
+      if (data.statusCounts) {
+        patch({ counts: data.statusCounts });
+        countsNeeded = false;
+        scheduleQueueRefresh();
+      }
+    } catch { /* Keep the list usable; retry counters on the next list refresh. */ }
+    finally { if (countsRequest === controller) countsRequest = undefined; }
+  }
+
   async function load(quiet = false) {
     if (disposed || state.busy) return;
     clearTimeout(queueTimer);
     lock(true); if (!quiet) patch({ loading: true, offers: [], message: '' });
     const query = new URLSearchParams({ phrase, status: state.status, offset: String((state.page - 1) * state.pageSize), limit: String(state.pageSize) });
-    if (countsNeeded) query.set('counts', 'true');
     try {
       const data = await api(`?${query}`);
       if (!Array.isArray(data.offers)) throw new Error('Nieprawidłowa lista ofert.');
@@ -58,9 +89,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     finally {
       patch({ loading: false }); lock(false);
       if (pendingSearch && !disposed) { pendingSearch = false; void load(); }
-      else if (!disposed && (state.status === 'ACTIVATING' || state.counts.ACTIVATING > 0)) {
-        queueTimer = setTimeout(() => { countsNeeded = true; void load(true); }, 5000);
-      }
+      else { scheduleQueueRefresh(); void loadCounts(); }
     }
   }
   async function linkSource(id: string) {
@@ -138,7 +167,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     search(value: string) {
       phrase = value; clearTimeout(timer);
       timer = setTimeout(() => {
-        countsNeeded = true; patch({ page: 1 });
+        patch({ page: 1 });
         if (state.busy) pendingSearch = true; else void load();
       }, 300);
     },
@@ -147,6 +176,6 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     page(page: number, pageSize: number) { if (!state.busy) { patch({ page: pageSize !== state.pageSize ? 1 : page, pageSize }); void load(); } },
     update(ids: string[], operations?: { content: boolean; nameFromSource?: boolean; priceFromSource?: boolean; patch: Record<string, unknown> }) { if (!state.busy && ids.length) void updates.update(ids, id => state.offers.find(row => String(row.id) === id)?.name, operations); },
     activate, relist, remove, repair: (id: string) => { if (!state.busy) void repair.open(id); },
-    dispose() { disposed = true; clearTimeout(timer); clearTimeout(queueTimer); window.removeEventListener('beforeunload', beforeUnload); },
+    dispose() { disposed = true; countsRequest?.abort(); clearTimeout(timer); clearTimeout(queueTimer); window.removeEventListener('beforeunload', beforeUnload); },
   };
 }
