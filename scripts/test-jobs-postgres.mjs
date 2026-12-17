@@ -15,7 +15,9 @@ const claim = () => row("select * from claim_job(array['orders.allegro.import'])
 const enqueue = (user, key, seller = '123') => JSON.parse(sql(`select enqueue_order_import('${user}','${user}','${seller}','${key}')`));
 async function ready() {
   for (let i = 0; i < 60; i++) {
-    try { docker('exec', container, 'pg_isready', '-U', 'postgres'); return; } catch { await new Promise(resolve => setTimeout(resolve, 500)); }
+    // The image starts a temporary Unix-socket-only server during initdb.
+    // Wait for TCP so migrations cannot race that server's shutdown.
+    try { docker('exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'); return; } catch { await new Promise(resolve => setTimeout(resolve, 500)); }
   }
   throw new Error('PostgreSQL startup timed out');
 }

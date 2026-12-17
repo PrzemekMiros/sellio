@@ -4,8 +4,9 @@
 
 Pierwsze wdrożenie przesłano bezpośrednio przez SCP z lokalnego buildu (bez
 publikacji GitHub/GHCR). Wersja znajduje się w
-`/opt/sellnexo/releases/20261217-hostinger-01`, a `/opt/sellnexo/current` wskazuje
-ten katalog. Obrazy site, panel i runtime zbudowano na VPS.
+`/opt/sellnexo/releases/20261217-hostinger-01`. Obrazy site, panel i runtime
+zbudowano na VPS. Kolejne automatyczne wydania zmieniają dowiązanie
+`/opt/sellnexo/current` na katalog SHA commita.
 
 Uruchomiono site, panel, API, worker i maintenance; wszystkie pięć kontenerów
 ma status healthy. HTTPS domeny głównej i ekranu logowania zwraca 200,
@@ -23,8 +24,8 @@ ekran logowania oraz brak błędów konsoli i brakujących zasobów. Cztery test
 użytkownika, autoryzacji integracji ani rzeczywistego importu zamówień.
 Test przeglądarkowy można uruchomić z `HOSTINGER_TEST_BASE_URL=https://app.sellnexo.pl`.
 
-Poniższa procedura GitHub opisuje docelowe kolejne wydania; nie jest potwierdzeniem
-wysłania obecnych zmian do repozytorium.
+Kod wdrożenia znajduje się w repozytorium. Wynik konkretnego automatycznego wydania
+sprawdzaj w GitHub Actions oraz przez odczyt dowiązania `/opt/sellnexo/current`.
 
 ## Podział aplikacji
 
@@ -109,12 +110,17 @@ W repozytorium Settings → Secrets and variables → Actions → Variables usta
 - `PUBLIC_SUPABASE_PUBLISHABLE_KEY` (publiczny klucz, nigdy service-role)
 - `PUBLIC_ALLEGRO_CONTACT_EMAIL`
 
-Uruchom ręcznie workflow **Hostinger images**. Weryfikuje kod i testy, następnie
-publikuje trzy obrazy GHCR oznaczone pełnym SHA commita. Nie wdraża ich na VPS.
+Push do `main` uruchamia workflow **Hostinger deploy**. Można go także uruchomić
+ręcznie z tej gałęzi. Weryfikuje kod i testy, publikuje trzy obrazy GHCR oznaczone
+pełnym SHA commita i wdraża je na VPS zgodnie z opisem powyżej.
 Serwerowych sekretów nie umieszczaj w argumentach budowania ani publicznych zmiennych.
 Zachowaj SHA ostatniej działającej wersji do wycofania aktualizacji.
 
 ## 3. Jednorazowe przygotowanie VPS
+
+Poniższy wariant ręczny dotyczy nowego serwera. Na skonfigurowanym VPS używamy
+układu `releases`, `current` i `shared` opisanego powyżej; nie klonuj repozytorium
+na istniejącą instalację i nie twórz drugiego runtime.env.
 
 Potrzebny Docker Compose co najmniej 2.30 (obsługa `env_file: format: raw`).
 

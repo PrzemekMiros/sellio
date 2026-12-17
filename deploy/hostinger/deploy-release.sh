@@ -38,7 +38,7 @@ finish() {
 }
 trap finish EXIT
 printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github.raw+json"\n' "$registry_token" > "$temporary/curl.conf"
-curl --fail --silent --show-error --config "$temporary/curl.conf" \
+curl --fail --silent --show-error --connect-timeout 15 --max-time 60 --config "$temporary/curl.conf" \
   "https://api.github.com/repos/PrzemekMiros/sellio/contents/deploy/hostinger/compose.yaml?ref=$sha" \
   -o "$release/deploy/hostinger/compose.yaml"
 printf '%s\n' "$registry_token" | docker login ghcr.io -u PrzemekMiros --password-stdin
@@ -49,9 +49,9 @@ compose "$release" config --quiet
 compose "$release" pull
 changed=1
 compose "$release" up -d --no-build --remove-orphans --wait --wait-timeout 180
-curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors https://app.sellnexo.pl/api/health
-curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://app.sellnexo.pl/logowanie
-curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://sellnexo.pl/
+curl --fail --silent --show-error --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors https://app.sellnexo.pl/api/health
+curl --fail --silent --show-error --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://app.sellnexo.pl/logowanie
+curl --fail --silent --show-error --max-time 15 --retry 5 --retry-delay 3 --retry-all-errors -o /dev/null https://sellnexo.pl/
 ln -sfn "$release" "$root/current.next"
 mv -Tf "$root/current.next" "$root/current"
 changed=0
