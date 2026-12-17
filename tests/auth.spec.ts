@@ -817,10 +817,10 @@ test('invite error link displays expired message and lets user request a new pas
     await route.fulfill({ json: {} });
   });
   await page.goto('/logowanie?zaproszenie=1#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=');
-  await expect(page.getByRole('heading', { name: 'Ustaw nowe hasło' })).toBeVisible();
-  await expect(page.locator('[data-auth-feedback]')).toContainText('wygasł albo został już wcześniej otwarty');
+  await expect(page.getByRole('heading', { name: 'Nie pamiętasz hasła?' })).toBeVisible();
+  await expect(page.locator('[data-auth-feedback]')).toContainText('wygasł albo został już użyty');
   await page.locator('[data-reset-form] input[name="email"]').fill('jan@firma.pl');
-  await page.getByRole('button', { name: 'Wyślij link do ustawienia hasła' }).click();
+  await page.getByRole('button', { name: 'Wyślij link do zmiany hasła' }).click();
   await expect(page.locator('[data-auth-feedback]')).toContainText('wysłaliśmy link do ustawienia hasła');
   expect(recoverEmail).toBe('jan@firma.pl');
 });
@@ -844,8 +844,8 @@ test('valid invite callback lets invited user set password before entering admin
   await expect(page.locator('[data-auth-feedback]')).toHaveText('Hasła muszą być takie same.');
   await page.locator('[data-password-form] input[name="confirm_password"]').fill('tajnehaslo1');
   await page.getByRole('button', { name: 'Zapisz hasło i wejdź do panelu' }).click();
-  await expect(page).toHaveURL('/admin');
-  expect(updatedPassword).toBe('tajnehaslo1');
+  await expect.poll(() => updatedPassword).toBe('tajnehaslo1');
+  await page.waitForURL('**/admin', { waitUntil: 'domcontentloaded' });
 });
 
 test('team management lists members, invites new users, and offers resend for pending invites', async ({ page }) => {

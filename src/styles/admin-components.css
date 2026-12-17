@@ -35,9 +35,20 @@ body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="swit
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   color: var(--text);
-  background: var(--surface);
   font: inherit;
 }
+/* Native fields share the Ant control surface. Ant's inner inputs remain
+   transparent so compound fields and highlighted code editors keep one layer. */
+:root body.admin-panel :is(input, textarea, select):not(:where(
+  [type="hidden"], [type="checkbox"], [type="radio"], [type="range"],
+  [type="color"], [type="file"], [type="submit"], [type="button"], [type="reset"],
+  .ant-input, .ant-input-number-input, .ant-select-selection-search-input,
+  .ant-picker-input > input, .ant-mentions > textarea
+)) { background-color: var(--control-background); }
+:root body.admin-panel :is(input, textarea, select):disabled:not(:where(
+  [class*="ant-"], .ant-picker-input > input
+)) { background-color: var(--control-background-disabled); }
+
 /* Consistent primary actions in the seller panel. */
 :is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button {
   display: inline-flex;
@@ -96,7 +107,7 @@ body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="swit
 }
 :root dialog :is(input, select, textarea) {
   color: var(--text);
-  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  background: var(--control-background);
   border-color: var(--border);
 }
 :root dialog :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--muted) 72%, transparent); }

@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: './tests',
   testMatch: production ? 'products-production.spec.ts' : [
     'products-pro-table.spec.ts', 'product-editor-save.spec.ts',
-    'product-bulk-ai.spec.ts', 'product-store-picker.spec.ts', 'design-system.spec.ts',
+    'product-bulk-ai.spec.ts', 'product-store-picker.spec.ts', 'design-system-panel.spec.ts',
   ],
   workers: 1,
   use: { baseURL: 'http://localhost:4325', headless: true, channel: 'chromium' },

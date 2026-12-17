@@ -1,8 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test('orders skeleton fits cells in both themes and keeps scrolling inside the table', async ({ page }) => {
-  await page.route('**/*local-preview*', () => {});
-  await page.goto('/admin/zamowienia/lista');
+  await page.route('**/*local-preview*', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'export const previewRequest = () => new Promise(() => {}); export const previewDatabase = previewRequest;',
+  }));
+  await page.goto('/demo/zamowienia/lista');
+  // First-paint CSS is covered separately; measure the hydrated loading table here.
+  await expect(page.locator('astro-island[component-url*="OrdersTable"][ssr]')).toHaveCount(0);
+  await expect(page.locator('.orders-table-fallback')).toHaveCount(0);
   const skeleton = page.locator('.orders-skeleton-table');
   await expect(skeleton).toBeVisible();
   for (const theme of ['light', 'dark']) {
@@ -20,7 +26,7 @@ test('orders skeleton fits cells in both themes and keeps scrolling inside the t
       }));
       expect(geometry.tableFits, `table containment at ${width}px (${theme})`).toBe(true);
       expect(geometry.rows).toHaveLength(8);
-      expect(geometry.rows.every(height => height === 80)).toBe(true);
+      expect(geometry.rows, `row heights at ${width}px (${theme})`).toEqual(Array(8).fill(80));
       expect(geometry.placeholders.length).toBeGreaterThan(0);
       expect(geometry.placeholders.every(item => item.fits && item.height <= 24)).toBe(true);
     }

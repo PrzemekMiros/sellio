@@ -399,14 +399,9 @@ export default function ProductEditorBody() {
 
 function ProductEditorTheme() {
   const { token } = theme.useToken();
-  const fieldBackground = `color-mix(in srgb, ${token.colorText} 4%, ${token.colorBgContainer})`;
+  const fieldBackground = 'var(--control-background)';
   return <ConfigProvider componentSize="middle" theme={{
     token: { controlHeight: 40, fontSize: 14 },
-    components: {
-      Input: { colorBgContainer: fieldBackground, hoverBg: fieldBackground, activeBg: fieldBackground },
-      InputNumber: { colorBgContainer: fieldBackground },
-      Select: { selectorBg: fieldBackground },
-    },
   }}>
     <style>{`
       .product-editor-ant-modal .ant-modal-content,

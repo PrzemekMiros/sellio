@@ -8,7 +8,7 @@ import {
 } from '@ant-design/icons';
 import { completedModuleSlugs, navigation, type Module, type NavigationItem } from '../config/modules';
 
-interface Props { module: Module }
+interface Props { module: Module; basePath?: string }
 const preferenceKey = 'sellnexo-sidebar-navigation';
 const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 const iconMap: Record<string, ReactNode> = {
@@ -23,11 +23,11 @@ const iconMap: Record<string, ReactNode> = {
 const groupKey = (item: NavigationItem) => item.children?.[0]?.slug.split('/')[0] || '';
 const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug);
 
-function linkLabel(entry: Module, activeHref: string) {
-  return <a href={entry.href} title={entry.name} aria-current={entry.href === activeHref ? 'page' : undefined}>{entry.name}</a>;
+function linkLabel(entry: Module, activeHref: string, basePath: string) {
+  return <a href={entry.href.replace(/^\/admin/, basePath)} title={entry.name} aria-current={entry.href === activeHref ? 'page' : undefined}>{entry.name}</a>;
 }
 
-function buildItems(activeHref: string): NonNullable<MenuProps['items']> {
+function buildItems(activeHref: string, basePath: string): NonNullable<MenuProps['items']> {
   const items: NonNullable<MenuProps['items']> = [];
   let section: string | undefined;
   let sectionItems: NonNullable<MenuProps['items']> | undefined;
@@ -38,9 +38,9 @@ function buildItems(activeHref: string): NonNullable<MenuProps['items']> {
       key: groupKey(item), icon: iconMap[item.icon], label: item.name,
       'data-nav-group': groupKey(item),
       className: [item.children.every(isPreparing) ? 'sidebar-menu-preparing' : '', activeGroup ? 'sidebar-menu-active-group' : ''].filter(Boolean).join(' ') || undefined,
-      children: item.children.map(child => ({ key: child.href, label: linkLabel(child, activeHref), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
+      children: item.children.map(child => ({ key: child.href, label: linkLabel(child, activeHref, basePath), className: isPreparing(child) ? 'sidebar-menu-preparing' : undefined })),
     } : item.module ? {
-      key: item.module.href, icon: iconMap[item.icon], label: linkLabel(item.module, activeHref),
+      key: item.module.href, icon: iconMap[item.icon], label: linkLabel(item.module, activeHref, basePath),
       className: isPreparing(item.module) ? 'sidebar-menu-preparing' : undefined,
     } : null;
     if (!node) return;
@@ -59,30 +59,20 @@ function buildItems(activeHref: string): NonNullable<MenuProps['items']> {
   return items;
 }
 
-function readOpenKeys() {
-  if (typeof window === 'undefined') return [];
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || 'null');
-    const keys = saved?.groups && typeof saved.groups === 'object'
-      ? Object.entries(saved.groups).filter(([, open]) => open === true).map(([key]) => key)
-      : [];
-    return keys.length ? [keys[keys.length - 1]] : [];
-  } catch { return []; }
-}
-
 function TokenizedMenu(props: MenuProps) {
   const { token } = theme.useToken();
   return <Menu {...props} style={{
     background: 'transparent', borderInlineEnd: 0, color: token.colorTextSecondary,
     '--sidebar-child-font-size': `${(token.fontSize + token.fontSizeSM) / 2}px`,
-    '--sidebar-selected-weight': token.fontWeightStrong,
     '--sidebar-selected-marker': 'var(--accent)',
     '--sidebar-selected-bg': `color-mix(in srgb, ${token.colorPrimary} 10%, ${token.colorBgContainer})`,
   } as CSSProperties} />;
 }
 
-function SidebarMenuContent({ module }: Props) {
-  const [openKeys, setOpenKeys] = useState<string[]>(readOpenKeys);
+function SidebarMenuContent({ module, basePath = '/admin' }: Props) {
+  // Match the static HTML on the first client render. The current route owns
+  // the initial expanded group; subsequent toggles belong to Ant Menu.
+  const [openKeys, setOpenKeys] = useState<string[]>([]);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   useClientLayoutEffect(() => {
@@ -99,7 +89,7 @@ function SidebarMenuContent({ module }: Props) {
       if (sidebar && Number.isFinite(saved?.scrollTop)) sidebar.scrollTop = saved.scrollTop;
     } catch { /* Storage is optional. */ }
   }, []);
-  const items = useMemo(() => buildItems(module.href), [module.href]);
+  const items = useMemo(() => buildItems(module.href, basePath), [module.href, basePath]);
   const activeParent = navigation.find(item => item.children?.some(child => child.href === module.href));
   const activeParentKey = activeParent ? groupKey(activeParent) : '';
 
@@ -138,7 +128,6 @@ function SidebarMenuContent({ module }: Props) {
       <TokenizedMenu
         className="sidebar-ant-menu"
         mode="inline"
-        forceSubMenuRender
         inlineIndent={28}
         items={items}
         selectedKeys={[module.href]}

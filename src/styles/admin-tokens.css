@@ -5,8 +5,6 @@
   background: var(--page-background);
   --sidebar-width: 280px;
   font-family: Arial, "Segoe UI", sans-serif;
-}
-:root {
   --space-1: 4px;
   --button-padding: 10px 14px;
   --control-padding: 10px 11px;
@@ -26,7 +24,7 @@
   --text-small: .875rem;
   --focus-width: 3px;
   /* Shared product, order and marketplace list primitives. */
-  --list-font: .875rem;
+  --list-font: var(--text-small);
   --list-title-weight: 500;
   --list-title-font-family: Arial, "Segoe UI", sans-serif;
   --list-title-size: var(--list-font);
@@ -34,17 +32,15 @@
   --list-title-letter-spacing: normal;
   --list-label: .75rem;
   --list-radius: 10px;
-  --list-control-radius: 7px;
-  --list-toolbar-padding: 16px;
-  --list-cell-padding: 12px 16px;
+  --list-control-radius: var(--radius-compact);
+  --list-toolbar-padding: var(--space-4);
+  --list-cell-padding: var(--space-3) var(--space-4);
   --list-header: color-mix(in srgb, var(--surface) 96%, var(--text));
   --list-hover: color-mix(in srgb, var(--accent) 6%, var(--surface));
   --list-selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  color: var(--text);
-  background: var(--page-background);
 }
 
 /* One typography contract for product titles, regardless of Ant link/button markup. */

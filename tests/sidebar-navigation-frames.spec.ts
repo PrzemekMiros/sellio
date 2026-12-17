@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 for (const theme of ['light', 'dark']) {
   for (const destination of ['allegro/szablony-ofert', 'model-opisow-ai', 'integracje']) {
     test(`sidebar stays painted during a slow navigation to ${destination} (${theme})`, async ({ page }, testInfo) => {
-      const target = `/admin/${destination}`;
+      const target = `/demo/${destination}`;
       let streamedDocument = false;
       // Unlike route.fulfill(), a streamed response exercises the outgoing
       // snapshot while the incoming document has not finished parsing yet.
@@ -15,10 +15,12 @@ for (const theme of ['light', 'dark']) {
           const body = Buffer.from(await response.arrayBuffer());
           res.statusCode = response.status;
           res.setHeader('content-type', response.headers.get('content-type') || 'text/plain');
-          const sidebarEnd = body.indexOf('</aside>');
-          if (req.url === target && sidebarEnd >= 0) {
+          const menuStart = body.indexOf('<nav aria-label=');
+          if (req.url === target && menuStart >= 0) {
             streamedDocument = true;
-            const end = sidebarEnd + '</aside>'.length;
+            // Stop after the brand, before the menu. A background-only pixel
+            // assertion missed this exact blank-menu frame in the old test.
+            const end = menuStart;
             res.write(body.subarray(0, end));
             setTimeout(() => res.end(body.subarray(end)), 700);
           } else res.end(body);
@@ -30,10 +32,12 @@ for (const theme of ['light', 'dark']) {
       try {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.addInitScript(theme => localStorage.setItem('sellio-admin-theme', theme), theme);
-        await page.goto(`${origin}/admin/allegro/oferty`);
+        await page.goto(`${origin}/demo/allegro/oferty`);
         await expect(page.locator('body')).not.toHaveClass(/auth-pending/);
-        await page.locator('#sidebar details').evaluateAll(groups =>
-          groups.slice(0, 3).forEach(group => (group as HTMLDetailsElement).open = true));
+        await expect(page.locator('astro-island[component-url*="SidebarNav"][ssr]')).toHaveCount(0);
+        if (destination !== 'allegro/szablony-ofert') {
+          await page.locator('[data-nav-group="ustawienia"] > .ant-menu-submenu-title').click();
+        }
         const link = page.locator(`#sidebar a[href="${target}"]`);
         await link.scrollIntoViewIfNeeded();
         const previousScroll = await page.locator('#sidebar').evaluate(el => el.scrollTop);
@@ -56,7 +60,7 @@ for (const theme of ['light', 'dark']) {
         const colors = await page.evaluate(async images => {
           const canvas = document.createElement('canvas');
           const context = canvas.getContext('2d')!;
-          const colors: number[][] = [];
+          const colors: { background: number[]; menuPixels: number }[] = [];
           for (const encoded of images) {
             const image = new Image();
             image.src = `data:image/png;base64,${encoded}`;
@@ -65,17 +69,23 @@ for (const theme of ['light', 'dark']) {
             canvas.height = image.height;
             context.drawImage(image, 0, 0);
             // Empty strip inside the sidebar, away from links and the loader.
-            colors.push(Array.from(context.getImageData(3, 450, 1, 1).data).slice(0, 3));
+            const pixels = context.getImageData(16, 100, 240, 450).data;
+            let menuPixels = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i] > 70 && pixels[i + 1] > 70 && pixels[i + 2] > 70) menuPixels++;
+            }
+            colors.push({ background: Array.from(context.getImageData(3, 450, 1, 1).data).slice(0, 3), menuPixels });
           }
           return colors;
         }, frames);
         for (let i = 0; i < frames.length; i++) {
-          if (colors[i].join(',') !== '11,14,20') {
+          if (colors[i].background.join(',') !== '11,14,20' || colors[i].menuPixels < 300) {
             await testInfo.attach(`sidebar-flash-${i}`, {
               body: Buffer.from(frames[i], 'base64'), contentType: 'image/png',
             });
           }
-          expect(colors[i], `sidebar background in compositor frame ${i}`).toEqual([11, 14, 20]);
+          expect(colors[i].background, `sidebar background in compositor frame ${i}`).toEqual([11, 14, 20]);
+          expect(colors[i].menuPixels, `visible menu text/icons in compositor frame ${i}`).toBeGreaterThan(300);
         }
       } finally {
         await cdp.detach();

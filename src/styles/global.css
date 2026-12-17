@@ -839,31 +839,6 @@ h1 {
   margin: 15px 0 22px;
 }
 
-.help-overview { display: grid; gap: 22px; }
-.help-intro { display: flex; gap: 18px; align-items: flex-start; padding: 26px 28px; border-radius: var(--radius-card); background: var(--surface); }
-.help-intro-icon, .help-function-icon { display: grid; place-items: center; flex: 0 0 auto; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: var(--radius-card); }
-.help-intro-icon { width: 52px; height: 52px; }
-.help-intro h2 { margin: 5px 0 8px; font-size: 25px; }
-.help-intro p:last-child { margin: 0; max-width: 820px; color: var(--muted); line-height: 1.65; }
-.help-accordions { display: grid; gap: var(--space-3); }
-.help-accordion { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
-.help-accordion summary { display: flex; align-items: center; gap: 15px; min-height: 82px; padding: 16px 20px; cursor: pointer; list-style: none; }
-.help-accordion summary::-webkit-details-marker { display: none; }
-.help-function-icon { width: 42px; height: 42px; }
-.help-accordion-heading { display: grid; gap: 5px; flex: 1; min-width: 0; }
-.help-accordion-heading strong { font-size: 17px; }
-.help-accordion-heading small { color: var(--muted); font-size: 13px; line-height: 1.45; }
-.help-accordion-chevron { color: var(--muted); font-size: 25px; height: 48px; line-height: 1; transition: transform .2s ease; }
-.help-accordion[open] .help-accordion-chevron { transform: rotate(180deg); }
-.help-accordion-content { padding: 2px 77px 23px; border-top: 1px solid var(--border); }
-.help-accordion-content p { margin: 17px 0 0; max-width: 940px; color: var(--muted); font-size: 14px; line-height: 1.72; }
-.help-accordion-content a { display: inline-block; margin-top: 19px; color: var(--accent); font-size: 14px; font-weight: 750; text-decoration: none; }
-.help-accordion-content a:hover { text-decoration: underline; }
-.help-tip { display: flex; gap: 13px; align-items: flex-start; padding: 18px 21px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.help-tip > svg { flex: 0 0 auto; color: var(--accent); }
-.help-tip strong { display: block; margin-bottom: 4px; }
-.help-tip p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-@media (max-width: 650px) { .help-intro { padding: 21px; } .help-accordion summary { padding: 14px; } .help-accordion-content { padding: 0 16px 20px; } .help-accordion-heading small { font-size: 12px; } }
 .integration-section {
   margin-top: 30px;
 }

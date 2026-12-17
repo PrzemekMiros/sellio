@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests', testMatch: 'auth.spec.ts',
+  testDir: './tests', testMatch: ['auth.spec.ts', 'login-ux.spec.ts'],
   use: { baseURL: 'http://localhost:4323', headless: true, channel: 'chromium' },
   webServer: {
     command: 'npm run dev -- --port 4323 --ignore-lock', url: 'http://localhost:4323/logowanie',

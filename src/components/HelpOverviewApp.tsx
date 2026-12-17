@@ -1,0 +1,59 @@
+import { AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined, FileTextOutlined, InfoCircleOutlined, RightOutlined, ShoppingOutlined, TagsOutlined, ToolOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Collapse, ConfigProvider, Flex, Space, Typography, theme } from 'antd';
+import AdminAntProvider from './ui/AdminAntProvider';
+
+const { Paragraph, Text, Title } = Typography;
+interface Props { basePath?: '/admin' | '/demo'; }
+
+const functions = [
+  { icon: <AppstoreOutlined />, title: 'Strona główna i pulpit', summary: 'Najważniejsze informacje i skróty do codziennej pracy.', paragraphs: ['Pulpit jest punktem startowym pracy w Sellio. Docelowo pokazuje najważniejsze dane ze wszystkich podłączonych kanałów: nowe zamówienia, przesyłki oczekujące na nadanie oraz zdarzenia wymagające uwagi.', 'Z pulpitu możesz szybko przejść do konfiguracji integracji, listy zamówień i katalogu produktów. Dane pojawiają się automatycznie po prawidłowym połączeniu sklepu lub konta marketplace.'], href: '/admin', link: 'Przejdź do pulpitu' },
+  { icon: <ToolOutlined />, title: 'Integracje', summary: 'Połączenia ze sklepami, marketplace i systemem fakturowym.', paragraphs: ['Centrum Integracji służy do podłączania zewnętrznych systemów do Sellio. Obecnie możesz skonfigurować WooCommerce, PrestaShop, Allegro, eBay oraz Fakturownię. Każde połączenie jest przypisane do Twojego konta i pozostaje zapisane po ponownym zalogowaniu.', 'Dla sklepów internetowych Sellio sprawdza dostęp do katalogu i odbiera dane produktów oraz zamówień. W tabeli aktywnych integracji zobaczysz nazwę systemu, zakres pobieranych i wysyłanych danych oraz przycisk ponownej konfiguracji.'], href: '/admin/integracje', link: 'Przejdź do integracji' },
+  { icon: <ShoppingOutlined />, title: 'Zamówienia', summary: 'Obsługa zamówień z WooCommerce i PrestaShop w jednym widoku.', paragraphs: ['Nowe zamówienia oraz późniejsze zmiany statusu są automatycznie przekazywane do Sellio przez zainstalowany w sklepie moduł Connector. Jeśli masz kilka sklepów, możesz przełączać źródło zamówień za pomocą listy nad tabelą.', 'Po otwarciu zamówienia zobaczysz dane klienta, adres rozliczeniowy i dostawy, kontakt, pozycje, ilości, wartości oraz podsumowanie płatności. Status realizacji możesz zmienić bezpośrednio w Sellio - dostępne opcje są dopasowane do wybranego systemu sklepowego.'], href: '/admin/zamowienia/lista', link: 'Otwórz zamówienia' },
+  { icon: <BoxPlotOutlined />, title: 'Produkty i magazyny', summary: 'Import katalogu, wariantów, cen, zdjęć oraz stanów magazynowych.', paragraphs: ['Sellio importuje produkty z podłączonego WooCommerce lub PrestaShop. Katalog obejmuje między innymi nazwę, SKU, cenę, dostępność, stan magazynowy, warianty, opisy i zdjęcia zapisane w sklepie.', 'Przy wielu połączeniach możesz wybrać konkretny magazyn. Import pełny odświeża cały katalog, a kolejne synchronizacje pozwalają pobierać zmienione dane. Usunięcie produktu z katalogu Sellio nie usuwa go automatycznie ze źródłowego sklepu.'], href: '/admin/produkty/lista', link: 'Otwórz produkty' },
+  { icon: <TagsOutlined />, title: 'Wystawianie ofert na Allegro', summary: 'Przygotowywanie ofert na podstawie produktów ze sklepu.', paragraphs: ['Moduł wystawiania wykorzystuje zaimportowany katalog WooCommerce jako źródło danych. Dla każdego produktu możesz przygotować osobny szkic oferty, uzupełnić tytuł, cenę, ilość, kategorię, opis, zdjęcia oraz wymagane warunki sprzedaży.', 'Szkice są zapisywane na koncie, dlatego można wrócić do nich po odświeżeniu strony lub ponownym zalogowaniu. Dostępne są również operacje zbiorcze, filtrowanie produktów, kontrola błędów i publikowanie poprawnie przygotowanych ofert.'], href: '/admin/allegro/wystawianie', link: 'Przygotuj ofertę' },
+  { icon: <FileTextOutlined />, title: 'Fakturownia', summary: 'Połączenie konta fakturowego z panelem Sellio.', paragraphs: ['Integracja z Fakturownią pozwala bezpiecznie połączyć konto za pomocą adresu firmowego i kodu autoryzacyjnego API. Podczas konfiguracji Sellio sprawdza poprawność dostępu, a token pozostaje zapisany wyłącznie po stronie serwera.', 'Połączenie przygotowuje system do wymiany danych o fakturach i klientach. Automatyczne wystawianie dokumentów do zamówień będzie rozwijane jako kolejny etap integracji.'], href: '/admin/integracje', link: 'Skonfiguruj Fakturownię' },
+  { icon: <BarChartOutlined />, title: 'Analityka', summary: 'Zbiorczy obraz sprzedaży i wyników poszczególnych kanałów.', paragraphs: ['Sekcja Analityka jest przeznaczona do prezentowania sprzedaży, liczby zamówień, wartości transakcji i wyników według kanału. Pozwoli porównywać sklepy oraz marketplace bez ręcznego łączenia raportów.', 'Moduł pozostaje w przygotowaniu. Po jego uruchomieniu dane będą pochodziły z zapisanych integracji i pojawią się automatycznie po zakończonej synchronizacji.'], href: '/admin/analityka', link: 'Zobacz analitykę' },
+];
+
+function HelpContent({ basePath = '/admin' }: Props) {
+  const { token } = theme.useToken();
+  const href = (path: string) => path.replace(/^\/admin/, basePath);
+  const items = functions.map(item => ({
+    key: item.title,
+    label: <Flex align="flex-start" gap={token.margin}>
+      <span aria-hidden="true" style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3, flexShrink: 0 }}>{item.icon}</span>
+      <Flex vertical gap={token.marginXS} style={{ minWidth: 0 }}>
+        <Text strong style={{ fontSize: token.fontSizeHeading4, lineHeight: token.lineHeightHeading4 }}>{item.title}</Text>
+        <Text type="secondary">{item.summary}</Text>
+      </Flex>
+    </Flex>,
+    children: <Space direction="vertical" size={token.margin} style={{ width: '100%' }}>
+      {item.paragraphs.map(paragraph => <Paragraph key={paragraph} type="secondary" style={{ margin: 0 }}>{paragraph}</Paragraph>)}
+      <Button href={href(item.href)} icon={<RightOutlined />} iconPosition="end" style={{ height: 'auto', minHeight: token.controlHeight, whiteSpace: 'normal' }}>{item.link}</Button>
+    </Space>,
+  }));
+
+  return <Flex vertical gap={token.marginLG} aria-labelledby="help-title" data-help-overview style={{ minWidth: 0 }}>
+    <Card styles={{ body: { padding: token.paddingLG } }}>
+      <Flex align="flex-start" gap={token.marginLG}>
+        <InfoCircleOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3, flexShrink: 0 }} aria-hidden="true" />
+        <div style={{ minWidth: 0 }}>
+          <Text type="secondary">PRZEWODNIK PO SYSTEMIE</Text>
+          <Title id="help-title" level={2} style={{ fontSize: token.fontSizeHeading3, lineHeight: token.lineHeightHeading3, margin: `${token.marginSM}px 0 ${token.margin}px` }}>Jak działa SellNexo?</Title>
+          <Paragraph type="secondary" style={{ margin: 0, maxWidth: 820 }}>Porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</Paragraph>
+        </div>
+      </Flex>
+    </Card>
+    <ConfigProvider theme={{ components: { Collapse: { headerPadding: token.paddingLG, contentPadding: token.paddingLG } } }}>
+      <Collapse size="middle" items={items} defaultActiveKey={[functions[0].title]} expandIconPosition="end" />
+    </ConfigProvider>
+    <Alert type="info" showIcon style={{ padding: token.paddingLG }} icon={<BulbOutlined style={{ fontSize: token.fontSizeHeading3 }} />} message={<Text strong style={{ fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Text>} description={<Flex vertical align="flex-start" gap={token.margin}>
+      <Text>Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
+      <Button href={href('/admin/integracje')} icon={<RightOutlined />} iconPosition="end">Przejdź do integracji</Button>
+    </Flex>} />
+  </Flex>;
+}
+
+export default function HelpOverviewApp(props: Props) {
+  return <AdminAntProvider><HelpContent {...props} /></AdminAntProvider>;
+}

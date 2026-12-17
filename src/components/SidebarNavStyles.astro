@@ -6,7 +6,7 @@ import SidebarNav from './SidebarNav';
 import type { Module } from '../config/modules';
 interface Props { module: Module }
 const cache = createCache();
-const markup = renderToString(createElement(StyleProvider, { cache }, createElement(SidebarNav, { module: Astro.props.module })));
+// Extract Ant styles before the island paints; the island owns the only menu DOM.
+renderToString(createElement(StyleProvider, { cache }, createElement(SidebarNav, { module: Astro.props.module })));
 ---
 <Fragment set:html={extractStyle(cache)} />
-<Fragment set:html={markup} />

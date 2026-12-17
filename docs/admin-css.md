@@ -10,4 +10,4 @@ Kolejność importów w `AdminLayout.astro`:
 
 Arkusze produktów odpowiadają za specjalistyczny układ, szerokości kolumn i gęstość treści. Nie kopiuj do nich palety dialogów ani wspólnych kontrolek. Korzystaj z `--space-*`, `--radius-*`, `--control-height` i semantycznych kolorów (`--text`, `--surface`, `--border`, `--accent`). Sidebar pozostaje ciemny w obu motywach.
 
-Testy: `npx playwright test tests/admin-css.spec.ts`. Sprawdzają oba motywy, cztery szerokości ekranu, dialog integracji i listę produktów; zapisują zrzuty dialogów w `test-results`.
+Testy: `npx playwright test tests/admin-dark-theme.spec.ts tests/control-surfaces.spec.ts tests/products-first-paint.spec.ts`. Sprawdzają motywy, wspólne tła pól, responsywność i wygląd listy produktów przed hydratacją.

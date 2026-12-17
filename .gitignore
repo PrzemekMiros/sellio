@@ -12,3 +12,8 @@ playwright-report/
 
 # Rebuilt from public HTML before Netlify bundles Edge Functions
 netlify/generated/
+
+# Generated local UI screenshots
+.tmp-*.png
+test-product-editor.png
+artifacts/products-search-focus-*.png

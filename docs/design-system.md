@@ -11,7 +11,7 @@ bez migracji operacyjnych ekranów i bez zmian API. Nie przywraca usuniętego na
 | Icon.astro | Wszystkie 31 ikon i rozmiary 14–32 px |
 | admin-buttons.css | Przyciski główne, zwykłe, ciche, destrukcyjne, ikonowe, disabled, busy |
 | AccountSettings, TeamManagement, product-editor | Pola tekstowe, e-mail, hasło, URL, liczby, daty, select, textarea, jednostki, readonly, disabled, błąd, checkbox i radio |
-| SidebarNav, AccountMenu, ThemeToggle, AdminLayout | Rozwijana nawigacja, aktywna pozycja, breadcrumbs, avatar i menu konta; rzeczywisty przełącznik motywu pozostaje w topbarze |
+| SidebarNav, AdminTopbarActions, AdminLayout | Rozwijana nawigacja, aktywna pozycja, breadcrumbs, avatar i menu konta; rzeczywisty przełącznik motywu pozostaje w topbarze |
 | HelpOverview, WordpressProductImport, AIDescriptionSettings | Akordeony pomocy, synchronizacji, promptów i parametrów |
 | WordpressProducts | Toolbar, magazyn, sortowanie, zaznaczanie strony / wszystkich wyników, bulkbar, miniatura, SKU, ilość, cena, integracja, akcje wiersza, paginacja |
 | WordpressOrders | Wiersz zamówienia, statusy WooCommerce/Allegro i fallback PrestaShop, modal ze szczegółami |
@@ -20,10 +20,10 @@ bez migracji operacyjnych ekranów i bez zmian API. Nie przywraca usuniętego na
 | WordpressProducts / rich-description-editor | Edytor wizualny/HTML, P/H2/H3, bold/italic, listy, linki, media, warianty, parametry i relacje |
 | AllegroTemplates | Sekcje tekstu, zdjęcia i danych produktu, dodawanie/usuwanie, informacja o układach i podglądzie |
 | AIDescriptionSettings, generatory w WordpressProducts | Biblioteka promptów, edytowalny prompt z licznikiem, przycisk generowania, informacja o ochronie klucza |
-| IntegrationOverview, Wordpress/Prestashop/Allegro/Ebay/Fakturownia/CSVIntegration | Dostawcy i mapa połączeń, stany gotowe/wkrótce, formularz połączenia i informacja o bezpieczeństwie |
-| WordpressProductImport, CSVIntegration | Kroki importu, wybór pliku CSV, raport, źródło magazynowe, checkboxy synchronizacji |
+| IntegrationOverview, IntegrationsOverview.tsx | Dostawcy i mapa połączeń, stany gotowe/wkrótce, formularz połączenia i informacja o bezpieczeństwie |
+| WordpressProductImport, IntegrationsOverview.tsx | Kroki importu, wybór pliku CSV, raport, źródło magazynowe, checkboxy synchronizacji |
 | AccountSettings, TeamManagement | Role, zaproszenie, strefa usunięcia i potwierdzenie |
-| ModulePage, LoadingIndicator, DataSkeleton | Karty metryk, animowane kropki, pasek nawigacji, skeleton z widocznym toolbarem/nagłówkiem, progress, komunikaty, brak danych/uprawnień, oznaczenie W przygotowaniu |
+| ModulePage, LoadingIndicator, ProductsTable, OrdersTable | Karty metryk, animowane kropki, pasek nawigacji, skeleton z widocznym toolbarem/nagłówkiem, progress, komunikaty, brak danych/uprawnień, oznaczenie W przygotowaniu |
 
 To katalog wzorców, nie osadzenie wszystkich aplikacyjnych komponentów razem.
 Nie uruchamia ich skryptów integracyjnych. Powtarzalne warianty formularzy mają wspólne
@@ -32,17 +32,10 @@ planowanych funkcji wysyłek i historii operatorów jako już działających.
 
 ## Implementacja i izolacja
 
-- `src/components/DesignSystem.astro` składa sekcje z `components/design-system/`.
-- `Section.astro` zapewnia wspólną kartę, kotwicę, nagłówek i wskazanie źródła.
-- `design-system.css` ma selektory ograniczone do `.ds-catalog`; nie nadpisuje innych ekranów.
-- Używane są rzeczywiste tokeny panelu, wspólne klasy przycisków, `Icon` i `DataSkeleton`.
-- Wszystkie karty korzystają z `--radius-card`, a kontrolki i dialogi z ich własnych tokenów.
-- Skrypty `lib/design-system/` inicjalizują tylko własny korzeń, także po `astro:page-load`.
-- Przykłady nie wysyłają żądań API, nie zapisują localStorage ani nie zmieniają danych konta.
-- Wybór pliku pokazuje wyłącznie nazwę. Nie czyta i nie wysyła zawartości.
-- Edytor HTML dopuszcza wyłącznie bezpieczne znaczniki typograficzne i linki HTTP(S);
-  nie jest zamiennikiem sanitizacji produkcyjnego edytora. Formatowanie natywne używa
-  istniejącego w projekcie podejścia `execCommand` (API deprecated, 2 wskazówki Astro).
+- `src/components/DesignSystem.astro` osadza `DesignSystemApp.tsx` i przygotowuje style Ant Design na serwerze.
+- Aktywne przykłady React znajdują się w `components/design-system/CatalogExample.tsx` i `PanelExamples.tsx`.
+- `design-system-ant.css` zawiera style katalogu, a `AdminAntProvider` dostarcza wspólny motyw Ant Design i Design Tokens.
+- Usunięto nieużywane sekcje Astro, arkusz `design-system.css` oraz skrypty starego katalogu.
 
 ## Interakcje
 
@@ -62,14 +55,14 @@ Uruchom `npm run dev`, używając istniejącego serwera, jeżeli port 4321 jest 
 ```text
 npm run check
 npm run build
-npx playwright test tests/design-system.spec.ts --reporter=line
+npx playwright test tests/design-system-panel.spec.ts --reporter=line
 git diff --check
 npm run check:colors
 ```
 
-Testy obejmują wybór i filtry tabeli, częściowy wynik i ponowienie, zakładki klawiaturą,
-dialogi, sanitizację edytora, brak żądań mutujących, reduced motion oraz szerokości
-320/390/768/1024/1440 w obu motywach. Podgląd wizualny należy sprawdzać także po zmianach tokenów.
+Test panelu obejmuje wybór, filtrowanie i paginację tabeli, stany ładowania i braku
+wyników, zakładki klawiaturą, walidację formularza, dialog, brak żądań mutujących
+oraz szerokości 320/768/1024/1440. Podgląd wizualny należy sprawdzać także po zmianach tokenów.
 
 Znany niezależny problem: `check:colors` wykrywa istniejące literały kolorów
 w `src/styles/allegro-listing.css` (statusy ofert). Plik nie jest zmieniany w ramach katalogu.

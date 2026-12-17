@@ -38,18 +38,9 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .wordpress-orders {
     margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
   }
-  .orders-page-header { display: flex; min-height: 66px; align-items: center; justify-content: space-between; gap: 20px; padding: 0 18px 0 22px; border-bottom: 1px solid var(--border); }
-  .orders-page-header h2 { margin: 0; font-size: 1rem; }
-  .orders-filter-button, .orders-pagination button { min-height: 38px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); background: transparent; font: inherit; cursor: pointer; }
-  .orders-filter-button { display: inline-flex; align-items: center; gap: 8px; padding: 0 13px; border-radius: 999px; font-size: .76rem; font-weight: 700; }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
   .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
   .orders-result { margin: 0; }
-  .wordpress-orders > .orders-loading { display: grid; gap: 12px; padding: 20px 18px 26px; color: var(--muted); font-size: .78rem; }
-  .orders-loading-row { display: block; height: 42px; border: 1px solid var(--border); border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--surface) 92%, var(--text)), color-mix(in srgb, var(--surface) 70%, var(--text)), color-mix(in srgb, var(--surface) 92%, var(--text))); background-size: 200% 100%; animation: orders-loading-shimmer 1.2s ease-in-out infinite; }
-  .orders-loading[hidden] { display: none; }
-  @keyframes orders-loading-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-  @media (prefers-reduced-motion: reduce) { .orders-loading-row { animation: none; } }
   .orders-ant-table { min-height: 480px; }
   /* Ant Table uses this technical row to measure columns. During SSR it can
      briefly expose the header labels before Ant's runtime styles hydrate. */
@@ -96,36 +87,9 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-ant-table .orders-skeleton-table .ant-skeleton .ant-skeleton-button { display: block; width: 50%; min-width: 0; max-width: 100%; height: calc(var(--orders-font) + var(--orders-gap) * 2); }
   .orders-ant-table .orders-skeleton-table .ant-table-cell[style*="text-align: right"] .ant-skeleton-input { margin-left: auto; }
   @media (prefers-reduced-motion: reduce) { .orders-ant-table .orders-skeleton-table .ant-skeleton * { animation: none !important; } }
-  .orders-pagination { display: flex; }
-  .orders-pagination button { width: 40px; border-radius: 0; font-size: 1.2rem; }
-  .orders-pagination button:first-child { border-radius: 999px 0 0 999px; }
-  .orders-pagination button:last-child { border-left: 0; border-radius: 0 999px 999px 0; }
   .orders-table-wrap { overflow-x: auto; overflow-y: hidden; border: 0; border-radius: 0; scrollbar-gutter: auto; overscroll-behavior-inline: contain; scrollbar-width: none; -ms-overflow-style: none; }
   .orders-table-wrap::-webkit-scrollbar, .orders-table-wrap .ant-table-content::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .orders-table-wrap .ant-table-content { scrollbar-width: none; -ms-overflow-style: none; }
-  .orders-table-wrap .orders-operations-table { width: 100%; min-width: 1180px; border-collapse: collapse; table-layout: auto; font-size: .78rem; }
-  .orders-operations-table th, .orders-operations-table td { padding: 12px 10px; overflow: hidden; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
-  .orders-operations-table th { color: var(--muted); background: var(--list-header); font-size: .68rem; font-weight: 600; letter-spacing: .02em; text-transform: none; }
-  .orders-operations-table th small { display: block; margin-top: 4px; color: var(--accent); font-size: .65rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
-  .orders-operations-table th:nth-child(1) { width: 42px; min-width: 42px; } .orders-operations-table th:nth-child(2) { width: 124px; min-width: 124px; } .orders-operations-table th:nth-child(3) { width: 34%; min-width: 340px; } .orders-operations-table th:nth-child(4) { width: 124px; min-width: 124px; } .orders-operations-table th:nth-child(5) { width: 25%; min-width: 250px; } .orders-operations-table th:nth-child(6) { width: 190px; min-width: 190px; } .orders-operations-table th:nth-child(7) { width: 78px; min-width: 78px; }
-  .orders-operations-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-  .order-select { width: 16px; height: 16px; accent-color: var(--accent); }
-  .order-number-cell { display: flex; align-items: center; gap: 7px; }
-  .order-number-cell::before { color: var(--muted); content: '☆'; }
-  .orders-operations-table .product-name-button { max-width: 100%; padding: 0; border: 0; color: var(--accent); background: transparent; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-  .orders-operations-table .product-name-button:hover { text-decoration: underline; }
-  .order-items strong { display: -webkit-box; margin-bottom: 4px; overflow: hidden; color: var(--text); font-weight: 650; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .order-items small, .order-dates small { display: block; color: var(--muted); line-height: 1.45; }
-  .order-shipping { color: var(--accent); }
-  .order-amount { text-align: right !important; font-weight: 650; text-decoration: underline dotted; white-space: nowrap !important; overflow-wrap: normal !important; }
-  .order-status-cell .order-status-select { width: 100%; min-width: 0; min-height: 36px; padding: 6px 24px 6px 9px; font-size: .75rem; }
-  .order-shipping { display: block; margin-top: 7px; color: var(--muted); font-size: .72rem; line-height: 1.35; }
-  .order-dates { white-space: normal !important; overflow-wrap: normal !important; font-size: .74rem; line-height: 1.35; }
-  .order-dates .order-created-date { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .order-dates small { display: block; margin-top: 5px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-  .order-save-button { min-width: 58px; min-height: 34px; padding: 6px 8px; border: 1px solid var(--accent); border-radius: 6px; color: var(--ink); background: var(--accent); font-size: .7rem; font-weight: 750; cursor: pointer; }
-  .order-save-button:hover:not(:disabled) { filter: brightness(.96); }
-  .order-save-button:disabled { cursor: wait; opacity: .65; }
   .order-addresses { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
   .product-editor.order-details {
     inset: 16px auto auto calc(var(--editor-shell-offset) + 16px);
@@ -143,8 +107,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .order-status-form .button { padding: 12px 18px; border: 0; border-radius: 7px; background: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); font-weight: 600; }
   .order-status-form .button:disabled { opacity: .6; cursor: wait; }
   .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
-  .orders-store-picker { display: grid; gap: 5px; color: var(--muted); font-size: .75rem; }
-  @media (max-width: 760px) { .orders-page-header { align-items: flex-start; flex-direction: column; padding-block: 16px; } .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
+  @media (max-width: 760px) { .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";

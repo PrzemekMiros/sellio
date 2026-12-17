@@ -6,6 +6,27 @@ import plPLModule from 'antd/locale/pl_PL';
 // Ant's CommonJS locale is Node-compatible; normalize the Vite/CJS default wrapper.
 const plPL = (plPLModule as unknown as { default?: typeof plPLModule }).default ?? plPLModule;
 
+const layoutTokens = {
+  fontFamily: 'inherit', fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
+};
+
+// Component tokens separate editable fields from cards, tables and popovers.
+// CSS color roles keep the first server paint and live theme changes identical.
+const fieldSurface = {
+  colorBgContainer: 'var(--control-background)',
+  colorBgContainerDisabled: 'var(--control-background-disabled)',
+};
+const inputSurface = { ...fieldSurface, hoverBg: fieldSurface.colorBgContainer, activeBg: fieldSurface.colorBgContainer };
+const fieldComponents: ThemeConfig['components'] = {
+  Input: inputSurface,
+  InputNumber: inputSurface,
+  Select: { ...fieldSurface, selectorBg: fieldSurface.colorBgContainer },
+  TreeSelect: fieldSurface,
+  Cascader: fieldSurface,
+  DatePicker: inputSurface,
+  Mentions: inputSurface,
+};
+
 /** One theme/locale boundary for React modules in the Astro admin shell. */
 export default function AdminAntProvider({ children }: PropsWithChildren) {
   const [config, setConfig] = useState<ThemeConfig>({
@@ -27,7 +48,7 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
       })),
     }),
     token: {
-      fontFamily: 'inherit', fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
+      ...layoutTokens,
       colorPrimary: 'var(--accent)', colorLink: 'var(--accent)',
       colorBgContainer: 'var(--surface)', colorBgElevated: 'var(--surface)',
       colorText: 'var(--text)', colorTextHeading: 'var(--text)',
@@ -54,8 +75,8 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
       setConfig({
         algorithm: document.documentElement.dataset.theme === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          fontSize: 13, borderRadius: 6, controlHeight: 36, controlHeightSM: 28,
-          colorPrimary: value('--accent'), colorLink: value('--accent'), fontFamily: 'inherit',
+          ...layoutTokens,
+          colorPrimary: value('--accent'), colorLink: value('--accent'),
           colorBgContainer: value('--surface'), colorBgElevated: value('--surface'),
           colorText: value('--text'), colorTextHeading: value('--text'),
           colorTextPlaceholder: value('--muted'),
@@ -74,52 +95,20 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
   const activePageBg = `color-mix(in srgb, ${tokens.colorPrimary} ${config.algorithm === theme.darkAlgorithm ? 25 : 7}%, ${tokens.colorBgContainer})`;
   const sharedTheme: ThemeConfig = {
     ...config,
-    components: { ...config.components, Pagination: { itemActiveBg: activePageBg } },
+    components: { ...config.components, ...fieldComponents, Pagination: { itemActiveBg: activePageBg } },
   };
   return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>
-    <style dangerouslySetInnerHTML={{ __html: `.admin-panel .products-warehouse-select.ant-select-outlined:has(.ant-select-selection-item) > .ant-select-selector {
-        border-color: ${tokens.colorPrimary} !important;
-      }
-      .admin-panel .ant-pagination .ant-pagination-item-active > a,
-      .admin-panel .ant-pagination .ant-pagination-item-active:hover > a { color: ${tokens.colorText}; }
-      .admin-panel .offers-current-page, .admin-panel .ao-pagination .ao-current-tab,
-      .admin-panel .products-result > .ao-pagination .ao-current-tab {
-        background: ${activePageBg}; color: ${tokens.colorText}; border-color: ${tokens.colorPrimary};
-      }
-      .admin-panel .sellnexo-table-price {
-        font-size: ${tokens.fontSize}px;
-        line-height: ${tokens.lineHeight};
-        font-variant-numeric: tabular-nums;
-      }
-      .admin-panel .offers-ant-panel .ant-table .offer-duration {
-        font-size: ${tokens.fontSize}px;
-      }
-      .admin-panel .offers-ant-panel .ant-table .offer-duration small {
-        font-size: ${tokens.fontSize - 2}px;
-      }
-      .admin-panel .ant-select-outlined:not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
-        border-color: ${tokens.colorPrimary} !important;
-      }
-      .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item):hover > .ant-select-selector {
-        border-color: ${tokens.colorPrimaryHover} !important;
-      }
-      .admin-panel [data-products-filters] .ant-select-outlined[data-filter-selected="false"]:not(.ant-select-focused):not(.ant-select-open):not(.ant-select-status-error):not(.ant-select-status-warning):not(:hover) > .ant-select-selector {
-        border-color: ${tokens.colorBorder} !important;
-      }
-      .admin-panel .ant-checkbox-inner {
-        background-color: ${tokens.colorBgContainer} !important;
-        border-color: ${tokens.colorBorder} !important;
-      }
-      .admin-panel .ant-checkbox-checked .ant-checkbox-inner,
-      .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner {
-        background-color: ${tokens.colorPrimary} !important;
-        border-color: ${tokens.colorPrimary} !important;
-      }
-      .admin-panel .ant-checkbox-checked .ant-checkbox-inner::after {
-        border-color: ${tokens.colorTextLightSolid} !important;
-      }
-      .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner::after {
-        background-color: ${tokens.colorTextLightSolid} !important;
+    <style dangerouslySetInnerHTML={{ __html: `.admin-panel {
+        --admin-ant-primary: ${tokens.colorPrimary};
+        --admin-ant-primary-hover: ${tokens.colorPrimaryHover};
+        --admin-ant-text: ${tokens.colorText};
+        --admin-ant-border: ${tokens.colorBorder};
+        --admin-ant-surface: ${tokens.colorBgContainer};
+        --admin-ant-text-on-primary: ${tokens.colorTextLightSolid};
+        --admin-ant-font-size: ${tokens.fontSize}px;
+        --admin-ant-font-size-small: ${tokens.fontSize - 2}px;
+        --admin-ant-line-height: ${tokens.lineHeight};
+        --admin-ant-active-page-bg: ${activePageBg};
       }` }} />
     {children}
   </ConfigProvider>;

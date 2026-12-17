@@ -64,7 +64,6 @@
 .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item { padding-inline-end: 12px; }
 .sidebar .sidebar-ant-menu .ant-menu-item-selected,
 .sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
-  font-weight: var(--sidebar-selected-weight);
   opacity: 1;
 }
 .sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
@@ -376,7 +375,6 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   align-items: center;
   border-color: var(--border) !important;
   border-radius: 6px !important;
-  background: transparent !important;
 }
 
 @media (min-width: 1700px) { :root { --sidebar-width: 310px; } .nav-link { min-height: 54px; margin-block: 7px; } }
@@ -387,7 +385,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
   main { padding: 22px 16px; }
   .topbar { min-height: 66px; padding-inline: 16px; }
   .admin-topbar-actions { gap: 4px !important; }
-  .admin-topbar-demo, .admin-topbar-user-name, .admin-topbar-actions .ant-divider-vertical { display: none; }
+  /* Ant Space wraps each item: hide the wrapper too, so no empty gaps remain. */
+  .admin-topbar-actions > .ant-space-item:has(.admin-topbar-demo, .admin-topbar-user-name, .ant-divider-vertical) { display: none; }
   .breadcrumbs { gap: 9px; font-size: 12px; }
   .prototype-badge { font-size: 10px; padding: 6px 7px; }
   .small { height: 29px; width: 29px; font-size: 8px; }

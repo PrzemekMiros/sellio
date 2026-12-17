@@ -22,7 +22,7 @@ test('orders skeleton is fully styled before any client JavaScript', async ({ br
   expect(metrics.measureHeight).toBeLessThanOrEqual(1);
   expect(metrics.headerCount).toBe(1);
   expect(metrics.styles).toBeGreaterThan(0);
-  expect(metrics.width).toBe(130);
-  expect(metrics.animation).toBe('orders-loading-shimmer');
+  expect(metrics.width).toBe(170);
+  expect(metrics.animation).toMatch(/ant-skeleton-loading$/);
   await context.close();
 });

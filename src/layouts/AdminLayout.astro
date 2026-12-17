@@ -8,6 +8,7 @@ import '../styles/admin-components.css';
 import '../styles/admin-light.css';
 import '../styles/admin-buttons.css';
 import '../styles/admin-dark.css';
+import '../styles/admin-ant.css';
 import AdminTopbarActions from '../components/AdminTopbarActions';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
@@ -16,10 +17,13 @@ import SidebarNav from '../components/SidebarNav';
 import SidebarNavStyles from '../components/SidebarNavStyles.astro';
 interface Props { module: Module; }
 const { module } = Astro.props;
+const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/admin';
 ---
 <!doctype html>
 <html lang="pl" data-theme="light">
   <head><meta charset="UTF-8" />
+    <!-- A cross-document transition must not snapshot a partially parsed menu. -->
+    <link rel="expect" href="#sidebar-ready" blocking="render" />
     <meta name="robots" content="noindex, nofollow" />
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
@@ -52,32 +56,20 @@ const { module } = Astro.props;
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
       <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
       <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial">M</span></div>
-      <SidebarNav module={module} client:only="react">
-        <SidebarNavStyles module={module} slot="fallback" />
-      </SidebarNav>
+      <SidebarNavStyles module={module} />
+      <SidebarNav module={module} basePath={sidebarBasePath} client:load />
       <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
     </aside>
-    <script is:inline>
-      // Restore before the next page paints, not after authentication or hydration.
+    <script is:inline id="sidebar-ready">
+      // The render blocker is released after the menu and its scroll restoration
+      // are parsed, before React or account data need to finish loading.
       (() => {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
         const key = 'sellnexo-sidebar-navigation';
-        const groups = sidebar.querySelectorAll('.ant-menu-submenu[data-nav-group]');
         try {
           const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
-          if (saved && typeof saved.groups === 'object' && saved.groups) {
-            const activeGroup = Array.from(groups).find(group => group.classList.contains('ant-menu-submenu-selected'))?.dataset.navGroup;
-            const savedGroup = Object.entries(saved.groups).reverse().find(([, open]) => open === true)?.[0];
-            const openGroup = activeGroup || savedGroup;
-            groups.forEach(group => {
-              const expanded = group.dataset.navGroup === openGroup;
-              group.classList.toggle('ant-menu-submenu-open', expanded);
-              const title = group.querySelector('.ant-menu-submenu-title');
-              title?.setAttribute('aria-expanded', String(expanded));
-            });
-            if (Number.isFinite(saved.scrollTop)) sidebar.scrollTop = saved.scrollTop;
-          }
+          if (Number.isFinite(saved?.scrollTop)) sidebar.scrollTop = saved.scrollTop;
         } catch { /* Navigation still works if browser storage is unavailable. */ }
         const persist = () => {
           try {

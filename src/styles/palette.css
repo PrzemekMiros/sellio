@@ -19,6 +19,9 @@
   --text: color-mix(in srgb, var(--paper) 96%, var(--ink));
   --muted: color-mix(in srgb, var(--paper) 76%, var(--ink));
   --border: color-mix(in srgb, var(--paper) 23%, var(--ink));
+  /* Editable controls have their own surface in both themes. */
+  --control-background: color-mix(in srgb, var(--surface) 93%, var(--text));
+  --control-background-disabled: color-mix(in srgb, var(--surface) 97%, var(--text));
 }
 
 /* Brand palette applies only to the dark administration shell. */
