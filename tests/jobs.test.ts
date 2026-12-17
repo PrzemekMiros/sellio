@@ -2,6 +2,26 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { failurePolicy } from '../netlify/lib/job-runner.ts';
 import { AllegroError } from '../netlify/lib/allegro-oauth.ts';
+import { jobRPC } from '../netlify/lib/jobs.ts';
+
+test('a successful void RPC is not retried as a JSON parsing failure', async t => {
+  const original = process.env.SUPABASE_URL;
+  const originalKey = process.env.SUPABASE_SECRET_KEY;
+  process.env.SUPABASE_URL = 'https://database.invalid';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
+  t.after(() => {
+    if (original === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = original;
+    if (originalKey === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = originalKey;
+  });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return calls === 1 ? new Response(null, { status: 204 }) : Response.json(true);
+  });
+  assert.equal(await jobRPC('write_job_record', {}), undefined);
+  assert.equal(await jobRPC('checkpoint_job', {}), true);
+  assert.equal(calls, 2);
+});
 
 test('Retry-After is a minimum delay, including long provider cooldowns', () => {
   const error = Object.assign(new AllegroError('rate limit', 429), { retryAfter: 7200 });

@@ -9,7 +9,10 @@ export type Job = {
   checkpoint: { offset?: number; snapshotDone?: boolean; imported?: number };
 };
 export async function jobRPC<T>(name: string, args: Record<string, unknown>): Promise<T> {
-  return (await databaseRequest(`rpc/${name}`, { method: 'POST', body: JSON.stringify(args) })).json();
+  const response = await databaseRequest(`rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
+  // PostgREST returns 204 for void RPCs such as write_job_record.
+  if (response.status === 204) return undefined as T;
+  return response.json();
 }
 export function publicJob(job: Job) {
   const { id, kind, status, attempts, max_attempts, progress, next_attempt_at, created_at, updated_at, error_code, result, retry_safe } = job;
