@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Collapse, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Collapse, ConfigProvider, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
@@ -17,6 +17,7 @@ async function request(init?: RequestInit) {
 
 function AIDescriptionSettingsContent() {
   const [form] = Form.useForm<FormValues>();
+  const prompt = Form.useWatch('prompt', form) || '';
   const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
   const [keyHint, setKeyHint] = useState('');
   const [status, setStatus] = useState<Settings | null>(null);
@@ -83,8 +84,11 @@ function AIDescriptionSettingsContent() {
               <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
               <Col xs={24} md={12}><Form.Item label="Model" name="model" rules={[{ required: true, message: 'Podaj nazwę modelu.' }]}><Input placeholder="np. gpt-5-mini" maxLength={100} /></Form.Item></Col>
             </Row>
-              <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<span>Prompt jest automatycznie wstawiany w generatorze. Możesz zmienić go dla pojedynczego produktu.</span>}>
-              <Input.TextArea rows={10} maxLength={20000} showCount={{ formatter: info => `${info.count.toLocaleString('pl-PL')} / 20 000 znaków` }} placeholder="Opisz zasady tworzenia opisów produktów…" />
+              <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pt-2">
+                <span className="min-w-0 grow basis-64">Prompt jest automatycznie wstawiany w generatorze. Możesz zmienić go dla pojedynczego produktu.</span>
+                <span className="ml-auto whitespace-nowrap" id="default-prompt-count">{prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</span>
+              </div>}>
+              <Input.TextArea rows={10} maxLength={20000} aria-describedby="default-prompt-count" placeholder="Opisz zasady tworzenia opisów produktów…" />
             </Form.Item>
           </Card>
         </Col>
@@ -123,5 +127,5 @@ function AIDescriptionSettingsContent() {
 }
 
 export default function AIDescriptionSettingsApp() {
-  return <AdminAntProvider><AIDescriptionSettingsContent /></AdminAntProvider>;
+  return <AdminAntProvider><ConfigProvider theme={{ components: { Input: { activeShadow: 'none', errorActiveShadow: 'none', warningActiveShadow: 'none' } } }}><AIDescriptionSettingsContent /></ConfigProvider></AdminAntProvider>;
 }

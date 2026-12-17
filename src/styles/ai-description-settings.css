@@ -41,7 +41,8 @@
 .ai-settings-card textarea.ant-input { min-height: 240px; padding: 14px; font-size: 15px; line-height: 1.65; }
 .ai-settings-card .ant-form-item-extra { margin-top: 7px; font-size: 13px; line-height: 1.5; }
 .ai-settings-card .ant-input-textarea-show-count::after { padding-inline: 14px; font-size: 12px; }
-.ai-security-card .ant-alert { border: 0; }
+.ai-security-card .ant-alert { display: block; border: 0; }
+.ai-security-card .ant-alert > .ant-alert-icon { margin-inline-end: 0; margin-bottom: 12px; }
 .ai-security-points { display: grid; gap: 9px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 13px; }
 .ai-prompts-card .ant-card-head { min-height: 76px; padding-inline: 24px; }
 .ai-prompts-card .ant-card-body { padding: 20px 24px 24px; }
