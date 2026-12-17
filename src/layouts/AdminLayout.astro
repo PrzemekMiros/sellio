@@ -9,7 +9,7 @@ import '../styles/admin-light.css';
 import '../styles/admin-buttons.css';
 import '../styles/admin-dark.css';
 import '../styles/admin-ant.css';
-import AdminTopbarActions from '../components/AdminTopbarActions';
+import AdminTopbar from '../components/AdminTopbar.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
@@ -99,7 +99,7 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
       })();
     </script>
     <div class="page-shell">
-      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><AdminTopbarActions client:load /></header>
+      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><AdminTopbar /></header>
       <main id="main" tabindex="-1"><slot /></main>
       {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot">·</span> v1.1</span></footer>}
     </div>
