@@ -57,17 +57,21 @@ export default function ProductsTable() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
   const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
-  const [store, setStore] = useState<string | undefined>(() => {
-    try { return sessionStorage.getItem(`${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`) || undefined; }
-    catch { return undefined; }
-  });
+  const [store, setStore] = useState<string | undefined>();
+  const [storeRestored, setStoreRestored] = useState(false);
   useEffect(() => {
+    try { setStore(sessionStorage.getItem(`${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`) || undefined); }
+    catch { /* Optional browser storage. */ }
+    setStoreRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!storeRestored) return;
     try {
       const key = `${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`;
       if (store) sessionStorage.setItem(key, store);
       else sessionStorage.removeItem(key);
     } catch { /* Storage can be unavailable in private browser contexts. */ }
-  }, [store]);
+  }, [store, storeRestored]);
   const [status, setStatus] = useTablePreference('status', '');
   const [stock, setStock] = useTablePreference('stock', '');
   const [sort, setSort] = useState<{ key: 'price' | 'stock_quantity'; order: 'ascend' | 'descend' }>();
