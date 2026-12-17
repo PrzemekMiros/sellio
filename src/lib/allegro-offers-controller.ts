@@ -79,17 +79,19 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     clearTimeout(queueTimer);
     lock(true); if (!quiet) patch({ loading: true, offers: [], message: '' });
     const query = new URLSearchParams({ phrase, status: state.status, offset: String((state.page - 1) * state.pageSize), limit: String(state.pageSize) });
+    let loaded = false;
     try {
       const data = await api(`?${query}`);
       if (!Array.isArray(data.offers)) throw new Error('Nieprawidłowa lista ofert.');
       patch({ offers: data.offers, total: typeof data.totalCount === 'number' ? data.totalCount : null,
         counts: data.statusCounts || state.counts, message: data.offers.length ? `Wczytano ${data.offers.length} ofert.` : 'Brak ofert spełniających filtry.' });
       if (data.statusCounts) countsNeeded = false;
+      loaded = true;
     } catch (error) { patch({ total: null, message: (error as Error).message }); }
     finally {
       patch({ loading: false }); lock(false);
       if (pendingSearch && !disposed) { pendingSearch = false; void load(); }
-      else { scheduleQueueRefresh(); void loadCounts(); }
+      else { scheduleQueueRefresh(); if (loaded) void loadCounts(); }
     }
   }
   async function linkSource(id: string) {

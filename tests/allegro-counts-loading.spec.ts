@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test('slow or failed counters do not block offers and pagination', async ({ page }) => {
+for (const failCounters of [false, true]) {
+test(`slow counters do not block offers and pagination (failure=${failCounters})`, async ({ page }) => {
   let releaseCounts!: () => void;
   const gate = new Promise<void>(resolve => { releaseCounts = resolve; });
   let countsStarted = false;
@@ -18,7 +19,9 @@ test('slow or failed counters do not block offers and pagination', async ({ page
     if (url.searchParams.get('counts') === 'true') {
       countsStarted = true;
       await gate;
-      await route.fulfill({ status: 503, json: { error: 'Counters unavailable' } }).catch(() => {});
+      await route.fulfill(failCounters
+        ? { status: 503, json: { error: 'Counters unavailable' } }
+        : { json: { statusCounts: { ACTIVE: 150 }, offers: [], totalCount: 150 } }).catch(() => {});
       return;
     }
     listRequests.push(url.search);
@@ -40,5 +43,7 @@ test('slow or failed counters do not block offers and pagination', async ({ page
     await expect(next).toBeEnabled();
     await expect(page.getByRole('checkbox', { name: 'Zaznacz ofertę Szybka oferta' })).toBeVisible();
     await expect(page.getByText('Counters unavailable', { exact: true })).toHaveCount(0);
+    if (!failCounters) await expect(page.getByRole('button', { name: 'Pokaż oferty: Trwające (150)', exact: true })).toBeVisible();
   } finally { releaseCounts(); }
 });
+}
