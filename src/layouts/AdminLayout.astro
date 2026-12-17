@@ -28,11 +28,19 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
     <script is:inline>
       try { document.documentElement.dataset.theme = localStorage.getItem('sellio-admin-theme') === 'dark' ? 'dark' : 'light'; } catch {}
       try { if (localStorage.getItem('sellio-sidebar-collapsed') === 'true') document.documentElement.dataset.sidebar = 'collapsed'; } catch {}
+      try {
+        const previous = new URL(document.referrer);
+        if (previous.origin === location.origin && /^\/(admin|demo)(\/|$)/.test(previous.pathname)) {
+          document.documentElement.dataset.panelNavigation = 'true';
+        }
+      } catch {}
     </script>
     <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/png" href="/favicon.png" /></head>
   <style is:inline>
-    /* The sidebar contains only static navigation; account data stays in the guarded shell. */
-    body.auth-pending > :not([data-page-loading]):not(#sidebar) { visibility: hidden; }
+    /* On first entry, guard the entire shell until the session is verified.
+       Keep static navigation painted only when moving within the panel. */
+    body.auth-pending > :not([data-page-loading]) { visibility: hidden; }
+    :root[data-panel-navigation="true"] body.auth-pending > #sidebar { visibility: visible; }
     body.auth-pending > [data-page-loading] { display: block; }
     @view-transition { navigation: auto; }
     /* Fade only the content, never the full viewport behind the fixed sidebar. */

@@ -62,7 +62,7 @@ import '../styles/auth.css';
           <div class="auth-divider"><span>lub użyj adresu e-mail</span></div>
           <form class="auth-form" data-auth-form data-mode="register">
             <label>Adres e-mail<input type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="ty@firma.pl" required /></label>
-            <AuthPassword id="register-password" autocomplete="new-password" hint="Użyj co najmniej 8 znaków." placeholder="Utwórz hasło" />
+            <AuthPassword id="register-password" autocomplete="new-password" placeholder="Utwórz hasło" />
             <label class="auth-check"><input type="checkbox" required /> <span>Akceptuję regulamin i <a href="/polityka-prywatnosci/">politykę prywatności</a>.</span></label>
             <button class="auth-submit" type="submit">Załóż konto</button>
           </form>
@@ -70,7 +70,7 @@ import '../styles/auth.css';
         <div id="set-password-panel" role="region" aria-labelledby="set-password-title" data-auth-panel="set-password" hidden>
           <div class="auth-heading"><p>AKTYWACJA KONTA</p><h1 id="set-password-title">Ustaw własne hasło</h1><span data-invite-email>Utwórz hasło, aby wejść do przestrzeni Sellnexo.</span></div>
           <form class="auth-form" data-password-form>
-            <AuthPassword id="new-password" label="Nowe hasło" autocomplete="new-password" hint="Użyj co najmniej 8 znaków." placeholder="Utwórz hasło" />
+            <AuthPassword id="new-password" label="Nowe hasło" autocomplete="new-password" placeholder="Utwórz hasło" />
             <AuthPassword id="confirm-password" name="confirm_password" label="Powtórz hasło" autocomplete="new-password" placeholder="Wpisz hasło ponownie" />
             <button class="auth-submit" type="submit">Zapisz hasło i wejdź do panelu</button>
           </form>
@@ -281,6 +281,16 @@ import '../styles/auth.css';
           if (isInviteOrRecovery) {
             if (location.hash) history.replaceState(null, '', location.pathname + location.search);
             showPasswordSetup(data.session.user?.email);
+            return;
+          }
+          // A cached session can have been revoked. Validate it before visiting
+          // the static admin shell, otherwise it briefly appears and redirects back.
+          const { data: account, error: accountError } = await client.auth.getUser();
+          if (accountError || !account.user) {
+            if (accountError && accountError.status !== 401 && accountError.status !== 403) throw accountError;
+            const { error: signOutError } = await client.auth.signOut({ scope: 'local' });
+            if (signOutError) throw signOutError;
+            revealAuth();
             return;
           }
           location.replace('/admin');

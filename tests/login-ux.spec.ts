@@ -1,6 +1,34 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('login UX', () => {
+  test('a revoked cached session stays on login without visiting the panel', async ({ page }) => {
+    const expires_at = Math.floor(Date.now() / 1000) + 3600;
+    const user = { id: 'revoked-user', email: 'seller@example.com', aud: 'authenticated', role: 'authenticated' };
+    const access_token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: expires_at, sub: user.id })).toString('base64url')}.signature`;
+    await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), {
+      access_token, refresh_token: 'revoked-refresh', expires_at, expires_in: 3600, token_type: 'bearer', user,
+    });
+    await page.route('**/auth/v1/user', route => route.fulfill({ status: 401, json: { message: 'Session revoked' } }));
+    await page.route('**/auth/v1/logout**', route => route.fulfill({ status: 204 }));
+    const panelRequests: string[] = [];
+    page.on('request', request => {
+      if (request.isNavigationRequest() && new URL(request.url()).pathname.startsWith('/admin')) panelRequests.push(request.url());
+    });
+    await page.goto('/logowanie/');
+    await expect(page.locator('.auth-card')).toBeVisible();
+    await expect(page).toHaveURL(/\/logowanie\/$/);
+    expect(panelRequests).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem('sellio-auth-session'))).toBeNull();
+  });
+
+  test('first entry to the panel keeps its sidebar hidden before auth runs', async ({ page }) => {
+    await page.route('**/*', route => route.request().resourceType() === 'script' ? route.abort() : route.continue());
+    await page.goto('/admin/');
+    await expect(page.locator('body')).toHaveClass(/auth-pending/);
+    await expect(page.locator('#sidebar')).toBeHidden();
+    await expect(page.locator('.page-shell')).toBeHidden();
+  });
+
   test('keyboard tabs, password visibility and responsive layout', async ({ page }) => {
     await page.goto('/logowanie');
     const login = page.getByRole('tab', { name: 'Logowanie' });
