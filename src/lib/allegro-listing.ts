@@ -269,6 +269,8 @@ export function initAllegroListing() {
       if (!sources.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const collected: Product[] = [], collectedDrafts = new Map<string, AllegroDraft>();
       for (const source of sources) {
+        const [sourceProducts, saved] = await Promise.all([(async () => {
+        const sourceProducts: Product[] = [];
         let offset = 0, total = 0;
         do {
           const route = source.provider === 'subiekt' ? 'subiekt' as const : source.provider === 'csv' ? 'csv' : source.provider === 'prestashop' ? 'prestashop' : 'wordpress';
@@ -276,11 +278,13 @@ export function initAllegroListing() {
           if (!Array.isArray(result.products)) throw new Error('Magazyn zwrócił nieprawidłową listę produktów.');
           total = Number(result.total) || 0;
           if (!result.products.length && offset < total) throw new Error('Nie udało się wczytać całego katalogu. Odśwież listę.');
-          collected.push(...result.products.map((product: Product) => ({ ...product, __storeId: source.id })));
+          sourceProducts.push(...result.products.map((product: Product) => ({ ...product, __storeId: source.id })));
           offset += result.products.length;
         } while (offset < total);
-        const saved = await api(base(source), undefined, source);
+        return sourceProducts;
+        })(), api(base(source), undefined, source)]);
         if (!Array.isArray(saved.drafts)) throw new Error('Nie udało się odczytać zapisanych szkiców.');
+        collected.push(...sourceProducts);
         for (const draft of saved.drafts as AllegroDraft[]) collectedDrafts.set(draft.productId, draft);
       }
       products = collected; drafts = collectedDrafts;

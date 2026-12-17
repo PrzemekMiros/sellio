@@ -57,6 +57,23 @@ test('batch reads preserve namespace, quote keys and paginate below the server r
   assert.equal(requests, previous);
 });
 
+test('large catalogs use at most four concurrent batch requests', async () => {
+  process.env.SUPABASE_URL = 'https://database.example.com';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';
+  let active = 0, peak = 0, calls = 0;
+  const store = new DatabaseStore('sellio-connector', async input => {
+    calls++; active++; peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    const filter = new URL(String(input)).searchParams.get('record_key')!;
+    const keys = JSON.parse(`[${filter.slice(4, -1)}]`);
+    active--;
+    return Response.json(keys.map((record_key: string) => ({ record_key, payload: { id: record_key } })));
+  });
+  assert.equal((await store.getMany(Array.from({ length: 2000 }, (_, i) => `product:store:${i}`))).size, 2000);
+  assert.equal(calls, 40);
+  assert.equal(peak, 4);
+});
+
 test('batch read failure rejects instead of returning incomplete products', async () => {
   process.env.SUPABASE_URL = 'https://database.example.com';
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_test';

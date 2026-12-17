@@ -852,7 +852,8 @@ export default async (request: Request) => {
     if (request.method === 'GET' && !draftMatch[2]) {
       try {
         const entries = await draftBlobs.list({ prefix });
-        const drafts = (await Promise.all(entries.blobs.map(entry => draftBlobs.get(entry.key, { type: 'json' })))).filter(Boolean);
+        const saved = await draftBlobs.getMany(entries.blobs.map(entry => entry.key));
+        const drafts = entries.blobs.map(entry => saved.get(entry.key)).filter(Boolean);
         return json({ drafts });
       } catch { return json({ error: 'Nie udało się odczytać szkiców. Spróbuj ponownie.' }, 503); }
     }
@@ -1030,14 +1031,22 @@ export default async (request: Request) => {
       const [productEntries, overrideEntries] = await Promise.all([listBlobEntries(productPrefix), listBlobEntries(overridePrefix)]);
       const keys = productEntries.sort((left, right) => left.key.localeCompare(right.key));
       const overrideIds = new Set(overrideEntries.map(entry => entry.key.slice(overridePrefix.length)));
-      const products = (await mapConcurrent(keys.slice(offset, offset + limit), 10, async entry => {
-        const product = await blobs.get(entry.key, { type: 'json' }) as Record<string, unknown> | null;
+      const pageKeys = keys.slice(offset, offset + limit);
+      const productRecords = await blobs.getMany(pageKeys.map(entry => entry.key));
+      const overrideKeys = pageKeys.flatMap(entry => {
+        const product = productRecords.get(entry.key);
+        const id = String(product?.id ?? entry.key.slice(productPrefix.length));
+        return product && overrideIds.has(id) ? [`${overridePrefix}${id}`] : [];
+      });
+      const overrideRecords = await blobs.getMany(overrideKeys);
+      const products = pageKeys.map(entry => {
+        const product = productRecords.get(entry.key) as Record<string, unknown> | undefined;
         if (!product) return null;
         const productId = String(product.id ?? entry.key.slice(productPrefix.length));
         if (!overrideIds.has(productId)) return product;
-        const overrides = await blobs.get(`${overridePrefix}${productId}`, { type: 'json' }) as Record<string, unknown> | null;
+        const overrides = overrideRecords.get(`${overridePrefix}${productId}`) as Record<string, unknown> | undefined;
         return overrides ? { ...product, ...overrides, ...(current.metadata.platform === 'prestashop' ? { stock_quantity: product.stock_quantity, stock_status: product.stock_status } : {}) } : product;
-      })).filter((product): product is Record<string, unknown> => product !== null);
+      }).filter((product): product is Record<string, unknown> => product !== null);
       products.sort((left, right) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
       return json({ products, total: keys.length, store: current.metadata.name });
     } catch (error) {

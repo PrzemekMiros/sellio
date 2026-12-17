@@ -32,13 +32,15 @@ function OrdersTableContent() {
   };
   useEffect(() => {
     const update = (event: Event) => { setPage(1); setState({ rows: (event as CustomEvent<OrderRow[]>).detail || [], loading: false }); };
+    const refresh = (event: Event) => { setState({ rows: (event as CustomEvent<OrderRow[]>).detail || [], loading: false }); };
+    window.addEventListener('orders:table-refresh', refresh);
     const setLoading = (event: Event) => setState(current => ({ ...current, loading: (event as CustomEvent<boolean>).detail }));
     const syncStatus = (event: Event) => { const { order, config } = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; setState(current => ({ ...current, rows: current.rows.map(row => row.order === order && row.config.storeId === config.storeId ? { ...row, order: { ...row.order, ...order } } : row) })); };
     const selectAll = () => setSelected(current => { const keys = filteredRows.map(row => `${row.config.storeId}:${row.order.id}`); const next = current.length === keys.length ? [] : keys; window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === keys.length && keys.length > 0 } })); return next; });
     window.addEventListener('orders:table-update', update); window.addEventListener('orders:table-loading', setLoading); window.addEventListener('orders:table-status-sync', syncStatus); window.addEventListener('orders:select-all', selectAll);
     const initial = window as Window & { __ordersTableRows?: OrderRow[]; __ordersTableLoading?: boolean }; (window as Window & { __ordersTableReady?: boolean }).__ordersTableReady = true;
     if (initial.__ordersTableRows || initial.__ordersTableLoading === false) setState({ rows: initial.__ordersTableRows || [], loading: initial.__ordersTableLoading ?? false });
-    return () => { window.removeEventListener('orders:table-update', update); window.removeEventListener('orders:table-loading', setLoading); window.removeEventListener('orders:table-status-sync', syncStatus); window.removeEventListener('orders:select-all', selectAll); };
+    return () => { window.removeEventListener('orders:table-refresh', refresh); window.removeEventListener('orders:table-update', update); window.removeEventListener('orders:table-loading', setLoading); window.removeEventListener('orders:table-status-sync', syncStatus); window.removeEventListener('orders:select-all', selectAll); };
   }, [state.rows, filteredRows]);
 
   const keyOf = (row: OrderRow) => `${row.config.storeId}:${row.order.id}`;

@@ -215,9 +215,9 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   window.addEventListener('orders:open', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) openOrder(detail.order, detail.config); });
   window.addEventListener('orders:status-change', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig; status: string }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.status, document.createElement('button')); });
   window.addEventListener('orders:status-save', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.order.status, document.createElement('button')); });
-  function render(rows: { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] }[]) {
+  function render(rows: { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] }[], background = false) {
     (window as Window & { __ordersTableRows?: typeof rows }).__ordersTableRows = rows;
-    window.dispatchEvent(new CustomEvent('orders:table-update', { detail: rows }));
+    window.dispatchEvent(new CustomEvent(background ? 'orders:table-refresh' : 'orders:table-update', { detail: rows }));
   }
   let pendingImport: { backend: string; id: string } | null = null;
   let watchingImport = false;
@@ -231,16 +231,19 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
         if (!response.ok) break;
         const job = (await response.json()).jobs?.[0];
         if (!job) break;
-        if (job.status === 'succeeded') { pendingImport = null; await load(false); break; }
+        if (job.status === 'succeeded') { pendingImport = null; await load(false, true); break; }
         if (['failed', 'unknown'].includes(job.status)) { feedback.textContent = 'Import wymaga uwagi. Sprawdź Centrum zadań.'; pendingImport = null; break; }
       }
     } catch { feedback.textContent = 'Import działa w tle. Postęp sprawdzisz w Centrum zadań.'; }
     finally { watchingImport = false; }
   }
-  async function load(startImport = true) {
-    result.hidden = false; (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = true; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: true })); feedback.textContent = '';
+  async function load(startImport = true, background = false) {
+    if (!background) {
+      result.hidden = false; (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = true;
+      window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: true })); feedback.textContent = '';
+    }
     try {
-        const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
+        const configs = connections().filter(config => !background || config.provider === 'allegro'); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
       const results = await Promise.allSettled(configs.map(async config => {
           const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
           if (config.provider === 'allegro' && startImport) {
@@ -251,7 +254,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
             const imported = await authenticatedFetch(`${backend}/v1/admin/allegro/orders/import`, { method: 'POST', headers: { 'Idempotency-Key': key } });
             const importData = await imported.json(); if (!imported.ok) throw new Error(importData.error || 'Nie udało się zaimportować zamówień Allegro.');
             sessionStorage.removeItem(keyName);
-            if (importData.job) { pendingImport = { backend, id: importData.job.id }; void watchImport(); }
+            if (importData.job) pendingImport = { backend, id: importData.job.id };
           }
           const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
           const endpoint = config.provider === 'allegro' ? `/v1/admin/allegro/orders` : `/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`;
@@ -262,8 +265,12 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       const loaded = results.filter((result): result is PromiseFulfilledResult<{ config: OrderConfig; statuses: [string, string][]; orders: Record<string, any>[]; total: number }> => result.status === 'fulfilled').map(result => result.value);
       const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
       if (!loaded.length && failures.length) throw failures[0].reason instanceof Error ? failures[0].reason : new Error('Nie udało się pobrać zamówień.');
-      const orders = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses }))).sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
-      render(orders);
+      const refreshed = loaded.flatMap(group => group.orders.map((order: Record<string, any>) => ({ order, config: group.config, statuses: group.statuses })));
+      const previous = (window as Window & { __ordersTableRows?: typeof refreshed }).__ordersTableRows || [];
+      const retained = background ? previous.filter(row => !loaded.some(group => group.config.provider === row.config.provider && group.config.storeId === row.config.storeId)) : [];
+      const orders = [...retained, ...refreshed].sort((a, b) => new Date(b.order.modified_at || b.order.created_at || 0).getTime() - new Date(a.order.modified_at || a.order.created_at || 0).getTime());
+      render(orders, background);
+      if (background) return;
       result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
@@ -273,7 +280,14 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
       if (pendingImport) feedback.textContent += ' Import Allegro działa w tle. Postęp: Centrum zadań.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
-    finally { (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = false; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); }
+    finally {
+      if (!background) {
+        (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = false;
+        window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false }));
+        // Start polling only after the initial snapshot has rendered, avoiding stale overwrites.
+        void watchImport();
+      }
+    }
   }
   async function initialize() {
     orderStores = await loadOrderStores();

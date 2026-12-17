@@ -36,8 +36,12 @@ export class DatabaseStore {
   async getMany(keys: string[]): Promise<Map<string, any>> {
     const result = new Map<string, any>();
     const unique = [...new Set(keys)];
-    for (let start = 0; start < unique.length; start += 50) {
-      const batch = unique.slice(start, start + 50);
+    // At most four 50-key requests at once; a large catalog must not fan out
+    // thousands of independent HTTP calls or monopolize the database pool.
+    for (let start = 0; start < unique.length; start += 200) {
+      await Promise.all([0, 50, 100, 150].map(async step => {
+      const batch = unique.slice(start + step, Math.min(start + step + 50, unique.length));
+      if (!batch.length) return;
       let offset = 0;
       for (;;) {
         const response = await databaseRequest(this.query({
@@ -51,6 +55,7 @@ export class DatabaseStore {
         offset += rows.length;
         if (offset >= batch.length) break;
       }
+      }));
     }
     return result;
   }

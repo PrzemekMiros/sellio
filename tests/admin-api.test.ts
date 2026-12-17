@@ -263,6 +263,19 @@ test('catalog offset exposes products beyond the first hundred without duplicate
   const second = await (await handler(request('/wp_own/products?limit=100&offset=100'))).json();
   assert.equal(first.products.length, 100); assert.equal(second.products.length, 5);
   assert.equal(new Set([...first.products, ...second.products].map(product => product.id)).size, 105);
+  assert.equal(singleReads.filter(key => key.startsWith('product:')).length, 0, 'catalog must use bulk reads');
+  assert.deepEqual(batchReads.filter(keys => keys.some(key => key.startsWith('product:'))).map(keys => keys.length), [100, 5]);
+});
+
+test('catalog bulk reads preserve overrides and authoritative PrestaShop stock', async () => {
+  records.set('store:wp_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop' } });
+  records.set('product:wp_own:1', { id: '1', name: 'Source', stock_quantity: 3, stock_status: 'instock' });
+  records.set('product-override:wp_own:1', { name: 'Edited', stock_quantity: 999, stock_status: 'outofstock' });
+  records.set('product:wp_other:1', { id: '1', name: 'Other company' });
+  const result = await (await handler(request('/wp_own/products?limit=100'))).json();
+  assert.deepEqual(result.products, [{ id: '1', name: 'Edited', stock_quantity: 3, stock_status: 'instock' }]);
+  assert.ok(batchReads.flat().every(key => !key.includes('wp_other')));
+  assert.equal(singleReads.filter(key => key.startsWith('product:') || key.startsWith('product-override:')).length, 0);
 });
 
 test('connection is saved to the account before returning success; secrets stay on the server', async () => {
