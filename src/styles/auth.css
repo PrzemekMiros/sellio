@@ -2,7 +2,7 @@
   --auth-text: color-mix(in srgb, var(--ink) 5%, var(--paper));
   --auth-muted: color-mix(in srgb, var(--ink) 30%, var(--paper));
   --auth-border: color-mix(in srgb, var(--paper) 22%, var(--ink));
-  --auth-surface: color-mix(in srgb, var(--black) 90%, var(--paper));
+  --auth-surface: var(--surface);
   --auth-link: color-mix(in srgb, var(--accent) 70%, var(--paper));
   --auth-error: color-mix(in srgb, var(--danger) 55%, var(--paper));
   --auth-success: color-mix(in srgb, var(--success) 55%, var(--paper));
@@ -34,7 +34,6 @@ a { color: var(--auth-link); text-underline-offset: 3px; }
 .auth-heading { margin-bottom: 24px; }
 .auth-heading p { margin: 0 0 10px; color: var(--auth-link); font-size: 11px; font-weight: 700; letter-spacing: 1.3px; }
 .auth-heading h1 { margin: 0; font-size: clamp(24px, 5.5vw, 28px); line-height: 1.2; letter-spacing: -.8px; }
-.auth-heading span { display: block; margin-top: 10px; color: var(--auth-muted); font-size: 14px; line-height: 1.55; }
 .google-button, .auth-submit { width: 100%; min-height: var(--auth-control-height); padding: 12px; border-radius: var(--auth-radius); font-size: 14px; font-weight: 650; line-height: 1.4; }
 .google-button { display: flex; align-items: center; justify-content: center; gap: 11px; border: 1px solid var(--auth-border); color: var(--auth-text); background: color-mix(in srgb, var(--paper) 5%, var(--ink)); }
 .google-button svg { width: 19px; height: 19px; flex-shrink: 0; }

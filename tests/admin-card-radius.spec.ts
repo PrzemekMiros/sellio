@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const pages = [
-  ['/admin/', '.metric-card'],
+  ['/admin/', '[data-metric]'],
   ['/admin/produkty/lista/', '.wordpress-products'],
   ['/admin/allegro/wystawianie/', '.al-catalog-card'],
   ['/admin/allegro/oferty/', '.offers-ant-panel'],
