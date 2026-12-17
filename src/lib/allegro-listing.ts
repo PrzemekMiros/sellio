@@ -18,7 +18,7 @@ export function initAllegroListing() {
   const pendingProductId = listingQuery.get('productId')?.trim() || '';
   const pendingStoreId = listingQuery.get('storeId')?.trim() || '';
   const currentTab = document.createElement('span'); currentTab.className = 'ao-current-tab'; currentTab.setAttribute('aria-label', 'Aktualna strona'); currentTab.textContent = '1'; get('prev').after(currentTab);
-  const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(name === 'search' ? '[data-products-filters] input' : `[data-${name === 'stock' ? 'products-stock-native' : name}]`)!;
+  const field = (name: string) => root.querySelector<HTMLInputElement | HTMLSelectElement>(name === 'search' ? '[data-products-filters] input' : `[data-${name === 'stock' ? 'products-stock-native' : name === 'status' ? 'products-status-native' : name}]`)!;
   window.addEventListener('allegro:table-ready', () => render());
   window.addEventListener('allegro:table-page', event => { page = Math.max(1, (event as CustomEvent<{ page: number }>).detail.page); render(); });
   window.addEventListener('allegro:table-selection', event => { selected = new Set((event as CustomEvent<{ ids: string[] }>).detail.ids); updateSelection(); });
@@ -150,10 +150,15 @@ export function initAllegroListing() {
     return wrapper;
   }
   const stockKind = (product: Product) => product.stock_status === 'outofstock' || product.stock_quantity === 0 ? 'empty' : Number(product.stock_quantity) > 0 || product.stock_status === 'instock' ? 'available' : 'unknown';
+  function listingStatus(product: Product) {
+    const id = String(product.id), signature = String(product.sku || '');
+    return isAllegroListed(product) ? 'listed' : activatingProductIds.has(id) ? 'activating' : draftProductIds.has(id) ? 'draft' : !allegroConnected ? 'disconnected' : !signature ? 'no-sku' : checkedSignatures.has(signature) ? 'missing' : 'checking';
+  }
   function filtered() {
     const query = field('search').value.trim().toLocaleLowerCase('pl');
     const stock = field('stock').value;
-    const result = products.filter(product => (!query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query)) && (!stock || stockKind(product) === stock));
+    const status = field('status')?.value || '';
+    const result = products.filter(product => (!query || [product.name, product.sku, product.ean, product.global_unique_id, product.id].join(' ').toLocaleLowerCase('pl').includes(query)) && (!stock || stockKind(product) === stock) && (!status || listingStatus(product) === status));
     return result;
   }
   function visibleProducts() { const size = Number(field('page-size').value); return filtered().slice((page - 1) * size, page * size); }
@@ -229,7 +234,8 @@ export function initAllegroListing() {
   }
   async function refreshListedStatus() {
     if (!allegroConnected || isLocalPreview()) return;
-    const visible = visibleProducts();
+    // A status filter must not hide products before their status has been checked.
+    const visible = field('status')?.value ? products.filter(product => product.sku && !checkedSignatures.has(String(product.sku)) && !checkingSignatures.has(String(product.sku))).slice(0, Number(field('page-size').value)) : visibleProducts();
     const productsToCheck = visible.filter(product => product.sku && !checkedSignatures.has(String(product.sku)) && !checkingSignatures.has(String(product.sku)));
     if (!productsToCheck.length) return;
     for (const product of productsToCheck) checkingSignatures.add(String(product.sku));
@@ -835,8 +841,8 @@ export function initAllegroListing() {
       const saved = readTablePreference(name, select.value);
       if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
     }
-    for (const name of ['search', 'stock', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => {
-      if (name !== 'search') writeTablePreference(name, field(name).value);
+    for (const name of ['search', 'stock', 'status', 'page-size']) field(name).addEventListener(name === 'search' ? 'input' : 'change', () => {
+      if (name !== 'search' && name !== 'status') writeTablePreference(name, field(name).value);
       page = 1; render();
     });
     storePicker?.addEventListener('change', () => { writeTablePreference('store', storePicker!.value); store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });

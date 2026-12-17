@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import { Button, Input, Modal } from 'antd';
+
+type Offer = { id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; [key: string]: unknown };
+export default function EbayListingEditor({ offer, onCancel, onSave }: { offer: Offer; onCancel: () => void; onSave: (offer: Offer) => boolean }) {
+  const [draft, setDraft] = useState<Offer>({ condition: 'new', handlingDays: '2', ...offer });
+  const [expanded, setExpanded] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const [bulk, setBulk] = useState(false);
+  const update = (key: string, value: unknown) => { setDraft(current => ({ ...current, [key]: value })); setDirty(true); };
+  const cancel = () => dirty ? Modal.confirm({ title: 'Odrzucić niezapisane zmiany?', okText: 'Odrzuć zmiany', cancelText: 'Wróć do edycji', onOk: onCancel }) : onCancel();
+  const field = (key: string, label: string, className = '', type = 'text') => <label className={className}>{label}<Input aria-label={label} type={type} value={String(draft[key] ?? '')} maxLength={key === 'name' ? 80 : undefined} onChange={event => update(key, type === 'number' ? event.target.value === '' ? '' : Number(event.target.value) : event.target.value)} /></label>;
+  const select = (key: string, label: string, options: [string, string][], disabled = false) => <label>{label}<select aria-label={label} value={String(draft[key] ?? '')} disabled={disabled} onChange={event => update(key, event.target.value)}>{options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>;
+  const unavailable = (key: string, label: string) => select(key, label, [['', 'Niedostępne w demo']], true);
+  function validate() {
+    const errors = [!draft.name.trim() || draft.name.length > 80 ? 'Tytuł: wpisz od 1 do 80 znaków.' : '', !Number.isFinite(draft.price) || draft.price <= 0 ? 'Cena: podaj wartość większą od zera.' : '', !Number.isInteger(draft.quantity) || draft.quantity < 0 ? 'Ilość: podaj nieujemną liczbę całkowitą.' : ''].filter(Boolean);
+    setFeedback(errors.join(' ') || 'Podstawowe dane są poprawne. To weryfikacja demo, bez sprawdzania wymagań eBay.');
+    if (errors.length) setExpanded(true);
+    return !errors.length;
+  }
+  function save(publish = false) {
+    if (!validate()) return;
+    if (publish && draft.quantity < 1) { setFeedback('Do symulacji publikacji potrzebna jest ilość większa od zera.'); return; }
+    onSave({ ...draft, status: publish ? 'active' : draft.status });
+  }
+  return <section data-editor aria-label="Formularz wystawiania eBay">
+    <div className="al-editor-heading"><div><button type="button" className="al-link" onClick={cancel}>← Wróć do produktów</button><h2>Wystawianie <span>eBay · demo</span></h2></div><span className="al-count">Oferty: 1</span></div>
+    <div className="al-offer-columns" aria-hidden="true"><span>Produkt</span><span>Ilość / Cena</span><span>Opcje</span></div>
+    {bulk && <div className="al-card al-bulk"><div><strong>Operacje na szkicu w formularzu</strong><p>Zmiany dotyczą obecnie edytowanej oferty.</p></div>{field('category', 'ID kategorii eBay')}{field('quantity', 'Ilość', '', 'number')}{field('price', 'Cena stała', '', 'number')}<Button className="al-button" onClick={() => setBulk(false)}>Gotowe</Button></div>}
+    <div className="al-offer-list" data-offer-cards role="list" aria-label="Edytowane oferty">
+      <article className="al-card al-offer" role="listitem">
+        <div className="al-offer-heading">
+          <div className="al-product"><span className="al-thumb">◇</span><div><span className="al-product-title">{offer.name}</span><small>SKU: {offer.sku || '—'} · ID: {offer.id}</small></div></div>
+          <div className="al-form-grid">{field('quantity', 'Ilość', 'al-heading-field', 'number')}{field('price', 'Cena (PLN)', 'al-heading-field', 'number')}</div>
+          <span className="al-match-badge">{draft.ean ? 'Powiązanie przez EAN / GTIN' : 'Brak EAN / GTIN'}</span>
+          <div className="al-strip-options"><button type="button" className="al-strip-option" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Zwiń ofertę' : 'Edytuj ofertę'}</button></div>
+          <button type="button" className="al-link" onClick={cancel}>Usuń</button>
+        </div>
+        <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+          <summary><span className="al-offer-summary-text"><strong>Parametry i dane oferty</strong><small>Tytuł, kategoria, EAN, opis i warunki sprzedaży</small></span><span className="al-offer-chevron" aria-hidden="true">⌄</span></summary>
+          <div className="al-offer-fields">
+            {field('manufacturer', 'Producent')}{field('manufacturerCode', 'Kod producenta')}{field('name', 'Tytuł oferty', 'al-wide')}{field('category', 'ID kategorii eBay')}{field('ean', 'EAN / GTIN')}
+            {select('condition', 'Stan produktu', [['', 'Wybierz stan'], ['new', 'Nowy'], ['used', 'Używany'], ['refurbished', 'Odnowiony']])}
+            <div className="al-full"><p>Parametry kategorii i katalog eBay nie są pobierane w demo.</p></div>
+            {field('sku', 'SKU')}{unavailable('shippingRatesId', 'Cennik wysyłki')}
+            {select('offerTemplate', 'Szablon oferty', [['', 'Opis i zdjęcia produktu']], true)}
+            {unavailable('returnPolicyId', 'Warunki zwrotów')}{unavailable('warrantyId', 'Warunki reklamacji')}
+            {select('handlingDays', 'Wysyłka w ciągu', [['1', '24 godziny'], ['2', '2 dni'], ['3', '3 dni'], ['7', '7 dni']])}{field('responsibleProducerName', 'Producent odpowiedzialny (GPSR)')}
+          </div>
+        </details>
+        <p className="al-offer-feedback" role="status">{feedback}</p>
+      </article>
+    </div>
+    <details className="al-card al-common" open><summary><span>Ustawienia wspólne aukcji</span><span className="al-section-chevron" aria-hidden="true">⌄</span></summary><div className="al-common-body">
+      <div className="al-settings-load"><span>Demo eBay — ustawienia konta nie są pobierane. Zmiany zapisują się tylko w tej przeglądarce.</span></div>
+      <div className="al-form-grid">
+        {select('unit', 'Jednostka', [['', 'Sztuk']], true)}{select('duration', 'Czas trwania', [['', 'Do wyczerpania']], true)}
+        <fieldset className="al-start-date"><legend>Data rozpoczęcia</legend><label><input type="radio" checked readOnly />Wystaw teraz</label><label><input type="radio" disabled />Rozpocznij w określonym momencie</label></fieldset>
+        {select('interval', 'Odstęp czasowy', [['', 'Wystaw jednocześnie']], true)}{select('handlingDays', 'Wysyłka w ciągu', [['1', '24 godziny'], ['2', '2 dni'], ['3', '3 dni'], ['7', '7 dni']])}
+        {unavailable('paymentPolicy', 'Płatność')}{unavailable('shippingRatesId', 'Cennik wysyłki')}{unavailable('warrantyId', 'Warunki reklamacji')}{unavailable('guarantee', 'Informacje o gwarancji')}{unavailable('returnPolicyId', 'Warunki zwrotów')}{unavailable('extras', 'Usługi dodatkowe')}
+        {field('responsibleProducerName', 'Producent odpowiedzialny (GPSR)', 'al-full')}
+        <label className="al-full">Informacje o bezpieczeństwie<Input.TextArea rows={6} maxLength={5000} value={String(draft.safetyInformation || '')} onChange={event => update('safetyInformation', event.target.value)} /></label>
+        {unavailable('sync', 'Synchronizacja stanu')}
+      </div>
+      <label className="al-common-check"><input type="checkbox" disabled />Wznawiaj ofertę automatycznie po zakończeniu (niedostępne w demo)</label>
+      <Button className="al-button" onClick={() => setFeedback('Ustawienia są zastosowane do jednej edytowanej oferty. Zapisz szkic, aby je zachować.')}>Zastosuj ustawienia do wszystkich ofert</Button>
+    </div></details>
+    <div className="al-editor-footer"><div className="al-footer-progress"><strong>{dirty ? 'Niezapisane zmiany' : 'Szkic oferty'}</strong><span>Oferty: 1 · Demo eBay</span></div><div className="al-actions"><Button className="al-button" onClick={() => setBulk(!bulk)}>Wypełnij parametry w ofertach</Button><Button className="al-button" onClick={validate}>Pokaż błędne</Button><Button className="al-button" onClick={() => save()}>Zapisz szkice</Button><Button className="al-button al-primary" onClick={() => Modal.confirm({ title: 'Symulacja publikacji eBay', content: 'Oferta zmieni status wyłącznie w tej przeglądarce. Nic nie zostanie wysłane do eBay.', okText: 'Symuluj publikację', cancelText: 'Anuluj', onOk: () => save(true) })}>Wystaw oferty</Button></div></div>
+  </section>;
+}

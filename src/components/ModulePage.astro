@@ -4,6 +4,7 @@ import IntegrationOverview from './IntegrationOverview.astro';
 import IntegrationsDialogsAnt from './IntegrationsDialogsAnt';
 import AllegroListing from './AllegroListing.astro';
 import AllegroOffers from './AllegroOffers.astro';
+import EbayDemo from './EbayDemo.astro';
 import HelpOverview from './HelpOverview.astro';
 import Analytics from './Analytics.astro';
 import WordpressProductImport from './WordpressProductImport.astro';
@@ -25,8 +26,9 @@ import '../styles/ai-description-settings.css';
 import '../styles/allegro-templates-ant.css';
 interface Props { module: Module; }
 const { module } = Astro.props;
+const ebayDemo = Astro.url.pathname.startsWith('/demo/') && ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 ---
-{!completedModuleSlugs.has(module.slug) && <section class="module-placeholder" aria-label={`${module.name} - w przygotowaniu`}><div class="placeholder-art"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
+{!completedModuleSlugs.has(module.slug) && !ebayDemo && <section class="module-placeholder" aria-label={`${module.name} - w przygotowaniu`}><div class="placeholder-art"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
 {module.slug === 'integracje' && <IntegrationOverview />}
 {module.slug === 'integracje' && <IntegrationsDialogsAnt client:load />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
@@ -45,3 +47,5 @@ const { module } = Astro.props;
 {module.slug === 'uzytkownicy' && <TeamManagement />}
 {module.slug === 'wiadomosci' && <MailboxMessages />}
 {module.slug === 'historia-i-logi' && <div class="activity-history-host"><ActivityHistory client:only="react"><ActivityHistoryFallback slot="fallback" /></ActivityHistory></div>}
+
+{ebayDemo && <EbayDemo mode={module.slug === 'ebay/wystawianie' ? 'listing' : 'offers'} />}

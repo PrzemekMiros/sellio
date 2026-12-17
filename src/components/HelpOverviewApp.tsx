@@ -17,19 +17,20 @@ const functions = [
 
 function HelpContent({ basePath = '/admin' }: Props) {
   const { token } = theme.useToken();
+  const proseStyle = { width: '100%', maxWidth: '76ch', minWidth: 0, overflowWrap: 'anywhere' as const, lineHeight: token.lineHeightLG };
   const href = (path: string) => path.replace(/^\/admin/, basePath);
   const items = functions.map(item => ({
     key: item.title,
     label: <Flex align="flex-start" gap={token.margin}>
       <span aria-hidden="true" style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3, flexShrink: 0 }}>{item.icon}</span>
-      <Flex vertical gap={token.marginXS} style={{ minWidth: 0 }}>
+      <Flex vertical gap={token.marginXS} style={{ ...proseStyle, flex: 1 }}>
         <Text strong style={{ fontSize: token.fontSizeHeading4, lineHeight: token.lineHeightHeading4 }}>{item.title}</Text>
         <Text type="secondary">{item.summary}</Text>
       </Flex>
     </Flex>,
-    children: <Space direction="vertical" size={token.margin} style={{ width: '100%' }}>
-      {item.paragraphs.map(paragraph => <Paragraph key={paragraph} type="secondary" style={{ margin: 0 }}>{paragraph}</Paragraph>)}
-      <Button href={href(item.href)} icon={<RightOutlined />} iconPosition="end" style={{ height: 'auto', minHeight: token.controlHeight, whiteSpace: 'normal' }}>{item.link}</Button>
+    children: <Space direction="vertical" size={token.margin} style={proseStyle}>
+      {item.paragraphs.map(paragraph => <Paragraph key={paragraph} type="secondary" style={{ margin: 0, lineHeight: token.lineHeightLG }}>{paragraph}</Paragraph>)}
+      <Button href={href(item.href)} icon={<RightOutlined />} iconPosition="end" style={{ maxWidth: '100%', height: 'auto', minHeight: token.controlHeight, whiteSpace: 'normal' }}>{item.link}</Button>
     </Space>,
   }));
 
@@ -40,16 +41,16 @@ function HelpContent({ basePath = '/admin' }: Props) {
         <div style={{ minWidth: 0 }}>
           <Text type="secondary">PRZEWODNIK PO SYSTEMIE</Text>
           <Title id="help-title" level={2} style={{ fontSize: token.fontSizeHeading3, lineHeight: token.lineHeightHeading3, margin: `${token.marginSM}px 0 ${token.margin}px` }}>Jak działa SellNexo?</Title>
-          <Paragraph type="secondary" style={{ margin: 0, maxWidth: 820 }}>Porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</Paragraph>
+          <Paragraph type="secondary" style={{ ...proseStyle, margin: 0 }}>Porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</Paragraph>
         </div>
       </Flex>
     </Card>
-    <ConfigProvider theme={{ components: { Collapse: { headerPadding: token.paddingLG, contentPadding: token.paddingLG } } }}>
+    <ConfigProvider theme={{ components: { Collapse: { headerBg: token.colorBgContainer, contentBg: token.colorBgContainer, headerPadding: token.paddingLG, contentPadding: `${token.paddingLG}px ${token.paddingLG}px ${token.paddingLG}px ${token.paddingLG + token.fontSizeHeading3 + token.margin}px` } } }}>
       <Collapse size="middle" items={items} defaultActiveKey={[functions[0].title]} expandIconPosition="end" />
     </ConfigProvider>
-    <Alert type="info" showIcon style={{ padding: token.paddingLG }} icon={<BulbOutlined style={{ fontSize: token.fontSizeHeading3 }} />} message={<Text strong style={{ fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Text>} description={<Flex vertical align="flex-start" gap={token.margin}>
-      <Text>Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
-      <Button href={href('/admin/integracje')} icon={<RightOutlined />} iconPosition="end">Przejdź do integracji</Button>
+    <Alert type="info" showIcon style={{ padding: token.paddingLG }} icon={<BulbOutlined style={{ fontSize: token.fontSizeHeading3 }} />} message={<Text strong style={{ fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Text>} description={<Flex vertical align="flex-start" gap={token.margin} style={proseStyle}>
+      <Text type="secondary">Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
+      <Button type="primary" size="large" href={href('/admin/integracje')} icon={<RightOutlined />} iconPosition="end" style={{ maxWidth: '100%', height: 'auto', minHeight: token.controlHeightLG, paddingInline: token.paddingLG, paddingBlock: token.paddingXS, whiteSpace: 'normal' }}>Przejdź do integracji</Button>
     </Flex>} />
   </Flex>;
 }

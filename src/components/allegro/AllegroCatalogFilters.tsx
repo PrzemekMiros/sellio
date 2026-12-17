@@ -11,8 +11,12 @@ const stockOptions = [
   { value: 'unknown', label: 'Nieokreślony stan' },
 ];
 
+const statusOptions = [{ value: 'listed', label: 'Wystawiony' }, { value: 'activating', label: 'W kolejce' }, { value: 'draft', label: 'Szkic' }, { value: 'missing', label: 'Brak oferty' }, { value: 'checking', label: 'Sprawdzanie' }, { value: 'no-sku', label: 'Brak indeksu' }, { value: 'disconnected', label: 'Połącz konto' }];
+
 export default function AllegroCatalogFilters() {
   const storeRef = useRef<HTMLSelectElement>(null);
+  const statusRef = useRef<HTMLSelectElement>(null);
+  const [status, setStatus] = useState('');
   const stockRef = useRef<HTMLSelectElement>(null);
   const [query, setQuery] = useState('');
   const [store, setStore] = useState('');
@@ -41,7 +45,7 @@ export default function AllegroCatalogFilters() {
   };
 
   return <AdminAntProvider>
-    <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)]" data-products-filters>
+    <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]" data-products-filters>
       <Input className="!h-[42px] !px-3 !text-sm" classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
         prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
         allowClear disabled={locked} value={query} onChange={event => setQuery(event.target.value)} />
@@ -53,6 +57,11 @@ export default function AllegroCatalogFilters() {
         setStock(value);
         if (stockRef.current) { stockRef.current.value = value || ''; notify(stockRef.current, 'change'); }
       }} />
+      <Select data-filter-selected={Boolean(status)} className="!h-[42px] !min-w-0 !text-sm" aria-label="Filtruj status Allegro" placeholder="Status" allowClear disabled={locked} value={status || undefined} options={statusOptions} onChange={value => {
+        setStatus(value || '');
+        if (statusRef.current) { statusRef.current.value = value || ''; notify(statusRef.current, 'change'); }
+      }} />
+      <select hidden ref={statusRef} data-products-status-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie statusy</option>{statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option>{stores.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue={stock}><option value="">Każda dostępność</option>{stockOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
     </div>

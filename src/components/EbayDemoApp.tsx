@@ -1,0 +1,131 @@
+import { useEffect, useState, type Key } from 'react';
+import { Alert, Button, ConfigProvider, Dropdown, Input, Modal, Pagination, Select, Table, Tag, Typography } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
+import { ProTable } from '@ant-design/pro-table';
+import AdminAntProvider from './ui/AdminAntProvider';
+import EbayListingEditor from './EbayListingEditor';
+
+type Row = { id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; category?: string; condition?: string; marketplace?: string; handlingDays?: number; imageUrl?: string };
+type Props = { mode: 'listing' | 'offers' };
+const storageKey = 'sellnexo:demo:ebay:v1';
+const labels = { draft: 'Szkic', active: 'Aktywna', ended: 'Zakończona' };
+const colors = { draft: 'warning', active: 'success', ended: 'default' };
+
+function Content({ mode }: Props) {
+  const [products, setProducts] = useState<Row[]>([]);
+  const [offers, setOffers] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('all');
+  const [stock, setStock] = useState('');
+  const [store, setStore] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [ending, setEnding] = useState(false);
+  const [selected, setSelected] = useState<Key[]>([]);
+  const [editing, setEditing] = useState<Row | null>(null);
+
+  const listing = mode === 'listing';
+  async function load() {
+    setLoading(true); setError('');
+    try {
+      const { previewRequest } = await import('../lib/local-preview');
+      const response = await previewRequest('/v1/admin/wordpress/stores/wp_local/products?limit=2000');
+      if (!response.ok) throw new Error('Nie udało się wczytać katalogu demo.');
+      const data = await response.json();
+      const rows: Row[] = data.products.map((p: any) => ({ id: String(p.id), name: p.name, sku: p.sku || '', price: Number(p.price) || 0, quantity: Math.max(0, Number(p.stock_quantity) || 0), status: 'draft', description: p.description || '' }));
+      const saved = localStorage.getItem(storageKey);
+      const initial: Row[] = saved ? JSON.parse(saved) : rows.slice(0, 8).map((row, i) => ({ ...row, status: i < 5 ? 'active' : i === 5 ? 'ended' : 'draft' }));
+      if (!Array.isArray(initial) || initial.some(row => !row.id || !row.name || !(row.status in labels))) throw new Error('Nie można odczytać zapisanych ofert demo.');
+      setProducts(rows); setOffers(initial); setSelected([]);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Nie udało się wczytać danych.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(); }, []);
+  function persist(next: Row[]) {
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); setOffers(next); setError(''); return true; }
+    catch { setError('Nie można zapisać zmian w przeglądarce. Sprawdź dostępne miejsce i ustawienia prywatności.'); return false; }
+  }
+  function open(row: Row) { setEditing(offers.find(o => o.id === row.id) || row); window.scrollTo({ top: 0 }); }
+  function createDrafts() {
+    const added = products.filter(p => selected.includes(p.id) && !offers.some(o => o.id === p.id));
+    if (persist([...offers, ...added])) { setNotice(`Zapisano szkice: ${added.length}. Istniejące oferty zachowano.`); setSelected([]); }
+  }
+  function changeStatus(nextStatus: Row['status']) {
+    if (persist(offers.map(row => selected.includes(row.id) && (nextStatus === 'active' ? row.status === 'draft' && row.quantity > 0 && row.price > 0 : row.status === 'active') ? { ...row, status: nextStatus } : row))) {
+      setNotice(nextStatus === 'active' ? 'Zasymulowano publikację zaznaczonych szkiców. Nic nie wysłano do eBay.' : 'Zakończono zaznaczone aktywne oferty w demo.'); setSelected([]);
+    }
+  }
+  const rows: Row[] = (listing ? products.map(p => ({ ...p, status: offers.find(o => o.id === p.id)?.status as Row['status'] })) : offers)
+    .filter(row => `${row.name} ${row.sku}`.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')) && (status === 'all' || (row.status || 'none') === status) && (!listing || !stock || (stock === 'available' ? row.quantity > 0 : stock === 'empty' ? row.quantity === 0 : false)));
+  const chosen = offers.filter(row => selected.includes(row.id));
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)));
+  const visible = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const filterChanged = () => { setPage(1); setSelected([]); };
+  const search = <Input disabled={loading} className={listing ? '!h-[42px] !px-3 !text-sm' : undefined} classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Szukaj po nazwie lub SKU" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} prefix={<SearchOutlined className="mr-2 text-[var(--muted)]" />} />;
+  const sizes = <Select aria-label="Na stronę" className={listing ? '!h-9 !w-20' : undefined} disabled={loading} value={pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); filterChanged(); }} />;
+  const selection = { selectedRowKeys: selected, onChange: setSelected, preserveSelectedRowKeys: true, getCheckboxProps: (row: Row) => ({ disabled: loading, 'aria-label': `Zaznacz ${row.name}` }) };
+  const price = (value: number) => <span className="sellnexo-table-price">{value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PLN</span>;
+  const badge = (value: Row['status']) => <Tag color={colors[value]}>{labels[value] || 'Brak oferty'}</Tag>;
+  const actions = <Dropdown trigger={['click']} menu={{ items: listing ? [
+    { key: 'save', label: 'Zapisz jako szkice', disabled: !selected.length, onClick: createDrafts },
+  ] : [
+    { key: 'edit', label: 'Edytuj ofertę', disabled: chosen.length !== 1, onClick: () => open(chosen[0]) },
+    { key: 'publish', label: 'Symuluj publikację', disabled: !chosen.some(r => r.status === 'draft' && r.quantity > 0 && r.price > 0), onClick: () => changeStatus('active') },
+    { key: 'end', label: 'Zakończ oferty', danger: true, disabled: !chosen.some(r => r.status === 'active'), onClick: () => setEnding(true) },
+  ] }}><Button className={listing ? undefined : 'offers-actions'} disabled={loading}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>;
+  return <div className={listing ? 'al-listing' : 'al-listing ao'} data-ebay-demo data-offer-manager={listing ? undefined : true}>
+    {error && <Alert type="error" showIcon message={error} action={<Button onClick={load}>Spróbuj ponownie</Button>} />}
+    {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice('')} />}
+    <div className="min-w-0" hidden={!!editing}>
+    {listing ? <div className="al-card al-catalog-card">
+      <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]" data-products-filters>
+        {search}
+        <Select className="!h-[42px] !text-sm !font-semibold" data-filter-selected={Boolean(store)} aria-label="Wybierz magazyn" disabled={loading} value={store} options={[{ value: '', label: 'Wszystkie magazyny' }, { value: 'wp_local', label: 'Sklep testowy' }]} onChange={value => { setStore(value); filterChanged(); }} />
+        <Select className="!h-[42px] !min-w-0 !flex-1 !text-sm" data-filter-selected={Boolean(stock)} aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={loading} value={stock || undefined} options={[{ value: 'available', label: 'W magazynie' }, { value: 'empty', label: 'Brak w magazynie' }, { value: 'unknown', label: 'Nieokreślony stan' }]} onChange={value => { setStock(value || ''); filterChanged(); }} />
+        <Select className="!h-[42px] !min-w-0 !text-sm" data-filter-selected={status !== 'all'} aria-label="Status eBay" placeholder="Status" allowClear disabled={loading} value={status === 'all' ? undefined : status} options={[{ value: 'none', label: 'Brak oferty' }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} onChange={value => { setStatus(value || 'all'); filterChanged(); }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-[.8rem]">
+        <span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{selected.length > 0 && actions}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3"><strong className="whitespace-nowrap">{rows.length} produktów</strong><span className="text-[var(--muted)]">Na stronę</span>{sizes}
+          <Pagination current={currentPage} pageSize={pageSize} total={rows.length} disabled={loading} showSizeChanger={false} showLessItems className="flex flex-wrap justify-end gap-y-2 [&_.ant-pagination-item]:!size-10 [&_.ant-pagination-item]:!leading-10 [&_.ant-pagination-item_a]:!font-semibold [&_.ant-pagination-prev]:!size-10 [&_.ant-pagination-next]:!size-10 [&_.ant-pagination-item-link]:!rounded-md [&_.ant-pagination-item-link]:!border [&_.ant-pagination-item-link]:!border-[var(--border)]" onChange={setPage} />
+        </div>
+      </div>
+      <div className="al-catalog-table relative pt-px" aria-busy={loading}>
+        <ProTable<Row> loading={loading} dataSource={visible} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} rowSelection={selection} tableAlertRender={false} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} columns={[
+          { title: 'Produkt', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">◇</span><div className="min-w-0"><span className="al-product-title">{row.name}</span><small>[SKU {row.sku}]</small></div></div> },
+          { title: 'Status eBay', width: 160, render: (_, row) => badge(row.status) },
+          { title: 'Stan', width: 110, align: 'right', render: (_, row) => `${row.quantity} szt.` },
+          { title: 'Cena', width: 140, align: 'right', render: (_, row) => price(row.price) },
+          { title: 'Wystaw', width: 190, align: 'right', render: (_, row) => <Button type="primary" disabled={loading} aria-label="Formularz wystawiania" onClick={() => open({ ...row, status: row.status || 'draft' })}>Formularz wystawiania »</Button> },
+        ]} />
+      </div>
+    </div> : <div className="offers-ant-panel">
+      <div className="offers-ant-statuses" role="group" aria-label="Status ofert">
+        {[['all', 'Wszystkie'], ['active', 'Aktywne'], ['draft', 'Szkice'], ['ended', 'Zakończone']].map(([value, label]) => <Button key={value} type="text" className={status === value ? 'is-active' : undefined} disabled={loading} aria-pressed={status === value} onClick={() => { setStatus(value); filterChanged(); }}>{label}<span className={`offer-count offer-count-${value === 'draft' ? 'inactive' : value}`}>{value === 'all' ? offers.length : offers.filter(row => row.status === value).length}</span></Button>)}
+      </div>
+      <div className="offers-ant-tools"><span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{actions}
+        <form className="offers-ant-search offers-ant-search-inline" onSubmit={event => event.preventDefault()}>{search}</form>
+        <nav className="offers-ant-pagination" aria-label="Strony ofert"><strong>{rows.length} ofert</strong><span>Na stronę</span>{sizes}<Button aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</Button><Button aria-current="page">{currentPage}</Button><Button aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)}>›</Button></nav>
+      </div>
+      <div data-offers-table><Table<Row> loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} scroll={{ x: 920 }} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
+        { title: 'Zdjęcie', width: 72, className: 'offer-column-image', render: () => <span className="offer-thumbnail offer-no-image">—</span> },
+        { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><Button type="link" className="offer-title" onClick={() => open(row)}>{row.name}</Button><small>ID demo: {row.id} · Sygnatura: {row.sku}</small></> },
+        { title: 'Ilość w ofercie', width: 110, className: 'offer-column-stock', render: (_, row) => `${row.quantity} szt.` },
+        { title: 'Cena', width: 112, align: 'right', render: (_, row) => price(row.price) },
+        { title: 'Status', width: 132, className: 'offer-column-status', render: (_, row) => <div className="offer-status">{badge(row.status)}{row.status === 'draft' && <Button onClick={() => open(row)}>Popraw szkic</Button>}</div> },
+        { title: 'Czas trwania', width: 170, className: 'offer-duration', render: () => <>Dane demonstracyjne<small>Brak dat publikacji</small></> },
+      ]} /></div>
+    </div>}
+    <p className="ao-source-note">Wersja demonstracyjna eBay. Zmiany zapisują się w tej przeglądarce; publikacja jest symulacją.</p>
+    <Modal open={ending} title="Zakończyć zaznaczone oferty w demo?" okText="Zakończ oferty" cancelText="Anuluj" onCancel={() => setEnding(false)} onOk={() => { changeStatus('ended'); setEnding(false); }}><Typography.Text>Aktywne oferty zostaną oznaczone jako zakończone w tej przeglądarce.</Typography.Text></Modal>
+    </div>
+    {editing && <EbayListingEditor key={editing.id} offer={editing} onCancel={() => setEditing(null)} onSave={next => {
+      if (!persist([...offers.filter(o => o.id !== editing.id), next])) return false;
+      setEditing(null); setNotice('Zapisano ofertę w tej przeglądarce.'); return true;
+    }} />}
+  </div>;
+}
+export default function EbayDemoApp(props: Props) { return <AdminAntProvider><Content {...props} /></AdminAntProvider>; }

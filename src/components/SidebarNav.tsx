@@ -21,13 +21,13 @@ const iconMap: Record<string, ReactNode> = {
 };
 
 const groupKey = (item: NavigationItem) => item.children?.[0]?.slug.split('/')[0] || '';
-const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug);
 
 function linkLabel(entry: Module, activeHref: string, basePath: string) {
   return <a href={entry.href.replace(/^\/admin/, basePath)} title={entry.name} aria-current={entry.href === activeHref ? 'page' : undefined}>{entry.name}</a>;
 }
 
 function buildItems(activeHref: string, basePath: string): NonNullable<MenuProps['items']> {
+  const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug) && !(basePath === '/demo' && ['ebay/wystawianie', 'ebay/oferty'].includes(entry.slug));
   const items: NonNullable<MenuProps['items']> = [];
   let section: string | undefined;
   let sectionItems: NonNullable<MenuProps['items']> | undefined;
