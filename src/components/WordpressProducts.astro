@@ -289,7 +289,7 @@ import '../styles/product-list.css';
     try {
       const settings = await aiRequest('/v1/admin/ai/settings');
       if (!settings.configured || !settings.serverReady) throw new Error('Najpierw skonfiguruj model i klucz w zakładce Model opisów AI.');
-      updateBulkAI({ prompt: settings.prompt || '', promptDisabled: false, status: `Model: ${settings.model}. Gotowe do rozpoczęcia.`, startDisabled: !bulkQueue.length });
+      updateBulkAI({ prompt: settings.prompt || '', defaultPrompt: settings.prompt || '', prompts: Array.isArray(settings.prompts) ? settings.prompts : [], promptDisabled: false, status: `Model: ${settings.model}. Gotowe do rozpoczęcia.`, startDisabled: !bulkQueue.length });
     } catch (error) { updateBulkAI({ status: (error as Error).message }); }
   }
   function closeBulkAI() { if (bulkRunning) { bulkStopRequested = true; updateBulkAI({ stopDisabled: true, status: 'Zatrzymuję po zakończeniu bieżącego produktu…' }); } else bulkAIEvent('close'); }

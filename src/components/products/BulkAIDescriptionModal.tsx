@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Form, Input, List, Modal, Progress, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Form, Input, List, Modal, Progress, Select, Space, Tag, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 
 type BulkResult = { state?: 'success' | 'error'; text: string };
 type BulkState = {
   summary: string;
   prompt: string;
+  defaultPrompt: string;
+  prompts: { id: string; name: string; prompt: string }[];
   promptDisabled: boolean;
   status: string;
   count: string;
@@ -19,7 +21,7 @@ type BulkState = {
 };
 
 const initialState: BulkState = {
-  summary: '', prompt: '', promptDisabled: true, status: '', count: '0 / 0', progress: 0, max: 1,
+  summary: '', prompt: '', defaultPrompt: '', prompts: [], promptDisabled: true, status: '', count: '0 / 0', progress: 0, max: 1,
   empty: true, results: [], startDisabled: true, stopDisabled: true, running: false,
 };
 
@@ -32,11 +34,14 @@ export default function BulkAIDescriptionModal() {
 }
 
 function BulkAIDescriptionModalContent() {
+  const { token } = theme.useToken();
+  const [selectedPrompt, setSelectedPrompt] = useState('');
   const [open, setOpen] = useState(false);
   const [state, setState] = useState(initialState);
 
   useEffect(() => {
     const handleOpen = (event: Event) => {
+      setSelectedPrompt('');
       setState({ ...initialState, ...(event as CustomEvent<Partial<BulkState>>).detail });
       setOpen(true);
     };
@@ -54,7 +59,8 @@ function BulkAIDescriptionModalContent() {
 
   return <Modal
     open={open}
-    title={<div><Typography.Title level={3} style={{ margin: 0 }}>Generuj opisy z AI</Typography.Title><Typography.Text type="secondary">{state.summary}</Typography.Text></div>}
+    title={<div><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Generuj opisy z AI</Typography.Text><div><Typography.Text type="secondary" style={{ fontWeight: 400 }}>{state.summary}</Typography.Text></div></div>}
+    styles={{ content: { padding: token.paddingLG }, header: { padding: 0, marginBottom: token.marginLG }, body: { padding: 0 }, footer: { padding: 0, marginTop: token.marginLG } }}
     width={980}
     centered
     getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body}
@@ -64,15 +70,21 @@ function BulkAIDescriptionModalContent() {
     closable
     maskClosable={!state.running}
     footer={<Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
-      <Button danger={!state.running} disabled={state.stopDisabled} onClick={() => dispatch('stop')}>Zatrzymaj po bieżącym produkcie</Button>
+      <Button disabled={state.stopDisabled} onClick={() => dispatch('stop')}>Zatrzymaj po bieżącym produkcie</Button>
       <Button type="primary" disabled={state.startDisabled} onClick={() => dispatch('start', { prompt: state.prompt })}>Generuj i zapisz opisy</Button>
     </Space>}
   >
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Alert type="warning" showIcon message="Opisy zostaną zastąpione" description="Nowe treści zastąpią krótki i pełny opis zaznaczonych produktów w katalogu Sellnexo. Generowanie może zużywać płatne tokeny." />
       <Form layout="vertical">
-        <Form.Item label="Prompt dla zaznaczonych produktów" extra={<span>Ten sam prompt zostanie użyty dla każdego produktu, wraz z jego danymi. Zmiany dotyczą tylko tej partii i nie zmieniają <a href="/admin/model-opisow-ai">konfiguracji AI</a>. Puste pole użyje zapisanego promptu.</span>}>
-          <Input.TextArea id="bulk-ai-prompt" value={state.prompt} disabled={state.promptDisabled || state.running} rows={7} maxLength={20000} showCount placeholder="Np. pisz językiem korzyści, stosuj krótkie akapity i nie dodawaj niepotwierdzonych informacji." onChange={event => setState(current => ({ ...current, prompt: event.target.value }))} />
+        <Form.Item label="Wybierz zapisany prompt" htmlFor="bulk-ai-prompt-select">
+          <Select id="bulk-ai-prompt-select" size="middle" value={selectedPrompt} disabled={state.promptDisabled || state.running} options={[{ value: '', label: 'Domyślny prompt' }, ...state.prompts.map(item => ({ value: item.id, label: item.name }))]} onChange={value => {
+            setSelectedPrompt(value);
+            setState(current => ({ ...current, prompt: value ? current.prompts.find(item => item.id === value)?.prompt || '' : current.defaultPrompt }));
+          }} />
+        </Form.Item>
+        <Form.Item label="Prompt dla zaznaczonych produktów" htmlFor="bulk-ai-prompt" style={{ marginBottom: 0 }} extra={<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pt-2"><span className="min-w-0 grow basis-64">Ten sam prompt zostanie użyty dla każdego produktu, wraz z jego danymi. Zmiany dotyczą tylko tej partii i nie zmieniają <a href="/admin/model-opisow-ai">konfiguracji AI</a>. Puste pole użyje domyślnego promptu.</span><span id="bulk-ai-prompt-count" className="ml-auto whitespace-nowrap">{state.prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</span></div>}>
+          <Input.TextArea id="bulk-ai-prompt" aria-describedby="bulk-ai-prompt-count" value={state.prompt} disabled={state.promptDisabled || state.running} rows={7} maxLength={20000} placeholder="Np. pisz językiem korzyści, stosuj krótkie akapity i nie dodawaj niepotwierdzonych informacji." onChange={event => setState(current => ({ ...current, prompt: event.target.value }))} />
         </Form.Item>
       </Form>
       <section aria-label="Postęp generowania">

@@ -1,7 +1,7 @@
 import CatalogFiltersLayout from './ui/CatalogFiltersLayout';
 import CatalogPagination from './ui/CatalogPagination';
 import { useEffect, useState, type Key } from 'react';
-import { Alert, Button, ConfigProvider, Dropdown, Input, Modal, Select, Table, Tag, Typography } from 'antd';
+import { Alert, Button, ConfigProvider, Dropdown, Input, Modal, Select, Table, Tag, Typography, theme } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { ProTable } from '@ant-design/pro-table';
 import AdminAntProvider from './ui/AdminAntProvider';
@@ -16,6 +16,7 @@ const labels = { draft: 'Szkic', active: 'Aktywna', ended: 'Zakończona' };
 const colors = { draft: 'warning', active: 'success', ended: 'default' };
 
 function Content({ mode, demo = true }: Props) {
+  const { token } = theme.useToken();
   const [warehouses, setWarehouses] = useState<{ value: string; label: string }[]>([]);
   const [environment, setEnvironment] = useState('');
   const [saving, setSaving] = useState(false);
@@ -135,7 +136,7 @@ function Content({ mode, demo = true }: Props) {
     { key: 'end', label: 'Zakończ oferty', danger: true, disabled: !demo || !chosen.some(r => r.status === 'active'), onClick: () => setEnding(true) },
   ] }}><Button className={listing ? undefined : 'offers-actions'} disabled={loading}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>;
   return <div className={listing ? 'al-listing' : 'al-listing ao'} data-ebay-demo={demo || undefined} data-offer-manager={listing ? undefined : true}>
-    {error && <Alert type="error" showIcon message={error} action={<Button onClick={load}>Spróbuj ponownie</Button>} />}
+    {error && <Alert type="error" showIcon message={error} style={{ marginBottom: token.margin }} action={<Button onClick={load}>Spróbuj ponownie</Button>} />}
     {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice('')} />}
     <div className="min-w-0" hidden={!!editing}>
     {listing ? <div className="al-card al-catalog-card">
