@@ -687,6 +687,36 @@ export default async (request: Request) => {
       return json(await listAllegroOrders(service, accountId));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać zamówień Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503); }
   }
+  if (url.pathname === '/v1/admin/ebay/offers') {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new EbayOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) return json({ error: 'Nieprawidłowa strona.' }, 400);
+      return json(await service.inventoryOffers(accountId, offset));
+    } catch (error) { return json({ error: error instanceof EbayError ? error.message : 'Nie udało się pobrać ofert eBay.' }, error instanceof EbayError ? error.status : 503); }
+  }
+  if (url.pathname === '/v1/admin/ebay/drafts') {
+    try {
+      const service = new EbayOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const storage = getStore('sellnexo-ebay-drafts');
+      const prefix = `${encodeURIComponent(accountId)}/`;
+      if (request.method === 'GET') {
+        const page = await storage.list({ prefix });
+        const drafts = await Promise.all(page.blobs.map(item => storage.get(item.key, { type: 'json' })));
+        return json({ drafts: drafts.filter(Boolean) });
+      }
+      if (request.method === 'PUT') {
+        const draft = await request.json().catch(() => null);
+        if (!draft || typeof draft.id !== 'string' || draft.id.length > 200 || !draft.id || typeof draft.name !== 'string' || !draft.name.trim() || draft.name.length > 80 || typeof draft.sku !== 'string' || draft.sku.length > 200 || !Number.isFinite(draft.price) || draft.price <= 0 || !Number.isSafeInteger(draft.quantity) || draft.quantity < 0 || JSON.stringify(draft).length > 100000 || draft.remote || draft.status !== 'draft') return json({ error: 'Nieprawidłowe dane szkicu.' }, 400);
+        await storage.setJSON(`${prefix}${encodeURIComponent(draft.id)}`, draft);
+        return json({ draft });
+      }
+      return json({ error: 'Niedozwolona metoda.' }, 405);
+    } catch { return json({ error: 'Nie udało się obsłużyć szkiców eBay.' }, 503); }
+  }
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
     try {
       const service = new EbayOAuth();

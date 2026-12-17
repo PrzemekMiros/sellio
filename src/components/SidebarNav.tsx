@@ -27,7 +27,7 @@ function linkLabel(entry: Module, activeHref: string, basePath: string) {
 }
 
 function buildItems(activeHref: string, basePath: string): NonNullable<MenuProps['items']> {
-  const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug) && !(basePath === '/demo' && ['ebay/wystawianie', 'ebay/oferty'].includes(entry.slug));
+  const isPreparing = (entry: Module) => !completedModuleSlugs.has(entry.slug) && !(['ebay/wystawianie', 'ebay/oferty'].includes(entry.slug));
   const items: NonNullable<MenuProps['items']> = [];
   let section: string | undefined;
   let sectionItems: NonNullable<MenuProps['items']> | undefined;

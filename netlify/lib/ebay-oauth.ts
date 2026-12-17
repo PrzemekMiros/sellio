@@ -112,6 +112,37 @@ export class EbayOAuth {
       await this.write(userId, { ...record, tokens }); return tokens.accessToken;
     } catch (error) { await this.write(userId, { ...record, reconnect: true }); throw error; }
   }
+  async inventoryOffers(userId: string, offset = 0) {
+    const token = await this.activeToken(userId);
+    const get = async (path: string) => {
+      const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+      if (response.status === 404 && path.startsWith('offer?')) {
+        const body = await response.json().catch(() => null);
+        if (body?.errors?.some((error: { errorId?: number }) => error.errorId === 25713)) return { offers: [] };
+      }
+      if (!response.ok) throw new EbayError(response.status === 429 ? 'Limit eBay. Spróbuj ponownie później.' : 'Nie udało się pobrać ofert eBay.', response.status === 401 ? 409 : 502);
+      return response.json();
+    };
+    const page = await get(`inventory_item?limit=20&offset=${offset}`);
+    const offers: any[] = [];
+    const items = page.inventoryItems || [];
+    for (let start = 0; start < items.length; start += 4) {
+      const groups = await Promise.all(items.slice(start, start + 4).map(async (item: any) => {
+        const rows: any[] = [];
+        let offerOffset = 0;
+        while (true) {
+          const result = await get(`offer?sku=${encodeURIComponent(item.sku)}&limit=200&offset=${offerOffset}`);
+          for (const offer of result.offers || []) rows.push({ id: offer.offerId, sku: item.sku, name: item.product?.title || item.sku, description: item.product?.description || '', quantity: offer.availableQuantity ?? 0, price: Number(offer.pricingSummary?.price?.value || 0), currency: offer.pricingSummary?.price?.currency || '', status: offer.status === 'PUBLISHED' ? 'active' : 'draft', remote: true, imageUrl: item.product?.imageUrls?.[0] });
+          offerOffset += result.offers?.length || 0;
+          if (offerOffset >= (result.total || 0)) break;
+          if (!result.offers?.length) throw new EbayError('Niekompletna lista ofert eBay.');
+        }
+        return rows;
+      }));
+      offers.push(...groups.flat());
+    }
+    return { offers, total: page.total || 0, nextOffset: offset + (page.inventoryItems?.length || 0), environment: this.config.environment };
+  }
   async check(userId: string) {
     const record = await this.read(userId), account = await this.profile(await this.activeToken(userId));
     if (!record?.tokens) throw new EbayError('Połącz najpierw konto eBay.', 409);

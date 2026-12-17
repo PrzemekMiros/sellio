@@ -29,6 +29,29 @@ const service = () => new EbayOAuth((async (url: string, init?: RequestInit) => 
   requests.push({ url, init }); return response(url, init);
 }) as typeof fetch);
 
+test('inventory offers require the connected owner and preserve currency and environment', async () => {
+  process.env.EBAY_ENVIRONMENT = 'sandbox';
+  const client = service();
+  await client.callback((await begin(client)).request);
+  response = async url => url.includes('/inventory_item?')
+    ? Response.json({ total: 1, inventoryItems: [{ sku: 'A/B', product: { title: 'Real item' } }] })
+    : Response.json({ offers: [{ offerId: '123', status: 'PUBLISHED', availableQuantity: 2, pricingSummary: { price: { value: '12.30', currency: 'EUR' } } }] });
+  const result = await client.inventoryOffers('owner-1');
+  assert.equal(result.environment, 'sandbox');
+  assert.equal(result.offers[0].currency, 'EUR');
+  assert.equal(result.offers[0].status, 'active');
+  assert.equal(result.nextOffset, 1);
+  assert.ok(requests.some(r => r.url.includes('api.sandbox.ebay.com/sell/inventory/v1/offer?sku=A%2FB')));
+  await assert.rejects(client.inventoryOffers('another-owner'), /Połącz/);
+});
+
+test('inventory errors do not become an empty successful list', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  response = async () => Response.json({}, { status: 429 });
+  await assert.rejects(client.inventoryOffers('owner-1'), /Limit eBay/);
+});
+
 async function begin(client: InstanceType<typeof EbayOAuth>, owner = 'owner-1') {
   const start = await client.start(owner), consent = new URL(start.url);
   const state = consent.searchParams.get('state');

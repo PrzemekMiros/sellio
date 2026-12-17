@@ -8,8 +8,9 @@ import '../styles/product-list.css';
 import '../styles/allegro-offers-ant.css';
 import '../styles/allegro-management.css';
 const { mode } = Astro.props as { mode: 'listing' | 'offers' };
+const demo = Astro.url.pathname.startsWith('/demo/');
 const cache = createCache();
-renderToString(createElement(StyleProvider, { cache }, createElement(EbayDemoApp, { mode })));
+renderToString(createElement(StyleProvider, { cache }, createElement(EbayDemoApp, { mode, demo })));
 ---
 <Fragment set:html={extractStyle(cache)} />
-<EbayDemoApp mode={mode} client:load />
+<EbayDemoApp mode={mode} demo={demo} client:load />
