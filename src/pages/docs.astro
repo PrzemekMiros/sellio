@@ -24,7 +24,7 @@ const productExample = `{
   "currency": "PLN",
   "stock_quantity": 8,
   "stock_status": "instock",
-  "images": [{ "id": "45", "url": "https://sklep.pl/img/45.jpg" }],
+  "images": [{ "id": "45", "url": "https://shop.example.com/images/product.jpg" }],
   "modified_at": "2026-11-29T08:00:00Z"
 }`;
 const orderExample = `{
@@ -48,33 +48,36 @@ const orderExample = `{
   <head><ConsentHead /><link rel="canonical" href={new URL('/docs/', Astro.site)} />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Dokumentacja integracji · Sellio</title>
-    <meta name="description" content="Dokumentacja implementacji integracji sklepów, zamówień, produktów i marketplace z Sellio." />
+    <title>Dokumentacja integracji · Sellnexo</title>
+    <meta name="description" content="Dokumentacja implementacji integracji sklepów, zamówień, produktów i marketplace z Sellnexo." />
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
   <body>
+    <a class="skip-link" href="#documentation">Przejdź do treści</a>
     <header class="docs-header">
-      <a class="brand" href="/" aria-label="Sellio - strona główna"><span>s</span>sellio<b>.</b><em>Docs</em></a>
-      <label class="docs-search"><span aria-hidden="true">⌕</span><input type="search" placeholder="Szukaj w dokumentacji" aria-label="Szukaj w dokumentacji" /><kbd>/</kbd></label>
-      <nav aria-label="Nawigacja dokumentacji"><a href="/admin/integracje">Panel Sellio</a><a href="/admin/pomoc-i-kontakt">Pomoc</a><a href="/">PL</a></nav>
+      <a class="brand" href="/" aria-label="Sellnexo - strona główna"><span>s</span>sellnexo<b>.</b><em>Docs</em></a>
+      <div class="search-container"><label class="docs-search"><span aria-hidden="true">⌕</span><input id="docs-search" type="search" placeholder="Szukaj w dokumentacji…" aria-label="Szukaj w dokumentacji" aria-controls="search-results" /><kbd>/</kbd></label><div id="search-results" hidden><p role="status" id="search-status"></p><ul></ul></div></div>
+      <button class="toc-toggle" aria-expanded="false" aria-controls="docs-sidebar" type="button">Spis treści</button>
+      <nav aria-label="Nawigacja dokumentacji"><a href="https://app.sellnexo.pl/admin/integracje">Panel Sellnexo</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt">Pomoc</a><a href="/">PL</a></nav>
     </header>
 
     <div class="docs-layout">
-      <aside class="docs-sidebar" aria-label="Spis treści">
-        <div class="sidebar-tabs"><a class="active" href="#start"><span>◫</span>Przewodnik</a><a href="/admin/pomoc-i-kontakt"><span>ⓘ</span>Pomoc</a></div>
+      <aside id="docs-sidebar" class="docs-sidebar" aria-label="Spis treści">
+        <div class="sidebar-tabs"><a class="active" href="#start"><span>◫</span>Przewodnik</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt"><span>ⓘ</span>Pomoc</a></div>
         <div class="sidebar-group"><strong>Wprowadzenie <span>⌄</span></strong><a href="#start">O dokumentacji</a><a href="#architektura">Architektura integracji</a></div>
         <div class="sidebar-group"><strong>Rozpocznij integrację <span>⌄</span></strong><a href="#connector">Uwierzytelnianie</a><a href="#rejestracja">Rejestracja połączenia</a></div>
         <div class="sidebar-group"><strong>Connector API <span>⌄</span></strong><a href="#produkty">API produktów</a><a href="#zamowienia">Zdarzenia zamówień</a><a href="#statusy">Zmiana statusu</a></div>
-        <div class="sidebar-group"><strong>Wdrożenie <span>⌄</span></strong><a href="#bezpieczenstwo">Bezpieczeństwo</a><a href="#testy">Testowanie integracji</a></div>
-        <div class="sidebar-group"><strong>Marketplace <span>⌄</span></strong><a href="#allegro">Integracja Allegro</a></div>
+        <div class="sidebar-group"><strong>Obsługa integracji <span>⌄</span></strong><a href="#zadania">Zadania i ponowienia</a><a href="#bezpieczenstwo">Bezpieczeństwo</a><a href="#testy">Testowanie integracji</a></div>
+        <div class="sidebar-group"><strong>Marketplace <span>⌄</span></strong><a href="#allegro">Integracja Allegro</a><a href="#ebay">Integracja eBay</a></div>
       </aside>
 
-      <main>
+      <main id="documentation" tabindex="-1">
         <section class="docs-hero" id="start">
-          <p class="kicker">SELLIO DEVELOPER DOCS · API V1</p>
-          <h1>Implementacja integracji z Sellio</h1>
+          <p class="kicker">SELLNEXO DEVELOPER DOCS · API V1</p>
+          <h1>Połącz swój sklep<br />z Sellnexo</h1>
           <p class="lead">Przewodnik dla twórców modułów sklepów internetowych i usług zewnętrznych. Opisuje sposób bezpiecznego łączenia systemu, import katalogu, przekazywanie zamówień i obsługę statusów.</p>
           <div class="status-note"><strong>Aktualny zakres</strong><span>Kontrakt Connector API v1 jest używany przez moduły WooCommerce i PrestaShop. Integracje marketplace wykorzystują osobne mechanizmy OAuth.</span></div>
+          <p>Dokumentacja opisuje publiczny kontrakt integracji. Wszystkie identyfikatory, dane zamówień i adresy sklepu w przykładach są fikcyjne. Wartości w nawiasach ostrych zastąp danymi swojego połączenia wyłącznie w jego bezpiecznej konfiguracji.</p>
         </section>
 
         <div class="docs-cards" aria-label="Najważniejsze działy dokumentacji">
@@ -85,30 +88,31 @@ const orderExample = `{
 
         <section id="architektura">
           <p class="section-label">PODSTAWY</p><h2>Architektura integracji</h2>
-          <p>Integracja sklepu jest dwukierunkowa. Sellio pobiera katalog produktów z zabezpieczonego endpointu sklepu, natomiast moduł sklepu przesyła do Sellio zdarzenia dotyczące zamówień. Każde połączenie jest przypisane do konkretnego użytkownika i organizacji.</p>
-          <div class="flow" aria-label="Przepływ danych"><article><small>SKLEP → SELLIO</small><h3>Zdarzenia</h3><p>Nowe zamówienia, aktualizacje i pełne migawki.</p></article><span>⇄</span><article><small>SELLIO → SKLEP</small><h3>Katalog i statusy</h3><p>Produkty, warianty oraz zmiana statusu zamówienia.</p></article></div>
+          <p>Integracja sklepu jest dwukierunkowa. Sellnexo pobiera katalog produktów z zabezpieczonego endpointu sklepu, natomiast moduł sklepu przesyła do Sellnexo zdarzenia dotyczące zamówień. Każde połączenie jest przypisane do konkretnego użytkownika i organizacji.</p>
+          <div class="flow" aria-label="Przepływ danych"><article><small>SKLEP → SELLNEXO</small><h3>Zdarzenia</h3><p>Nowe zamówienia, aktualizacje i pełne migawki.</p></article><span>⇄</span><article><small>SELLNEXO → SKLEP</small><h3>Katalog i statusy</h3><p>Produkty, warianty oraz zmiana statusu zamówienia.</p></article></div>
           <div class="callout"><strong>Ważne</strong><p>Adresy endpointów po stronie sklepu zależą od platformy. WooCommerce używa WordPress REST API, a PrestaShop kontrolera modułu z parametrem <code>action</code>. Format danych i zasady bezpieczeństwa pozostają wspólne.</p></div>
         </section>
 
         <section id="connector">
           <p class="section-label">AUTORYZACJA</p><h2>Dwa niezależne sekrety</h2>
-          <p>Integracja wykorzystuje dwa tokeny o różnych zastosowaniach. Nie należy ich zamieniać ani przesyłać do przeglądarki użytkownika.</p>
-          <div class="comparison"><article><h3>Token API Sellio</h3><p>Generowany podczas tworzenia połączenia. Moduł przechowuje go po swojej stronie i używa do wysyłania zdarzeń do Sellio.</p><code>Authorization: Bearer &lt;API_TOKEN&gt;</code></article><article><h3>Token katalogu</h3><p>Generowany w module sklepu. Sellio używa go do odczytu produktów i wywołań zwrotnych.</p><code>X-Sellio-Catalog-Token: &lt;TOKEN&gt;</code></article></div>
-          <h3>Sprawdzenie połączenia z Sellio</h3>
+          <p>Integracja wykorzystuje dwa tokeny o różnych zastosowaniach. Wprowadzaj je wyłącznie w uwierzytelnionym formularzu konfiguracji. Żądania integracji wykonuj po stronie serwera; nie osadzaj tokenów w publicznym kodzie strony.</p>
+          <div class="comparison"><article><h3>Token API Sellnexo</h3><p>Generowany podczas tworzenia połączenia. Moduł przechowuje go po swojej stronie i używa do wysyłania zdarzeń do Sellnexo.</p><code>Authorization: Bearer &lt;API_TOKEN&gt;</code></article><article><h3>Token katalogu</h3><p>Generowany w module sklepu. Sellnexo używa go do odczytu produktów i wywołań zwrotnych.</p><code>X-Sellio-Catalog-Token: &lt;TOKEN&gt;</code></article></div>
+          <h3>Sprawdzenie połączenia z Sellnexo</h3>
           <pre><code>GET https://app.sellnexo.pl/v1/connector/connection
 Authorization: Bearer &lt;API_TOKEN&gt;
 X-Sellio-Store-Id: &lt;STORE_ID&gt;</code></pre>
           <p>Prawidłowa odpowiedź musi zawierać zgodny identyfikator sklepu:</p>
           <pre><code>{connectionResponse}</code></pre>
+          <p>Nazwy <code>X-Sellio-Store-Id</code>, <code>X-Sellio-Catalog-Token</code>, przestrzeń <code>sellio/v1</code> i wartość <code>service: "sellio"</code> są częścią obecnego kontraktu API. Zachowaj ich pisownię mimo zmiany nazwy produktu na Sellnexo.</p>
         </section>
 
         <section id="rejestracja">
           <p class="section-label">KONFIGURACJA</p><h2>Rejestracja połączenia</h2>
           <ol>
-            <li>Użytkownik wybiera platformę w sekcji <a href="/admin/integracje">Integracje</a> i podaje adres sklepu oraz token katalogu.</li>
-            <li>Sellio wywołuje endpoint kontrolny modułu i sprawdza wersję kontraktu oraz platformę.</li>
-            <li>Po poprawnej odpowiedzi Sellio tworzy <code>store_id</code> i jednorazowo pokazuje token API dla modułu.</li>
-            <li>Użytkownik zapisuje adres Sellio, <code>store_id</code> i token API w ustawieniach modułu.</li>
+            <li>Użytkownik wybiera platformę w sekcji <a href="https://app.sellnexo.pl/admin/integracje">Integracje</a> i podaje adres sklepu oraz token katalogu.</li>
+            <li>Sellnexo wywołuje endpoint kontrolny modułu i sprawdza wersję kontraktu oraz platformę.</li>
+            <li>Po poprawnej odpowiedzi Sellnexo tworzy <code>store_id</code> i jednorazowo pokazuje token API dla modułu.</li>
+            <li>Użytkownik zapisuje adres Sellnexo, <code>store_id</code> i token API w ustawieniach modułu.</li>
             <li>Moduł wykonuje <code>GET /v1/connector/connection</code>. Dopiero pozytywna odpowiedź oznacza gotowe połączenie.</li>
           </ol>
           <p>Konfiguracja musi przetrwać restart, wylogowanie i odświeżenie strony. Sekrety przechowuj zaszyfrowane lub w systemowym magazynie sekretów platformy.</p>
@@ -134,14 +138,27 @@ X-Sellio-Store-Id: &lt;STORE_ID&gt;
 Idempotency-Key: &lt;UUID_ZDARZENIA&gt;
 Content-Type: application/json</code></pre>
           <pre><code>{orderExample}</code></pre>
-          <p>Każda ponowiona próba musi zachować ten sam <code>event_id</code> i nagłówek <code>Idempotency-Key</code>. Sellio zapisuje zdarzenie tylko raz i zwraca HTTP 202 z <code>accepted: true</code>.</p>
+          <p>Każda ponowiona próba tego samego zdarzenia musi zachować ten sam <code>event_id</code> i nagłówek <code>Idempotency-Key</code>. Nowe zdarzenie otrzymuje nowy identyfikator. HTTP 202 z <code>accepted: true</code> potwierdza przyjęcie zdarzenia; nie oznacza zakończenia wszystkich powiązanych operacji.</p>
         </section>
 
         <section id="statusy">
           <p class="section-label">SYNCHRONIZACJA</p><h2>Statusy zamówień</h2>
-          <p>Sellio pobiera listę statusów dostępnych w danym systemie i przekazuje wybraną wartość do sklepu. Moduł powinien odrzucić nieistniejący status oraz zwrócić aktualny identyfikator zamówienia i zapisany status.</p>
+          <p>Sellnexo pobiera listę statusów dostępnych w danym systemie i przekazuje wybraną wartość do sklepu. Moduł powinien odrzucić nieistniejący status oraz zwrócić aktualny identyfikator zamówienia i zapisany status.</p>
           <div class="endpoint-list"><div><span>WooCommerce</span><code>POST /wp-json/sellio/v1/orders/&#123;id&#125;/status</code></div><div><span>PrestaShop - lista</span><code>GET ?action=order-statuses</code></div><div><span>PrestaShop - zapis</span><code>POST ?action=order-status&amp;id=&#123;id&#125;</code></div></div>
           <pre><code>{'{ "status": "4" }'}</code></pre>
+        </section>
+
+        <section id="zadania">
+          <p class="section-label">PRACA W TLE</p><h2>Zadania, postęp i niepewny wynik</h2>
+          <p>Import zamówień Allegro, publikacja i aktualizacja ofert Allegro oraz import katalogów WooCommerce i PrestaShop korzystają z kolejki zadań. Po przyjęciu operacji sprawdzaj jej wynik w <a href="https://app.sellnexo.pl/admin/zadania">Centrum zadań</a>. Zamknięcie panelu nie anuluje przyjętego zadania. Pozostałe operacje nie muszą korzystać z tego samego mechanizmu.</p>
+          <ul>
+            <li><strong>W kolejce / W trakcie</strong> — zadanie oczekuje lub jest wykonywane. Nie zlecaj ponownie tej samej operacji.</li>
+            <li><strong>Oczekuje na ponowienie</strong> — kolejna próba nastąpi po wymaganej przerwie, również po przekroczeniu limitu API.</li>
+            <li><strong>Ukończone</strong> — wynik został potwierdzony. Sprawdź dane w docelowym katalogu lub na koncie marketplace.</li>
+            <li><strong>Błąd</strong> — sprawdź komunikat i konfigurację. Użyj bezpiecznego ponowienia tylko wtedy, gdy panel udostępnia tę opcję.</li>
+            <li><strong>Wymaga rozstrzygnięcia</strong> — dostawca mógł wykonać operację mimo braku odpowiedzi. Użyj „Sprawdź wynik”; jeśli panel tego wymaga, wskaż identyfikator oferty u dostawcy. Nie twórz drugiej oferty w celu obejścia tego stanu.</li>
+          </ul>
+          <p>We własnym module respektuj <code>Retry-After</code> i stosuj ograniczoną liczbę prób z rosnącym opóźnieniem. Timeout operacji zapisu nie dowodzi, że zapis się nie odbył. Przed ponowieniem sprawdź wynik u dostawcy lub skieruj sprawę do ręcznej weryfikacji.</p>
         </section>
 
         <section id="bezpieczenstwo">
@@ -152,7 +169,9 @@ Content-Type: application/json</code></pre>
             <li>Token API szyfruj przed zapisem. Nie umieszczaj sekretów w logach, HTML ani localStorage.</li>
             <li>Waliduj <code>store_id</code>, typ zdarzenia, identyfikator idempotencji i strukturę danych.</li>
             <li>Stosuj limit czasu żądań, ograniczone ponowienia i exponential backoff dla błędów przejściowych.</li>
-            <li>Błędy 401/403 wymagają zatrzymania kolejki i ponownej konfiguracji, a nie bezterminowego ponawiania.</li>
+            <li>Przy 401/403 sprawdź ważność tokenu i zakres uprawnień. Dla OAuth wykorzystaj przewidziane odświeżenie tokenu; ponownej zgody wymagaj dopiero, gdy połączenia nie można odnowić. Nie ponawiaj bez końca niedozwolonych żądań.</li>
+            <li>Nie dołączaj do zgłoszeń tokenów, haseł, kluczy szyfrowania, ciasteczek sesji ani pełnych plików konfiguracji. Usuń dane klientów z logów i zrzutów ekranu.</li>
+            <li>Do diagnozy przekaż nazwę integracji, czas zdarzenia, kod błędu i identyfikator zadania przez uwierzytelniony kanał pomocy. Dane dostępowe udostępniaj wyłącznie uprawnionym administratorom w bezpiecznym magazynie sekretów.</li>
           </ul>
         </section>
 
@@ -162,11 +181,14 @@ Content-Type: application/json</code></pre>
             <li>Utwórz połączenie i potwierdź je przez endpoint <code>/connection</code>.</li>
             <li>Pobierz pierwszą i kolejną stronę produktów; sprawdź brak duplikatów.</li>
             <li>Zmień produkt w sklepie i sprawdź import przyrostowy z <code>modified_after</code>.</li>
-            <li>Utwórz zamówienie i potwierdź pojawienie się go w panelu Sellio.</li>
+            <li>Utwórz zamówienie i potwierdź pojawienie się go w panelu Sellnexo.</li>
             <li>Wyślij to samo zdarzenie ponownie z identycznym UUID - nie może powstać drugi rekord.</li>
-            <li>Zmień status w Sellio i potwierdź zmianę w sklepie.</li>
+            <li>Zmień status w Sellnexo i potwierdź zmianę w sklepie.</li>
             <li>Sprawdź zachowanie po błędnym tokenie, timeout i odpowiedź HTTP 429.</li>
+            <li>Dla operacji kolejkowanych zamknij panel, otwórz go ponownie i sprawdź wynik tego samego zadania. W środowisku testowym zweryfikuj wznowienie po przerwaniu wykonania.</li>
+            <li>Zasymuluj utratę odpowiedzi po zapisie u dostawcy. Potwierdź, że sprawdzenie wyniku nie tworzy duplikatu.</li>
           </ol>
+          <p>Rozróżniaj test na atrapach API, test w środowisku Sandbox i sprawdzenie na rzeczywistym koncie. Samo poprawne połączenie OAuth nie potwierdza importu, publikacji ani synchronizacji. Każdy z tych przepływów wymaga osobnego sprawdzenia.</p>
         </section>
 
         <section id="allegro" class="allegro-section">
@@ -174,33 +196,90 @@ Content-Type: application/json</code></pre>
           <p>Allegro nie korzysta z kontraktu sklepowego Connector API. Konto sprzedawcy jest łączone przez OAuth 2.0 Authorization Code z PKCE, a tokeny są przechowywane wyłącznie po stronie serwera. Szczegółowa strona opisuje zakresy uprawnień, proces autoryzacji, bezpieczeństwo i procedurę weryfikacji.</p>
           <a class="docs-button" href="/integracja-allegro/">Otwórz dokumentację integracji Allegro <span>→</span></a>
         </section>
+        <section id="ebay">
+          <p class="section-label">MARKETPLACE</p><h2>Integracja z eBay</h2>
+          <p>Obecny zakres obejmuje połączenie konta przez OAuth, odczyt profilu, sprawdzenie połączenia i jego odłączenie. Import ofert i zamówień oraz synchronizacja stanów eBay nie są jeszcze dostępne w tym przepływie.</p>
+          <ol>
+            <li>Administrator konfiguruje aplikację eBay dla wybranego środowiska. Klucze aplikacji i identyfikator przekierowania muszą pochodzić z tego samego środowiska.</li>
+            <li>W sekcji Integracje wybierz eBay i rozpocznij łączenie konta. Zgodę nadajesz na stronie eBay; nie podawaj hasła marketplace w Sellnexo.</li>
+            <li>Po powrocie do panelu sprawdź nazwę połączonego konta i wykonaj sprawdzenie połączenia.</li>
+          </ol>
+          <p>Sandbox służy do testów i wymaga konta testowego. Połączenie testowe nie zapewnia dostępu do rzeczywistych ofert. Nie traktuj poprawnej autoryzacji aplikacji jako potwierdzenia połączenia konta sprzedawcy.</p>
+        </section>
       </main>
     </div>
-    <footer><span>© {new Date().getFullYear()} Sellio</span><a href="/">Strona główna</a><a href="/admin/pomoc-i-kontakt">Pomoc i kontakt</a></footer>
-  <ConsentBanner /></body>
+    <footer><span>© {new Date().getFullYear()} Sellnexo</span><a href="/">Strona główna</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt">Pomoc i kontakt</a></footer>
+  <ConsentBanner />
+
+<script>
+  const search = document.querySelector<HTMLInputElement>('#docs-search')!;
+  const results = document.querySelector<HTMLElement>('#search-results')!;
+  const list = results.querySelector('ul')!;
+  const sections = [...document.querySelectorAll<HTMLElement>('main > section[id]')];
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.sidebar-group a')];
+  const toggle = document.querySelector<HTMLButtonElement>('.toc-toggle')!;
+  const sidebar = document.querySelector<HTMLElement>('.docs-sidebar')!;
+  const normalize = (text: string) => text.toLocaleLowerCase('pl').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+  search.addEventListener('input', () => {
+    const query = normalize(search.value.trim());
+    list.replaceChildren();
+    results.hidden = !query;
+    if (!query) return;
+    const matches = sections.filter(section => normalize(section.textContent || '').includes(query));
+    document.querySelector('#search-status')!.textContent = matches.length ? `Znalezione sekcje: ${matches.length}` : 'Brak wyników. Spróbuj np. „token”, „zadania” lub „eBay”.';
+    matches.forEach(section => {
+      const item = document.createElement('li'), link = document.createElement('a');
+      link.href = `#${section.id}`;
+      link.textContent = section.querySelector('h1,h2')?.textContent || section.id;
+      link.addEventListener('click', () => { results.hidden = true; section.tabIndex = -1; section.focus({ preventScroll: true }); });
+      item.append(link); list.append(item);
+    });
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === '/' && !(event.target instanceof HTMLElement && (event.target.closest('input,textarea,select') || event.target.isContentEditable))) { event.preventDefault(); search.focus(); }
+    if (event.key === 'Escape') { results.hidden = true; sidebar.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); }
+  });
+  document.addEventListener('click', event => { if (!(event.target as Element).closest('.search-container')) results.hidden = true; });
+  toggle.addEventListener('click', () => { const open = sidebar.classList.toggle('is-open'); toggle.setAttribute('aria-expanded', String(open)); });
+  links.forEach(link => link.addEventListener('click', () => { sidebar.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); const section = document.querySelector<HTMLElement>(link.hash); if (section) { section.tabIndex = -1; section.focus({ preventScroll: true }); } }));
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) links.forEach(link => { if (link.hash === `#${entry.target.id}`) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current'); }); });
+  }, { rootMargin: '-15% 0px -65% 0px' });
+  sections.forEach(section => observer.observe(section));
+  document.querySelectorAll('pre').forEach((pre, index) => {
+    const wrapper = document.createElement('div'); wrapper.className = 'code-example';
+    pre.before(wrapper); wrapper.append(pre); pre.tabIndex = 0;
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code'; button.textContent = 'Kopiuj'; button.setAttribute('aria-label', `Kopiuj przykład ${index + 1}`);
+    const feedback = document.createElement('span'); feedback.className = 'copy-feedback'; feedback.setAttribute('role', 'status');
+    button.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.querySelector('code')?.textContent || ''); feedback.textContent = 'Skopiowano'; } catch { feedback.textContent = 'Zaznacz i skopiuj kod ręcznie.'; } });
+    wrapper.prepend(button, feedback);
+  });
+</script>
+</body>
 </html>
 
 <style>
   :global(*) { box-sizing: border-box; }
-  :global(html) { scroll-behavior: smooth; scroll-padding-top: 96px; background: var(--ink); }
-  :global(body) { margin: 0; color: color-mix(in srgb, var(--black) 5%, var(--paper)); background: color-mix(in srgb, var(--black) 90%, var(--paper)); font: 15px/1.72 Inter, ui-sans-serif, system-ui, sans-serif; }
-  .docs-header { position: sticky; top: 0; z-index: 10; height: 80px; display: grid; grid-template-columns: 290px minmax(280px, 440px) 1fr; align-items: center; gap: 28px; padding: 0 30px; border-bottom: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
-  .brand { display: flex; align-items: center; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); font-size: 25px; font-weight: 850; text-decoration: none; letter-spacing: -.8px; }.brand span { display: inline-grid; width: 34px; height: 34px; margin-right: 9px; place-items: center; border-radius: 10px; color: var(--paper); background: var(--accent); }.brand b { color: var(--accent); }.brand em { margin-left: 12px; color: color-mix(in srgb, var(--accent) 70%, var(--paper)); font-size: 17px; font-style: normal; letter-spacing: 0; }
-  .docs-search { height: 48px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); border-radius: 11px; color: color-mix(in srgb, var(--black) 30%, var(--paper)); background: color-mix(in srgb, var(--black) 90%, var(--paper)); }.docs-search input { min-width: 0; border: 0; outline: 2px solid var(--accent); outline-offset: -2px; color: var(--paper); background: transparent; font: inherit; }.docs-search input::placeholder { color: color-mix(in srgb, var(--black) 30%, var(--paper)); }.docs-search kbd { min-width: 21px; padding: 1px 5px; border: 1px solid color-mix(in srgb, var(--ink) 70%, var(--paper)); border-radius: 4px; text-align: center; font: 11px/18px inherit; }
-  .docs-header nav { display: flex; justify-content: flex-end; gap: 24px; align-items: center; }.docs-header nav a { color: color-mix(in srgb, var(--black) 20%, var(--paper)); font-size: 13px; font-weight: 650; text-decoration: none; }.docs-header nav a:hover { color: color-mix(in srgb, var(--accent) 90%, var(--paper)); }
-  .docs-layout { display: grid; grid-template-columns: 375px minmax(0, 1fr); }
-  .docs-sidebar { position: sticky; top: 80px; height: calc(100vh - 80px); align-self: start; overflow-y: auto; padding: 20px 20px 45px 30px; border-right: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); background: color-mix(in srgb, var(--ink) 95%, var(--paper)); }.sidebar-tabs { display: grid; gap: 5px; margin-bottom: 34px; padding: 6px; border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)); border-radius: 12px; background: color-mix(in srgb, var(--black) 90%, var(--paper)); }.sidebar-tabs a { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 8px; color: color-mix(in srgb, var(--ink) 25%, var(--paper)); font-weight: 700; text-decoration: none; }.sidebar-tabs a.active { color: var(--paper); background: color-mix(in srgb, var(--black) 80%, var(--paper)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 20%, var(--ink)); }.sidebar-tabs span { color: color-mix(in srgb, var(--accent) 90%, var(--paper)); }.sidebar-group { display: grid; margin: 0 0 14px; padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); }.sidebar-group strong { display: flex; justify-content: space-between; margin-left: -11px; padding: 5px 0 7px; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); font-size: 14px; }.sidebar-group strong span { color: color-mix(in srgb, var(--ink) 45%, var(--paper)); }.sidebar-group a { padding: 4px 0 4px 19px; color: color-mix(in srgb, var(--black) 25%, var(--paper)); font-size: 13px; text-decoration: none; }.sidebar-group a:hover { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); }
-  main { min-width: 0; width: min(1120px, calc(100% - 64px)); margin: 0 auto; padding: 40px 0 100px; }.docs-hero { padding: 48px 50px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); background: radial-gradient(circle at 87% 12%, color-mix(in srgb, var(--accent) 19%, transparent), transparent 35%), color-mix(in srgb, var(--black) 90%, var(--paper)); }.kicker,.section-label { margin: 0; color: color-mix(in srgb, var(--accent) 90%, var(--paper)); font-size: 11px; font-weight: 800; letter-spacing: .12em; }.docs-hero .kicker { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
-  h1 { max-width: 760px; margin: 13px 0 19px; font-size: clamp(36px, 5vw, 58px); line-height: 1.06; letter-spacing: -2px; }.lead { max-width: 830px; color: color-mix(in srgb, var(--ink) 20%, var(--paper)); font-size: 18px; line-height: 1.65; }.status-note { display: grid; grid-template-columns: 130px 1fr; gap: 15px; margin-top: 28px; padding: 17px 19px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }.status-note span { color: color-mix(in srgb, var(--ink) 20%, var(--paper)); }
-  .docs-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 28px 0 4px; }.docs-cards a { min-height: 170px; display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: start; padding: 25px; border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)); color: inherit; background: linear-gradient(135deg, color-mix(in srgb, var(--paper) 5%, var(--ink)), color-mix(in srgb, var(--paper) 10%, var(--black))); text-decoration: none; }.docs-cards a:nth-child(2) { background: linear-gradient(135deg, color-mix(in srgb, var(--paper) 5%, var(--ink)), color-mix(in srgb, var(--paper) 10%, var(--black))); }.docs-cards a:nth-child(3) { background: linear-gradient(135deg, color-mix(in srgb, var(--paper) 5%, var(--ink)), color-mix(in srgb, var(--paper) 10%, var(--black))); }.docs-cards strong { display: block; margin-bottom: 9px; font-size: 18px; }.docs-cards small { display: block; color: color-mix(in srgb, var(--black) 30%, var(--paper)); line-height: 1.55; }.docs-cards b { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); }.card-icon { display: grid; width: 37px; height: 37px; place-items: center; border: 1px solid color-mix(in srgb, var(--accent) 90%, var(--paper)); border-radius: 6px; color: color-mix(in srgb, var(--accent) 65%, var(--paper)); background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 800; }
-  main > section:not(.docs-hero) { padding: 54px 50px; border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)); border-top: 0; background: color-mix(in srgb, var(--black) 90%, var(--paper)); }h2 { margin: 7px 0 17px; font-size: 30px; line-height: 1.25; letter-spacing: -.7px; }h3 { margin: 25px 0 10px; font-size: 18px; }p { max-width: 900px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }a { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); text-underline-offset: 3px; }li { margin: 9px 0; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-  .flow,.comparison { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; margin: 25px 0; }.flow article,.comparison article { min-height: 150px; padding: 22px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }.flow > span { color: var(--accent); font-size: 30px; }.flow small { color: color-mix(in srgb, var(--accent) 80%, var(--paper)); font-weight: 800; }.flow h3,.comparison h3 { margin: 6px 0; }.comparison { grid-template-columns: 1fr 1fr; }.comparison article code { display: block; margin-top: 18px; }
-  .callout { margin: 24px 0; padding: 18px 20px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }.callout p { margin: 5px 0 0; }
-  pre { margin: 18px 0; padding: 20px; overflow-x: auto; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); color: color-mix(in srgb, var(--ink) 10%, var(--paper)); background: var(--ink); font: 13px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; }code { overflow-wrap: anywhere; color: color-mix(in srgb, var(--accent) 70%, var(--paper)); font: .9em ui-monospace, SFMono-Regular, Consolas, monospace; }pre code { color: inherit; }
-  .endpoint-list { display: grid; gap: 9px; margin: 19px 0; }.endpoint-list div { display: grid; grid-template-columns: 155px 1fr; gap: 14px; padding: 13px 16px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }.endpoint-list span { font-weight: 750; }.field-list { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0; }.field-list code { padding: 5px 8px; border: 1px solid color-mix(in srgb, var(--paper) 20%, var(--ink)); border-radius: 5px; background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
-  .table-wrap { overflow-x: auto; }table { width: 100%; border-collapse: collapse; background: color-mix(in srgb, var(--paper) 15%, var(--black)); }th,td { padding: 13px 15px; border: 1px solid color-mix(in srgb, var(--ink) 80%, var(--paper)); text-align: left; vertical-align: top; }th { background: color-mix(in srgb, var(--paper) 10%, var(--ink)); }
-  .allegro-section { margin-top: 28px; border-top: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)) !important; background: radial-gradient(circle at 90% 20%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 35%), color-mix(in srgb, var(--paper) 10%, var(--black)) !important; }.docs-button { display: inline-flex; gap: 12px; align-items: center; margin-top: 14px; padding: 12px 18px; border-radius: 25px; color: var(--paper); background: color-mix(in srgb, var(--accent) 90%, var(--ink)); font-weight: 750; text-decoration: none; }
-  footer { min-height: 85px; display: flex; justify-content: center; align-items: center; gap: 26px; padding: 20px; border-top: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); background: var(--ink); color: color-mix(in srgb, var(--ink) 45%, var(--paper)); font-size: 13px; }footer a { color: inherit; }
-  @media (max-width: 1050px) { .docs-header { grid-template-columns: auto minmax(240px, 1fr); }.docs-header nav { display: none; }.docs-layout { grid-template-columns: 285px minmax(0, 1fr); }.docs-cards { grid-template-columns: 1fr; }.docs-cards a { min-height: 110px; } }
-  @media (max-width: 760px) { .docs-search,.docs-sidebar { display: none; }.docs-header { display: flex; height: 68px; padding: 0 18px; }.docs-layout { display: block; }.docs-header nav { display: none; }main { width: min(100% - 28px, 720px); padding-top: 20px; }.docs-hero,main > section:not(.docs-hero) { padding: 30px 23px; }.flow { grid-template-columns: 1fr; }.flow > span { transform: rotate(90deg); justify-self: center; }.comparison { grid-template-columns: 1fr; }.status-note,.endpoint-list div { grid-template-columns: 1fr; }.docs-cards { margin-top: 14px; } }
+  :global(html) { scroll-behavior: smooth; scroll-padding-top: 100px; background: var(--surface-deep); }
+  :global(body) { margin: 0; color: var(--text); background: var(--surface-deep); font: 15px/1.75 Inter, ui-sans-serif, system-ui, sans-serif; }
+  :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+  a { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); text-underline-offset: 4px; }
+  button,input { font: inherit; }
+  .skip-link { position: fixed; top: -100px; left: 16px; z-index: 30; padding: 12px; background: var(--surface); }.skip-link:focus { top: 12px; }
+  .docs-header { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 248px minmax(200px, 480px) 1fr; gap: 32px; align-items: center; min-height: 80px; padding: 16px 32px; background: var(--surface-deep); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; color: var(--text); font-size: 25px; font-weight: 850; letter-spacing: -1px; text-decoration: none; }.brand span { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 10px; border-radius: 11px; background: var(--accent); color: var(--paper); }.brand b { color: var(--accent); }.brand em { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--border); color: var(--muted); font-size: 13px; font-style: normal; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
+  .search-container { position: relative; min-width: 0; }.docs-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--page-background); color: var(--muted); }.docs-search:focus-within { border-color: var(--accent); }.docs-search input { width: 100%; min-width: 0; background: transparent; color: var(--text); border: 0; outline: none; }.docs-search input::placeholder { color: var(--muted); }kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  #search-results { position: absolute; top: calc(100% + 8px); width: 100%; max-height: 60vh; overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 16px 40px color-mix(in srgb, var(--black) 40%, transparent); }#search-status { margin: 0; font-size: 13px; }#search-results ul { list-style: none; padding: 0; margin: 8px 0 0; }#search-results :global(a) { display: block; padding: 10px 0; }
+  .docs-header nav { display: flex; justify-content: flex-end; gap: 20px; }.docs-header nav a { color: var(--muted); text-decoration: none; font-size: 13px; }.docs-header nav a:last-child { display: none; }.toc-toggle { display: none; }
+  .docs-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); max-width: 1560px; margin: auto; }.docs-sidebar { position: sticky; top: 80px; height: calc(100dvh - 80px); overflow: auto; padding: 28px 24px; border-right: 1px solid var(--border); }.sidebar-tabs { display: flex; gap: 20px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }.sidebar-tabs a { text-decoration: none; color: var(--muted); font-size: 13px; }.sidebar-tabs .active { color: var(--text); }.sidebar-tabs span { margin-right: 6px; }.sidebar-group { display: grid; gap: 2px; margin-bottom: 22px; }.sidebar-group strong { font-size: 12px; color: var(--muted); margin: 0 10px 6px; }.sidebar-group strong span { display: none; }.sidebar-group a { text-decoration: none; padding: 7px 10px; color: var(--muted); border-radius: 6px; font-size: 13px; }.sidebar-group a:hover { background: var(--surface); color: var(--text); }.sidebar-group a[aria-current] { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 2px 0 var(--accent); }
+  main { min-width: 0; width: min(100% - 96px, 920px); margin: auto; padding: 56px 0 80px; }main > section { padding: 48px 0; border-bottom: 1px solid var(--border); }.docs-hero { padding: 0 0 28px; border: 0; }.kicker,.section-label { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); font-size: 11px; font-weight: 700; letter-spacing: .12em; margin: 0 0 12px; }h1 { margin: 16px 0 24px; font-size: clamp(36px, 4vw, 56px); letter-spacing: -.045em; line-height: 1.12; }h2 { font-size: 28px; line-height: 1.3; letter-spacing: -.025em; margin: 0 0 20px; }h3 { font-size: 17px; line-height: 1.45; margin: 26px 0 12px; }p,li { color: var(--muted); }p { margin: 12px 0; }li { margin: 10px 0; }li strong { color: var(--text); }ul,ol { padding-left: 22px; }.lead { font-size: 18px; max-width: 720px; }.status-note { display: grid; gap: 5px; margin: 24px 0 20px; padding: 16px 20px; background: var(--page-background); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; }.status-note span { color: var(--muted); font-size: 14px; }
+  .docs-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 16px 0; }.docs-cards a { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--page-background); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }.docs-cards a:hover { border-color: var(--accent); background: var(--surface); }.docs-cards a div { grid-column: 1/-1; }.docs-cards strong { display: block; margin-bottom: 8px; font-size: 15px; }.docs-cards small { color: var(--muted); line-height: 1.6; display: block; }.docs-cards b { grid-column: 2; grid-row: 1; color: var(--muted); }.card-icon { color: var(--accent); font-size: 20px; }
+  .flow,.comparison { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; margin: 24px 0; align-items: stretch; }.comparison { grid-template-columns: repeat(2,minmax(0,1fr)); }.flow article,.comparison article { min-width: 0; padding: 20px; background: var(--page-background); border: 1px solid var(--border); border-radius: 8px; }.flow > span { align-self: center; color: var(--accent); }.flow small { color: var(--muted); font-size: 11px; }.flow h3,.comparison h3 { margin-top: 6px; }.comparison code { display: block; margin-top: 16px; }.callout { padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--page-background); margin: 24px 0; }.callout p { margin-bottom: 0; }
+  code { color: color-mix(in srgb, var(--accent) 65%, var(--paper)); font: .88em/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }pre { max-width: 100%; margin: 0; padding: 20px; overflow: auto; font-size: 14px; }pre code { color: var(--text); overflow-wrap: normal; }
+  :global(.code-example) { position: relative; margin: 20px 0; padding-top: 42px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--black) 25%, var(--ink)); overflow: hidden; }:global(.copy-code) { position: absolute; right: 12px; top: 10px; border: 1px solid var(--border); border-radius: 5px; padding: 3px 10px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 12px; line-height: 1.8; cursor: pointer; }:global(.copy-feedback) { display: block; color: var(--muted); font-size: 12px; padding: 0 20px; }
+  .endpoint-list { display: grid; gap: 8px; margin: 20px 0; }.endpoint-list div { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--page-background); }.endpoint-list span { font-size: 13px; }.field-list { display: flex; flex-wrap: wrap; gap: 7px; }.field-list code { padding: 4px 8px; background: var(--surface); border-radius: 5px; color: var(--muted); }.table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; }table { width: 100%; border-collapse: collapse; }th,td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }th { background: var(--surface); font-size: 13px; }td { color: var(--muted); }tr:last-child td { border-bottom: 0; }.docs-button { display: inline-flex; gap: 12px; padding: 12px 18px; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; }.docs-button:hover { border-color: var(--accent); }
+  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; padding: 28px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }footer a { color: inherit; }
+  @media(max-width:1100px) { .docs-header { grid-template-columns: 220px 1fr; gap: 24px; }.docs-header nav { display: none; }.docs-layout { grid-template-columns: 240px minmax(0,1fr); }main { width: calc(100% - 56px); }.docs-cards { grid-template-columns: 1fr; }.docs-cards a { grid-template-columns: auto 1fr auto; align-items: center; }.docs-cards a div { grid-column: auto; }.docs-cards b { grid-column: 3; }.comparison { grid-template-columns: 1fr; } }
+  @media(max-width:760px) { :global(html) { scroll-padding-top: 150px; }.docs-header { grid-template-columns: 1fr auto; gap: 12px; padding: 14px 18px; }.brand { font-size: 23px; }.brand em { font-size: 12px; }.search-container { grid-row: 2; grid-column: 1/-1; }.toc-toggle { display: block; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; color: var(--text); background: var(--surface); font-size: 12px; }.docs-layout { display: block; }.docs-sidebar { display: none; position: fixed; top: 132px; left: 0; right: 0; height: calc(100dvh - 132px); z-index: 15; background: var(--surface-deep); padding: 24px; }.docs-sidebar.is-open { display: block; }.sidebar-group a { padding: 10px; }.sidebar-tabs { display: none; }main { width: calc(100% - 36px); padding: 32px 0 48px; }main > section { padding: 36px 0; }.docs-hero { padding-top: 0; }h1 { font-size: 38px; }h2 { font-size: 25px; }.lead { font-size: 16px; }.flow { grid-template-columns: 1fr; }.flow > span { justify-self: center; transform: rotate(90deg); }.endpoint-list div { grid-template-columns: 1fr; gap: 6px; }pre { padding: 16px; }.docs-cards a { padding: 16px; }.status-note { padding: 14px 16px; } }
+  @media(prefers-reduced-motion:reduce) { :global(html) { scroll-behavior: auto; }.docs-cards a { transition: none; } }
 </style>
