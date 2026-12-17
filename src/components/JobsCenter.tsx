@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
 type Job = { id: string; kind: string; status: string; progress: number; attempts: number; max_attempts: number;
-  next_attempt_at: string; created_at: string; error_code?: string; canRetry: boolean };
+  next_attempt_at: string; created_at: string; error_code?: string; canRetry: boolean; canReconcile?: boolean; needsOfferId?: boolean; result?: { offerId?: string; imported?: number } };
+const kinds: Record<string, string> = { 'orders.allegro.import': 'Import zamówień Allegro', 'allegro.offer.publish': 'Publikacja oferty Allegro', 'allegro.offer.sync': 'Aktualizacja oferty Allegro', 'catalog.sync': 'Import katalogu sklepu' };
 const labels: Record<string, string> = { queued: 'W kolejce', running: 'W trakcie', retry_wait: 'Oczekuje na ponowienie', succeeded: 'Ukończone', failed: 'Błąd', unknown: 'Wymaga rozstrzygnięcia' };
 const errors: Record<string, string> = { worker_lease_expired: 'Praca przerwana. Zadanie odzyskano po zatrzymaniu workera.', integration_requires_attention: 'Sprawdź połączenie i uprawnienia integracji.', rate_limited: 'Limit API. Ponowienie po wymaganej przerwie.', temporary_failure: 'Przejściowy błąd połączenia.', provider_result_unknown: 'Wynik u dostawcy jest nieznany. Przed kolejną operacją trzeba go zweryfikować.' };
 export default function JobsCenter() {
@@ -13,6 +14,8 @@ export default function JobsCenter() {
   const [busy, setBusy] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  const [resolve, setResolve] = useState<Job>();
+  const [offerId, setOfferId] = useState('');
   useEffect(() => {
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -28,13 +31,14 @@ export default function JobsCenter() {
     void load();
     return () => { disposed = true; clearTimeout(timer); };
   }, [refresh]);
-  const retry = async (id: string) => {
+  const retry = async (id: string, reconcile = false) => {
     setBusy(id);
     try {
-      const response = await authenticatedFetch(`/v1/admin/jobs/${id}/retry`, { method: 'POST' });
+      const response = await authenticatedFetch(`/v1/admin/jobs/${id}/${reconcile ? 'reconcile' : 'retry'}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reconcile && resolve?.needsOfferId ? { offerId: offerId.trim() } : {}) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Nie można ponowić zadania.');
       setRefresh(value => value + 1);
+      setResolve(undefined);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Błąd połączenia.'); }
     finally { setBusy(undefined); }
   };
@@ -43,13 +47,17 @@ export default function JobsCenter() {
       <Typography.Paragraph>Zadania działają po zamknięciu panelu. Wyświetlamy ostatnie 100 zadań Twoich firm.</Typography.Paragraph>
       {error && <Alert type="error" message={error} showIcon />}
       <Table<Job> rowKey="id" dataSource={jobs} loading={loading} locale={{ emptyText: loading ? 'Ładowanie zadań…' : 'Brak zadań' }} scroll={{ x: 900 }} pagination={{ pageSize: 20 }} columns={[
-        { title: 'Zadanie', dataIndex: 'kind', render: (kind, job) => <><Typography.Text>{kind === 'orders.allegro.import' ? 'Import zamówień Allegro' : kind}</Typography.Text><br /><Typography.Text type="secondary" copyable>{job.id}</Typography.Text></> },
+        { title: 'Zadanie', dataIndex: 'kind', render: (kind, job) => <><Typography.Text>{kinds[kind] || kind}</Typography.Text><br /><Typography.Text type="secondary" copyable>{job.id}</Typography.Text>{job.result?.offerId && <div>Oferta Allegro: {job.result.offerId}</div>}</> },
         { title: 'Status', dataIndex: 'status', render: (status, job) => <><Tag color={status === 'succeeded' ? 'success' : status === 'unknown' || status === 'failed' ? 'error' : 'processing'}>{labels[status] || status}</Tag>{job.error_code && <div>{errors[job.error_code] || 'Operacja wymaga sprawdzenia.'}</div>}</> },
         { title: 'Zapisy', dataIndex: 'progress' },
         { title: 'Próby', render: (_, job) => `${job.attempts}/${job.max_attempts}` },
         { title: 'Kolejna próba', render: (_, job) => job.status === 'retry_wait' ? new Date(job.next_attempt_at).toLocaleString('pl-PL') : '—' },
-        { title: 'Działania', render: (_, job) => job.canRetry ? <Button loading={busy === job.id} disabled={!!busy} onClick={() => void retry(job.id)}>Ponów bezpiecznie</Button> : null },
+        { title: 'Działania', render: (_, job) => job.canRetry ? <Button loading={busy === job.id} disabled={!!busy} onClick={() => void retry(job.id)}>Ponów bezpiecznie</Button> : job.canReconcile ? <Button disabled={!!busy} onClick={() => { setResolve(job); setOfferId(''); }}>Sprawdź wynik</Button> : null },
       ]} />
     </Space>
+    <Modal title="Sprawdź wynik w Allegro" open={!!resolve} onCancel={() => setResolve(undefined)} okText="Sprawdź wynik" cancelText="Anuluj" confirmLoading={!!busy} okButtonProps={{ disabled: !!resolve?.needsOfferId && !/^\d{1,30}$/.test(offerId.trim()) }} onOk={() => resolve && void retry(resolve.id, true)}>
+      <Typography.Paragraph>Sprawdzimy ofertę na połączonym koncie Allegro. To działanie nie wysyła ponownie publikacji ani aktualizacji.</Typography.Paragraph>
+      {resolve?.needsOfferId && <><Typography.Paragraph>Allegro nie zwróciło identyfikatora. Znajdź utworzoną ofertę w Sales Center i podaj jej numer. System porówna dane z wysłaną publikacją. Jeśli nie możesz wskazać oferty, pozostaw zadanie do wyjaśnienia.</Typography.Paragraph><Input aria-label="Numer oferty Allegro" value={offerId} onChange={event => setOfferId(event.target.value)} /></>}
+    </Modal>
   </Card></AdminAntProvider>;
 }

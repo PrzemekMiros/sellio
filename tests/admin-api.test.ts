@@ -2,6 +2,7 @@ import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, any>();
+const queued: any[] = [];
 const stores: any[] = [];
 const singleReads: string[] = [];
 const batchReads: string[][] = [];
@@ -23,6 +24,7 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
 }) } });
 process.env.PUBLIC_SUPABASE_URL = 'https://database.example.com';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../netlify/functions/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
@@ -58,9 +60,13 @@ test('order import requires an operation key before enqueueing', async () => {
 
 beforeEach(() => {
   singleReads.length = 0; batchReads.length = 0;
-  records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
+  queued.length = 0; records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
+    if (url.pathname === '/rest/v1/rpc/enqueue_operation') {
+      const args = JSON.parse(String(init.body)); queued.push(args);
+      return Response.json({ id: '10000000-0000-4000-8000-000000000001', kind: args.p_kind, status: 'queued', retry_safe: true, payload: args.p_input });
+    }
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
     if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'organization-1' }]);
     if (url.pathname === '/rest/v1/stores') {
@@ -286,25 +292,21 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
   });
   records.set(`product:${result.store_id}:deleted-in-presta`, { id: 'deleted-in-presta', name: 'Stale product' });
   const imported = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full' }));
-  assert.equal(imported.status, 200);
-  const importResult = await imported.json();
-  assert.equal(importResult.removed, 1);
-  assert.equal(lastCatalogToken, 'presta-secret');
-  assert.equal(records.get(`product:${result.store_id}:presta-product-1`).name, 'PrestaShop product');
-  assert.equal(records.has(`product:${result.store_id}:deleted-in-presta`), false);
-  const products = await handler(prestaRequest(`/${result.store_id}/products?limit=100`));
-  assert.equal(products.status, 200);
-  assert.equal((await products.json()).products[0].name, 'PrestaShop product');
+  assert.equal(imported.status, 202);
+  assert.equal((await imported.json()).job.kind, 'catalog.sync');
+  assert.equal(queued[0].p_input.catalogToken, 'presta-secret');
+  assert.equal(records.has(`product:${result.store_id}:deleted-in-presta`), true);
+  assert.equal(catalogRequests, 0, 'request must not execute a catalog import');
 });
 
 test('PrestaShop category import forwards selection and preserves products outside its scope', async () => {
   const result = await (await handler(prestaRequest('', 'POST', { name: 'Presta', site_url: 'https://presta.example.com', catalog_url: 'https://presta.example.com/module/allsellioconnector/api', catalog_token: 'secret' }))).json();
   records.set(`product:${result.store_id}:outside`, { id: 'outside' });
   const response = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full', category_ids: ['7', '3', '7'] }));
-  assert.equal(response.status, 200);
-  assert.deepEqual(lastPrestaCategories, ['3', '7']);
+  assert.equal(response.status, 202);
+  assert.deepEqual(queued[0].p_input.categoryIds, ['3', '7']);
   assert.equal(records.has(`product:${result.store_id}:outside`), true);
-  assert.equal((await response.json()).category_count, 2);
+  assert.equal((await response.json()).job.kind, 'catalog.sync');
   const count = catalogRequests;
   const invalid = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full', category_ids: ['invalid'] }));
   assert.equal(invalid.status, 400);
@@ -334,12 +336,14 @@ test('legacy recovery never recreates deleted connections from stored records', 
   assert.equal(stores.length, 0);
 });
 
-test('import reuses the stored catalog token and persists products', async () => {
+test('import queues private credentials without exposing them or executing catalog HTTP', async () => {
   records.set('store:wp_own', connection());
   const response = await handler(request('/wp_own/catalog/import', 'POST', { mode: 'full' }));
-  assert.equal(response.status, 200);
-  assert.equal(lastCatalogToken, 'stored-secret');
-  assert.equal(records.get('product:wp_own:product-1').name, 'Stored product');
+  assert.equal(response.status, 202);
+  assert.equal(queued[0].p_input.catalogToken, 'stored-secret');
+  assert.equal(queued[0].p_owner, 'owner-1');
+  assert.equal(catalogRequests, 0);
+  assert.equal(JSON.stringify(await response.json()).includes('stored-secret'), false);
 });
 
 test('stored catalog secrets are never forwarded to a different URL or used by another owner', async () => {
@@ -482,9 +486,10 @@ for (const scenario of ['receipt', 'explicit', 'sku', 'missing', 'ambiguous', 'f
     const response = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers/123/activate', { method: 'POST', headers: { Authorization: 'Bearer test-session' } }));
     const result = await response.json();
     const valid = ['receipt', 'explicit', 'sku'].includes(scenario);
-    assert.equal(response.status, valid ? 200 : scenario === 'missing' ? 404 : scenario === 'empty-description' ? 400 : 409, JSON.stringify(result));
-    assert.equal(writes.length, valid ? 1 : 0);
-    if (valid) assert.deepEqual(writes[0], { description: { sections: [{ items: [{ type: 'TEXT', content: description }] }] }, publication: { status: 'ACTIVE' } });
+    assert.equal(response.status, valid ? 202 : scenario === 'missing' ? 404 : scenario === 'empty-description' ? 400 : 409, JSON.stringify(result));
+    assert.equal(writes.length, 0);
+    assert.equal(queued.length, valid ? 1 : 0);
+    if (valid) assert.deepEqual(queued[0].p_input.body, { description: { sections: [{ items: [{ type: 'TEXT', content: description }] }] }, publication: { status: 'ACTIVE' } });
   });
 }
 for (const scenario of ['valid', 'unnamed', 'foreign', 'wrong-seller', 'missing', 'ambiguous'] as const) {
@@ -520,32 +525,17 @@ function prepareRepublication() {
   records.set('allegro-draft:owner-1:wp_own:product-1', { ...sampleDraft(), title: 'Lampa robocza LED 12V', categoryId: '123', ean: '5901234567890', description: 'Opis produktu', images: ['https://example.com/image.jpg'], condition: 'new', shippingRatesId: 'ship', returnPolicyId: 'return', warrantyId: 'warranty', handlingTime: 'PT24H', responsibleProducerName: 'ACME' });
   records.set(publicationKey, { state: 'submitted', offerId: '19203702604', sellerId: 'seller-1' });
 }
-test('accepted publication persists an account-scoped queue record and is returned in the queue tab', async t => {
-  prepareRepublication();
-  records.delete(publicationKey);
-  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1', login: 'Shop' } }));
-  t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
-    const offer = { id: '222', name: 'Lampa robocza LED 12V', publication: { status: 'INACTIVE' } };
-    if (init?.method === 'POST') return Response.json(offer, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/222/operations/op-1' } });
-    if (path.includes('/operations/')) return Response.json({}, { status: 202 });
-    if (path.startsWith('/sale/offers?')) {
-      const status = new URL(path, 'https://example.com').searchParams.get('publication.status');
-      const offers = !status || status === 'INACTIVE' ? [offer] : [];
-      return Response.json({ offers, totalCount: offers.length });
-    }
-    return Response.json(offer);
-  });
+test('publication queues a snapshot and never writes to Allegro during the HTTP request', async t => {
+  prepareRepublication(); records.delete(publicationKey);
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => { throw new Error('No provider write in request'); });
   const response = await handler(republishRequest());
-  assert.equal(response.status, 201);
-  assert.equal((await response.json()).publication.status, 'ACTIVATING');
-  assert.equal(records.get('allegro-pending:owner-1:222').operation, 'op-1');
-  const listing = await handler(new Request('https://panel.example.com/v1/admin/allegro/offers?status=ACTIVATING&counts=true', { headers: { Authorization: 'Bearer test-session' } }));
-  assert.equal(listing.status, 200);
-  const result = await listing.json();
-  assert.equal(result.offers[0].id, '222');
-  assert.equal(result.statusCounts.ACTIVATING, 1);
-  assert.equal(result.statusCounts.INACTIVE, 0);
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).job.kind, 'allegro.offer.publish');
+  assert.equal(queued[0].p_input.body.name, 'Lampa robocza LED 12V');
+  assert.equal(queued[0].p_input.publicationKey, publicationKey);
 });
+
 for (const status of ['ACTIVE', 'ACTIVATING', 'INACTIVE', 'ENDED', '404', '403', '500', 'malformed', 'network']) {
   test(`previous publication reconciliation: ${status}`, async t => {
     prepareRepublication(); const previous = records.get(publicationKey); let posts = 0;
@@ -573,10 +563,11 @@ test('confirmed replacement is atomic, preserves history and cannot publish twic
     return Response.json({}, { status: 404 });
   });
   const responses = await Promise.all([handler(republishRequest(true)), handler(republishRequest(true))]);
-  assert.equal(posts, 1, JSON.stringify(await Promise.all(responses.map(response => response.clone().json())))); assert.ok(responses.some(response => response.status === 201));
-  assert.equal(records.get(publicationKey).offerId, '222');
-  assert.equal(records.get(publicationKey).previousPublication.offerId, '19203702604');
+  assert.equal(posts, 0);
+  assert.ok(responses.every(response => response.status === 202));
+  assert.ok(queued.every(job => job.p_input.previousPublication.offerId === '19203702604'));
 });
+
 for (const failure of ['rejected', 'rate-limited', 'timeout', 'different-account', 'reactivated']) {
   test(`confirmed replacement remains safe: ${failure}`, async t => {
     prepareRepublication(); let posts = 0;
@@ -592,11 +583,9 @@ for (const failure of ['rejected', 'rate-limited', 'timeout', 'different-account
       return failure === 'reactivated' ? Response.json({ id: '19203702604', publication: { status: 'ACTIVE' } }) : Response.json({}, { status: 404 });
     });
     await handler(republishRequest(true));
-    if (failure === 'timeout') {
-      assert.equal(records.get(publicationKey).state, 'unknown');
-      await handler(republishRequest(true)); assert.equal(posts, 1);
-    } else assert.equal(records.get(publicationKey).offerId, '19203702604');
-    if (['different-account', 'reactivated'].includes(failure)) assert.equal(posts, 0);
+    assert.equal(posts, 0, 'provider writes belong to worker');
+    if (['different-account', 'reactivated'].includes(failure)) assert.equal(queued.length, 0);
+    else assert.equal(queued.length, 1);
   });
 }
 

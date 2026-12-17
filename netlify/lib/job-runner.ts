@@ -1,6 +1,7 @@
 import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
 import { importAllegroOrders } from './allegro-orders.ts';
 import { JobLeaseLost, jobRPC, type Job } from './jobs.ts';
+import { runOperation } from './operation-jobs.ts';
 
 export function failurePolicy(error: unknown, job: Pick<Job, 'retry_safe' | 'attempts'>) {
   if (!job.retry_safe) return { status: 'unknown', code: 'provider_result_unknown', delay: 0 };
@@ -21,6 +22,10 @@ export async function runJob(job: Job) {
   }, 20_000);
   const guard = () => { if (leaseLost) throw new JobLeaseLost('Job lease lost'); };
   try {
+    if (['allegro.offer.publish', 'allegro.offer.sync', 'catalog.sync'].includes(job.kind)) {
+      await runOperation(job, guard);
+      return;
+    }
     if (job.kind !== 'orders.allegro.import') throw new Error('Unsupported job');
     const result = await importAllegroOrders(new AllegroOAuth(), job.payload.accountId, {
       sellerId: job.payload.sellerId, strict: true, guard,

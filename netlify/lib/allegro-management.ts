@@ -17,7 +17,7 @@ export async function removeAllegroOffer(service: AllegroOAuth, account: string,
   if (response.status !== 204) await read(response);
   return { pending: false };
 }
-export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>, expectedStatus: 'INACTIVE' | 'ENDED' = 'INACTIVE') {
+export async function activateAllegroOffer(service: AllegroOAuth, account: string, id: string, loadDescription: (offer: { external?: { id?: string } }) => Promise<string | { description: any; images?: string[] }>, expectedStatus: 'INACTIVE' | 'ENDED' = 'INACTIVE', dispatch?: (body: any, current: any) => Promise<any>) {
   const currentResponse = await service.api(account, `/sale/product-offers/${id}`);
   const current = await read(currentResponse);
   if (current.publication?.status !== expectedStatus) throw new AllegroError(expectedStatus === 'ENDED' ? 'Można wystawić ponownie tylko zakończoną ofertę. Odśwież listę i sprawdź status.' : 'Można wystawić tylko szkic oferty. Odśwież listę i sprawdź status.', 409);
@@ -27,7 +27,9 @@ export async function activateAllegroOffer(service: AllegroOAuth, account: strin
   try { description = typeof savedDescription === 'string' ? normalizeAllegroDescription({ sections: [{ items: [{ type: 'TEXT', content: savedDescription }] }] }) : normalizeAllegroDescription(savedDescription); }
   catch (error) { throw new AllegroError(`Popraw opis produktu w Sellnexo przed wystawieniem: ${(error as Error).message}`, 400); }
   // Send the latest saved description together with activation, so Allegro never validates the stale draft text.
-  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify({ ...(typeof loadedContent === 'string' ? {} : loadedContent.images?.length ? { images: loadedContent.images } : {}), description, publication: { status: 'ACTIVE' } }) });
+  const body = { ...(typeof loadedContent === 'string' ? {} : loadedContent.images?.length ? { images: loadedContent.images } : {}), description, publication: { status: 'ACTIVE' } };
+  if (dispatch) return dispatch(body, current);
+  const response = await service.api(account, `/sale/product-offers/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
   if (response.status === 202) {
     const location = response.headers.get('location') || '';
     const match = location.match(new RegExp(`/sale/product-offers/${id}/operations/([a-zA-Z0-9-]+)$`));

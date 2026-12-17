@@ -669,6 +669,7 @@ export function initAllegroListing() {
         const source = sourceForProduct(products.find(item => String(item.id) === editing[index].productId));
         const next = await api(`${base(source)}/${encodeURIComponent(editing[index].productId)}?${query}`, { method: 'POST' }, source);
         if (next.replacementAvailable || next.alreadyPublished) showPreviousOffer(index, next);
+        else if (next.job) cardFeedback(index, `Publikacja w Centrum zadań · ${next.job.id}.`);
         else if (next.publication?.offerId) cardFeedback(index, `Nowa oferta przekazana do publikacji · Allegro ID: ${next.publication.offerId}.`);
         else throw new Error('Brak potwierdzenia publikacji. Sprawdź konto Allegro przed ponowieniem.');
       } catch (error) { cardFeedback(index, `Nie potwierdzono publikacji: ${(error as Error).message}`); }
@@ -747,13 +748,16 @@ export function initAllegroListing() {
             if (result.replacementAvailable) awaitingConfirmation++; else existingOffers++;
             showPreviousOffer(index, result); continue;
           }
+          if (result.job) {
+            published++; cardFeedback(index, `Zadanie publikacji. Status i wynik sprawdzisz w Centrum zadań · ${result.job.id}.`); continue;
+          }
           const id = result.publication?.offerId;
           if (!id) throw new Error('Brak identyfikatora oferty w odpowiedzi.');
           published++; cardFeedback(index, `${result.alreadyPublished ? 'Oferta była już utworzona' : 'Przekazano do publikacji'} · Allegro ID: ${id}.`);
         } catch (error) { cardFeedback(index, `Nie opublikowano: ${(error as Error).message}`); }
       }
       get('save-state').textContent = `Nowe publikacje: ${published} · Istniejące oferty: ${existingOffers} · Do potwierdzenia: ${awaitingConfirmation}`;
-      feedback(awaitingConfirmation ? 'Sprawdź poprzednie oferty i potwierdź utworzenie nowych przy wybranych produktach.' : published + existingOffers === editing.length ? 'Zakończono sprawdzanie i publikację. Szczegóły znajdują się przy produktach.' : 'Nie wszystkie oferty zostały obsłużone. Sprawdź komunikaty przy produktach.', published + existingOffers + awaitingConfirmation !== editing.length);
+      feedback(awaitingConfirmation ? 'Sprawdź poprzednie oferty i potwierdź utworzenie nowych przy wybranych produktach.' : published + existingOffers === editing.length ? 'Zakończono zlecanie publikacji. Wyniki sprawdzisz w Centrum zadań. Szczegóły znajdują się przy produktach.' : 'Nie wszystkie oferty zostały obsłużone. Sprawdź komunikaty przy produktach.', published + existingOffers + awaitingConfirmation !== editing.length);
     } finally { busy = false; controls.forEach(control => control.disabled = false); }
   });
   get<HTMLFormElement>('bulk').addEventListener('submit', event => {

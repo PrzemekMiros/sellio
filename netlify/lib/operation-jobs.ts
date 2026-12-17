@@ -1,0 +1,157 @@
+import { createHash } from 'node:crypto';
+import { databaseRequest } from './database-store.ts';
+import { jobRPC, publicJob, type Job } from './jobs.ts';
+import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
+import { contentVersion } from './allegro-management.ts';
+import { inspectPreviousOffer } from './allegro-republication.ts';
+
+export async function enqueueOperation(user: string, owner: string, kind: string, target: string, input: Record<string, any>, seller = '') {
+  const operation = createHash('sha256').update(JSON.stringify([kind, owner, target, input])).digest('hex');
+  const job = await jobRPC<Job>('enqueue_operation', { p_user: user, p_owner: owner, p_kind: kind,
+    p_target: target, p_operation: operation, p_input: input, p_seller: seller });
+  return { accepted: true, job: publicJob(job) };
+}
+
+// Match only the fields we sent. Extra provider fields do not invalidate a match.
+export function matchesOperation(expected: any, actual: any): boolean {
+  if (expected === null || typeof expected !== 'object') return expected === actual;
+  if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((v, i) => matchesOperation(v, actual[i]));
+  return actual != null && typeof actual === 'object' && Object.entries(expected).every(([key, value]) => matchesOperation(value, actual[key]));
+}
+
+export async function runOperation(job: Job, guard: () => void, service = new AllegroOAuth()) {
+  const records = await (await databaseRequest(`job_inputs?job_id=eq.${job.id}&select=input`)).json();
+  const input = records[0]?.input;
+  if (!input) throw new Error('Missing private job input');
+  let checkpoint: Record<string, any> = { ...job.checkpoint };
+  const args = { p_id: job.id, p_token: job.lease_token };
+  const save = async (next: Record<string, any>) => {
+    guard(); await jobRPC('operation_checkpoint', { ...args, p_checkpoint: next }); checkpoint = next;
+  };
+  const finish = async (status: string, code: string | null, delay = 0) => {
+    guard(); await jobRPC('finish_operation', { ...args, p_status: status, p_error: code, p_delay: delay });
+    console.log(JSON.stringify({ operationId: job.id, event: status, code }));
+  };
+  const complete = async (result: Record<string, any>) => {
+    guard(); await jobRPC('complete_operation', { ...args, p_result: result });
+    console.log(JSON.stringify({ operationId: job.id, event: 'job_finished' }));
+  };
+  try {
+    if (job.kind === 'catalog.sync') {
+      let page = Number(checkpoint.page || 1), pages = Number(checkpoint.pages || 1);
+      const seen = new Set<string>(checkpoint.seen || []);
+      let imported = Number(checkpoint.imported || 0);
+      while (page <= pages && page <= 100) {
+        guard();
+        const url = new URL(input.catalogUrl);
+        if (input.platform === 'prestashop') {
+          url.searchParams.set('action', 'products');
+          for (const id of input.categoryIds) url.searchParams.append('category_ids[]', id);
+        } else if (input.modifiedAfter) url.searchParams.set('modified_after', input.modifiedAfter);
+        url.searchParams.set('page', String(page)); url.searchParams.set('per_page', '100');
+        const response = await fetch(url, { headers: { 'X-Sellio-Catalog-Token': input.catalogToken }, redirect: 'error', signal: AbortSignal.timeout(15000) });
+        if (!response.ok) {
+          const error = new AllegroError('Catalog request failed', response.status);
+          if (response.status === 429) {
+            const value = response.headers.get('retry-after');
+            error.retryAfter = value && /^\d+$/.test(value) ? Number(value) : Math.max(60, Math.ceil((Date.parse(value || '') - Date.now()) / 1000) || 60);
+          }
+          throw error;
+        }
+        const products = await response.json();
+        if (!Array.isArray(products) || products.some(p => !p || typeof p.id !== 'string' || !p.id)) throw new AllegroError('Invalid catalog', 422);
+        pages = Math.max(1, Number(response.headers.get('x-wp-totalpages') || 1));
+        if (!Number.isInteger(pages) || pages < 1 || pages > 100) throw new AllegroError('Invalid page count', 422);
+        for (const product of products) seen.add(product.id);
+        imported += products.length;
+        checkpoint = { page: page + 1, pages, imported, seen: [...seen] };
+        guard(); await jobRPC('catalog_job_page', { ...args, p_products: products, p_checkpoint: checkpoint });
+        page++;
+        // Yield after each committed page so a large catalog cannot monopolize a worker.
+        if (page <= pages) { await finish('retry_wait', null); return; }
+      }
+      await complete({ imported, pages, mode: input.incremental ? 'incremental' : 'full' });
+      return;
+    }
+    const account = await service.status(job.payload.accountId);
+    if (!account.connected || account.account?.id !== job.payload.sellerId) throw new AllegroError('Account changed', 409);
+    const api = async (path: string, init: RequestInit = {}) => {
+      guard();
+      // Revalidate membership and lease immediately before contacting the provider.
+      await jobRPC('operation_job_guard', args);
+      return service.api(job.payload.accountId, path, init, job.payload.sellerId);
+    };
+    if (!checkpoint.sent) {
+      if (job.kind === 'allegro.offer.publish' && input.previousPublication?.offerId) {
+        guard();
+        const previous = await inspectPreviousOffer(service, job.payload.accountId, input.previousPublication);
+        if (!previous.canReplace || previous.sellerId !== job.payload.sellerId) throw new AllegroError('Previous offer changed', 409);
+      }
+      if (job.kind === 'allegro.offer.sync') {
+        const current = await api(`/sale/product-offers/${input.offerId}`);
+        if (!current.ok) throw new AllegroError('Cannot read offer', current.status);
+        const remote = await current.json();
+        if (contentVersion(remote) !== input.version || (input.expectedStatus && remote.publication?.status !== input.expectedStatus)) throw new AllegroError('Offer changed', 409);
+      }
+      // Commit BEFORE sending. A crash from here onward can only trigger reads.
+      await save({ ...checkpoint, sent: true });
+      let response: Response;
+      try {
+        response = await api(job.kind === 'allegro.offer.publish' ? '/sale/product-offers' : `/sale/product-offers/${input.offerId}`,
+          { method: job.kind === 'allegro.offer.publish' ? 'POST' : 'PATCH', body: JSON.stringify(input.body) });
+      } catch (error) {
+        // The shared limiter rejects before making an HTTP request.
+        if (error instanceof AllegroError && error.code === 'rate_limited') await save({ ...checkpoint, sent: false });
+        throw error;
+      }
+      if (!response.ok) {
+        if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+          await save({ ...checkpoint, sent: false });
+          const error = new AllegroError('Provider rejected operation', response.status);
+          const retryAfter = response.headers.get('retry-after');
+          if (response.status === 429) error.retryAfter = /^\d+$/.test(retryAfter || '') ? Number(retryAfter) : Math.max(60, Math.ceil((Date.parse(retryAfter || '') - Date.now()) / 1000) || 60);
+          throw error;
+        }
+        await finish('unknown', 'provider_result_unknown'); return;
+      }
+      const body = await response.json().catch(() => null);
+      const location = (response.headers.get('location') || '').match(/\/sale\/product-offers\/(\d{1,30})\/operations\/([a-zA-Z0-9-]{1,100})$/);
+      const offerId = job.kind === 'allegro.offer.sync' ? input.offerId : body?.id || location?.[1];
+      if (typeof offerId !== 'string' || !/^\d{1,30}$/.test(offerId)) { await finish('unknown', 'provider_result_unknown'); return; }
+      await save({ ...checkpoint, offerId, accepted: true, completed: response.status !== 202,
+        ...(location?.[1] === offerId ? { operation: location[2] } : {}) });
+    }
+    const id = checkpoint.offerId || checkpoint.candidateId || input.offerId;
+    if (!id) { await finish('unknown', 'provider_result_unknown'); return; }
+    if (checkpoint.operation && !checkpoint.completed) {
+      const operation = await api(`/sale/product-offers/${id}/operations/${checkpoint.operation}`, { redirect: 'manual' });
+      if (operation.status === 202) { await finish('retry_wait', null, 30); return; }
+      if (operation.status !== 303) { await finish('unknown', 'provider_result_unknown'); return; }
+      await save({ ...checkpoint, completed: true });
+    }
+    const response = await api(`/sale/product-offers/${id}`);
+    if (!response.ok) { await finish('unknown', 'provider_result_unknown'); return; }
+    const remote = await response.json();
+    if (Array.isArray(remote.validation?.errors) && remote.validation.errors.length) {
+      await finish('unknown', 'integration_requires_attention'); return;
+    }
+    // A manually supplied candidate must match more than a reused SKU.
+    const expected = job.kind === 'allegro.offer.publish' && checkpoint.offerId
+      ? Object.fromEntries(['name', 'external', 'sellingMode'].filter(key => key in input.body).map(key => [key, input.body[key]]))
+      : input.body;
+    // A provider receipt proves completion even if Allegro normalizes image URLs.
+    // Without a receipt, all submitted fields must match; a reused SKU is insufficient.
+    const confirmed = checkpoint.offerId && checkpoint.completed || matchesOperation(expected, remote);
+    const desiredStatus = job.kind === 'allegro.offer.publish' ? 'ACTIVE' : input.body.publication?.status;
+    if (confirmed && (!desiredStatus || remote.publication?.status === desiredStatus)) {
+      await complete({ offerId: id, status: remote.publication?.status, pending: false, verified: true, createdAt: new Date().toISOString() }); return;
+    }
+    await finish(job.attempts >= job.max_attempts ? 'unknown' : 'retry_wait', 'provider_result_unknown', 30);
+  } catch (error) {
+    const status = error instanceof AllegroError ? (error.upstreamStatus || error.status) : 0;
+    if (checkpoint.sent) { await finish('unknown', 'provider_result_unknown'); return; }
+    const terminal = [400, 401, 403, 404, 409, 422].includes(status);
+    await finish(terminal ? 'failed' : 'retry_wait', terminal ? 'integration_requires_attention' : status === 429 ? 'rate_limited' : 'temporary_failure',
+      Math.max(error instanceof AllegroError ? error.retryAfter || 0 : 0, Math.min(3600, 5 * 2 ** job.attempts)));
+  }
+}

@@ -91,6 +91,7 @@ export function initOfferManager() {
           const row = table.getRow(id);
           const name = row?.name || undefined;
           const result = await api(`/${id}/activate`, { method: 'POST' });
+          if (result.job) { activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: 'pending', message: 'Zlecono publikację. Wynik w Centrum zadań.' }); continue; }
           if (result.pending && result.operation) {
             for (let attempt = 0; attempt < 8; attempt++) {
               await new Promise(resolve => setTimeout(resolve, 1000));

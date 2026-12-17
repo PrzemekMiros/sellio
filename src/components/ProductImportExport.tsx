@@ -82,6 +82,10 @@ function ProductImportExportContent() {
       const path = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
       const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: values.mode, category_ids: values.categories || [] }) });
       const data = await readJson(response);
+      if (data.job) {
+        setFeedback(current => ({ ...current, [store.id]: { type: 'info', text: `Import dodano do kolejki. Postęp i wynik znajdziesz w Centrum zadań. Zadanie: ${data.job.id}.` } }));
+        return;
+      }
       const message = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji.` : ''}`;
       setFeedback(current => ({ ...current, [store.id]: { type: 'success', text: values.categories?.length ? `${message} Zakres: ${values.categories.length} kategorii.` : message } }));
     } catch (reason) { setFeedback(current => ({ ...current, [store.id]: { type: 'error', text: errorMessage(reason, 'Nie udało się zaimportować katalogu.') } })); }

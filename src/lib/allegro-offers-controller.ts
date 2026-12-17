@@ -116,7 +116,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         try {
           const name = state.offers.find(row => String(row.id) === id)?.name;
           const result = await api(`/${id}/activate`, { method: 'POST' });
-          activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Przekazano do publikacji. Oferta jest w zakładce „W kolejce”.' : 'Wystawiono szkic.' });
+          activated++; updates.updateProgress(activated + failures.length, ids.length, { id, name, state: result.job || result.pending ? 'pending' : 'done', message: result.job ? 'Zlecono zadanie. Wynik sprawdzisz w Centrum zadań.' : result.pending ? 'Przekazano do publikacji. Oferta jest w zakładce „W kolejce”.' : 'Wystawiono szkic.' });
         } catch (error) {
           failures.push(`${id}: ${(error as Error).message}`);
           updates.updateProgress(activated + failures.length, ids.length, { id, state: 'error', message: (error as Error).message });
@@ -135,7 +135,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         const row = state.offers.find(item => String(item.id) === id);
         try {
           const result = await api(`/${id}/relist`, { method: 'POST' });
-          updates.updateProgress(++completed, ids.length, { id, name: row?.name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Allegro przetwarza ponowne wystawienie.' : 'Oferta wystawiona ponownie.' });
+          updates.updateProgress(++completed, ids.length, { id, name: row?.name, state: result.job || result.pending ? 'pending' : 'done', message: result.job ? 'Zlecono zadanie. Wynik sprawdzisz w Centrum zadań.' : result.pending ? 'Allegro przetwarza ponowne wystawienie.' : 'Oferta wystawiona ponownie.' });
         } catch (error) {
           updates.updateProgress(++completed, ids.length, { id, name: row?.name, state: 'error', message: (error as Error).message });
         }
@@ -155,7 +155,7 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
         const id = String(row.id);
         try {
           const result = await api(`/${id}/${action}`, { method: 'POST' });
-          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.pending ? 'pending' : 'done', message: result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : 'Szkic usunięty.' });
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.job || result.pending ? 'pending' : 'done', message: result.job ? 'Zlecono zadanie. Wynik sprawdzisz w Centrum zadań.' : result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : 'Szkic usunięty.' });
         } catch (error) {
           updates.updateProgress(++completed, rows.length, { id, name: row.name, state: 'error', message: `${(error as Error).message} Sprawdź status na Allegro przed ponowieniem.` });
         }

@@ -3,14 +3,19 @@
 Wdrożenie całej aplikacji na VPS bez Netlify opisuje [hostinger.md](hostinger.md).
 Zawiera osobne usługi strony, panelu, API, workera i konserwacji.
 
-Trwałą kolejką objęty jest import zamówień Allegro. Pozostałe importy,
-publikacje ofert, przesyłki i operacje masowe nie zostały jeszcze przeniesione.
-Nie należy utożsamiać wspólnego modelu z zakończoną migracją wszystkich integracji.
+Trwała kolejka obsługuje import zamówień Allegro, publikację nowych ofert,
+aktywację i ponowne wystawienie istniejących ofert, aktualizacje treści/ceny
+Allegro oraz import katalogów WooCommerce i PrestaShop. Endpointy zwracają
+HTTP 202 z identyfikatorem zadania; wynik jest w Centrum zadań.
+Usuwanie/zakończenie ofert, naprawa szkicu, przesyłki i pozostałe integracje
+nie należą jeszcze do tej kolejki.
 
 ## Uruchomienie
 
 1. Wykonaj kopię PostgreSQL i sprawdź odtworzenie w osobnej bazie.
-2. Zastosuj migrację `20261217120000_durable_jobs.sql` po wcześniejszych migracjach.
+2. Zastosuj migracje `20261217120000_durable_jobs.sql`, następnie
+   `20261217190000_operation_jobs.sql` po wcześniejszych migracjach.
+   Nowa migracja musi być wykonana przed wdrożeniem API i workera.
 3. Na osobnym hoście procesu Node 24+ zainstaluj zależności przez `npm ci`.
 4. Ustaw serwerowe zmienne Supabase i Allegro tak jak dla istniejących Functions.
    Nie używaj klucza service-role w przeglądarce ani w zmiennych PUBLIC.
@@ -49,17 +54,29 @@ Retry-After jest dolną granicą opóźnienia; inne przejściowe błędy stosuj�
 narastające opóźnienie z jitterem, maksymalnie 8 prób. Globalny limiter Allegro
 pozostaje współdzielony w bazie. Dodatkowy budżet konta ogranicza je do 10 zapytań
 na sekundę z krótkim buforem 20 zapytań. Błędy uprawnień i zmiana sprzedawcy kończą zadanie
-do sprawdzenia. Automatyczne ponowienie dotyczy wyłącznie importu przez GET.
+do sprawdzenia. Publikacja zapisuje znacznik wysłania przed POST/PATCH.
+Po timeoutcie lub utracie dzierżawy nie wysyła żądania ponownie. Gdy numer
+oferty jest znany, worker porównuje wynik GET z wysłanym zestawem danych.
+Oczekiwanie na przetworzenie przez Allegro oznacza kolejną próbę odczytu.
+Gdy wyniku nie można potwierdzić, zadanie otrzymuje `unknown`.
 
-Model ma `retry_safe=false` jako domyślną wartość. Dla przyszłych operacji
-zapisujących u dostawcy utrata dzierżawy i niepewny wynik prowadzą do `unknown`.
-Nie ma przycisku ponawiającego `unknown`. Najpierw należy sprawdzić wynik
-u dostawcy i wdrożyć specyficzne dla integracji rozstrzygnięcie. Publikacja ofert
-i tworzenie przesyłek nie mają jeszcze adapterów tej kolejki.
+„Sprawdź wynik” w Centrum zadań uruchamia wyłącznie odczyt. Przy publikacji,
+która nie zwróciła numeru oferty, operator musi wskazać utworzoną ofertę
+z Sales Center. Dopasowanie samego SKU nie wystarcza: worker porównuje
+wysłane pola. Niezgodność pozostawia wynik nierozstrzygnięty, bez ponownego
+POST. Nie ma przycisku wymuszającego powtórzenie niepewnego zapisu.
+Definitywne odrzucenie 4xx pozwala na bezpieczne ponowienie; HTTP 429
+respektuje Retry-After. Migawka danych zadania nie zmienia się przy ponowieniu.
+
+Katalog zapisuje stronę produktów razem z kursorem w jednej transakcji,
+a potem oddaje slot innym zadaniom. Poprawnie zapisana strona zeruje licznik
+kolejnych błędów. Usuwanie brakujących produktów następuje dopiero po
+ukończeniu pełnej migawki bez filtrów kategorii. Import przyrostowy ani
+kategoryzowany nie usuwa produktów poza zakresem. Limit: 100 stron po 100 produktów.
 
 ## Dane i izolacja
 
-- PostgreSQL/Supabase: źródło prawdy dla `jobs`, `app_records`, członkostwa,
+- PostgreSQL/Supabase: źródło prawdy dla `jobs`, `job_inputs`, `app_records`, członkostwa,
   integracji i konfiguracji. `app_records` nie jest pamięcią podręczną.
 - Pliki `public/`: zasoby aplikacji i redakcyjne; nie magazyn zamówień ani kolejki.
 - Netlify Blobs: nie jest używany jako zapasowa baza kolejki. Błąd bazy nie może
@@ -67,6 +84,11 @@ i tworzenie przesyłek nie mają jeszcze adapterów tej kolejki.
 - Przeglądarka ma tylko RLS SELECT swoich firm. Mutacje i RPC są serwerowe.
   API wyznacza firmę na podstawie wspólnego członkostwa użytkownika i właściciela
   integracji. Worker ponownie sprawdza członkostwo właściciela przy zapisie.
+- `job_inputs` przechowuje migawkę operacji i token katalogu, z dostępem wyłącznie
+  serwerowym. Nie kopiuj tej tabeli do logów ani eksportów użytkownika. Retencję
+  zakończonych zadań ustal razem z retencją wejść; usunięcie zadania usuwa wejście.
+- Publikacja atomowo zapisuje zadanie i blokadę szkicu; zakończenie atomowo
+  zapisuje identyfikator oferty oraz wynik zadania.
 - `write_job_record` atomowo zapisuje rekord i postęp. Nowe przepływy zmieniające
   dane przed zleceniem zadania muszą użyć wspólnej transakcji/RPC albo outbox;
   samo wywołanie dwóch endpointów nie jest atomowe.
@@ -84,7 +106,9 @@ własny jednorazowy kontener. Sprawdza wszystkie migracje w kolejności, restart
 bazy, przerwanie rzeczywistego procesu workera przez SIGKILL i jego restart,
 przejęcie zadania,
 fencing, współbieżność, izolację firm, ponowienia oraz odtworzenie pg_dump do
-osobnej bazy. Cotygodniowy CI powtarza ten test na danych syntetycznych.
+osobnej bazy. Testy operacji dodatkowo sprawdzają timeout po zapisie dostawcy,
+wygaśnięcie dzierżawy po znaczniku wysłania, rozstrzyganie bez ponownego POST/PATCH,
+prywatność wejść oraz wznowienie katalogu. Dostawcy są atrapami. Cotygodniowy CI powtarza ten test na danych syntetycznych.
 To nie potwierdza odtworzenia produkcyjnej kopii. Regularnie odtwarzaj rzeczywistą
 kopię w odizolowanym środowisku bez aktywnego workera i bez dostępu do dostawców;
 porównaj liczby rekordów, klucze i ostatnie kursory. Zapisz datę i wynik próby.

@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { testOperations } from '../tests/operation-jobs-postgres.mjs';
 
 const container = `sellnexo-jobs-test-${randomUUID()}`;
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
@@ -60,7 +61,7 @@ try {
     insert into auth.users values('${userA}'),('${userB}');
     insert into organizations values('${orgA}'),('${orgB}');
     insert into organization_members values('${orgA}','${userA}','owner'),('${orgB}','${userB}','owner');`);
-  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql']) {
+  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql', '20261217190000_operation_jobs.sql']) {
     sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
   }
   const first = enqueue(userA, 'operation-1');
@@ -142,6 +143,7 @@ try {
   docker('exec', container, 'createdb', '-U', 'postgres', 'restore_check');
   execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'restore_check', '-v', 'ON_ERROR_STOP=1'], { input: dump, stdio: ['pipe', 'pipe', 'pipe'] });
   assert.equal(docker('exec', container, 'psql', '-U', 'postgres', '-d', 'restore_check', '-Atc', 'select count(*) from jobs'), '3');
+  await testOperations(sql, userA, userB);
   console.log('PostgreSQL: migration, deduplication, database restart, worker SIGKILL/restart, fencing, concurrent claims, tenant isolation, Retry-After, unknown outcome and backup restore passed.');
 } finally {
   // Remove only the uniquely named disposable container created by this test.

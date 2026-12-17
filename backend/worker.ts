@@ -31,7 +31,7 @@ process.on('SIGINT', stop);
 while (!stopping) {
   if (active.size >= concurrency) { await Promise.race(active); continue; }
   try {
-    const jobs = await jobRPC<Job[]>('claim_job', { p_kinds: ['orders.allegro.import'] });
+    const jobs = await jobRPC<Job[]>('claim_job', { p_kinds: ['orders.allegro.import', 'allegro.offer.publish', 'allegro.offer.sync', 'catalog.sync'] });
     lastDatabaseSuccess = Date.now();
     if (jobs[0]) {
       const task = runJob(jobs[0]).catch(() => {

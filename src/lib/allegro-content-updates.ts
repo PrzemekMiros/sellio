@@ -1,4 +1,5 @@
-type Result = { id: string; name?: string; message: string; state: 'sending' | 'done' | 'error' | 'pending' | 'unknown'; operation?: string };
+import { authenticatedFetch } from './auth';
+type Result = { id: string; name?: string; message: string; state: 'sending' | 'done' | 'error' | 'pending' | 'unknown'; operation?: string; jobId?: string };
 export function createContentUpdates(root: HTMLElement, api: (path?: string, init?: RequestInit) => Promise<any>, lock: (busy: boolean) => void, isBusy: () => boolean, onLinkSource: (id: string) => void) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const key = 'allegro-content-updates-v1';
@@ -63,7 +64,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
         const link = document.createElement('button'); link.type = 'button'; link.className = 'al-button'; link.textContent = 'Powiąż z produktem Sellnexo'; link.onclick = () => onLinkSource(result.id); row.append(' ', link);
       }
     }
-    get('check-updates').hidden = !results.some(result => result.state === 'pending');
+    get('check-updates').hidden = !results.some(result => result.state === 'pending' || result.state === 'unknown' && result.jobId);
     sessionStorage.setItem(key, JSON.stringify(results));
   }
   async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined, operations?: { content: boolean; nameFromSource?: boolean; priceFromSource?: boolean; patch: Record<string, unknown> }) {
@@ -88,7 +89,8 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
           result.message = 'Wysyłanie aktualizacji…'; render(); writeStarted = true;
           const operationPatch = operations ? { ...(operations.content ? offerContent : {}), ...(operations.nameFromSource ? { name: String(productName || '').trim() } : {}), ...(operations.priceFromSource ? { sellingMode: { price: { amount: String(productPrice || '').trim(), currency: 'PLN' } } } : {}), ...operations.patch } : undefined;
           const saved = await api(`/${id}`, { method: 'PATCH', body: JSON.stringify(operations ? { operationPatch, version: current.version } : { ...offerContent, version: current.version }) });
-          if (saved.pending) { result.state = 'pending'; result.operation = saved.operation; result.message = 'Przyjęto aktualizację. Oczekuje na potwierdzenie Allegro.'; }
+          if (saved.job) { result.state = saved.job.status === 'succeeded' ? 'done' : saved.job.status === 'unknown' ? 'unknown' : saved.job.status === 'failed' ? 'error' : 'pending'; result.jobId = saved.job.id; result.message = 'Zadanie aktualizacji. Postęp, wynik i dostępne działania w Centrum zadań.'; }
+          else if (saved.pending) { result.state = 'pending'; result.operation = saved.operation; result.message = 'Przyjęto aktualizację. Oczekuje na potwierdzenie Allegro.'; }
           else { result.state = 'done'; result.message = 'Wykonano wybrane operacje.'; }
         } catch (error) {
           result.state = writeStarted && ![400, 403, 404, 409, 422].includes((error as any).status) ? 'unknown' : 'error';
@@ -103,10 +105,20 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
   get('check-updates').onclick = async () => {
     if (isBusy()) return; lock(true);
     returnFocus = get('update-selected');
-    const checkedIds = results.filter(item => item.state === 'pending' && item.operation).map(item => item.id);
+    const toCheck = results.filter(item => (item.state === 'pending' || item.state === 'unknown' && item.jobId) && (item.operation || item.jobId));
+    const checkedIds = toCheck.map(item => item.id);
     try {
-      for (const result of results.filter(item => item.state === 'pending' && item.operation)) {
+      for (const result of toCheck) {
         try {
+          if (result.jobId) {
+            const response = await authenticatedFetch(`/v1/admin/jobs/${result.jobId}`);
+            if (!response.ok) throw new Error('Nie udało się sprawdzić zadania.');
+            const data = await response.json(); const job = data.jobs?.[0];
+            if (!job) throw new Error('Zadanie jest niedostępne.');
+            if (job.status === 'succeeded') { result.state = 'done'; result.message = 'Potwierdzono aktualizację oferty.'; }
+            else if (job.status === 'failed' || job.status === 'unknown') { result.state = job.status === 'failed' ? 'error' : 'unknown'; result.message = 'Sprawdź szczegóły i dostępne działania w Centrum zadań.'; }
+            continue;
+          }
           const response = await api(`/${result.id}/operations/${result.operation}`);
           if (!response.pending) { result.state = 'done'; result.message = 'Allegro potwierdziło zakończenie aktualizacji.'; }
         } catch (error) {

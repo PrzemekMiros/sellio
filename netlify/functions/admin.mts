@@ -9,13 +9,14 @@ import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.
 import { normalizeAllegroTemplate, templateForProduct, type AllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
-import { publishOffer, offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
+import { offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publication-queue.ts';
-import { activateAllegroOffer, relistAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
+import { activateAllegroOffer, contentVersion, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { listAllegroOrders } from '../lib/allegro-orders.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
+import { enqueueOperation } from '../lib/operation-jobs.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
@@ -175,7 +176,6 @@ async function registerConnection(request: Request, userId: string, id: string, 
 
 async function importCatalog(id: string, input: Record<string, unknown>, userId: string, getMembers: () => Promise<string[]>) {
   const current = await findOwned(id, userId, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
-  const platformName = current.metadata.platform === 'prestashop' ? 'PrestaShop' : 'WordPress';
   let siteUrl: string;
   try { siteUrl = validUrl(input.catalog_url || current.metadata.site_url); }
   catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy adres sklepu.' }, 400); }
@@ -191,44 +191,13 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
   const incremental = input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
   const modifiedAfter = incremental ? String(scopeImportedAt) : '';
-  let imported = 0, removed = 0, page = 1, pages = 1;
-  const seenProductIds = new Set<string>();
   try {
-    while (page <= pages && page <= 100) {
-      const catalogUrl = current.metadata.platform === 'prestashop' ? new URL(String(current.metadata.catalog_url)) : new URL(`${siteUrl}/wp-json/sellio/v1/products`);
-      if (current.metadata.platform === 'prestashop') catalogUrl.searchParams.set('action', 'products');
-      if (current.metadata.platform === 'prestashop') for (const categoryId of categoryIds) catalogUrl.searchParams.append('category_ids[]', categoryId);
-      catalogUrl.searchParams.set('page', String(page)); catalogUrl.searchParams.set('per_page', '100'); if (modifiedAfter && current.metadata.platform !== 'prestashop') catalogUrl.searchParams.set('modified_after', modifiedAfter);
-      const response = await fetch(catalogUrl, { headers: { 'X-Sellio-Catalog-Token': catalogToken }, signal: AbortSignal.timeout(15_000) });
-      const products = await response.json().catch(() => null);
-      if (!response.ok) {
-        const retryAfter = response.headers.get('retry-after');
-        if (response.status === 429) throw new Error(`Serwer ${platformName} ograniczył liczbę zapytań. Odczekaj ${retryAfter ? `${retryAfter} sekund` : 'kilka minut'} i spróbuj ponownie.`);
-        if (response.status === 401 || response.status === 403) throw new Error(`Token katalogu jest nieprawidłowy lub wygasł. Wygeneruj nowy token w module ${platformName}.`);
-        throw new Error(`Katalog ${platformName} zwrócił HTTP ${response.status}.`);
-      }
-      if (!Array.isArray(products)) throw new Error(`Katalog ${platformName} zwrócił nieprawidłowy format odpowiedzi.`);
-      pages = Math.max(1, Number(response.headers.get('x-wp-totalpages') ?? 1));
-      await Promise.all(products.map(product => {
-        if (!product || typeof product.id !== 'string') throw new Error('Nieprawidłowy produkt w katalogu.');
-        seenProductIds.add(product.id);
-        return blobs.setJSON(`product:${id}:${product.id}`, { ...product, store_id: id, imported_at: new Date().toISOString() });
-      }));
-      imported += products.length; page++;
-    }
-    if (page <= pages) throw new Error('Katalog jest zbyt duży dla jednorazowego importu.');
-    if (!incremental && !categoryIds.length) {
-      const prefix = `product:${id}:`;
-      const existing = (await blobs.list({ prefix })).blobs;
-      const stale = existing.filter(entry => !seenProductIds.has(entry.key.slice(prefix.length)));
-      await Promise.all(stale.map(entry => blobs.delete(entry.key)));
-      removed = stale.length;
-    }
-    const syncedAt = new Date().toISOString();
-    const productCount = categoryIds.length ? (await listBlobEntries(`product:${id}:`)).length : incremental ? Number(current.metadata.product_count ?? imported) : imported;
-    await blobs.setJSON(`store:${id}`, { ...current, metadata: { ...current.metadata, ...(siteUrl === current.metadata.site_url ? { catalog_token: catalogToken } : {}), catalog_status: 'imported', catalog_imported_at: categoryIds.length ? current.metadata.catalog_imported_at : syncedAt, catalog_imported_at_by_scope: { ...scopedImports, [scope]: syncedAt }, product_count: productCount }, updated_at: syncedAt });
-    return json({ imported, removed, pages: page - 1, mode: incremental ? 'incremental' : 'full', category_count: categoryIds.length });
-  } catch (error) { return json({ error: error instanceof Error ? error.message : 'Catalog unavailable' }, 502); }
+    return json(await enqueueOperation(userId, current.owner_id || userId, 'catalog.sync', `catalog:${id}`, {
+      storeId: id, platform: current.metadata.platform, catalogToken,
+      catalogUrl: current.metadata.platform === 'prestashop' ? String(current.metadata.catalog_url) : `${siteUrl}/wp-json/sellio/v1/products`,
+      categoryIds, scope, incremental, modifiedAfter, startedAt: new Date().toISOString(),
+    }), 202);
+  } catch { return json({ error: 'Nie udało się dodać importu do kolejki.' }, 503); }
 }
 
 export default async (request: Request) => {
@@ -240,11 +209,17 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
-  const jobRoute = url.pathname.match(/^\/v1\/admin\/jobs(?:\/([0-9a-f-]{36})(\/retry)?)?$/i);
+  const jobRoute = url.pathname.match(/^\/v1\/admin\/jobs(?:\/([0-9a-f-]{36})(\/(?:retry|reconcile))?)?$/i);
   if (jobRoute) {
     try {
       if (request.method === 'GET' && !jobRoute[2]) return json({ jobs: await listJobs(user.id, jobRoute[1]) });
       if (request.method === 'POST' && jobRoute[1] && jobRoute[2]) {
+        if (jobRoute[2] === '/reconcile') {
+          const input = await request.json().catch(() => ({}));
+          if (input.offerId != null && (typeof input.offerId !== 'string' || !/^\d{1,30}$/.test(input.offerId))) return json({ error: 'Nieprawidłowy identyfikator oferty.' }, 400);
+          const accepted = await jobRPC('reconcile_operation', { p_id: jobRoute[1], p_user: user.id, p_offer: input.offerId || null });
+          return json(accepted ? { accepted: true } : { error: 'Nie można sprawdzić tego zadania.' }, accepted ? 202 : 409);
+        }
         const retried = await jobRPC<boolean>('retry_job', { p_id: jobRoute[1], p_user: user.id });
         return json(retried ? { accepted: true } : { error: 'Nie można bezpiecznie ponowić tego zadania.' }, retried ? 202 : 409);
       }
@@ -606,9 +581,14 @@ export default async (request: Request) => {
         const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
         const rendered = offerContentForProduct(template, source);
         return { description: rendered.description, images: rendered.images };
+      }, 'INACTIVE', async (body, current) => {
+        const account = await service.status(accountId);
+        if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
+        return enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${activateOffer[1]}`,
+          { offerId: activateOffer[1], body, version: contentVersion(current), expectedStatus: 'INACTIVE' }, account.account.id);
       });
       if (result.pending) await rememberPublication(draftBlobs, accountId, activateOffer[1], result.operation);
-      return json(result);
+      return json(result, result.job ? 202 : 200);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić szkicu.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (relistOffer) {
@@ -616,14 +596,19 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      const result = await relistAllegroOffer(service, accountId, relistOffer[1], async current => {
+      const result = await activateAllegroOffer(service, accountId, relistOffer[1], async current => {
         const source = await resolveOfferSource(service, accountId, relistOffer[1], current);
         const template = await loadAssignedTemplate(user.id, source, String(source.__sellioStoreId || ''));
         const rendered = offerContentForProduct(template, source);
         return { description: rendered.description, images: rendered.images };
+      }, 'ENDED', async (body, current) => {
+        const account = await service.status(accountId);
+        if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
+        return enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${relistOffer[1]}`,
+          { offerId: relistOffer[1], body, version: contentVersion(current), expectedStatus: 'ENDED' }, account.account.id);
       });
       if (result.pending) await rememberPublication(draftBlobs, accountId, relistOffer[1], result.operation);
-      return json(result);
+      return json(result, result.job ? 202 : 200);
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się wystawić oferty ponownie.' }, error instanceof AllegroError ? error.status : 503); }
   }
   const repairOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/repair$/);
@@ -642,6 +627,18 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (request.method === 'PATCH') {
+        const raw = await request.text();
+        if (raw.length > 100000) return json({ error: 'Zbyt duża aktualizacja.' }, 413);
+        let body;
+        try { body = JSON.parse(raw); } catch { return json({ error: 'Nieprawidłowe dane JSON.' }, 400); }
+        const patch = contentPatch(body);
+        if (typeof body.version !== 'string' || !/^[a-f0-9]{64}$/.test(body.version)) return json({ error: 'Brak wersji oferty.' }, 400);
+        const account = await service.status(accountId);
+        if (!account.connected || !account.account?.id) return json({ error: 'Połącz konto Allegro.' }, 409);
+        return json(await enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${managedOffer[1]}`,
+          { offerId: managedOffer[1], body: patch, version: body.version }, account.account.id), 202);
+      }
       return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listOffersWithQueue(draftBlobs, service, accountId, request));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
   }
@@ -802,7 +799,13 @@ export default async (request: Request) => {
       if (!draft) return json({ error: 'Zapisz szkic przed publikacją.' }, 404);
       const publicationKey = `allegro-publication:${scopeOwnerId}:${draftMatch[1]}:${draftMatch[2]}`;
       const previousRow = await draftBlobs.getWithMetadata(publicationKey, { type: 'json' });
-      const existing = previousRow?.data as Record<string, unknown> | null;
+      let existing = previousRow?.data as Record<string, unknown> | null;
+      const expectedPublication = existing;
+      if (existing?.jobId) {
+        const jobs = await listJobs(user.id, String(existing.jobId));
+        if (jobs[0]?.status === 'failed' && jobs[0].canRetry) existing = existing.previousPublication as Record<string, unknown> | null;
+        else if (jobs[0] && jobs[0].status !== 'succeeded') return json({ accepted: true, job: jobs[0] }, 202);
+      }
       if (existing?.state === 'submitting' || existing?.state === 'unknown') return json({ error: 'Poprzednia publikacja ma niepewny wynik. Sprawdź oferty na koncie Allegro przed ponowieniem.' }, 409);
       let replacement: Awaited<ReturnType<typeof inspectPreviousOffer>> | undefined;
       if (existing?.offerId) {
@@ -832,27 +835,18 @@ export default async (request: Request) => {
         }
         offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]);
       } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowy szkic.' }, 400); }
-      const claimed = await draftBlobs.setJSON(publicationKey, { state: 'submitting', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) }, previousRow ? { onlyIfMatch: previousRow.etag } : { onlyIfNew: true });
-      if (!claimed.modified) return json({ error: 'Publikacja tego szkicu już trwa.' }, 409);
       try {
         const service = new AllegroOAuth();
         const accountId = await resolveSharedAccountId(service, user.id, getMembers);
         const account = await service.status(accountId);
-        if (replacement && account.account?.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji. Sprawdź połączenie.', 409);
-        const publication = await publishOffer(service, accountId, draftMatch[1], checkedDraft);
-        const saved = { ...publication, state: 'submitted', productId: draftMatch[2], sellerId: replacement?.sellerId || account.account?.id, ...(existing ? { previousPublication: existing } : {}) };
-        await draftBlobs.setJSON(publicationKey, saved);
-        if (publication.pending) await rememberPublication(draftBlobs, accountId, publication.offerId, publication.operation, {
-          ...offerPayload(checkedDraft, accountId, draftMatch[1]), id: publication.offerId,
-          primaryImage: { url: checkedDraft.images[0] },
-        });
-        return json({ publication: saved }, 201);
+        if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
+        if (replacement && account.account.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji.', 409);
+        return json(await enqueueOperation(user.id, accountId, 'allegro.offer.publish', publicationKey, {
+          publicationKey, productId: draftMatch[2], previousPublication: existing || null, expectedPublication: expectedPublication || null,
+          body: offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]),
+        }, account.account.id), 202);
       } catch (error) {
-        if (error instanceof AllegroError && (error.code === 'rate_limited' || (error.upstreamStatus && error.upstreamStatus >= 400 && error.upstreamStatus < 500 && error.upstreamStatus !== 408))) {
-          if (existing) await draftBlobs.setJSON(publicationKey, existing);
-          else await draftBlobs.delete(publicationKey);
-        } else await draftBlobs.setJSON(publicationKey, { state: 'unknown', startedAt: new Date().toISOString(), ...(existing ? { previousPublication: existing } : {}) });
-        return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się opublikować oferty.' }, error instanceof AllegroError ? error.status : 503);
+        return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się dodać publikacji do kolejki.' }, error instanceof AllegroError ? error.status : 503);
       }
     }
     if (request.method === 'GET' && !draftMatch[2]) {
