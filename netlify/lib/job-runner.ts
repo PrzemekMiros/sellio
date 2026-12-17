@@ -1,0 +1,51 @@
+import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
+import { importAllegroOrders } from './allegro-orders.ts';
+import { JobLeaseLost, jobRPC, type Job } from './jobs.ts';
+
+export function failurePolicy(error: unknown, job: Pick<Job, 'retry_safe' | 'attempts'>) {
+  if (!job.retry_safe) return { status: 'unknown', code: 'provider_result_unknown', delay: 0 };
+  const status = error instanceof AllegroError ? (error.upstreamStatus || error.status) : 0;
+  const terminal = [400, 401, 403, 404, 409, 422].includes(status);
+  const retryAfter = error instanceof AllegroError ? error.retryAfter : undefined;
+  return { status: terminal ? 'failed' : 'retry_wait', code: terminal ? 'integration_requires_attention' : status === 429 ? 'rate_limited' : 'temporary_failure',
+    delay: Math.max(retryAfter || 0, Math.min(3600, 5 * 2 ** Math.min(job.attempts, 10)) + Math.floor(Math.random() * 5)) };
+}
+
+export async function runJob(job: Job) {
+  let leaseLost = false;
+  let heartbeat: Promise<void> | undefined;
+  const timer = setInterval(() => {
+    if (heartbeat) return;
+    heartbeat = jobRPC<boolean>('touch_job', { p_id: job.id, p_token: job.lease_token })
+      .then(ok => { if (!ok) leaseLost = true; }).catch(() => { leaseLost = true; }).finally(() => { heartbeat = undefined; });
+  }, 20_000);
+  const guard = () => { if (leaseLost) throw new JobLeaseLost('Job lease lost'); };
+  try {
+    if (job.kind !== 'orders.allegro.import') throw new Error('Unsupported job');
+    const result = await importAllegroOrders(new AllegroOAuth(), job.payload.accountId, {
+      sellerId: job.payload.sellerId, strict: true, guard,
+      checkpoint: job.checkpoint,
+      saveCheckpoint: async checkpoint => {
+        guard();
+        if (!await jobRPC('checkpoint_job', { p_id: job.id, p_token: job.lease_token, p_checkpoint: checkpoint })) throw new JobLeaseLost();
+      },
+      write: async (key, payload) => {
+        guard();
+        await jobRPC('write_job_record', { p_id: job.id, p_token: job.lease_token, p_key: key, p_payload: payload });
+      },
+    });
+    guard();
+    const finished = await jobRPC('finish_job', { p_id: job.id, p_token: job.lease_token, p_status: 'succeeded',
+      p_result: { imported: result.imported, events: result.events } });
+    if (finished) console.log(JSON.stringify({ operationId: job.id, event: 'job_finished' }));
+  } catch (error) {
+    if (!leaseLost && !(error instanceof JobLeaseLost)) {
+      const policy = failurePolicy(error, job);
+      await jobRPC('finish_job', { p_id: job.id, p_token: job.lease_token, p_status: policy.status, p_error: policy.code, p_delay: policy.delay });
+      console.log(JSON.stringify({ operationId: job.id, event: policy.status, code: policy.code }));
+    }
+  } finally {
+    clearInterval(timer);
+    await heartbeat;
+  }
+}

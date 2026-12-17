@@ -13,6 +13,38 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: ({ name }
 const { importAllegroOrders, listAllegroOrders } = await import('../netlify/lib/allegro-orders.ts');
 beforeEach(() => records.clear());
 
+test('durable import resumes snapshot checkpoint and never advances a failed event', async () => {
+  const paths: string[] = [];
+  const service = {
+    status: async () => ({ connected: true, account: { id: 'seller' } }),
+    api: async (_account: string, path: string) => {
+      paths.push(path);
+      if (path.includes('/checkout-forms?')) return Response.json({ checkoutForms: [{ id: 'order-101' }] });
+      if (path.includes('/events?')) return Response.json({ events: [{ id: 'event-1', checkoutForm: { id: 'order-fail' } }] });
+      return Response.json({}, { status: 503 });
+    },
+  };
+  let checkpoint: any;
+  const options = { sellerId: 'seller', strict: true as const, guard: () => {}, checkpoint: { offset: 100, imported: 100 },
+    saveCheckpoint: async (value: any) => { checkpoint = value; },
+    write: async (key: string, value: any) => { records.set(key, value); } };
+  await assert.rejects(importAllegroOrders(service as any, 'owner', options), { status: 503 });
+  assert.ok(paths[0].endsWith('offset=100'));
+  assert.equal(checkpoint.snapshotDone, true);
+  assert.equal(checkpoint.imported, 101);
+  assert.equal(records.has('sync:owner:seller'), false);
+  assert.equal(records.get('order:owner:seller:order-101').id, 'order-101');
+});
+
+test('durable import cannot write after losing its lease', async () => {
+  let writes = 0;
+  const service = { status: async () => ({ connected: true, account: { id: 'seller' } }) };
+  await assert.rejects(importAllegroOrders(service as any, 'owner', {
+    sellerId: 'seller', strict: true, guard: () => { throw new Error('lease lost'); }, write: async () => { writes++; },
+  }), /lease lost/);
+  assert.equal(writes, 0);
+});
+
 test('imports and reads orders using a namespace supported by the deployed schema', async () => {
   const service = {
     status: async () => ({ connected: true, account: { id: 'seller' } }),

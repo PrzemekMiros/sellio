@@ -1,11 +1,12 @@
 import type { Config } from '@netlify/functions';
+import { appOrigin } from '../lib/app-origin.ts';
 import { randomUUID } from 'node:crypto';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { allegroErrorCode } from '../../src/lib/allegro-errors.ts';
 
 export default async (request: Request) => {
   if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
-  const destination = new URL('https://sellnexo.pl/admin/integracje');
+  const destination = new URL('/admin/integracje', appOrigin());
   destination.hash = 'allegro-connection';
   try {
     await new AllegroOAuth().callback(request);

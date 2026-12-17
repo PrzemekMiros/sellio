@@ -22,8 +22,11 @@ export class AllegroRateLimit {
   key: string;
   store: Store;
   now: () => number;
-  constructor(store: Store, clientId: string, now = Date.now) {
+  interval: number;
+  burst: number;
+  constructor(store: Store, clientId: string, now = Date.now, budget = { interval: INTERVAL, burst: BURST }) {
     this.store = store; this.now = now;
+    this.interval = budget.interval; this.burst = budget.burst;
     this.key = `rate:${createHash('sha256').update(clientId).digest('hex')}`;
   }
   private async update(blockSeconds?: number) {
@@ -33,11 +36,11 @@ export class AllegroRateLimit {
       const budget: Budget = row?.data ?? { next: now, blockedUntil: 0 };
       if (!Number.isFinite(budget.next) || !Number.isFinite(budget.blockedUntil)) throw new Error('Invalid shared Allegro rate budget');
       if (blockSeconds === undefined) {
-        const wait = Math.max(budget.blockedUntil, budget.next - (BURST - 1) * INTERVAL) - now;
+        const wait = Math.max(budget.blockedUntil, budget.next - (this.burst - 1) * this.interval) - now;
         if (wait > 0.001) throw new AllegroRateLimitError(Math.max(1, Math.ceil(wait / 1000)));
       }
       const updated: Budget = blockSeconds === undefined
-        ? { ...budget, next: Math.max(now, budget.next) + INTERVAL }
+        ? { ...budget, next: Math.max(now, budget.next) + this.interval }
         : { ...budget, blockedUntil: Math.max(budget.blockedUntil, now + blockSeconds * 1000) };
       const result = await this.store.setJSON(this.key, updated, row ? { onlyIfMatch: row.etag } : { onlyIfNew: true });
       if (result.modified) return;

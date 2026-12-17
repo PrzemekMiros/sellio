@@ -14,7 +14,8 @@ import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publication-queue.ts';
 import { activateAllegroOffer, relistAllegroOffer, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
-import { importAllegroOrders, listAllegroOrders } from '../lib/allegro-orders.ts';
+import { listAllegroOrders } from '../lib/allegro-orders.ts';
+import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
@@ -239,6 +240,17 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  const jobRoute = url.pathname.match(/^\/v1\/admin\/jobs(?:\/([0-9a-f-]{36})(\/retry)?)?$/i);
+  if (jobRoute) {
+    try {
+      if (request.method === 'GET' && !jobRoute[2]) return json({ jobs: await listJobs(user.id, jobRoute[1]) });
+      if (request.method === 'POST' && jobRoute[1] && jobRoute[2]) {
+        const retried = await jobRPC<boolean>('retry_job', { p_id: jobRoute[1], p_user: user.id });
+        return json(retried ? { accepted: true } : { error: 'Nie można bezpiecznie ponowić tego zadania.' }, retried ? 202 : 409);
+      }
+      return json({ error: 'Niedozwolona metoda.' }, 405);
+    } catch { return json({ error: 'Centrum zadań jest chwilowo niedostępne.' }, 503); }
+  }
   if (request.method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
     let storeIds: string[], filters: Record<string, unknown>;
     try {
@@ -667,7 +679,12 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       if (url.pathname.endsWith('/import')) {
         if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
-        return json(await importAllegroOrders(service, accountId));
+        const operationKey = request.headers.get('Idempotency-Key');
+        if (!operationKey || !/^[a-zA-Z0-9:_-]{1,200}$/.test(operationKey)) return json({ error: 'Wymagany poprawny Idempotency-Key.' }, 400);
+        const status = await service.status(accountId);
+        if (!status.connected || !status.account?.id) return json({ error: 'Połącz konto Allegro.' }, 409);
+        const job = await jobRPC<Job>('enqueue_order_import', { p_user: user.id, p_account: accountId, p_seller: status.account.id, p_operation: operationKey });
+        return json({ job: publicJob(job) }, 202);
       }
       if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
       return json(await listAllegroOrders(service, accountId));

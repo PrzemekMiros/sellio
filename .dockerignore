@@ -1,0 +1,9 @@
+# Only tested artifacts and the dependency lock may enter an image.
+**
+!package.json
+!package-lock.json
+!dist-hostinger/
+!dist-hostinger/**
+!deploy/
+!deploy/hostinger/
+!deploy/hostinger/Dockerfile

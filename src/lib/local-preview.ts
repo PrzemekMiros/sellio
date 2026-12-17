@@ -111,6 +111,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if (url.pathname === '/v1/admin/jobs' && method === 'GET') return Response.json({ jobs: [] });
   if (url.pathname === '/v1/admin/activity') {
     if (method === 'GET') {
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);

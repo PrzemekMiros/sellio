@@ -1,4 +1,5 @@
 import { getStore } from './app-store.ts';
+import { appOrigin } from './app-origin.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const cookieName = '__Host-sellio-ebay-oauth';
@@ -27,7 +28,7 @@ export function ebayConfiguration() {
   const apiHost = environment === 'sandbox' ? 'https://api.sandbox.ebay.com' : 'https://api.ebay.com';
   const authHost = environment === 'sandbox' ? 'https://auth.sandbox.ebay.com' : 'https://auth.ebay.com';
   const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY || process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
-  const origin = 'https://sellnexo.pl';
+  const origin = appOrigin();
   return { clientId, clientSecret, runame, key, origin, apiHost, authHost, environment, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
 }
 

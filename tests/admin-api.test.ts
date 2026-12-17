@@ -27,6 +27,35 @@ process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../netlify/functions/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
 
+test('order import enqueues with authenticated identity and never calls provider orders in HTTP request', async () => {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
+  mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: '123' } }));
+  mock.method(AllegroOAuth.prototype, 'api', async () => { throw new Error('HTTP request must not execute import'); });
+  const previous = globalThis.fetch;
+  let queued = 0;
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
+    if (String(input).endsWith('/rpc/enqueue_order_import')) {
+      assert.deepEqual(JSON.parse(String(init.body)), { p_user: 'owner-1', p_account: 'owner-1', p_seller: '123', p_operation: 'click-1' });
+      queued++;
+      return Response.json({ id: 'job-1', kind: 'orders.allegro.import', status: 'queued', retry_safe: true, payload: { secret: 'never expose' }, lease_token: 'never expose' });
+    }
+    return previous(input, init);
+  });
+  const response = await handler(new Request('https://sellnexo.pl/v1/admin/allegro/orders/import', { method: 'POST', headers: { authorization: 'Bearer test', 'Idempotency-Key': 'click-1' } }));
+  assert.equal(response.status, 202);
+  const data = await response.json();
+  assert.equal(data.job.status, 'queued');
+  assert.equal(data.job.payload, undefined);
+  assert.equal(data.job.lease_token, undefined);
+  assert.equal(queued, 1);
+});
+
+test('order import requires an operation key before enqueueing', async () => {
+  mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: '123' } }));
+  const response = await handler(new Request('https://sellnexo.pl/v1/admin/allegro/orders/import', { method: 'POST', headers: { authorization: 'Bearer test' } }));
+  assert.equal(response.status, 400);
+});
+
 beforeEach(() => {
   singleReads.length = 0; batchReads.length = 0;
   records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;

@@ -219,15 +219,39 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     (window as Window & { __ordersTableRows?: typeof rows }).__ordersTableRows = rows;
     window.dispatchEvent(new CustomEvent('orders:table-update', { detail: rows }));
   }
-  async function load() {
+  let pendingImport: { backend: string; id: string } | null = null;
+  let watchingImport = false;
+  async function watchImport() {
+    if (watchingImport || !pendingImport) return;
+    watchingImport = true;
+    try {
+      while (pendingImport) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        const response = await authenticatedFetch(`${pendingImport.backend}/v1/admin/jobs/${pendingImport.id}`);
+        if (!response.ok) break;
+        const job = (await response.json()).jobs?.[0];
+        if (!job) break;
+        if (job.status === 'succeeded') { pendingImport = null; await load(false); break; }
+        if (['failed', 'unknown'].includes(job.status)) { feedback.textContent = 'Import wymaga uwagi. Sprawdź Centrum zadań.'; pendingImport = null; break; }
+      }
+    } catch { feedback.textContent = 'Import działa w tle. Postęp sprawdzisz w Centrum zadań.'; }
+    finally { watchingImport = false; }
+  }
+  async function load(startImport = true) {
     result.hidden = false; (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = true; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: true })); feedback.textContent = '';
     try {
         const configs = connections(); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
       const results = await Promise.allSettled(configs.map(async config => {
           const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
-          if (config.provider === 'allegro') {
-            const imported = await authenticatedFetch(`${String(config.backendUrl).replace(/\/$/, '')}/v1/admin/allegro/orders/import`, { method: 'POST' });
+          if (config.provider === 'allegro' && startImport) {
+            const backend = String(config.backendUrl).replace(/\/$/, '');
+            const keyName = `sellnexo-order-import:${config.storeId}`;
+            const key = sessionStorage.getItem(keyName) || crypto.randomUUID();
+            sessionStorage.setItem(keyName, key);
+            const imported = await authenticatedFetch(`${backend}/v1/admin/allegro/orders/import`, { method: 'POST', headers: { 'Idempotency-Key': key } });
             const importData = await imported.json(); if (!imported.ok) throw new Error(importData.error || 'Nie udało się zaimportować zamówień Allegro.');
+            sessionStorage.removeItem(keyName);
+            if (importData.job) { pendingImport = { backend, id: importData.job.id }; void watchImport(); }
           }
           const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
           const endpoint = config.provider === 'allegro' ? `/v1/admin/allegro/orders` : `/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`;
@@ -247,6 +271,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       const config = configs.length === 1 ? configs[0] : null;
       const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
+      if (pendingImport) feedback.textContent += ' Import Allegro działa w tle. Postęp: Centrum zadań.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }
     finally { (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = false; window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: false })); }
   }

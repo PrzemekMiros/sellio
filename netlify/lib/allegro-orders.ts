@@ -83,7 +83,63 @@ export async function listAllegroOrders(service: AllegroOAuth, accountId: string
   return { orders, total: orders.length, lastSync: sync?.importedAt || null };
 }
 
-export async function importAllegroOrders(service: AllegroOAuth, accountId: string) {
+type ImportCheckpoint = { offset?: number; snapshotDone?: boolean; imported?: number };
+type DurableImport = { sellerId: string; strict: true; guard: () => void; write: (key: string, value: unknown) => Promise<void>;
+  checkpoint?: ImportCheckpoint; saveCheckpoint?: (checkpoint: ImportCheckpoint) => Promise<void> };
+
+/** Shared worker service. GETs can be repeated; writes are fenced and keyed by provider order ID. */
+async function durableImport(service: AllegroOAuth, accountId: string, options: DurableImport) {
+  const sellerId = await activeSeller(service, accountId, options.sellerId);
+  const api = async (path: string) => {
+    options.guard();
+    const response = await service.api(accountId, path, {}, sellerId);
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new AllegroError('Nie udało się pobrać zamówień.', response.status >= 400 ? response.status : 502);
+    return data;
+  };
+  const writeOrder = async (order: AllegroOrder) => {
+    if (!order?.id) throw new AllegroError('Brak identyfikatora zamówienia.', 502);
+    await activeSeller(service, accountId, sellerId);
+    await options.write(`${orderPrefix(accountId, sellerId)}${encodeURIComponent(order.id)}`, { ...normalizeAllegroOrder(order), allegro_seller_id: sellerId });
+  };
+  let imported = options.checkpoint?.imported || 0, events = 0;
+  for (let offset = options.checkpoint?.offset || 0; !options.checkpoint?.snapshotDone && offset < 10000; offset += 100) {
+    const page = await api(`/order/checkout-forms?limit=100&offset=${offset}`);
+    if (!Array.isArray(page.checkoutForms)) throw new AllegroError('Nieprawidłowa lista zamówień.', 502);
+    for (const order of page.checkoutForms) { await writeOrder(order); imported++; }
+    await options.saveCheckpoint?.({ offset: offset + 100, imported, snapshotDone: page.checkoutForms.length < 100 || offset === 9900 });
+    if (page.checkoutForms.length < 100) break;
+  }
+  let cursor = (await ordersStore.get(syncKey(accountId, sellerId), { type: 'json' }) as SyncState | null)?.eventId;
+  let resetCursor = false;
+  for (;;) {
+    let page;
+    try { page = await api(`/order/events?limit=100${cursor ? `&from=${encodeURIComponent(cursor)}` : ''}`); }
+    catch (error) {
+      if (!resetCursor && cursor && error instanceof AllegroError && [400, 422].includes(error.status)) {
+        cursor = undefined; resetCursor = true; continue;
+      }
+      throw error;
+    }
+    if (!Array.isArray(page.events)) throw new AllegroError('Nieprawidłowa lista zdarzeń.', 502);
+    const previous = cursor;
+    for (const event of page.events) {
+      if (!event.id) throw new AllegroError('Brak identyfikatora zdarzenia.', 502);
+      const id = checkoutFormIdFromEvent(event);
+      if (id) { await writeOrder(await api(`/order/checkout-forms/${encodeURIComponent(id)}`)); events++; }
+      cursor = String(event.id);
+      await options.write(syncKey(accountId, sellerId), { eventId: cursor, allegroAccountId: sellerId });
+    }
+    if (page.events.length < 100) break;
+    if (cursor === previous) throw new AllegroError('Kursor importu nie zmienił się.', 502);
+  }
+  await activeSeller(service, accountId, sellerId);
+  await options.write(syncKey(accountId, sellerId), { eventId: cursor, importedAt: new Date().toISOString(), allegroAccountId: sellerId });
+  return { imported, events, orders: [], total: imported };
+}
+
+export async function importAllegroOrders(service: AllegroOAuth, accountId: string, options?: DurableImport) {
+  if (options) return durableImport(service, accountId, options);
   let imported = 0, events = 0;
   const sellerId = await activeSeller(service, accountId);
   const api = (path: string) => service.api(accountId, path, {}, sellerId);

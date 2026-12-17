@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-hostinger/
+deploy/hostinger/*.env
+!deploy/hostinger/*.env.example
 .astro/
 test-results/
 playwright-report/

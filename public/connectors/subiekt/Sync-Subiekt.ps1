@@ -69,7 +69,7 @@ ORDER BY t.tw_Id
     $done = $false
     for ($attempt=0; $attempt -lt 3; $attempt++) {
       try {
-        $result = Invoke-RestMethod -Uri 'https://sellnexo.pl/v1/connector/subiekt/products' -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 90
+        $result = Invoke-RestMethod -Uri 'https://app.sellnexo.pl/v1/connector/subiekt/products' -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 90
         if ($result.accepted -ne ($last-$i+1)) { throw 'Niepelne potwierdzenie partii.' }
         $done = $true; break
       } catch { if ($attempt -lt 2) { Start-Sleep -Seconds (2 * ($attempt+1)) } }

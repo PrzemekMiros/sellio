@@ -1,0 +1,121 @@
+name: sellnexo
+
+x-defaults: &defaults
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [sellnexo]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-build: &build
+  context: ../..
+  dockerfile: deploy/hostinger/Dockerfile
+
+x-web-health: &web-health
+  test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+  interval: 30s
+  timeout: 5s
+  retries: 3
+  start_period: 30s
+
+services:
+  site:
+    <<: *defaults
+    image: ghcr.io/przemekmiros/sellio-site:${RELEASE:-local}
+    build: { <<: *build, target: site }
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck: *web-health
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: sellnexo
+      traefik.http.routers.sellnexo-site.rule: Host(`sellnexo.pl`) || Host(`www.sellnexo.pl`)
+      traefik.http.routers.sellnexo-site.entrypoints: websecure
+      traefik.http.routers.sellnexo-site.tls.certresolver: letsencrypt
+      traefik.http.routers.sellnexo-site.middlewares: sellnexo-www
+      traefik.http.middlewares.sellnexo-www.redirectregex.regex: ^https://www\.sellnexo\.pl/(.*)
+      traefik.http.middlewares.sellnexo-www.redirectregex.replacement: https://sellnexo.pl/$${1}
+      traefik.http.middlewares.sellnexo-www.redirectregex.permanent: "true"
+      traefik.http.services.sellnexo-site.loadbalancer.server.port: "8080"
+
+  panel:
+    <<: *defaults
+    image: ghcr.io/przemekmiros/sellio-panel:${RELEASE:-local}
+    build: { <<: *build, target: panel }
+    mem_limit: 192m
+    cpus: 0.50
+    healthcheck: *web-health
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: sellnexo
+      traefik.http.routers.sellnexo-panel.rule: Host(`app.sellnexo.pl`)
+      traefik.http.routers.sellnexo-panel.priority: "10"
+      traefik.http.routers.sellnexo-panel.entrypoints: websecure
+      traefik.http.routers.sellnexo-panel.tls.certresolver: letsencrypt
+      traefik.http.services.sellnexo-panel.loadbalancer.server.port: "8080"
+
+  api:
+    <<: *defaults
+    image: ghcr.io/przemekmiros/sellio-runtime:${RELEASE:-local}
+    build: { <<: *build, target: runtime }
+    env_file:
+      - path: runtime.env
+        format: raw
+    environment: { APP_ORIGIN: "https://app.sellnexo.pl" }
+    mem_limit: 768m
+    cpus: 1.0
+    stop_grace_period: 120s
+    healthcheck:
+      <<: *web-health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: sellnexo
+      traefik.http.routers.sellnexo-api.rule: Host(`app.sellnexo.pl`) && (PathPrefix(`/api/`) || PathPrefix(`/v1/`))
+      traefik.http.routers.sellnexo-api.priority: "100"
+      traefik.http.routers.sellnexo-api.entrypoints: websecure
+      traefik.http.routers.sellnexo-api.tls.certresolver: letsencrypt
+      traefik.http.services.sellnexo-api.loadbalancer.server.port: "8080"
+
+  worker:
+    <<: *defaults
+    image: ghcr.io/przemekmiros/sellio-runtime:${RELEASE:-local}
+    command: [node, worker.mjs]
+    env_file:
+      - path: runtime.env
+        format: raw
+    environment:
+      APP_ORIGIN: https://app.sellnexo.pl
+      WORKER_CONCURRENCY: "1"
+    mem_limit: 512m
+    cpus: 0.75
+    stop_grace_period: 120s
+    labels: { traefik.enable: "false" }
+    healthcheck:
+      <<: *web-health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9091/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  maintenance:
+    <<: *defaults
+    image: ghcr.io/przemekmiros/sellio-runtime:${RELEASE:-local}
+    command: [node, maintenance.mjs]
+    env_file:
+      - path: runtime.env
+        format: raw
+    environment: { APP_ORIGIN: "https://app.sellnexo.pl" }
+    mem_limit: 256m
+    cpus: 0.25
+    stop_grace_period: 120s
+    labels: { traefik.enable: "false" }
+    healthcheck:
+      <<: *web-health
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9092/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+networks:
+  sellnexo:
+    name: sellnexo

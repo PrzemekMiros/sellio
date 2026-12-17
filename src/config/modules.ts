@@ -21,6 +21,7 @@ export type NavigationItem = { name: string; icon: string; section?: string; mod
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('analityka');
+completedModuleSlugs.add('zadania');
 completedModuleSlugs.add('ustawienia/dane-konta');
 completedModuleSlugs.add('ustawienia/design-system');
 
@@ -76,6 +77,7 @@ export const navigation: NavigationItem[] = [
   ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
+  link('Centrum zadań', 'zadania', 'activity', 'Postęp importów, wyniki i bezpieczne ponawianie zadań.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],

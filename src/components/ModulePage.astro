@@ -17,6 +17,8 @@ import AIDescriptionSettings from './AIDescriptionSettingsApp';
 import AIDescriptionSettingsStyles from './AIDescriptionSettingsStyles.astro';
 import AllegroTemplates from './AllegroTemplatesApp';
 import ActivityHistory from './ActivityHistory';
+import JobsCenter from './JobsCenter';
+import JobsCenterStyles from './JobsCenterStyles.astro';
 import ActivityHistoryFallback from './ActivityHistoryFallback.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
 import '../styles/ai-description-settings.css';
@@ -30,6 +32,7 @@ const { module } = Astro.props;
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
+{module.slug === 'zadania' && <><JobsCenterStyles /><JobsCenter client:load /></>}
 
 {module.slug === 'allegro/wystawianie' && <AllegroListing />}
 {module.slug === 'allegro/oferty' && <AllegroOffers />}

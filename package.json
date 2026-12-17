@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:hostinger": "npm run build && node scripts/build-hostinger.mjs",
+    "test:hostinger": "node --test tests/hostinger.test.mjs",
+    "test:hostinger:docker": "node scripts/test-hostinger-docker.mjs",
+    "test:hostinger:browser": "playwright test --config playwright.hostinger.config.ts",
+    "worker": "node --experimental-strip-types backend/worker.ts",
+    "test:jobs": "node --experimental-strip-types --test tests/jobs.test.ts && node scripts/test-jobs-postgres.mjs",
     "build:function-deps": "node scripts/build-function-deps.mjs",
     "prebackend": "npm run build:function-deps",
     "prebuild": "npm run build:function-deps",

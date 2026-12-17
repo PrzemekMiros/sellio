@@ -10,13 +10,13 @@ Strona główna, poradnik i [dokumentacja integracji](https://sellnexo.pl/docs/)
 
 ## Rejestracja połączenia sklepu
 
-1. Właściciel konta otwiera [logowanie](https://sellnexo.pl/logowanie/) i loguje się lub zakłada konto.
-2. W [Integracjach](https://sellnexo.pl/admin/integracje/) konfiguruje obsługiwany moduł sklepu zgodnie z [instrukcją](https://sellnexo.pl/docs/#rejestracja).
+1. Właściciel konta otwiera [logowanie](https://app.sellnexo.pl/logowanie/) i loguje się lub zakłada konto.
+2. W [Integracjach](https://app.sellnexo.pl/admin/integracje/) konfiguruje obsługiwany moduł sklepu zgodnie z [instrukcją](https://sellnexo.pl/docs/#rejestracja).
 3. Po utworzeniu połączenia zapisuje przydzielony `store_id` i jednorazowo wyświetlony token API w konfiguracji modułu sklepu.
 4. Moduł sprawdza połączenie:
 
 ```http
-GET https://sellnexo.pl/v1/connector/connection
+GET https://app.sellnexo.pl/v1/connector/connection
 Authorization: Bearer <API_TOKEN>
 X-Sellio-Store-Id: <STORE_ID>
 ```

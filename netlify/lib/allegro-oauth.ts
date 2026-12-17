@@ -1,4 +1,5 @@
 import { getStore } from './app-store.ts';
+import { appOrigin } from './app-origin.ts';
 import { AllegroRateLimit, AllegroRateLimitError, retryAfterSeconds } from './allegro-rate-limit.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AllegroErrorCode } from '../../src/lib/allegro-errors.ts';
@@ -14,6 +15,7 @@ export class AllegroError extends Error {
   status: number;
   code: AllegroErrorCode;
   upstreamStatus?: number;
+  retryAfter?: number;
   constructor(message: string, status = 502, code: AllegroErrorCode = 'internal', upstreamStatus?: number) { super(message); this.status = status; this.code = code; this.upstreamStatus = upstreamStatus; }
 }
 export function allegroConfiguration() {
@@ -23,7 +25,7 @@ export function allegroConfiguration() {
   // Keep the generated identifier verbatim; reject values unsafe for HTTP headers.
   const validUserAgent = Boolean(userAgent && userAgent.length <= 1024 && /^[\x20-\x7e]+$/.test(userAgent) && !userAgent.includes('*'));
   const key = Buffer.from(process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
-  const origin = 'https://sellnexo.pl';
+  const origin = appOrigin();
   const ready = Boolean(clientId && clientSecret && !clientId.includes('*') && !clientSecret.includes('*') && key.length === 32 && validUserAgent);
   return { clientId, clientSecret, userAgent, key, ready, origin, redirectUri: `${origin}/api/allegro/callback` };
 }
@@ -37,13 +39,14 @@ export class AllegroOAuth {
     const limiter = new AllegroRateLimit(this.storage, this.config.clientId);
     try { await limiter.take(); }
     catch (error) {
-      if (error instanceof AllegroRateLimitError) throw new AllegroError(error.message, 429, 'rate_limited');
+      if (error instanceof AllegroRateLimitError) throw Object.assign(new AllegroError(error.message, 429, 'rate_limited'), { retryAfter: error.retryAfter });
       throw new AllegroError('Nie można potwierdzić limitu zapytań Allegro. Spróbuj później.', 503, 'storage_read');
     }
     const response = await this.fetcher(url, init);
     if (response.status === 429) {
       await limiter.cooldown(response.headers.get('retry-after'));
-      throw new AllegroError(new AllegroRateLimitError(retryAfterSeconds(response.headers.get('retry-after'))).message, 429, 'rate_limited', 429);
+      const seconds = retryAfterSeconds(response.headers.get('retry-after'));
+      throw Object.assign(new AllegroError(new AllegroRateLimitError(seconds).message, 429, 'rate_limited', 429), { retryAfter: seconds });
     }
     return response;
   }
@@ -165,6 +168,12 @@ export class AllegroOAuth {
   }
   async api(userId: string, path: string, init: RequestInit = {}, expectedAccountId?: string) {
     if (!path.startsWith('/')) throw new AllegroError('Nieprawidłowy adres API Allegro.', 500);
+    // Per-account budget prevents a single importer consuming the shared client budget.
+    try { await new AllegroRateLimit(this.storage, `${this.config.clientId}:account:${userId}`, Date.now, { interval: 100, burst: 20 }).take(); }
+    catch (error) {
+      if (error instanceof AllegroRateLimitError) throw Object.assign(new AllegroError(error.message, 429, 'rate_limited'), { retryAfter: error.retryAfter });
+      throw new AllegroError('Nie można potwierdzić limitu konta Allegro.', 503, 'storage_read');
+    }
     let token = await this.activeToken(userId, undefined, expectedAccountId);
     const request = async (accessToken: string) => this.restRequest(`https://api.allegro.pl${path}`, {
       ...init,

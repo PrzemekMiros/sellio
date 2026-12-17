@@ -67,7 +67,7 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}) {
   if (isLocalPreview()) return (await import('./local-preview')).previewRequest(url, init);
   // Saved connections may still reference the former hosting domain.
   const target = new URL(url, location.origin);
-  if (target.origin === 'https://allsellio.netlify.app' && /^\/(?:v1|api)\//.test(target.pathname)) {
+  if (['https://allsellio.netlify.app', 'https://sellnexo.pl'].includes(target.origin) && /^\/(?:v1|api)\//.test(target.pathname)) {
     url = `${location.origin}${target.pathname}${target.search}`;
   }
   const send = (token: string) => {
