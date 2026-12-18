@@ -22,7 +22,7 @@ import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
-import { newAllegroMessage } from '../lib/allegro-message-input.ts';
+import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -344,6 +344,14 @@ export default async (request: Request) => {
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
   }
+  if (url.pathname === '/v1/admin/allegro/messaging/recipient') {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await allegroMessageRecipient(service, accountId, url.searchParams.get('orderId') || ''));
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kupującego.' }, error instanceof AllegroError ? error.status : 502); }
+  }
   if (url.pathname === '/v1/admin/allegro/messaging/messages') {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let payload: ReturnType<typeof newAllegroMessage>;
@@ -352,6 +360,9 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const buyer = await allegroMessageRecipient(service, accountId, payload.order.id);
+      if (buyer.login !== payload.recipient.login) return json({ error: 'Odbiorca zamówienia zmienił się. Pobierz kupującego ponownie.' }, 409);
+      payload.recipient.login = buyer.login;
       const response = await service.api(accountId, '/messaging/messages', { method: 'POST', body: JSON.stringify(payload) });
       const data = await response.json().catch(() => null);
       if (!response.ok) return json({ error: response.status === 403 ? 'Połącz ponownie konto Allegro, udzielając dostępu do Centrum wiadomości.' : response.status === 422 ? 'Allegro odrzuciło wiadomość. Sprawdź login kupującego i identyfikator jego zamówienia.' : 'Nie udało się wysłać wiadomości do Allegro.' }, response.status);

@@ -10,6 +10,25 @@ export default function AllegroMessages() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const compose = useRef<HTMLDialogElement>(null), sendingNew = useRef(false);
   const [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
+  const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false);
+  useEffect(() => {
+    setNewLogin(''); setBuyerName(''); setLookingUp(false);
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(orderId)) return;
+    let active = true;
+    const controller = new AbortController();
+    setLookingUp(true); setNewError('');
+    void (async () => {
+      try {
+        if (isLocalPreview()) throw new Error('Dane kupującego są dostępne po zalogowaniu do panelu z podłączonym kontem Allegro.');
+        const response = await authenticatedFetch(`/v1/admin/allegro/messaging/recipient?orderId=${encodeURIComponent(orderId)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.login) throw new Error(data?.error || 'Nie udało się pobrać odbiorcy. Wpisz ponownie numer zamówienia, aby spróbować jeszcze raz.');
+        if (active) { setNewLogin(data.login); setBuyerName(data.name || ''); }
+      } catch (error) { if (active) setNewError((error as Error).message); }
+      finally { if (active) setLookingUp(false); }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [orderId]);
   const [query, setQuery] = useState(''), [unread, setUnread] = useState(false), [loaded, setLoaded] = useState(false);
   const text = selected ? drafts[selected.id] || '' : '';
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
@@ -37,7 +56,7 @@ export default function AllegroMessages() {
     <header className="am-heading"><div className="am-actions"><button className="button button-primary" disabled={busy} onClick={() => { setNewError(''); compose.current?.showModal(); }}>Nowa wiadomość</button><a className="button" href="/admin/integracje">Ustawienia połączenia</a><button className="button" disabled={busy} onClick={() => void load(offset)}>Odśwież listę</button></div></header>
     <dialog className="am-new-dialog" ref={compose} aria-labelledby="am-new-title" onCancel={event => { if (sendingNew.current) event.preventDefault(); }}>
       <form onSubmit={async event => {
-        event.preventDefault(); if (sendingNew.current) return;
+        event.preventDefault(); if (sendingNew.current || lookingUp || !newLogin) return;
         if (isLocalPreview()) { setNewError('Wysyłanie jest dostępne w zalogowanym panelu z podłączonym kontem Allegro.'); return; }
         sendingNew.current = true; setBusy(true); setNewError('');
         try {
@@ -53,12 +72,12 @@ export default function AllegroMessages() {
         finally { sendingNew.current = false; setBusy(false); }
       }}>
         <h2 id="am-new-title">Nowa wiadomość do kupującego</h2>
-        <p>Wpisz login kupującego i identyfikator jego zamówienia Allegro.</p>
-        <label>Login kupującego<input autoFocus required maxLength={100} disabled={busy} value={newLogin} onChange={event => setNewLogin(event.target.value)} placeholder="np. klient123" /></label>
-        <label>Identyfikator zamówienia Allegro<input required pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" disabled={busy} value={orderId} onChange={event => setOrderId(event.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /><small>Skopiuj pełny identyfikator zamówienia Allegro, nie numer oferty.</small></label>
+        <p>Wklej identyfikator zamówienia — kupującego znajdziemy automatycznie.</p>
+        <label>Identyfikator zamówienia Allegro<input autoFocus required pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" disabled={busy} value={orderId} onChange={event => { setNewLogin(''); setBuyerName(''); setNewError(''); setOrderId(event.target.value.trim()); }} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /><small>Skopiuj pełny identyfikator zamówienia Allegro, nie numer oferty.</small></label>
+        <p role="status" aria-live="polite">{lookingUp ? 'Szukamy kupującego…' : newLogin ? <>Odbiorca: <strong>{buyerName || newLogin}</strong>{buyerName && ` (${newLogin})`}</> : 'Odbiorca pojawi się po podaniu numeru zamówienia.'}</p>
         <label>Wiadomość<textarea required rows={6} maxLength={2000} disabled={busy} value={newText} onChange={event => setNewText(event.target.value)} placeholder="Napisz wiadomość…" /></label><small>{newText.length}/2000 znaków</small>
         {newError && <p role="alert">{newError}</p>}
-        <footer><button type="button" className="button" disabled={busy} onClick={() => compose.current?.close()}>Anuluj</button><button className="button button-primary" disabled={busy || !newText.trim() || !newLogin.trim() || !orderId.trim()}>{busy ? 'Wysyłanie…' : 'Wyślij wiadomość'}</button></footer>
+        <footer><button type="button" className="button" disabled={busy} onClick={() => compose.current?.close()}>Anuluj</button><button className="button button-primary" disabled={busy || lookingUp || !newText.trim() || !newLogin.trim() || !orderId.trim()}>{busy ? 'Wysyłanie…' : 'Wyślij wiadomość'}</button></footer>
       </form>
     </dialog>
     <p className="am-feedback" role="status" aria-live="polite">{feedback}</p>

@@ -1,3 +1,14 @@
+import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
+
+export async function allegroMessageRecipient(service: Pick<AllegroOAuth, 'api'>, accountId: string, orderId: string) {
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(orderId)) throw new AllegroError('Podaj poprawny identyfikator zamówienia Allegro.', 400);
+  const response = await service.api(accountId, `/order/checkout-forms/${orderId}`);
+  if (!response.ok) throw new AllegroError(response.status === 404 ? 'Nie znaleziono zamówienia na podłączonym koncie Allegro.' : response.status === 403 ? 'Brak dostępu do zamówień. Połącz ponownie konto Allegro.' : 'Nie udało się pobrać kupującego z Allegro.', response.status);
+  const order = await response.json().catch(() => null);
+  if (typeof order?.buyer?.login !== 'string' || !order.buyer.login.trim()) throw new AllegroError('Zamówienie nie zawiera loginu kupującego.', 502);
+  return { login: order.buyer.login.trim(), name: [order.buyer.firstName, order.buyer.lastName].filter(value => typeof value === 'string').join(' ') };
+}
+
 export function newAllegroMessage(input: unknown) {
   const body = input as Record<string, unknown> | null;
   if (!body || typeof body !== 'object') throw new Error('Uzupełnij dane wiadomości.');
