@@ -3,6 +3,7 @@ import { Alert, Button, Card, Flex, Form, Input, Space, Tag, Typography } from '
 import { FileTextOutlined, SaveOutlined, UploadOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
+import '../styles/email-responder.css';
 
 type Settings = { prompt: string; history: string; fileName: string; updatedAt: string | null };
 
@@ -25,20 +26,19 @@ function EmailResponderSettingsContent() {
     form.setFieldValue('history', text.slice(0, 200_000)); setFileName(file.name); setFeedback(null);
   };
   const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: values.prompt || '', history: values.history || '', fileName }) }); form.setFieldsValue(data); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
-  return <div style={{ width: '100%', maxWidth: 960 }} aria-busy={loading || saving}>
-    <Flex vertical gap={6} style={{ marginBottom: 24 }}><Typography.Title level={2} style={{ margin: 0 }}>Email responder</Typography.Title><Typography.Paragraph type="secondary" style={{ margin: 0, maxWidth: 700 }}>Zdefiniuj styl odpowiedzi marki i dodaj przykładową historię komunikacji. AI użyje jej wyłącznie do przygotowania szkicu odpowiedzi w wiadomościach.</Typography.Paragraph></Flex>
+  return <div className="email-responder-settings" aria-busy={loading || saving}>
     {feedback && <Alert type={feedback.type} showIcon message={feedback.text} closable onClose={() => setFeedback(null)} style={{ marginBottom: 16 }} />}
     <Form form={form} layout="vertical" onFinish={save} disabled={loading || saving} initialValues={{ prompt: '', history: '' }}>
-      <Card title={<Space><FileTextOutlined /><span>Styl komunikacji marki</span></Space>} extra={<Tag color="blue">Tylko szkic</Tag>} style={{ marginBottom: 16 }}>
+      <Card title={<Space><FileTextOutlined /><span>Styl komunikacji marki</span></Space>} extra={<Tag>Tylko szkic</Tag>} loading={loading}>
         <Form.Item name="prompt" label="Instrukcje dla AI" extra="Opisz ton, zwroty, zasady obsługi i informacje, których AI ma nie obiecywać." rules={[{ max: 10000, message: 'Maksymalnie 10 000 znaków.' }]}><Input.TextArea rows={7} maxLength={10000} showCount placeholder="Np. Pisz rzeczowo i ciepło. Zawsze zwracaj się per Pan/Pani…" /></Form.Item>
       </Card>
-      <Card title="Historia wiadomości marki" extra={fileName ? <Tag icon={<FileTextOutlined />}>{fileName}</Tag> : undefined}>
+      <Card title="Historia wiadomości marki" loading={loading}>
         <Typography.Paragraph type="secondary">Wgraj plik TXT, CSV, JSON lub Markdown z przykładami rozmów. Usuń dane osobowe i numery zamówień przed zapisaniem.</Typography.Paragraph>
-        <Form.Item name="history" rules={[{ max: 200000, message: 'Maksymalnie 200 000 znaków.' }]}><Input.TextArea rows={14} maxLength={200000} showCount placeholder="Możesz też wkleić przykłady wiadomości tutaj…" /></Form.Item>
+        <Flex align="center" gap={12} wrap className="email-responder-upload"><Button size="large" icon={<UploadOutlined />} onClick={() => fileInput.current?.click()}>Wczytaj plik</Button>{fileName ? <Typography.Text className="email-responder-filename"><FileTextOutlined /> {fileName}</Typography.Text> : <Typography.Text type="secondary">TXT, CSV, JSON, MD · do 200 KB</Typography.Text>}</Flex>
+        <Form.Item name="history" label="Przykłady rozmów" rules={[{ max: 200000, message: 'Maksymalnie 200 000 znaków.' }]}><Input.TextArea rows={8} maxLength={200000} showCount placeholder="Wczytaj plik lub wklej przykłady wiadomości…" /></Form.Item>
         <input ref={fileInput} hidden type="file" accept=".txt,.csv,.json,.md,text/plain,text/csv,application/json" onChange={event => { const file = event.target.files?.[0]; if (file) void readFile(file); event.currentTarget.value = ''; }} />
-        <Button icon={<UploadOutlined />} onClick={() => fileInput.current?.click()}>Wczytaj plik z historią</Button>
       </Card>
-      <Flex justify="space-between" align="center" gap={12} wrap style={{ marginTop: 16 }}><Typography.Text type="secondary">AI nie wysyła odpowiedzi automatycznie. Każdy szkic trzeba sprawdzić i wysłać ręcznie.</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>Zapisz ustawienia</Button></Flex>
+      <Flex className="email-responder-footer" justify="space-between" align="center" gap={16} wrap><Typography.Text type="secondary">Sprawdź szkic przed wysłaniem. AI nie wysyła wiadomości automatycznie.</Typography.Text><Button size="large" type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving}>Zapisz ustawienia</Button></Flex>
     </Form>
   </div>;
 }

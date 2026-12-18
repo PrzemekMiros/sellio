@@ -101,7 +101,7 @@ export default function AllegroMessages({ initialPreview = false }: { initialPre
     finally { sendingRef.current = false; setSending(false); }
   }
   async function sendReply() {
-    if (!selected || locked || sendingRef.current || !text.trim()) return;
+    if (!selected || locked || aiGenerating || sendingRef.current || !text.trim()) return;
     sendingRef.current = true; setSending(true); setNotice(null);
     try {
       await api(`/${encodeURIComponent(selected.id)}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
@@ -164,7 +164,7 @@ export default function AllegroMessages({ initialPreview = false }: { initialPre
           <div className="am-composer-box">
             <label className="sr-only" htmlFor="am-reply">Odpowiedź do {selected.interlocutor.login}</label>
             <Input.TextArea id="am-reply" variant="borderless" autoSize={{ minRows: 2, maxRows: 6 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder={`Odpowiedz do ${selected.interlocutor.login}…`} />
-            <Flex className="am-composer-footer" justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{text.length}/2000<span className="am-keyboard-hint"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" icon={<BulbOutlined />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Odpowiedź AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending} disabled={busy || aiGenerating || !text.trim()}>{preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
+            <Flex className="am-composer-footer" justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{text.length}/2000<span className="am-keyboard-hint"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<BulbOutlined />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Przygotuj szkic AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending} disabled={busy || aiGenerating || !text.trim()}>{preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
           </div>
         </form>
       </article>}

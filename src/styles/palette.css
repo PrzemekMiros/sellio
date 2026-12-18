@@ -3,7 +3,7 @@
   --black: #000000;
   --ink: #101218;
   --paper: #ffffff;
-  --accent: #ff681f;
+  --accent: #ff471d;
   --success: #34a853;
   --danger: #ea4335;
   --warning: #fbbc05;
@@ -32,16 +32,14 @@
 /* Brand palette applies only to the dark administration shell. */
 :root[data-theme="dark"]:has(body.admin-panel),
 :root body.admin-panel .sidebar {
-  /* Neutral graphite tones keep the workspace calm while the brand orange
-     remains reserved for primary actions and focus states. */
+  /* Slate surfaces separate cards from the shell; orange remains the brand accent. */
   --ink: #0d1017;
-  --accent: #ff681d;
-  --page-background: #10141b;
-  --surface: #1a1e26;
-  --surface-deep: #12161d;
+  --page-background: #171f2d;
+  --surface: #202939;
+  --surface-deep: var(--page-background);
   --text: #edf0f5;
   --muted: #a5abb7;
-  --border: #2d323b;
+  --border: #303846;
 }
 
 :root[data-theme="light"] {
