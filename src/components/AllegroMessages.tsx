@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import '../styles/allegro-messages.css';
 type Thread = { id: string; interlocutor: { login: string }; read: boolean };
@@ -8,11 +8,13 @@ export default function AllegroMessages() {
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
   const [busy, setBusy] = useState(true), [feedback, setFeedback] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const compose = useRef<HTMLDialogElement>(null), sendingNew = useRef(false);
+  const [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
   const [query, setQuery] = useState(''), [unread, setUnread] = useState(false), [loaded, setLoaded] = useState(false);
   const text = selected ? drafts[selected.id] || '' : '';
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
   async function api(path: string, init?: RequestInit) {
-    const response = await authenticatedFetch('/v1/admin/allegro/messaging/threads' + path, { ...init, signal: AbortSignal.timeout(30000) });
+    const response = await authenticatedFetch('/v1/admin/allegro/messaging/' + (path === 'new' ? 'messages' : 'threads' + path), { ...init, signal: AbortSignal.timeout(30000) });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.');
     return data;
@@ -32,7 +34,33 @@ export default function AllegroMessages() {
   useEffect(() => { void load(); }, []);
   const visible = threads.filter(thread => (!unread || !thread.read) && (thread.interlocutor?.login || '').toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
   return <section className={`am-page ${selected ? 'am-reading' : ''}`} aria-label="Wiadomości klientów Allegro">
-    <header className="am-heading"><div><small>ALLEGRO · OBSŁUGA KLIENTA</small><h1>Wiadomości</h1><p>Rozmowy z kupującymi i odpowiedzi w jednym miejscu.</p></div><div className="am-actions"><a className="button" href="/admin/integracje">Ustawienia połączenia</a><button className="button" disabled={busy} onClick={() => void load(offset)}>Odśwież listę</button></div></header>
+    <header className="am-heading"><div className="am-actions"><button className="button button-primary" disabled={busy} onClick={() => { setNewError(''); compose.current?.showModal(); }}>Nowa wiadomość</button><a className="button" href="/admin/integracje">Ustawienia połączenia</a><button className="button" disabled={busy} onClick={() => void load(offset)}>Odśwież listę</button></div></header>
+    <dialog className="am-new-dialog" ref={compose} aria-labelledby="am-new-title" onCancel={event => { if (sendingNew.current) event.preventDefault(); }}>
+      <form onSubmit={async event => {
+        event.preventDefault(); if (sendingNew.current) return;
+        if (isLocalPreview()) { setNewError('Wysyłanie jest dostępne w zalogowanym panelu z podłączonym kontem Allegro.'); return; }
+        sendingNew.current = true; setBusy(true); setNewError('');
+        try {
+          const result = await api('new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: newLogin, orderId, text: newText }) });
+          const threadId = result.thread?.id;
+          const recipient = newLogin.trim();
+          setNewText(''); setNewLogin(''); setOrderId(''); compose.current?.close();
+          setQuery(''); setUnread(false);
+          await load(0);
+          if (typeof threadId === 'string' && threadId) await load(0, { id: threadId, interlocutor: { login: recipient }, read: true });
+          setFeedback(previous => `Wiadomość została przekazana do Allegro.${previous ? ' ' + previous : ''}`);
+        } catch (error) { setNewError(`${(error as Error).message} Jeśli wynik wysyłki jest niepewny, sprawdź listę rozmów przed ponowieniem.`); }
+        finally { sendingNew.current = false; setBusy(false); }
+      }}>
+        <h2 id="am-new-title">Nowa wiadomość do kupującego</h2>
+        <p>Wpisz login kupującego i identyfikator jego zamówienia Allegro.</p>
+        <label>Login kupującego<input autoFocus required maxLength={100} disabled={busy} value={newLogin} onChange={event => setNewLogin(event.target.value)} placeholder="np. klient123" /></label>
+        <label>Identyfikator zamówienia Allegro<input required pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" disabled={busy} value={orderId} onChange={event => setOrderId(event.target.value.trim())} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /><small>Skopiuj pełny identyfikator zamówienia Allegro, nie numer oferty.</small></label>
+        <label>Wiadomość<textarea required rows={6} maxLength={2000} disabled={busy} value={newText} onChange={event => setNewText(event.target.value)} placeholder="Napisz wiadomość…" /></label><small>{newText.length}/2000 znaków</small>
+        {newError && <p role="alert">{newError}</p>}
+        <footer><button type="button" className="button" disabled={busy} onClick={() => compose.current?.close()}>Anuluj</button><button className="button button-primary" disabled={busy || !newText.trim() || !newLogin.trim() || !orderId.trim()}>{busy ? 'Wysyłanie…' : 'Wyślij wiadomość'}</button></footer>
+      </form>
+    </dialog>
     <p className="am-feedback" role="status" aria-live="polite">{feedback}</p>
     <div className="am-workspace" aria-busy={busy}>
       <aside className="am-inbox" aria-label="Rozmowy">

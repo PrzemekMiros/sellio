@@ -22,6 +22,7 @@ import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { newAllegroMessage } from '../lib/allegro-message-input.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -342,6 +343,21 @@ export default async (request: Request) => {
       }
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
+  }
+  if (url.pathname === '/v1/admin/allegro/messaging/messages') {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    let payload: ReturnType<typeof newAllegroMessage>;
+    try { payload = newAllegroMessage(await request.json()); }
+    catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowa wiadomość.' }, 400); }
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const response = await service.api(accountId, '/messaging/messages', { method: 'POST', body: JSON.stringify(payload) });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return json({ error: response.status === 403 ? 'Połącz ponownie konto Allegro, udzielając dostępu do Centrum wiadomości.' : response.status === 422 ? 'Allegro odrzuciło wiadomość. Sprawdź login kupującego i identyfikator jego zamówienia.' : 'Nie udało się wysłać wiadomości do Allegro.' }, response.status);
+      if (!data) return json({ error: 'Brak potwierdzenia wysyłki. Sprawdź rozmowy przed ponowieniem.' }, 502);
+      return json(data, response.status);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się wysłać wiadomości.' }, error instanceof AllegroError ? error.status : 502); }
   }
   const messaging = url.pathname.match(/^\/v1\/admin\/allegro\/messaging\/threads(?:\/([a-zA-Z0-9_-]{1,200})\/messages)?$/);
   if (messaging) {
