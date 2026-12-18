@@ -14,6 +14,7 @@ import AccountSettings from './AccountSettings.astro';
 import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
 import MailboxMessages from './MailboxMessages.astro';
+import AllegroMessages from './AllegroMessages';
 import AIDescriptionSettings from './AIDescriptionSettingsApp';
 import AIDescriptionSettingsStyles from './AIDescriptionSettingsStyles.astro';
 import AllegroTemplates from './AllegroTemplatesApp';
@@ -46,6 +47,7 @@ const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}
 {module.slug === 'wiadomosci' && <MailboxMessages />}
+{module.slug === 'allegro/wiadomosci' && <AllegroMessages client:load />}
 {module.slug === 'historia-i-logi' && <div class="activity-history-host"><ActivityHistory client:only="react"><ActivityHistoryFallback slot="fallback" /></ActivityHistory></div>}
 
 {ebayDemo && <EbayDemo mode={module.slug === 'ebay/wystawianie' ? 'listing' : 'offers'} />}

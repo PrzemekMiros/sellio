@@ -6,6 +6,7 @@ export function initMailbox() {
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>(`[data-${key}]`)!;
   const form = get<HTMLFormElement>('mailbox-form'), dialog = get<HTMLDialogElement>('mailbox-dialog');
+  const replyDialog = get<HTMLDialogElement>('mailbox-reply-dialog');
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!;
   const refresh = get<HTMLButtonElement>('mailbox-refresh');
@@ -29,6 +30,7 @@ export function initMailbox() {
   }
   function resetReader() {
     revision++; selected = ''; root!.classList.remove('is-reading');
+    get<HTMLButtonElement>('mailbox-reply').hidden = true;
     get('reader-empty').hidden = false; get('message-detail').hidden = true;
   }
   function render() {
@@ -61,6 +63,7 @@ export function initMailbox() {
     get('reader-status').textContent = message.unread ? 'Nieprzeczytana' : 'Przeczytana';
     get('message-to').textContent = ''; get('message-body').textContent = 'Pobieranie treści wiadomości…';
     get('message-attachments').replaceChildren(); get('message-subject').focus();
+    get<HTMLButtonElement>('mailbox-reply').hidden = false;
     try {
       const data = await request({ action: 'message', folder, id: message.id });
       if (ticket !== revision) return;
@@ -130,6 +133,26 @@ export function initMailbox() {
   get('mailbox-settings').onclick = () => { get('mailbox-dialog-feedback').textContent = ''; dialog.showModal(); };
   get('mailbox-close').onclick = get('mailbox-cancel').onclick = () => dialog.close();
   get('reader-back').onclick = () => { resetReader(); render(); };
+  get('mailbox-reply').onclick = () => {
+    if (!selected) return;
+    get('mailbox-reply-recipient').textContent = `Do: ${get('message-from').textContent || 'nadawcy'}`;
+    get<HTMLTextAreaElement>('mailbox-reply-body').value = '';
+    get('mailbox-reply-feedback').textContent = '';
+    replyDialog.showModal(); get<HTMLTextAreaElement>('mailbox-reply-body').focus();
+  };
+  get('mailbox-reply-close').onclick = get('mailbox-reply-cancel').onclick = () => replyDialog.close();
+  get<HTMLFormElement>('mailbox-reply-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = get<HTMLFormElement>('mailbox-reply-form').querySelector<HTMLButtonElement>('[type=submit]')!;
+    const body = get<HTMLTextAreaElement>('mailbox-reply-body').value;
+    button.disabled = true; get('mailbox-reply-feedback').textContent = 'Wysyłanie odpowiedzi…';
+    try {
+      const data = await request({ action: 'reply', folder, id: selected, body });
+      get('mailbox-reply-feedback').textContent = `Odpowiedź wysłana do ${data.to || get('message-from').textContent || 'odbiorcy'}.`;
+      setTimeout(() => { if (replyDialog.open) replyDialog.close(); }, 900);
+    } catch (error) { get('mailbox-reply-feedback').textContent = errorText(error); }
+    finally { button.disabled = false; }
+  });
   field('provider').addEventListener('change', setProvider);
   get('mailbox-search').addEventListener('input', render); get('unread-only').addEventListener('change', render);
   if (refresh) refresh.onclick = () => void load();

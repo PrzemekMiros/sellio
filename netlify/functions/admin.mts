@@ -21,7 +21,7 @@ import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-cat
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
-import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -343,6 +343,28 @@ export default async (request: Request) => {
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
   }
+  const messaging = url.pathname.match(/^\/v1\/admin\/allegro\/messaging\/threads(?:\/([a-zA-Z0-9_-]{1,200})\/messages)?$/);
+  if (messaging) {
+    if (request.method !== 'GET' && !(request.method === 'POST' && messaging[1])) return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(offset) || offset < 0 || offset > 15000) return json({ error: 'Nieprawidłowa strona.' }, 400);
+      let init: RequestInit = {};
+      if (request.method === 'POST') {
+        const body = await request.json();
+        if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) return json({ error: 'Wpisz odpowiedź do 2000 znaków.' }, 400);
+        init = { method: 'POST', body: JSON.stringify({ text: body.text.trim() }) };
+      }
+      const path = '/messaging/threads' + (messaging[1] ? `/${messaging[1]}/messages` : '') + (request.method === 'GET' ? `?limit=20&offset=${offset}` : '');
+      const response = await service.api(accountId, path, init);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return json({ error: response.status === 403 ? 'Brak uprawnień do wiadomości. Połącz ponownie konto Allegro w Integracjach, udzielając dostępu do Centrum wiadomości.' : 'Nie udało się obsłużyć wiadomości Allegro.' }, response.status);
+      if (!data) return json({ error: 'Nieprawidłowa odpowiedź Allegro.' }, 502);
+      return json(data, response.status);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Błąd wiadomości Allegro.' }, error instanceof AllegroError ? error.status : 502); }
+  }
   if (url.pathname === '/v1/admin/mailbox') {
     try {
       if (request.method === 'GET') { const mailbox = await getMailbox(user.id); return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers }); }
@@ -353,6 +375,7 @@ export default async (request: Request) => {
       if (input.action === 'folders') return json(await listMailboxFolders(user.id));
       if (input.action === 'messages') return json(await listMailboxMessages(user.id, String(input.folder || 'INBOX')));
       if (input.action === 'message') return json(await readMailboxMessage(user.id, String(input.id || ''), String(input.folder || 'INBOX')));
+      if (input.action === 'reply') return json(await sendMailboxReply(user.id, String(input.id || ''), String(input.body || ''), String(input.folder || 'INBOX')));
       const mailbox = await saveMailbox(user.id, input as any); await testMailbox(await getMailbox(user.id) as any); return json({ mailbox }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
   }
