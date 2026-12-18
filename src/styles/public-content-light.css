@@ -1,11 +1,5 @@
 /* Light content is scoped to public subpages; the shared homepage stays dark. */
 .public-content-light {
-  --text:var(--ink);
-  --muted:color-mix(in srgb,var(--ink) 76%,var(--paper));
-  --border:color-mix(in srgb,var(--ink) 15%,var(--paper));
-  --surface:var(--paper);
-  --surface-deep:color-mix(in srgb,var(--paper) 98%,var(--ink));
-  --page-background:var(--paper);
   background:var(--paper);
   color:var(--text);
   color-scheme:light;
@@ -26,5 +20,5 @@
 .marketing-paper .feature-link-row > a { color:var(--ink); background:var(--paper); border-color:var(--border); box-shadow:none; }
 .marketing-paper .feature-link-row > a:hover { background:var(--surface-deep); border-color:var(--accent); }
 /* Product illustrations retain their own dark interface palette. */
-.marketing-paper .feature-visual { color:var(--paper); --muted:color-mix(in srgb,var(--ink) 40%,var(--paper)); --border:color-mix(in srgb,var(--paper) 23%,var(--ink)); --surface:color-mix(in srgb,var(--ink) 90%,var(--paper)); }
+.marketing-paper .feature-visual { color:var(--paper); }
 @media(max-width:760px) { .marketing-paper { padding-block:24px 56px; } }

@@ -127,8 +127,8 @@ function IntegrationsOverviewContent() {
   };
   const emptyMessage = loading ? 'Sprawdzanie aktywnych integracji…' : errors.length ? 'Nie udało się potwierdzić wszystkich połączeń.' : 'Brak aktywnych integracji. Kliknij „Dodaj integrację”, aby połączyć pierwszy system.';
 
-  const visualTokens = { '--integration-primary': token.colorPrimary, '--integration-surface': token.colorBgContainer, '--integration-text': token.colorText, '--integration-muted': token.colorTextSecondary, '--integration-border': token.colorBorderSecondary, '--integration-fill': token.colorFillAlter, '--integration-radius': `${token.borderRadiusLG}px` } as React.CSSProperties;
-  return <div className="integration-ant-overview" style={visualTokens}>
+  const visualTokens = { '--integration-radius': `${token.borderRadiusLG}px` } as React.CSSProperties;
+  return <div className="integration-ant-overview">
     <Card className="integration-overview" styles={{ body: { padding: 0 } }}>
       <div className="integration-map">
         <div className="integration-core">sellnexo<span>.</span></div>

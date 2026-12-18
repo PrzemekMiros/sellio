@@ -3,7 +3,6 @@
   color: color-mix(in srgb, var(--ink) 5%, var(--paper));
   background: var(--ink);
   font-synthesis: none;
-  --muted: color-mix(in srgb, var(--ink) 40%, var(--paper));
   --container: 1120px;
   color-scheme: dark;
 }

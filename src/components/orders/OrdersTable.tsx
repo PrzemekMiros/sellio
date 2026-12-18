@@ -1,11 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pagination, Select, Skeleton, Space, Table, Tooltip, Typography, theme } from 'antd';
+import { Button, Pagination, Select, Skeleton, Space, Table, Tooltip, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import OrdersFilters, { matchesOrderFilters, type OrderFilters } from './OrdersFilters';
 import { NumberCell, ProductsCell, AmountCell, ShippingCell, StatusCell, StateCell, orderNumber, orderDate, type OrderRow, type OrderConfig } from './OrderCells';
 
 type TableState = { rows: OrderRow[]; loading: boolean };
+type OrderStatusFilter = 'all' | 'new' | 'to_ship' | 'shipped' | 'cancelled';
 const shimmer = 'orders-skeleton-shimmer';
+
+export function orderStatusFilterOf(row: OrderRow): Exclude<OrderStatusFilter, 'all'> | null {
+  const status = String(row.order.status || '').toLowerCase().replace(/[-\s]/g, '_');
+  if (!status) return null;
+  if (/cancel|refund|return|fail/.test(status)) return 'cancelled';
+  if (/sent|shipped|completed|picked_up|delivered/.test(status) || row.order.shipped_at) return 'shipped';
+  if (/ready_for_shipment|ready_for_pickup|processing|awaiting_shipment|to_ship/.test(status)) return 'to_ship';
+  if (/new|pending|on_hold|awaiting_payment|created/.test(status)) return 'new';
+  return null;
+}
+
+const statusFilterItems: { key: OrderStatusFilter; label: string }[] = [
+  { key: 'all', label: 'Wszystkie' },
+  { key: 'new', label: 'Nowe zamówienia' },
+  { key: 'to_ship', label: 'Do wysłania' },
+  { key: 'shipped', label: 'Wysłane' },
+  { key: 'cancelled', label: 'Anulowane' },
+];
 
 function SkeletonLines({ count = 2 }: { count?: number }) { return <div className="orders-skeleton-stack">{Array.from({ length: count }, (_, index) => <Skeleton.Input key={index} active size="small" className={shimmer} />)}</div>; }
 function SkeletonCell({ column }: { column: number }) {
@@ -21,13 +40,22 @@ function OrdersTableContent() {
   const [state, setState] = useState<TableState>({ rows: [], loading: true });
   const [selected, setSelected] = useState<string[]>([]);
   const [filters, setFilters] = useState<OrderFilters>({});
+  const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
-  const filteredRows = useMemo(() => state.rows.filter(row => matchesOrderFilters(row, filters)), [state.rows, filters]);
+  const statusCounts = useMemo(() => statusFilterItems.reduce<Record<OrderStatusFilter, number>>((counts, item) => {
+    counts[item.key] = item.key === 'all' ? state.rows.length : state.rows.filter(row => orderStatusFilterOf(row) === item.key).length;
+    return counts;
+  }, { all: 0, new: 0, to_ship: 0, shipped: 0, cancelled: 0 }), [state.rows]);
+  const filteredRows = useMemo(() => state.rows.filter(row => (statusFilter === 'all' || orderStatusFilterOf(row) === statusFilter) && matchesOrderFilters(row, filters)), [state.rows, filters, statusFilter]);
   const visibleRows = useMemo(() => filteredRows.slice((page - 1) * pageSize, page * pageSize), [filteredRows, page, pageSize]);
   const changeFilters = (next: OrderFilters) => {
     setFilters(next); setSelected([]);
     setPage(1);
+    window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: [], all: false } }));
+  };
+  const changeStatusFilter = (next: OrderStatusFilter) => {
+    setStatusFilter(next); setSelected([]); setPage(1);
     window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: [], all: false } }));
   };
   useEffect(() => {
@@ -61,7 +89,7 @@ function OrdersTableContent() {
   const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === filteredRows.length && next.length > 0 } })); } };
   const toolbar = <div className="orders-table-toolbar" aria-label="Narzędzia tabeli zamówień">
     <Typography.Text className="orders-selection-count">{selected.length} zaznaczonych</Typography.Text>
-    <Select aria-label="Akcje" placeholder="Akcje" options={[]} disabled={state.loading || selected.length === 0} />
+    <Select aria-label="Akcje" placeholder="Akcje" options={[{ value: 'change-status', label: 'Zmień status' }, { value: 'issue-invoices', label: 'Wystaw faktury' }]} disabled={state.loading || selected.length === 0} />
     <Space className="orders-table-pagination" size={token.marginSM}>
       <Typography.Text strong>{filteredRows.length} zamówień</Typography.Text>
       <Typography.Text>Na stronę</Typography.Text>
@@ -69,5 +97,10 @@ function OrdersTableContent() {
       <Pagination current={page} pageSize={pageSize} total={filteredRows.length} showSizeChanger={false} onChange={nextPage => setPage(nextPage)} showLessItems />
     </Space>
   </div>;
-return <div style={{ '--orders-gap': `${token.marginXXS}px`, '--orders-cell-padding': `${token.paddingSM}px`, '--orders-font': `${token.fontSizeSM}px`, '--orders-selected': token.controlItemBgActive, '--orders-hover': token.controlItemBgHover } as React.CSSProperties} className="orders-ant-table" aria-busy={state.loading}><OrdersFilters rows={state.rows} value={filters} onChange={changeFilters} loading={state.loading} />{toolbar}{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table tableLayout="fixed" columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 1180 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> tableLayout="fixed" rowKey={keyOf} columns={layoutColumns} dataSource={visibleRows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: state.rows.length ? 'Brak zamówień spełniających filtry.' : 'Brak zamówień.' }} rowSelection={selection} />}</div>;
+  const statusTabs = <div className="offers-ant-statuses" role="group" aria-label="Status zamówień">
+    {statusFilterItems.map(item => <Button key={item.key} type="text" className={statusFilter === item.key ? 'is-active' : undefined} disabled={state.loading} aria-label={`Pokaż zamówienia: ${item.label} (${statusCounts[item.key]})`} aria-pressed={statusFilter === item.key} onClick={() => changeStatusFilter(item.key)}>
+      {item.label}<span className={`offer-count offer-count-${item.key === 'all' || item.key === 'new' ? 'active' : item.key === 'to_ship' ? 'activating' : item.key === 'shipped' ? 'inactive' : 'error'}`}>{statusCounts[item.key]}</span>
+    </Button>)}
+  </div>;
+  return <div style={{ '--orders-gap': `${token.marginXXS}px`, '--orders-cell-padding': `${token.paddingSM}px`, '--orders-font': `${token.fontSizeSM}px`, '--orders-selected': token.controlItemBgActive, '--orders-hover': token.controlItemBgHover, '--orders-tab-border': token.colorBorderSecondary, '--orders-tab-active': token.colorPrimary, '--orders-tab-bg': token.colorBgContainer } as React.CSSProperties} className="orders-ant-table" aria-busy={state.loading}>{statusTabs}<OrdersFilters rows={state.rows} value={filters} onChange={changeFilters} loading={state.loading} />{toolbar}{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table tableLayout="fixed" columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 1180 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> tableLayout="fixed" rowKey={keyOf} columns={layoutColumns} dataSource={visibleRows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: state.rows.length ? 'Brak zamówień spełniających filtry.' : 'Brak zamówień.' }} rowSelection={selection} />}</div>;
 }

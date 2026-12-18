@@ -112,6 +112,10 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   if (url.pathname === '/v1/admin/jobs' && method === 'GET') return Response.json({ jobs: [] });
+  if (url.pathname === '/v1/admin/ai/message-settings') {
+    if (method === 'GET') return Response.json({ prompt: '', history: '', fileName: '', updatedAt: null });
+    if (method === 'PUT') { const input = JSON.parse(String(init.body || '{}')); return Response.json({ prompt: String(input.prompt || ''), history: String(input.history || ''), fileName: String(input.fileName || ''), updatedAt: new Date().toISOString() }); }
+  }
   if (url.pathname === '/v1/admin/activity') {
     if (method === 'GET') {
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);

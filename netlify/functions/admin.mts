@@ -18,7 +18,7 @@ import { listAllegroOrders } from '../lib/allegro-orders.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
-import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
+import { AIError, aiStatus, generateDescriptions, generateMessageReply, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
@@ -479,6 +479,27 @@ export default async (request: Request) => {
       return json(await generateDescriptions(user.id, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);
+    }
+  }
+  if (url.pathname === '/v1/admin/ai/message-replies') {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const raw = await request.text();
+      if (raw.length > 55_000) return json({ error: 'Historia rozmowy jest zbyt długa.' }, 413);
+      return json(await generateMessageReply(user.id, JSON.parse(raw)));
+    } catch (error) {
+      return json({ error: error instanceof AIError ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, error instanceof AIError ? error.status : 400);
+    }
+  }
+  if (url.pathname === '/v1/admin/ai/message-settings') {
+    try {
+      if (request.method === 'GET') return json(await messageResponderSettings(user.id));
+      if (request.method !== 'PUT') return json({ error: 'Niedozwolona metoda.' }, 405);
+      const raw = await request.text();
+      if (raw.length > 240_000) return json({ error: 'Materiały stylu są zbyt duże.' }, 413);
+      return json(await saveMessageResponderSettings(user.id, JSON.parse(raw)));
+    } catch (error) {
+      return json({ error: error instanceof AIError ? error.message : 'Nie udało się zapisać ustawień Email responder.' }, error instanceof AIError ? error.status : 400);
     }
   }
   const parametersMatch = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d{1,30})\/parameters$/);

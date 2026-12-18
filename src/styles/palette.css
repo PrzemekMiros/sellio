@@ -22,19 +22,26 @@
   /* Editable controls have their own surface in both themes. */
   --control-background: color-mix(in srgb, var(--surface) 93%, var(--text));
   --control-background-disabled: color-mix(in srgb, var(--surface) 97%, var(--text));
+  --shadow-card: 0 3px 9px color-mix(in srgb, var(--black) 25%, transparent);
+  --shadow-dialog: 0 24px 80px color-mix(in srgb, var(--black) 34%, transparent);
+  --list-header: color-mix(in srgb, var(--surface) 96%, var(--text));
+  --list-hover: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  --list-selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 
 /* Brand palette applies only to the dark administration shell. */
 :root[data-theme="dark"]:has(body.admin-panel),
 :root body.admin-panel .sidebar {
-  --ink: #0b0e14;
+  /* Neutral graphite tones keep the workspace calm while the brand orange
+     remains reserved for primary actions and focus states. */
+  --ink: #0d1017;
   --accent: #ff681d;
-  --page-background: var(--ink);
-  --surface: #1c1f26;
-  --surface-deep: var(--ink);
-  --text: #f3f4f6;
-  --muted: #a7afc2;
-  --border: color-mix(in srgb, var(--paper) 14%, var(--ink));
+  --page-background: #10141b;
+  --surface: #1a1e26;
+  --surface-deep: #12161d;
+  --text: #edf0f5;
+  --muted: #a5abb7;
+  --border: #2d323b;
 }
 
 :root[data-theme="light"] {
@@ -43,4 +50,28 @@
   --text: var(--ink);
   --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
   --border: color-mix(in srgb, var(--paper) 82%, var(--ink));
+}
+
+/* Public light surfaces use the same palette roles without redefining them in page styles. */
+.public-content-light,
+.entry-paper,
+.entry-latest,
+.guide-archive-paper {
+  --text: var(--ink);
+  --muted: color-mix(in srgb, var(--ink) 76%, var(--paper));
+  --border: color-mix(in srgb, var(--ink) 15%, var(--paper));
+  --surface: var(--paper);
+  --surface-deep: color-mix(in srgb, var(--paper) 98%, var(--ink));
+  --page-background: var(--paper);
+}
+
+.marketing-paper .feature-visual {
+  --muted: color-mix(in srgb, var(--ink) 40%, var(--paper));
+  --border: color-mix(in srgb, var(--paper) 23%, var(--ink));
+  --surface: color-mix(in srgb, var(--ink) 90%, var(--paper));
+}
+
+.entry-related-image .guide-art {
+  --surface-deep: var(--paper);
+  --surface: var(--paper);
 }

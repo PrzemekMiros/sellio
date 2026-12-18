@@ -1,12 +1,12 @@
 ---
 import '../styles/product-editor.css';
 import '../styles/orders-list.css';
+import '../styles/allegro-offers-ant.css';
 import '../styles/product-list.css';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
-  <p class="integration-feedback" role="status" data-orders-feedback></p>
   <div class="orders-result" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <OrdersTable client:only="react">
@@ -14,6 +14,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       </OrdersTable>
     </div>
   </div>
+  <p class="integration-feedback" role="status" data-orders-feedback></p>
 </section>
 <dialog class="product-editor order-details" data-order-dialog aria-labelledby="order-details-title">
   <form method="dialog" class="product-editor-header"><div><span class="eyebrow">SZCZEGÓŁY ZAMÓWIENIA</span><h2 id="order-details-title" data-order-title></h2></div><button class="icon-button" aria-label="Zamknij zamówienie">×</button></form>
@@ -39,7 +40,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
   }
   .wordpress-orders > .integration-feedback { margin: 0; padding: 0 var(--list-toolbar-padding); font-size: var(--list-font); }
-  .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-bottom: 1px solid var(--border); }
+  .wordpress-orders > .integration-feedback:not(:empty) { padding-block: 12px; border-top: 1px solid var(--border); }
   .orders-result { margin: 0; }
   .orders-ant-table { min-height: 480px; }
   /* Ant Table uses this technical row to measure columns. During SSR it can

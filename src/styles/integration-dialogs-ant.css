@@ -3,14 +3,13 @@
 :root {
   --integration-control-height: 40px;
   --integration-radius: 6px;
-  --integration-dialog-shadow: 0 24px 80px color-mix(in srgb, var(--black) 34%, transparent);
 }
 
 :root :is(.wordpress-setup, .allegro-connection, .ebay-connection, .csv-setup) {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: var(--integration-dialog-shadow);
+  box-shadow: var(--shadow-dialog);
 }
 
 :root :is(.wordpress-setup, .allegro-connection, .ebay-connection) {

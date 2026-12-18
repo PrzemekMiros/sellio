@@ -18,7 +18,7 @@ const legacyModules = [
 export type Module = { name: string; slug: string; icon: string; description: string; href: string; group: string };
 export type NavigationItem = { name: string; icon: string; section?: string; module?: Module; children?: Module[] };
 
-export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
+export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'email-responder', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('allegro/wiadomosci');
 completedModuleSlugs.add('analityka');
@@ -74,6 +74,7 @@ export const navigation: NavigationItem[] = [
     page('Dane konta', 'ustawienia/dane-konta', 'settings', 'Dane konta i bezpieczeństwo.', 'Ustawienia'),
     page('Integracje', 'integracje', 'plug', 'Połączenia z kanałami sprzedaży, przewoźnikami i systemem fakturowania.', 'Ustawienia'),
     page('Model opisów AI', 'model-opisow-ai', 'bolt', 'Konfiguracja modelu i domyślnego promptu do tworzenia opisów produktów.', 'Ustawienia'),
+    page('Email responder', 'email-responder', 'mail', 'Styl i materiały marki do generowania odpowiedzi dla klientów.', 'Ustawienia'),
     page('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.', 'Ustawienia'),
   ]),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),

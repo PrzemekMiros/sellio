@@ -108,16 +108,9 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
   };
   return <ConfigProvider locale={plPL} componentSize="small" theme={sharedTheme}>
     <style dangerouslySetInnerHTML={{ __html: `.admin-panel {
-        --admin-ant-primary: ${tokens.colorPrimary};
-        --admin-ant-primary-hover: ${tokens.colorPrimaryHover};
-        --admin-ant-text: ${tokens.colorText};
-        --admin-ant-border: ${tokens.colorBorder};
-        --admin-ant-surface: ${tokens.colorBgContainer};
-        --admin-ant-text-on-primary: ${tokens.colorTextLightSolid};
         --admin-ant-font-size: ${tokens.fontSize}px;
         --admin-ant-font-size-small: ${tokens.fontSize - 2}px;
         --admin-ant-line-height: ${tokens.lineHeight};
-        --admin-ant-active-page-bg: ${activePageBg};
       }` }} />
     {children}
   </ConfigProvider>;

@@ -17,7 +17,7 @@
 .entry-share button { display:flex; align-items:center; gap:8px; min-height:44px; padding:10px 16px; color:var(--paper); border:1px solid color-mix(in srgb,var(--paper) 22%,var(--ink)); border-radius:24px; background:transparent; cursor:pointer; font-size:12px; }
 .entry-share button:hover { border-color:var(--accent); }
 .entry-share [role="status"] { position:absolute; right:0; top:calc(100% + 8px); font-size:11px; min-width:190px; text-align:right; }
-.entry-paper,.entry-latest { --text:var(--ink); --muted:color-mix(in srgb,var(--ink) 76%,var(--paper)); --border:color-mix(in srgb,var(--ink) 15%,var(--paper)); --surface:color-mix(in srgb,var(--ink) 3%,var(--paper)); --page-background:var(--paper); color:var(--text); background:var(--paper); color-scheme:light; }
+.entry-paper,.entry-latest { color:var(--text); background:var(--paper); color-scheme:light; }
 .entry-paper { display:flow-root; padding-bottom:88px; }
 .entry-cover { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; aspect-ratio:2.2; margin-top:-80px; border:1px solid color-mix(in srgb,var(--ink) 8%,var(--paper)); border-radius:12px; overflow:hidden; background:repeating-conic-gradient(from 0deg at 50% 50%,var(--paper) 0deg 7deg,color-mix(in srgb,var(--ink) 3%,var(--paper)) 7deg 14deg); box-shadow:0 16px 40px color-mix(in srgb,var(--ink) 13%,transparent); }
 .entry-cover-brand { display:flex; align-items:center; gap:24px; font-size:clamp(48px,7vw,100px); font-weight:750; letter-spacing:-5px; line-height:1; }
@@ -60,7 +60,7 @@
 .entry-related-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:28px; }
 .entry-related-card { min-width:0; }
 .entry-related-image { aspect-ratio:1.75; overflow:hidden; border-radius:8px; border:1px solid var(--border); margin-bottom:20px; }
-.entry-related-image .guide-art { min-height:0; --surface-deep:var(--paper); --surface:var(--paper); }
+.entry-related-image .guide-art { min-height:0; }
 .entry-related-image .guide-art-center { width:72px; height:72px; border-radius:16px; color:var(--accent); background:var(--paper); box-shadow:none; }
 .entry-related-image .guide-art-center svg { width:36px; height:36px; }
 .entry-related-image .guide-art-orbit { width:180px; height:180px; }

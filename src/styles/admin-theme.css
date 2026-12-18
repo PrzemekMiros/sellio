@@ -23,7 +23,7 @@
   border-block-start: 1px solid color-mix(in srgb, var(--border) 78%, transparent) !important;
   background: transparent !important;
 }
-.sidebar nav { padding: 16px 16px 24px; border-top: 1px solid #8884; }
+.sidebar nav { padding: 16px 16px 24px; border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
 .sidebar .sidebar-ant-menu { padding: 0; background: transparent; }
 .sidebar .sidebar-ant-menu { overflow-anchor: none; }
 .sidebar .ant-motion-collapse {
@@ -193,7 +193,7 @@ html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arro
   font-weight: 400;
   line-height: 18px;
   text-align: center;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 12%);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--black) 12%, transparent);
 }
 .admin-topbar-demo.ant-tag {
   display: inline-flex;

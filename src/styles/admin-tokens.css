@@ -17,7 +17,6 @@
   --space-8: 32px;
   --radius-control: 6px;
   --control-height: 42px;
-  --shadow-card: 0 3px 9px color-mix(in srgb, var(--black) 25%, transparent);
   --radius-compact: 7px;
   --radius-card: var(--list-radius);
   --radius-dialog: 12px;
@@ -35,9 +34,6 @@
   --list-control-radius: var(--radius-compact);
   --list-toolbar-padding: var(--space-4);
   --list-cell-padding: var(--space-3) var(--space-4);
-  --list-header: color-mix(in srgb, var(--surface) 96%, var(--text));
-  --list-hover: color-mix(in srgb, var(--accent) 6%, var(--surface));
-  --list-selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 :root[data-theme="light"] {
   color-scheme: light;

@@ -27,11 +27,14 @@ test('demo filters conversations, preserves drafts and simulates messages withou
   await expect(page.getByText('Brak pasujących rozmów')).toBeVisible();
   await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
   await page.getByRole('button', { name: /anna_kowalska/ }).click();
+  await page.getByRole('button', { name: 'Odpowiedź AI' }).click();
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue(/Dziękuję za wiadomość/);
+  await expect(page.getByText('AI przygotowało szkic. Sprawdź treść przed wysłaniem.')).toBeVisible();
   await page.getByLabel('Odpowiedź do anna_kowalska').fill('Szkic odpowiedzi');
   await page.getByRole('tab', { name: 'eBay', exact: true }).click();
   await page.getByRole('tab', { name: 'Allegro', exact: true }).click();
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue('Szkic odpowiedzi');
-  await page.getByRole('button', { name: 'Dodaj odpowiedź w demo' }).click();
+  await page.getByLabel('Odpowiedź do anna_kowalska').press('Control+Enter');
   await expect(page.locator('.am-message-own')).toContainText('Szkic odpowiedzi');
   await expect(page.locator('#am-reply')).toHaveValue('');
   await page.getByRole('button', { name: /Nowa wiadomość/ }).click();

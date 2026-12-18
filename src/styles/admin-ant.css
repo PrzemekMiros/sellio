@@ -1,12 +1,12 @@
 /* Shared Ant overrides. Values come from AdminAntProvider design tokens, including SSR. */
 .admin-panel .products-warehouse-select.ant-select-outlined:has(.ant-select-selection-item) > .ant-select-selector {
-  border-color: var(--admin-ant-primary) !important;
+  border-color: var(--accent) !important;
 }
 .admin-panel .ant-pagination .ant-pagination-item-active > a,
-.admin-panel .ant-pagination .ant-pagination-item-active:hover > a { color: var(--admin-ant-text); }
+.admin-panel .ant-pagination .ant-pagination-item-active:hover > a { color: var(--text); }
 .admin-panel .offers-current-page, .admin-panel .ao-pagination .ao-current-tab,
 .admin-panel .products-result > .ao-pagination .ao-current-tab {
-  background: var(--admin-ant-active-page-bg); color: var(--admin-ant-text); border-color: var(--admin-ant-primary);
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface)); color: var(--text); border-color: var(--accent);
 }
 .admin-panel .sellnexo-table-price {
   font-size: var(--admin-ant-font-size);
@@ -20,26 +20,26 @@
   font-size: var(--admin-ant-font-size-small);
 }
 .admin-panel .ant-select-outlined:not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item) > .ant-select-selector {
-  border-color: var(--admin-ant-primary) !important;
+  border-color: var(--accent) !important;
 }
 .admin-panel .ant-select-outlined:not(.ant-select-disabled):not(.ant-select-status-error):not(.ant-select-status-warning):has(.ant-select-selection-item):hover > .ant-select-selector {
-  border-color: var(--admin-ant-primary-hover) !important;
+  border-color: var(--accent) !important;
 }
 .admin-panel [data-products-filters] .ant-select-outlined[data-filter-selected="false"]:not(.ant-select-focused):not(.ant-select-open):not(.ant-select-status-error):not(.ant-select-status-warning):not(:hover) > .ant-select-selector {
-  border-color: var(--admin-ant-border) !important;
+  border-color: var(--border) !important;
 }
 .admin-panel .ant-checkbox-inner {
-  background-color: var(--admin-ant-surface) !important;
-  border-color: var(--admin-ant-border) !important;
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
 }
 .admin-panel .ant-checkbox-checked .ant-checkbox-inner,
 .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner {
-  background-color: var(--admin-ant-primary) !important;
-  border-color: var(--admin-ant-primary) !important;
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 .admin-panel .ant-checkbox-checked .ant-checkbox-inner::after {
-  border-color: var(--admin-ant-text-on-primary) !important;
+  border-color: var(--ink) !important;
 }
 .admin-panel .ant-checkbox-indeterminate .ant-checkbox-inner::after {
-  background-color: var(--admin-ant-text-on-primary) !important;
+  background-color: var(--ink) !important;
 }

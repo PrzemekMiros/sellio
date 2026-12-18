@@ -16,7 +16,7 @@
 .team-ant .ant-form-item-extra { margin-top: 6px; font-size: 12px; line-height: 1.5; }
 .team-ant .ant-list-item-meta-title { margin-bottom: 4px; }
 .team-ant .ant-tag { margin-inline-end: 0; }
-.admin-panel .team-ant .ant-btn-primary:not(:disabled) { background: var(--accent) !important; color: var(--admin-ant-text-on-primary) !important; border-color: var(--accent) !important; }
+.admin-panel .team-ant .ant-btn-primary:not(:disabled) { background: var(--accent) !important; color: var(--ink) !important; border-color: var(--accent) !important; }
 :root .admin-panel .team-ant .ant-select.ant-select-outlined:not(.ant-select-focused):not(.ant-select-open):not(.ant-select-status-error):not(.ant-select-status-warning) > .ant-select-selector { border-color: var(--border) !important; }
 .team-ant .ant-list-item-meta { min-width: 180px; margin: 0; }
 .team-ant .ant-list-item-meta-content { min-width: 0; }

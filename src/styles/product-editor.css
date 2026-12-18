@@ -190,26 +190,26 @@ body:has(.product-editor[open]) { overflow: hidden; }
 .rich-editor-visual h2 { margin: 1em 0 .45em; color: var(--text); font-size: 1.35rem; line-height: 1.25; }
 .rich-editor-visual h3 { margin: .85em 0 .35em; color: var(--text); font-size: 1.1rem; line-height: 1.3; }
 .rich-description-editor textarea { min-height: 180px; resize: vertical; border-radius: 7px !important; font-family: ui-monospace, SFMono-Regular, Consolas, monospace !important; font-size: .82rem !important; line-height: 1.55; }
-.rich-editor-code-shell { display: grid; grid-template-columns: 48px minmax(0, 1fr); min-height: 260px; overflow: hidden; border: 1px solid #3c3c3c; border-radius: 0 0 7px 7px; background: #1e1e1e; }
+.rich-editor-code-shell { display: grid; grid-template-columns: 48px minmax(0, 1fr); min-height: 260px; overflow: hidden; border: 1px solid var(--border); border-radius: 0 0 7px 7px; background: var(--ink); }
 .rich-editor-code-shell[hidden] { display: none; }
-.rich-editor-code-gutter { overflow: hidden; padding: 16px 10px 16px 0; color: #858585; background: #181818; font: .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; text-align: right; user-select: none; }
+.rich-editor-code-gutter { overflow: hidden; padding: 16px 10px 16px 0; color: var(--muted); background: var(--surface-deep); font: .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; text-align: right; user-select: none; }
 .rich-editor-code-gutter span { display: block; height: 1.55em; }
 .rich-editor-code-content { position: relative; width: 100%; min-width: 0; min-height: 260px; height: 100%; overflow: hidden; }
-.rich-editor-code-highlight { position: absolute; inset: 0; z-index: 0; box-sizing: border-box; min-width: 100%; min-height: 260px; margin: 0; padding: 16px; overflow: hidden; color: #d4d4d4; background: #1e1e1e; font: 400 .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
-.rich-description-editor .rich-editor-code { position: relative; z-index: 1; display: block; width: 100%; height: 100%; min-height: 260px; box-sizing: border-box; margin: 0; padding: 16px !important; border: 0 !important; border-radius: 0 !important; outline: 0; tab-size: 2; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; word-break: break-word; color: transparent !important; background: transparent !important; caret-color: #f4f7fb; font: 400 .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace !important; resize: vertical; }
-.rich-description-editor .rich-editor-code::selection { color: transparent; background: rgba(38, 79, 120, .75); }
+.rich-editor-code-highlight { position: absolute; inset: 0; z-index: 0; box-sizing: border-box; min-width: 100%; min-height: 260px; margin: 0; padding: 16px; overflow: hidden; color: var(--text); background: var(--ink); font: 400 .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; }
+.rich-description-editor .rich-editor-code { position: relative; z-index: 1; display: block; width: 100%; height: 100%; min-height: 260px; box-sizing: border-box; margin: 0; padding: 16px !important; border: 0 !important; border-radius: 0 !important; outline: 0; tab-size: 2; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; word-break: break-word; color: transparent !important; background: transparent !important; caret-color: var(--text); font: 400 .82rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace !important; resize: vertical; }
+.rich-description-editor .rich-editor-code::selection { color: transparent; background: color-mix(in srgb, var(--info) 75%, transparent); }
 .rich-description-editor .rich-editor-code:focus { box-shadow: inset 0 0 0 1px var(--accent); }
 .product-editor-ant-host .rich-editor-code-shell,
 .product-editor-ant-host .rich-editor-code-content,
 .product-editor-ant-host .rich-editor-code-highlight { min-height: 0; height: auto; }
 .product-editor-ant-host .rich-description-editor .rich-editor-code { min-height: 0; max-height: none; overflow: hidden; resize: none; }
-.code-token-comment { color: #6a9955; }
-.code-token-bracket { color: #808080; }
-.code-token-tag { color: #569cd6; }
-.code-token-attribute { color: #9cdcfe; }
-.code-token-operator { color: #d4d4d4; }
-.code-token-string { color: #ce9178; }
-.code-token-entity { color: #dcdcaa; }
+.code-token-comment { color: var(--success); }
+.code-token-bracket { color: var(--muted); }
+.code-token-tag { color: var(--info); }
+.code-token-attribute { color: var(--cyan); }
+.code-token-operator { color: var(--text); }
+.code-token-string { color: var(--warning); }
+.code-token-entity { color: var(--purple); }
 .rich-description-editor textarea[hidden], .rich-editor-toolbar[hidden], .rich-editor-visual[hidden] { display: none; }
 
 :root[data-theme="light"] .rich-editor-code-shell { border-color: color-mix(in srgb, var(--ink) 18%, var(--paper)); background: var(--paper); }
@@ -218,11 +218,11 @@ body:has(.product-editor[open]) { overflow: hidden; }
 :root[data-theme="light"] .rich-description-editor .rich-editor-code { caret-color: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
 :root[data-theme="light"] .rich-description-editor .rich-editor-code::selection { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 :root[data-theme="light"] .rich-editor-code-shell :is(.code-token-bracket, .code-token-operator) { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
-:root[data-theme="light"] .rich-editor-code-shell .code-token-tag { color: #075985; }
-:root[data-theme="light"] .rich-editor-code-shell .code-token-attribute { color: #0f4c81; }
-:root[data-theme="light"] .rich-editor-code-shell .code-token-string { color: #9a3412; }
-:root[data-theme="light"] .rich-editor-code-shell .code-token-comment { color: #166534; }
-:root[data-theme="light"] .rich-editor-code-shell .code-token-entity { color: #854d0e; }
+:root[data-theme="light"] .rich-editor-code-shell .code-token-tag { color: var(--info); }
+:root[data-theme="light"] .rich-editor-code-shell .code-token-attribute { color: var(--info); }
+:root[data-theme="light"] .rich-editor-code-shell .code-token-string { color: var(--warning); }
+:root[data-theme="light"] .rich-editor-code-shell .code-token-comment { color: var(--success); }
+:root[data-theme="light"] .rich-editor-code-shell .code-token-entity { color: var(--warning); }
 .information-card .product-editor-details { margin: 0; }
 .information-card-note { margin: 0; color: var(--muted); font-size: .82rem; }
 .product-editor-ant-modal-wrap {

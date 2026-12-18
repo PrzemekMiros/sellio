@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Alert, Avatar, Badge, Button, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Tag, Tooltip, Typography, theme } from 'antd';
-import { ArrowLeftOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, BulbOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import '../styles/allegro-messages.css';
 
@@ -18,7 +18,7 @@ export default function AllegroMessages({ initialPreview = false }: { initialPre
   const { token } = theme.useToken();
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
-  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
+  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'warning'; text: string } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
@@ -111,22 +111,38 @@ export default function AllegroMessages({ initialPreview = false }: { initialPre
     } catch (error) { setNotice({ type: 'error', text: `${(error as Error).message} Przed ponowną wysyłką odśwież rozmowę i sprawdź, czy odpowiedź dotarła.` }); }
     finally { sendingRef.current = false; setSending(false); }
   }
+  async function generateAIReply() {
+    if (!selected || locked || aiGenerating || !messages.length) return;
+    setAiGenerating(true); setNotice(null);
+    try {
+      const context = messages.slice().reverse().slice(-20).map(message => ({ author: message.author.login || 'Uczestnik rozmowy', text: message.text }));
+      if (preview) setText('Dziękuję za wiadomość. Sprawdzę szczegóły i wrócę do Ciebie z konkretną informacją.');
+      else {
+        const response = await authenticatedFetch('/v1/admin/ai/message-replies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: selected.interlocutor.login, messages: context }), signal: AbortSignal.timeout(65000) });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || typeof data?.reply !== 'string') throw new Error(data?.error || 'Nie udało się przygotować odpowiedzi AI.');
+        setText(data.reply);
+      }
+      setNotice({ type: 'success', text: 'AI przygotowało szkic. Sprawdź treść przed wysłaniem.' });
+    } catch (error) { setNotice({ type: 'error', text: (error as Error).message }); }
+    finally { setAiGenerating(false); }
+  }
   const visible = threads.filter(thread => (!unread || !thread.read) && thread.interlocutor?.login?.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
-  const vars = { '--am-surface': token.colorBgContainer, '--am-border': token.colorBorderSecondary, '--am-subtle': token.colorFillAlter, '--am-selected': token.colorPrimaryBg, '--am-primary': token.colorPrimary, '--am-muted': token.colorTextSecondary, '--am-radius': `${token.borderRadiusLG}px` } as CSSProperties;
-  return <section className={`am-page ${selected ? 'am-reading' : ''} ${preview ? 'am-demo' : ''}`} style={vars} aria-label="Wiadomości klientów Allegro">
-    {preview && <Alert showIcon type="info" message="Tryb demo · przykładowe rozmowy" description="Możesz przetestować odpowiedzi. Wiadomości pozostają tylko w tym podglądzie." />}
+  const chronological = messages.slice().reverse();
+  const dayLabel = (date: string) => new Date(date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
+  return <section className={`am-page ${selected ? 'am-reading' : ''} ${preview ? 'am-demo' : ''}`} aria-label="Wiadomości klientów Allegro">
+    {preview && <div className="am-demo-note"><Tag bordered={false}>Demo</Tag><Typography.Text type="secondary">Przykładowe rozmowy. Odpowiedzi nie są wysyłane do klientów.</Typography.Text></div>}
     {notice && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
     <div className="am-workspace" aria-busy={locked}>
       <aside className="am-inbox" aria-label="Rozmowy">
         <div className="am-filters">
-          <Flex justify="space-between" align="center"><Typography.Title level={5} style={{ margin: 0 }}>Rozmowy</Typography.Title><Badge count={visible.length} showZero color={token.colorTextSecondary} /></Flex>
-          <Button type="primary" size="large" block icon={<PlusOutlined />} disabled={locked} onClick={() => setCompose(true)}>Nowa wiadomość</Button>
-          <Input size="large" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj rozmówcy…" value={query} onChange={event => setQuery(event.target.value)} />
+          <Flex justify="space-between" align="center" gap={8}><Flex align="center" gap={8}><Typography.Title level={5} style={{ margin: 0 }}>Rozmowy</Typography.Title><span className="am-count">{visible.length}</span></Flex><Tooltip title="Nowa wiadomość"><Button size="middle" icon={<PlusOutlined />} aria-label="Nowa wiadomość" disabled={locked} onClick={() => setCompose(true)}>Nowa</Button></Tooltip></Flex>
+          <Input size="middle" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj rozmówcy…" value={query} onChange={event => setQuery(event.target.value)} />
           <Segmented block size="middle" aria-label="Filtr rozmów" value={unread ? 'unread' : 'all'} onChange={value => setUnread(value === 'unread')} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'unread', label: 'Nieprzeczytane' }]} />
         </div>
         <div className="am-thread-list">
           {busy && !loaded ? <div className="am-loading" role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : visible.map(thread => <button key={thread.id} className="am-thread" disabled={locked} aria-pressed={selected?.id === thread.id} onClick={() => void load(0, thread)}>
-            <Avatar size={36} style={{ flexShrink: 0, background: token.colorFillSecondary, color: token.colorText }}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
+            <Avatar className="am-avatar" size={32}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
             <span className="am-thread-copy"><strong>{thread.interlocutor.login}</strong><span>{drafts[thread.id] ? 'Szkic odpowiedzi' : thread.read ? 'Rozmowa Allegro' : 'Nieprzeczytana wiadomość'}</span></span>
             {!thread.read && <Badge color={token.colorPrimary} />}
           </button>)}
@@ -135,16 +151,21 @@ export default function AllegroMessages({ initialPreview = false }: { initialPre
         {(offset > 0 || threads.length >= 20) && <nav className="am-pagination" aria-label="Strony rozmów"><Button icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - 20)} /><Typography.Text type="secondary">Strona {offset / 20 + 1}</Typography.Text><Button icon={<RightOutlined />} aria-label="Następna strona rozmów" disabled={locked || threads.length < 20} onClick={() => void load(offset + 20)} /></nav>}
       </aside>
       {!selected ? <div className="am-welcome"><MailOutlined style={{ fontSize: 36, color: token.colorPrimary }} /><Typography.Title level={4}>Wybierz rozmowę</Typography.Title><Typography.Paragraph type="secondary">Wybierz klienta z listy, aby przeczytać wiadomości i odpowiedzieć.</Typography.Paragraph></div> : <article className="am-reader">
-        <header className="am-reader-heading"><Flex gap={12} align="center"><Button className="am-back" icon={<ArrowLeftOutlined />} aria-label="Wróć do rozmów" disabled={locked} onClick={() => select(null)} /><Avatar style={{ background: token.colorPrimaryBg, color: token.colorPrimary }}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><div><Typography.Text strong>{selected.interlocutor.login}</Typography.Text><div><Typography.Text type="secondary">Klient Allegro</Typography.Text></div></div></Flex><Tooltip title="Odśwież rozmowę"><Button icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={sending} onClick={() => void load(messageOffset, selected)} /></Tooltip></header>
+        <header className="am-reader-heading"><Flex gap={12} align="center"><Button type="text" className="am-back" icon={<ArrowLeftOutlined />} aria-label="Wróć do rozmów" disabled={locked} onClick={() => select(null)} /><Avatar className="am-avatar" size={32}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><div><Typography.Text strong>{selected.interlocutor.login}</Typography.Text><div className="am-reader-subtitle">Allegro · wiadomości klienta</div></div></Flex><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={sending} onClick={() => void load(messageOffset, selected)} /></Tooltip></header>
         <div className="am-history" ref={history}>
           {(messageOffset > 0 || messages.length >= 20) && <nav className="am-pagination" aria-label="Strony historii"><Button disabled={locked || messages.length < 20} onClick={() => void load(messageOffset + 20, selected)}>Starsze wiadomości</Button><Button disabled={locked || !messageOffset} onClick={() => void load(messageOffset - 20, selected)}>Nowsze wiadomości</Button></nav>}
-          {messages.slice().reverse().map(message => <div className={`am-message ${message.author.login && message.author.login !== selected.interlocutor.login ? 'am-message-own' : ''}`} key={message.id}><div className="am-message-meta"><Typography.Text strong>{message.author.login || 'Uczestnik rozmowy'}</Typography.Text><Typography.Text type="secondary"><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></Typography.Text></div><p>{message.text}</p>{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{attachment.fileName}</Tag>)}</div>)}
+          {chronological.map((message, index) => <Fragment key={message.id}>
+            {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className="am-day"><span>{dayLabel(message.createdAt)}</span></div>}
+            <div className={`am-message ${message.author.login && message.author.login !== selected.interlocutor.login ? 'am-message-own' : ''}`}><div className="am-message-meta"><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className="am-message-body"><p>{message.text}</p>{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{attachment.fileName}</Tag>)}</div></div>
+          </Fragment>)}
           {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
         </div>
         <form className="am-composer" onSubmit={event => { event.preventDefault(); void sendReply(); }}>
-          <label htmlFor="am-reply"><Typography.Text strong>Odpowiedź do {selected.interlocutor.login}</Typography.Text></label>
-          <Input.TextArea id="am-reply" autoSize={{ minRows: 3, maxRows: 6 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} placeholder="Napisz odpowiedź…" />
-          <Flex className="am-composer-footer" justify="space-between" align="center" gap={12}><Typography.Text type="secondary">{text.length}/2000 · Szkic do opuszczenia strony</Typography.Text><Button size="large" type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending} disabled={busy || !text.trim()}>{preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex>
+          <div className="am-composer-box">
+            <label className="sr-only" htmlFor="am-reply">Odpowiedź do {selected.interlocutor.login}</label>
+            <Input.TextArea id="am-reply" variant="borderless" autoSize={{ minRows: 2, maxRows: 6 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder={`Odpowiedz do ${selected.interlocutor.login}…`} />
+            <Flex className="am-composer-footer" justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{text.length}/2000<span className="am-keyboard-hint"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" icon={<BulbOutlined />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Odpowiedź AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending} disabled={busy || aiGenerating || !text.trim()}>{preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
+          </div>
         </form>
       </article>}
     </div>
