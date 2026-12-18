@@ -29,8 +29,8 @@ function seal(scope: string, record: AIRecord) {
   return { sealed: Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64') };
 }
 
-async function read(scope: string): Promise<AIRecord | null> {
-  const stored = await storage.get(`settings:${scope}`, { type: 'json' }) as { sealed?: string } | null;
+async function read(scope: string, namespace = 'settings'): Promise<AIRecord | null> {
+  const stored = await storage.get(`${namespace}:${scope}`, { type: 'json' }) as { sealed?: string } | null;
   if (!stored?.sealed) return null;
   try {
     const data = Buffer.from(stored.sealed, 'base64'), decipher = createDecipheriv('aes-256-gcm', encryptionKey(), data.subarray(0, 12));
@@ -144,26 +144,32 @@ export async function generateDescriptions(scope: string, input: Record<string, 
 }
 
 export async function messageResponderSettings(scope: string) {
-  const record = await read(scope);
-  return { prompt: record?.responderPrompt || '', history: record?.responderHistory || '', fileName: record?.responderHistoryFileName || '', updatedAt: record?.updatedAt || null };
+  const record = await read(scope, 'responder');
+  // Preserve existing style examples, but never inherit product credentials or model.
+  const style = record || await read(scope);
+  return { configured: Boolean(record?.apiKey), keyHint: record?.apiKey ? `••••${record.apiKey.slice(-4)}` : '', model: record?.model || '', prompt: style?.responderPrompt || '', history: style?.responderHistory || '', fileName: style?.responderHistoryFileName || '', updatedAt: record?.updatedAt || null };
 }
 
 export async function saveMessageResponderSettings(scope: string, input: Record<string, unknown>) {
-  const current = await read(scope);
+  const current = await read(scope, 'responder');
+  const apiKey = typeof input.apiKey === 'string' && input.apiKey.trim() ? input.apiKey.trim() : current?.apiKey || '';
+  const model = typeof input.model === 'string' ? input.model.trim() : current?.model || '';
+  if (!apiKey || apiKey.length < 20 || apiKey.length > 300 || /\s/.test(apiKey)) throw new AIError('Podaj prawidłowy klucz API dla Email responder.', 422);
+  if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(model)) throw new AIError('Podaj nazwę modelu dla Email responder.', 422);
   const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
   const history = typeof input.history === 'string' ? input.history.trim() : '';
   const fileName = typeof input.fileName === 'string' ? input.fileName.trim().slice(0, 160) : '';
   if (prompt.length > 10_000) throw new AIError('Instrukcje stylu mogą mieć maksymalnie 10 000 znaków.', 422);
   if (history.length > 200_000) throw new AIError('Historia wiadomości może mieć maksymalnie 200 000 znaków.', 422);
   const updatedAt = new Date().toISOString();
-  await storage.setJSON(`settings:${scope}`, seal(scope, { apiKey: current?.apiKey || '', model: current?.model || defaultModel, prompt: current?.prompt || defaultPrompt, prompts: current?.prompts || [], responderPrompt: prompt, responderHistory: history, responderHistoryFileName: fileName, updatedAt }));
-  return { prompt, history, fileName, updatedAt };
+  await storage.setJSON(`responder:${scope}`, seal(scope, { apiKey, model, prompt: '', responderPrompt: prompt, responderHistory: history, responderHistoryFileName: fileName, updatedAt }));
+  return { configured: true, keyHint: `••••${apiKey.slice(-4)}`, model, prompt, history, fileName, updatedAt };
 }
 
 /** Generate a reply draft only; sending it to the marketplace remains a separate user action. */
 export async function generateMessageReply(scope: string, input: Record<string, unknown>, fetcher: typeof fetch = fetch) {
-  const record = await read(scope);
-  if (!record?.apiKey) throw new AIError('Najpierw skonfiguruj klucz API w ustawieniach AI.', 409);
+  const record = await read(scope, 'responder');
+  if (!record?.apiKey || !record.model) throw new AIError('Najpierw skonfiguruj oddzielny klucz API i model w Ustawienia → Email responder.', 409);
   const recipient = typeof input.recipient === 'string' ? input.recipient.trim().slice(0, 120) : '';
   const messages = Array.isArray(input.messages) ? input.messages : [];
   if (!recipient || !messages.length) throw new AIError('Wybierz rozmowę z co najmniej jedną wiadomością.', 422);

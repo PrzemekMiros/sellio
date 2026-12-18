@@ -1,5 +1,5 @@
-import { AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined, FileTextOutlined, InfoCircleOutlined, RightOutlined, ShoppingOutlined, TagsOutlined, ToolOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Collapse, ConfigProvider, Flex, Space, Typography, theme } from 'antd';
+import { AppstoreOutlined, BarChartOutlined, BoxPlotOutlined, BulbOutlined, FileTextOutlined, InfoCircleOutlined, MailOutlined, PhoneOutlined, RightOutlined, ShoppingOutlined, TagsOutlined, ToolOutlined } from '@ant-design/icons';
+import { Button, Card, Col, Collapse, ConfigProvider, Flex, Row, Space, Typography, theme } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
 
 const { Paragraph, Text, Title } = Typography;
@@ -34,7 +34,9 @@ function HelpContent({ basePath = '/admin' }: Props) {
     </Space>,
   }));
 
-  return <Flex vertical gap={token.marginLG} aria-labelledby="help-title" data-help-overview style={{ minWidth: 0 }}>
+  return <Row gutter={[token.marginLG, token.marginLG]} align="top" aria-labelledby="help-title" data-help-overview>
+    <Col xs={24} xl={17} style={{ minWidth: 0 }}>
+    <Flex vertical gap={token.marginLG}>
     <Card styles={{ body: { padding: token.paddingLG } }}>
       <Flex align="flex-start" gap={token.marginLG}>
         <InfoCircleOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3, flexShrink: 0 }} aria-hidden="true" />
@@ -48,11 +50,30 @@ function HelpContent({ basePath = '/admin' }: Props) {
     <ConfigProvider theme={{ components: { Collapse: { headerBg: token.colorBgContainer, contentBg: token.colorBgContainer, headerPadding: token.paddingLG, contentPadding: `${token.paddingLG}px ${token.paddingLG}px ${token.paddingLG}px ${token.paddingLG + token.fontSizeHeading3 + token.margin}px` } } }}>
       <Collapse size="middle" items={items} defaultActiveKey={[functions[0].title]} expandIconPosition="end" />
     </ConfigProvider>
-    <Alert type="info" showIcon style={{ padding: token.paddingLG }} icon={<BulbOutlined style={{ fontSize: token.fontSizeHeading3 }} />} message={<Text strong style={{ fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Text>} description={<Flex vertical align="flex-start" gap={token.margin} style={proseStyle}>
+    </Flex>
+    </Col>
+    <Col xs={24} xl={7} className="help-start-sidebar" style={{ minWidth: 0 }}>
+    <aside aria-labelledby="help-start-title">
+    <Flex vertical gap={token.marginLG}>
+    <Card styles={{ body: { padding: token.paddingLG } }}>
+    <Flex vertical align="flex-start" gap={token.marginLG}>
+      <BulbOutlined aria-hidden="true" style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3 }} />
+      <Title id="help-start-title" level={3} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Title>
       <Text type="secondary">Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
       <Button type="primary" size="large" href={href('/admin/integracje')} icon={<RightOutlined />} iconPosition="end" style={{ maxWidth: '100%', height: 'auto', minHeight: token.controlHeightLG, paddingInline: token.paddingLG, paddingBlock: token.paddingXS, whiteSpace: 'normal' }}>Przejdź do integracji</Button>
-    </Flex>} />
-  </Flex>;
+    </Flex>
+    </Card>
+    <Card styles={{ body: { padding: token.paddingLG } }}>
+      <Flex vertical align="flex-start" gap={token.margin}>
+        <Title level={3} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Kontakt</Title>
+        <Typography.Link href="mailto:kontakt@sellnexo.pl" style={{ display: 'flex', alignItems: 'center', gap: token.marginSM, overflowWrap: 'anywhere' }}><MailOutlined aria-hidden="true" /><span>kontakt@sellnexo.pl</span></Typography.Link>
+        <Typography.Link href="tel:+48788660190" style={{ display: 'flex', alignItems: 'center', gap: token.marginSM }}><PhoneOutlined aria-hidden="true" /><span>+48 788 660 190</span></Typography.Link>
+      </Flex>
+    </Card>
+    </Flex>
+    </aside>
+    </Col>
+  </Row>;
 }
 
 export default function HelpOverviewApp(props: Props) {

@@ -131,7 +131,14 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
         else if (restoreFocus) opener.focus();
       }
       opener.addEventListener('click', () => toggleMenu(true));
-      collapseButton.addEventListener('click', () => { if (!mobile.matches) setCollapsed(document.documentElement.dataset.sidebar !== 'collapsed'); });
+      let collapseTimer: ReturnType<typeof setTimeout>;
+      collapseButton.addEventListener('click', () => {
+        if (mobile.matches) return;
+        clearTimeout(collapseTimer);
+        document.documentElement.dataset.sidebarAnimating = 'true';
+        setCollapsed(document.documentElement.dataset.sidebar !== 'collapsed');
+        collapseTimer = setTimeout(() => { delete document.documentElement.dataset.sidebarAnimating; }, 250);
+      });
       closer.addEventListener('click', () => toggleMenu(false));
       overlay.addEventListener('click', () => toggleMenu(false));
       sidebar.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { if (open) toggleMenu(false, false); }));

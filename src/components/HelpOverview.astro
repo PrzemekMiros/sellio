@@ -10,4 +10,9 @@ const cache = createCache();
 renderToString(createElement(StyleProvider, { cache }, createElement(HelpOverviewApp, { basePath })));
 ---
 <Fragment set:html={extractStyle(cache)} />
-<HelpOverviewApp basePath={basePath} client:load />
+<HelpOverviewApp basePath={basePath} client:idle={{ timeout: 1500 }} />
+<style is:global>
+  @media (min-width: 1200px) {
+    .help-start-sidebar { position: sticky; top: var(--space-6); max-height: calc(100dvh - 2 * var(--space-6)); overflow-y: auto; }
+  }
+</style>

@@ -65,7 +65,8 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-ant-table .ant-table-tbody > tr > td { vertical-align: top; padding-block: var(--orders-cell-padding); overflow-wrap: anywhere; }
   .orders-ant-table .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--orders-selected); }
   .orders-ant-table .ant-table-tbody > tr:hover > td { background: var(--orders-hover); }
-  .orders-ant-table .orders-number-link { padding: 0; height: auto; white-space: normal; text-align: left; font-weight: 600; }
+  .orders-ant-table .orders-number-link { padding: 0; height: auto; white-space: normal; text-align: left; font-weight: 600; color: var(--text); }
+  .orders-ant-table .orders-number-link:not(:disabled):is(:hover, :focus-visible) { color: var(--accent); }
   .orders-ant-table .orders-number-link > span { overflow-wrap: anywhere; }
   .orders-ant-table .ant-tag { margin-inline-end: 0; white-space: normal; }
   .orders-product-line { display: flex; align-items: flex-start; min-width: 0; }

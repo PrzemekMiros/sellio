@@ -113,8 +113,9 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   if (url.pathname === '/v1/admin/jobs' && method === 'GET') return Response.json({ jobs: [] });
   if (url.pathname === '/v1/admin/ai/message-settings') {
-    if (method === 'GET') return Response.json({ prompt: '', history: '', fileName: '', updatedAt: null });
-    if (method === 'PUT') { const input = JSON.parse(String(init.body || '{}')); return Response.json({ prompt: String(input.prompt || ''), history: String(input.history || ''), fileName: String(input.fileName || ''), updatedAt: new Date().toISOString() }); }
+    if (method === 'GET') return Response.json({ configured: false, keyHint: '', model: '', prompt: '', history: '', fileName: '', updatedAt: null });
+    // Demo never persists API credentials or calls the AI provider.
+    if (method === 'PUT') { const input = JSON.parse(String(init.body || '{}')); return Response.json({ configured: true, keyHint: '••••demo', model: String(input.model || ''), prompt: String(input.prompt || ''), history: String(input.history || ''), fileName: String(input.fileName || ''), updatedAt: new Date().toISOString() }); }
   }
   if (url.pathname === '/v1/admin/activity') {
     if (method === 'GET') {

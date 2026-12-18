@@ -18,7 +18,7 @@ import '../styles/allegro-management.css';
     <ul data-update-results></ul>
     <button class="al-button" type="button" data-check-updates hidden>Sprawdź wyniki</button>
   </section>
-  <OfferUpdateModal client:load />
+  <OfferUpdateModal client:event="offer-update:open,offer-update:close" />
   <div data-update-popup hidden aria-hidden="true">
     <div class="ao-popup-mark" aria-hidden="true">s<span>.</span></div>
     <h2 id="ao-update-title" data-update-title>Aktualizacja ofert</h2>

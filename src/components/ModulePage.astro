@@ -15,7 +15,7 @@ import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
 import MarketplaceMessages from './MarketplaceMessages.astro';
 import AIDescriptionSettings from './AIDescriptionSettingsApp';
-import EmailResponderSettings from './EmailResponderSettingsApp';
+import EmailResponderSettings from './EmailResponderSettings.astro';
 import AIDescriptionSettingsStyles from './AIDescriptionSettingsStyles.astro';
 import AllegroTemplates from './AllegroTemplatesApp';
 import ActivityHistory from './ActivityHistory';
@@ -31,7 +31,7 @@ const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 ---
 {!completedModuleSlugs.has(module.slug) && !ebayDemo && <section class="module-placeholder" aria-label={`${module.name} - w przygotowaniu`}><div class="placeholder-art"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
 {module.slug === 'integracje' && <IntegrationOverview />}
-{module.slug === 'integracje' && <IntegrationsDialogsAnt client:load />}
+{module.slug === 'integracje' && <IntegrationsDialogsAnt client:event="sellio:open-integration" />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
@@ -43,7 +43,7 @@ const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
 {module.slug === 'analityka' && <Analytics />}
 {module.slug === 'model-opisow-ai' && <><AIDescriptionSettingsStyles /><AIDescriptionSettings client:load /></>}
-{module.slug === 'email-responder' && <EmailResponderSettings client:load />}
+{module.slug === 'email-responder' && <EmailResponderSettings />}
 {module.slug === 'ustawienia/dane-konta' && <AccountSettings />}
 {module.slug === 'ustawienia/design-system' && <DesignSystem />}
 {module.slug === 'uzytkownicy' && <TeamManagement />}

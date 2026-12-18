@@ -54,7 +54,7 @@ export function ProductsCell({ row }: { row: OrderRow }) {
 }
 export function AmountCell({ row }: { row: OrderRow }) {
   const payment = orderPayment(row.order);
-  return <div className="orders-amount-cell"><Typography.Text strong>{orderMoney(row.order)}</Typography.Text><div><Tag color={payment.color}>{payment.label}</Tag></div><Typography.Text type="secondary">{row.order.payment_method || '—'}</Typography.Text></div>;
+  return <div className="orders-amount-cell"><Typography.Text strong>{orderMoney(row.order)}</Typography.Text><div><Tag color={payment.color}>{payment.label}</Tag></div><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{row.order.payment_method || '—'}</Typography.Text></div>;
 }
 export function ShippingCell({ row }: { row: OrderRow }) {
   const method = row.order.shipping_method;

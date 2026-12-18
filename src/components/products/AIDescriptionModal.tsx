@@ -81,7 +81,7 @@ function AIDescriptionModalContent() {
       } catch (reason) { if (current === revision.current) setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać konfiguracji.'); }
       finally { if (current === revision.current) setLoading(false); }
     };
-    window.addEventListener('product-ai:open', open);
+    window.addEventListener('product-ai:open', open); window.dispatchEvent(new Event('product-ai:open:ready'));
     return () => { revision.current++; window.removeEventListener('product-ai:open', open); };
   }, []);
   const generate = async () => {

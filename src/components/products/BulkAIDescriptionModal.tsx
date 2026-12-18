@@ -49,7 +49,7 @@ function BulkAIDescriptionModalContent() {
     const handleClose = () => setOpen(false);
     window.addEventListener('bulk-ai:open', handleOpen);
     window.addEventListener('bulk-ai:update', handleUpdate);
-    window.addEventListener('bulk-ai:close', handleClose);
+    window.addEventListener('bulk-ai:close', handleClose); window.dispatchEvent(new Event('bulk-ai:open:ready'));
     return () => {
       window.removeEventListener('bulk-ai:open', handleOpen);
       window.removeEventListener('bulk-ai:update', handleUpdate);

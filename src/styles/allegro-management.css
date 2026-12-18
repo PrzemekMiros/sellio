@@ -57,6 +57,7 @@ html[data-theme=light] .ao .products-actions-menu .products-action-delete { colo
 .ao-repair-search input { flex: 1; min-width: 0; }
 [data-repair-products] { display: grid; gap: .375rem; max-height: 10rem; overflow: auto; }
 .ao .ao-update-popup.ao-repair-popup { width: min(90rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.25rem, 3vw, 2rem); }
+@media(min-width: 901px) { .ao .ao-update-popup.ao-repair-popup { inset-inline-start: var(--sidebar-width); width: min(90rem, calc(100vw - var(--sidebar-width) - 2rem)); } }
 .ao .ao-repair-popup form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .ao .ao-repair-popup form > .ao-repair-header,.ao .ao-repair-popup form > p,.ao .ao-repair-product,.ao .ao-repair-popup .ao-popup-actions { grid-column: 1 / -1; }
 .ao-repair-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

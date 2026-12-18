@@ -24,7 +24,7 @@ function Content() {
     observer.observe(source, { childList: true, subtree: true, characterData: true, attributes: true });
     sync();
     window.addEventListener('offer-update:open', show);
-    window.addEventListener('offer-update:close', hide);
+    window.addEventListener('offer-update:close', hide); window.dispatchEvent(new Event('offer-update:open:ready'));
     return () => { observer.disconnect(); window.removeEventListener('offer-update:open', show); window.removeEventListener('offer-update:close', hide); };
   }, []);
   const action = (name: string) => document.querySelector<HTMLButtonElement>(`[data-update-${name}]`)?.click();

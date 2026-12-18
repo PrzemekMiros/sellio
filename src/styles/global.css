@@ -219,7 +219,7 @@ svg {
   flex-direction: column;
 }
 @media (min-width: 901px) {
-  .sidebar, .page-shell { transition: width .2s ease, margin-left .2s ease; }
+  html[data-sidebar-animating] .sidebar, html[data-sidebar-animating] .page-shell { transition: width .2s ease, margin-left .2s ease; }
   html[data-sidebar="collapsed"] body { --sidebar-width: 80px; }
   html[data-sidebar="collapsed"] .brand-row { padding-inline: 8px; gap: 6px; }
   html[data-sidebar="collapsed"] .brand-symbol { margin-right: 0; }

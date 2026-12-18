@@ -19,8 +19,8 @@ import '../styles/product-list.css';
   <ProductEditorBody client:only="react" />
 </div>
 <ProductSaveModal client:only="react" />
-<BulkAIDescriptionModal client:only="react" />
-<AIDescriptionModal client:only="react" />
+<BulkAIDescriptionModal client:event="bulk-ai:open,bulk-ai:update,bulk-ai:close" />
+<AIDescriptionModal client:event="product-ai:open" />
 <dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
   <form method="dialog" class="associations-header">
     <h2 id="product-associations-title" data-associations-title>Powiązania produktu</h2>

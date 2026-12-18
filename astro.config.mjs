@@ -9,6 +9,11 @@ export default defineConfig({
   output: 'static', trailingSlash: 'ignore', devToolbar: { enabled: false },
   vite: { plugins: [tailwindcss()] },
   integrations: [react(), {
+    name: 'on-demand-dialogs',
+    hooks: { 'astro:config:setup': ({ addClientDirective }) => {
+      addClientDirective({ name: 'event', entrypoint: './src/lib/client-event.ts' });
+    } },
+  }, {
     name: 'validate-public-supabase-config',
     hooks: {
       'astro:build:start': () => {
