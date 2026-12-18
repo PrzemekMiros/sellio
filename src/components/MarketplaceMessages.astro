@@ -1,7 +1,7 @@
 ---
 import AllegroMessages from './AllegroMessages';
 ---
-<section class="marketplace-messages" data-marketplace-messages aria-label="Wiadomo?ci od klient?w">
+<section class="marketplace-messages" data-marketplace-messages aria-label="Wiadomości od klientów">
   <div class="marketplace-channels" role="group" aria-label="Wybierz marketplace">
     <button class="button" type="button" data-channel="Allegro" aria-pressed="true" aria-controls="messages-allegro">Allegro</button>
     <button class="button" type="button" data-channel="eBay" aria-pressed="false" aria-controls="messages-ebay">eBay</button>
@@ -9,9 +9,9 @@ import AllegroMessages from './AllegroMessages';
   <div id="messages-allegro" data-channel-panel="Allegro"><AllegroMessages client:load /></div>
   <div id="messages-ebay" data-channel-panel="eBay" hidden>
     <div class="marketplace-empty" role="status">
-      <h2>Wiadomo?ci z eBay</h2>
-      <p>Obs?uga wiadomo?ci eBay nie jest jeszcze pod??czona.</p>
-      <a class="button" href="/admin/integracje">Zarz?dzaj integracjami</a>
+      <h2>Wiadomości z eBay</h2>
+      <p>Obsługa wiadomości eBay nie jest jeszcze podłączona.</p>
+      <a class="button" href="/admin/integracje">Zarządzaj integracjami</a>
     </div>
   </div>
 </section>

@@ -16,3 +16,7 @@ Tokeny Allegro są szyfrowane AES-256-GCM przed zapisem w serwerowym magazynie S
 - [Dokumentacja OAuth Allegro](https://developer.allegro.pl/tutorials/uwierzytelnianie-i-autoryzacja-zlq9e75GdIR)
 
 Demo korzysta z danych testowych i nie wykonuje operacji na prawdziwych ofertach. Sekretów, tokenów i plików `.env` nie wolno dodawać do repozytorium.
+# Wiadomości Allegro
+
+Moduł `/admin/allegro/wiadomosci` pobiera rozmowy i pozwala odpowiadać klientom. Wymaga zakresu `allegro:api:messaging` i ponownej autoryzacji starszych połączeń. Demo nie łączy się z rzeczywistym kontem.
+

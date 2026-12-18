@@ -20,6 +20,7 @@ export type NavigationItem = { name: string; icon: string; section?: string; mod
 
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
+completedModuleSlugs.add('allegro/wiadomosci');
 completedModuleSlugs.add('analityka');
 completedModuleSlugs.add('zadania');
 completedModuleSlugs.add('ustawienia/dane-konta');

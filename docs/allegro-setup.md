@@ -1,5 +1,7 @@
 # Połączenie Sellio z Allegro (produkcja)
 
+Centrum wiadomości wymaga również zakresu `allegro:api:messaging` w aplikacji Allegro. Po wdrożeniu modułu połącz konto ponownie, aby nadać to uprawnienie; samo odświeżenie tokena nie rozszerza zgody. Rozmowy i odpowiedzi są dostępne w `/admin/allegro/wiadomosci`. Publiczne demo nie pobiera rzeczywistej korespondencji.
+
 Konto sprzedawcy i aplikacja API to osobne elementy. Właściciel Sellio rejestruje jedną aplikację na https://apps.developer.allegro.pl/. Sprzedawcy korzystają potem z przycisku „Połącz konto Allegro”; nie podają kluczy aplikacji w panelu Sellio.
 
 ## Konfiguracja aplikacji przez właściciela Sellio

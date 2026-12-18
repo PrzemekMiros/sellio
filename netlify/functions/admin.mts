@@ -21,7 +21,8 @@ import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-cat
 import { AIError, aiStatus, generateDescriptions, saveAISettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
-import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
 
 import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
 
@@ -403,6 +404,7 @@ export default async (request: Request) => {
       if (input.action === 'folders') return json(await listMailboxFolders(user.id));
       if (input.action === 'messages') return json(await listMailboxMessages(user.id, String(input.folder || 'INBOX')));
       if (input.action === 'message') return json(await readMailboxMessage(user.id, String(input.id || ''), String(input.folder || 'INBOX')));
+      if (input.action === 'reply') return json(await sendMailboxReply(user.id, String(input.id || ''), String(input.body || ''), String(input.folder || 'INBOX')));
       const mailbox = await saveMailbox(user.id, input as any); await testMailbox(await getMailbox(user.id) as any); return json({ mailbox }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
   }

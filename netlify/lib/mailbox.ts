@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { simpleParser } from 'mailparser';
 import { ImapFlow } from 'imapflow';
+import nodemailer from 'nodemailer';
 import { getStore } from './app-store.ts';
 
 export type MailboxProvider = 'ovh' | 'o2' | 'nazwa' | 'seohost' | 'custom';
@@ -61,4 +62,31 @@ export async function readMailboxMessage(userId: string, id: string, folder = 'I
       return { text: parsed.text || '', html: typeof parsed.html === 'string' ? parsed.html : '', to: Array.isArray(parsed.to) ? parsed.to.map(item => item.text).join(', ') : parsed.to?.text || '', attachments: parsed.attachments.map(item => ({ filename: item.filename || 'Załącznik', size: item.size })) };
     } finally { lock.release(); }
   } finally { client.close(); }
+}
+
+export async function sendMailboxReply(userId: string, id: string, body: string, folder = 'INBOX') {
+  if (!/^[1-9]\d*$/.test(id)) throw new Error('Nieprawidłowy identyfikator wiadomości.');
+  const text = body.trim();
+  if (!text) throw new Error('Wpisz treść odpowiedzi.');
+  if (text.length > 100_000) throw new Error('Odpowiedź jest za długa.');
+  const mailbox = await getMailbox(userId);
+  if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
+  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  let recipient = '';
+  let subject = '';
+  try {
+    await client.connect();
+    const lock = await client.getMailboxLock(folder, { readOnly: true });
+    try {
+      const message = await client.fetchOne(id, { source: true }, { uid: true });
+      if (!message || !('source' in message) || !message.source) throw new Error('Wiadomość nie jest już dostępna w tym folderze.');
+      const parsed = await simpleParser(message.source, { skipHtmlToText: true });
+      recipient = parsed.from?.value?.[0]?.address || '';
+      subject = parsed.subject || '(bez tematu)';
+    } finally { lock.release(); }
+  } finally { client.close(); }
+  if (!recipient) throw new Error('Nie udało się ustalić adresu nadawcy wiadomości.');
+  const transporter = nodemailer.createTransport({ host: mailbox.smtpHost, port: mailbox.smtpPort, secure: mailbox.smtpSecure, auth: { user: mailbox.email, pass: mailbox.password }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  await transporter.sendMail({ from: mailbox.email, to: recipient, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
+  return { ok: true, to: recipient };
 }
