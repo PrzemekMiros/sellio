@@ -1,37 +1,11 @@
 ---
-import AllegroMessages from './AllegroMessages';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import MarketplaceMessagesApp from './MarketplaceMessagesApp';
+const cache = createCache();
+const initialPreview = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
+renderToString(createElement(StyleProvider, { cache }, createElement(MarketplaceMessagesApp, { initialPreview })));
 ---
-<section class="marketplace-messages" data-marketplace-messages aria-label="Wiadomości od klientów">
-  <div class="marketplace-channels" role="group" aria-label="Wybierz marketplace">
-    <button class="button" type="button" data-channel="Allegro" aria-pressed="true" aria-controls="messages-allegro">Allegro</button>
-    <button class="button" type="button" data-channel="eBay" aria-pressed="false" aria-controls="messages-ebay">eBay</button>
-  </div>
-  <div id="messages-allegro" data-channel-panel="Allegro"><AllegroMessages client:load /></div>
-  <div id="messages-ebay" data-channel-panel="eBay" hidden>
-    <div class="marketplace-empty" role="status">
-      <h2>Wiadomości z eBay</h2>
-      <p>Obsługa wiadomości eBay nie jest jeszcze podłączona.</p>
-      <a class="button" href="/admin/integracje">Zarządzaj integracjami</a>
-    </div>
-  </div>
-</section>
-<script>
-  document.querySelectorAll<HTMLElement>('[data-marketplace-messages]').forEach(root => {
-    const buttons = root.querySelectorAll<HTMLButtonElement>('[data-channel]');
-    buttons.forEach(button => button.addEventListener('click', () => {
-      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      root.querySelectorAll<HTMLElement>('[data-channel-panel]').forEach(panel => {
-        panel.hidden = panel.dataset.channelPanel !== button.dataset.channel;
-      });
-    }));
-  });
-</script>
-<style>
-  .marketplace-messages { display:grid; gap:20px; min-width:0; }
-  .marketplace-channels { display:flex; flex-wrap:wrap; gap:8px; }
-  .marketplace-channels [aria-pressed=true] { color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--surface)); border-color:var(--accent); }
-  [data-channel-panel][hidden] { display:none !important; }
-  .marketplace-empty { display:grid; justify-items:center; gap:16px; padding:64px 24px; text-align:center; border:1px solid var(--border); border-radius:var(--radius-card); background:var(--surface); }
-  .marketplace-empty h2 { margin:0; font-size:1.1rem; }
-  .marketplace-empty p { margin:0; color:var(--muted); line-height:1.7; }
-</style>
+<Fragment set:html={extractStyle(cache)} />
+<MarketplaceMessagesApp client:load initialPreview={initialPreview} />

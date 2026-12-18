@@ -18,6 +18,15 @@ const fieldSurface = {
 };
 const inputSurface = { ...fieldSurface, hoverBg: fieldSurface.colorBgContainer, activeBg: fieldSurface.colorBgContainer };
 const fieldComponents: ThemeConfig['components'] = {
+  Segmented: {
+    trackBg: 'var(--control-background)',
+    itemColor: 'var(--muted)',
+    itemHoverColor: 'var(--text)',
+    itemHoverBg: 'var(--list-hover)',
+    itemActiveBg: 'color-mix(in srgb, var(--accent) 20%, var(--surface))',
+    itemSelectedBg: 'color-mix(in srgb, var(--accent) 12%, var(--surface))',
+    itemSelectedColor: 'var(--accent)',
+  },
   Input: inputSurface,
   InputNumber: inputSurface,
   Select: { ...fieldSurface, selectorBg: fieldSurface.colorBgContainer },

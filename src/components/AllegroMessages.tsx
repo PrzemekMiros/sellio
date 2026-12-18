@@ -1,117 +1,165 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Alert, Avatar, Badge, Button, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Tag, Tooltip, Typography, theme } from 'antd';
+import { ArrowLeftOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, PlusOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import '../styles/allegro-messages.css';
+
 type Thread = { id: string; interlocutor: { login: string }; read: boolean };
 type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string }[] };
-export default function AllegroMessages() {
+const demoThreads: Thread[] = [
+  { id: 'demo-1', interlocutor: { login: 'anna_kowalska' }, read: false },
+  { id: 'demo-2', interlocutor: { login: 'marek_nowak' }, read: false },
+  { id: 'demo-3', interlocutor: { login: 'kasia_85' }, read: true },
+];
+const demoQuestions = ['Dzień dobry! Czy zamówienie zostanie wysłane jeszcze dzisiaj?', 'Czy ten produkt jest dostępny również w innym kolorze?', 'Dziękuję za pomoc. Przesyłka już dotarła!'];
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
+export default function AllegroMessages({ initialPreview = false }: { initialPreview?: boolean }) {
+  const { token } = theme.useToken();
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
-  const [busy, setBusy] = useState(true), [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
+  const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'warning'; text: string } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const compose = useRef<HTMLDialogElement>(null), sendingNew = useRef(false);
-  const [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
-  const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false);
-  useEffect(() => {
-    setNewLogin(''); setBuyerName(''); setLookingUp(false);
-    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(orderId)) return;
-    let active = true;
-    const controller = new AbortController();
-    setLookingUp(true); setNewError('');
-    void (async () => {
-      try {
-        if (isLocalPreview()) throw new Error('Dane kupującego są dostępne po zalogowaniu do panelu z podłączonym kontem Allegro.');
-        const response = await authenticatedFetch(`/v1/admin/allegro/messaging/recipient?orderId=${encodeURIComponent(orderId)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
-        const data = await response.json().catch(() => null);
-        if (!response.ok || !data?.login) throw new Error(data?.error || 'Nie udało się pobrać odbiorcy. Wpisz ponownie numer zamówienia, aby spróbować jeszcze raz.');
-        if (active) { setNewLogin(data.login); setBuyerName(data.name || ''); }
-      } catch (error) { if (active) setNewError((error as Error).message); }
-      finally { if (active) setLookingUp(false); }
-    })();
-    return () => { active = false; controller.abort(); };
-  }, [orderId]);
-  const [query, setQuery] = useState(''), [unread, setUnread] = useState(false), [loaded, setLoaded] = useState(false);
+  const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
+  const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false), [lookupRevision, setLookupRevision] = useState(0);
+  const [query, setQuery] = useState(''), [unread, setUnread] = useState(false);
+  const sendingRef = useRef(false), history = useRef<HTMLDivElement>(null);
+  const demoHistory = useRef<Record<string, Message[]>>({});
+  const demoList = useRef(demoThreads.map(thread => ({ ...thread })));
   const text = selected ? drafts[selected.id] || '' : '';
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
+  const locked = busy || sending;
+
   async function api(path: string, init?: RequestInit) {
+    // Demo messages remain in component memory; no marketplace requests or writes.
+    if (isLocalPreview()) {
+      if (path === 'new') {
+        const body = JSON.parse(String(init?.body));
+        const thread = { id: `demo-${Date.now()}`, interlocutor: { login: body.login }, read: true };
+        demoList.current = [thread, ...demoList.current];
+        demoHistory.current[thread.id] = [{ id: `${Date.now()}`, text: body.text, createdAt: new Date().toISOString(), author: { login: 'Twój sklep' } }];
+        return { thread };
+      }
+      const id = path.match(/^\/([^/]+)\/messages/)?.[1];
+      if (!id) return { threads: demoList.current };
+      if (!demoHistory.current[id]) {
+        const index = demoThreads.findIndex(thread => thread.id === id);
+        demoHistory.current[id] = [{ id: `${id}-1`, text: demoQuestions[index] || 'Dzień dobry!', createdAt: '2026-12-18T09:30:00Z', author: { login: demoList.current.find(thread => thread.id === id)?.interlocutor.login } }];
+      }
+      if (init?.method === 'POST') demoHistory.current[id].unshift({ id: String(Date.now()), text: JSON.parse(String(init.body)).text, createdAt: new Date().toISOString(), author: { login: 'Twój sklep' } });
+      return { messages: [...demoHistory.current[id]] };
+    }
     const response = await authenticatedFetch('/v1/admin/allegro/messaging/' + (path === 'new' ? 'messages' : 'threads' + path), { ...init, signal: AbortSignal.timeout(30000) });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.');
     return data;
   }
   async function load(page = 0, thread: Thread | null = null) {
-    setBusy(true); setFeedback('Pobieranie wiadomości…');
+    setBusy(true); setNotice(null);
     try {
-      if (isLocalPreview()) throw new Error('Tryb demo nie łączy się z kontem Allegro. Otwórz panel i połącz konto w Integracjach, aby pobierać prawdziwe wiadomości klientów.');
       const data = await api(thread ? `/${encodeURIComponent(thread.id)}/messages?offset=${page}` : `?offset=${page}`);
       if (!Array.isArray(thread ? data.messages : data.threads)) throw new Error('Nieprawidłowa odpowiedź Allegro. Spróbuj ponownie.');
       if (thread) { setMessages(data.messages); setMessageOffset(page); select(thread); }
       else { setThreads(data.threads); setOffset(page); setLoaded(true); }
-      setFeedback((thread ? data.messages : data.threads).length ? '' : 'Brak wiadomości.');
-    } catch (error) { setFeedback((error as Error).message); }
+      return true;
+    } catch (error) { setNotice({ type: 'error', text: (error as Error).message }); return false; }
     finally { setBusy(false); }
   }
-  useEffect(() => { void load(); }, []);
-  const visible = threads.filter(thread => (!unread || !thread.read) && (thread.interlocutor?.login || '').toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
-  return <section className={`am-page ${selected ? 'am-reading' : ''}`} aria-label="Wiadomości klientów Allegro">
-    <header className="am-heading"><div className="am-actions"><button className="button button-primary" disabled={busy} onClick={() => { setNewError(''); compose.current?.showModal(); }}>Nowa wiadomość</button><a className="button" href="/admin/integracje">Ustawienia połączenia</a><button className="button" disabled={busy} onClick={() => void load(offset)}>Odśwież listę</button></div></header>
-    <dialog className="am-new-dialog" ref={compose} aria-labelledby="am-new-title" onCancel={event => { if (sendingNew.current) event.preventDefault(); }}>
-      <form onSubmit={async event => {
-        event.preventDefault(); if (sendingNew.current || lookingUp || !newLogin) return;
-        if (isLocalPreview()) { setNewError('Wysyłanie jest dostępne w zalogowanym panelu z podłączonym kontem Allegro.'); return; }
-        sendingNew.current = true; setBusy(true); setNewError('');
-        try {
-          const result = await api('new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: newLogin, orderId, text: newText }) });
-          const threadId = result.thread?.id;
-          const recipient = newLogin.trim();
-          setNewText(''); setNewLogin(''); setOrderId(''); compose.current?.close();
-          setQuery(''); setUnread(false);
-          await load(0);
-          if (typeof threadId === 'string' && threadId) await load(0, { id: threadId, interlocutor: { login: recipient }, read: true });
-          setFeedback(previous => `Wiadomość została przekazana do Allegro.${previous ? ' ' + previous : ''}`);
-        } catch (error) { setNewError(`${(error as Error).message} Jeśli wynik wysyłki jest niepewny, sprawdź listę rozmów przed ponowieniem.`); }
-        finally { sendingNew.current = false; setBusy(false); }
-      }}>
-        <h2 id="am-new-title">Nowa wiadomość do kupującego</h2>
-        <p>Wklej identyfikator zamówienia — kupującego znajdziemy automatycznie.</p>
-        <label>Identyfikator zamówienia Allegro<input autoFocus required pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}" disabled={busy} value={orderId} onChange={event => { setNewLogin(''); setBuyerName(''); setNewError(''); setOrderId(event.target.value.trim()); }} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" /><small>Skopiuj pełny identyfikator zamówienia Allegro, nie numer oferty.</small></label>
-        <p role="status" aria-live="polite">{lookingUp ? 'Szukamy kupującego…' : newLogin ? <>Odbiorca: <strong>{buyerName || newLogin}</strong>{buyerName && ` (${newLogin})`}</> : 'Odbiorca pojawi się po podaniu numeru zamówienia.'}</p>
-        <label>Wiadomość<textarea required rows={6} maxLength={2000} disabled={busy} value={newText} onChange={event => setNewText(event.target.value)} placeholder="Napisz wiadomość…" /></label><small>{newText.length}/2000 znaków</small>
-        {newError && <p role="alert">{newError}</p>}
-        <footer><button type="button" className="button" disabled={busy} onClick={() => compose.current?.close()}>Anuluj</button><button className="button button-primary" disabled={busy || lookingUp || !newText.trim() || !newLogin.trim() || !orderId.trim()}>{busy ? 'Wysyłanie…' : 'Wyślij wiadomość'}</button></footer>
-      </form>
-    </dialog>
-    <p className="am-feedback" role="status" aria-live="polite">{feedback}</p>
-    <div className="am-workspace" aria-busy={busy}>
+  useEffect(() => { setPreview(isLocalPreview()); void load(); }, []);
+  useEffect(() => { if (history.current) history.current.scrollTop = history.current.scrollHeight; }, [messages]);
+  useEffect(() => {
+    setNewLogin(''); setBuyerName(''); setLookingUp(false);
+    if (!uuid.test(orderId)) return;
+    let active = true;
+    const controller = new AbortController();
+    setLookingUp(true); setNewError('');
+    void (async () => {
+      try {
+        if (isLocalPreview()) { setNewLogin('klient_demo'); setBuyerName('Klient demonstracyjny'); return; }
+        const response = await authenticatedFetch(`/v1/admin/allegro/messaging/recipient?orderId=${encodeURIComponent(orderId)}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]) });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.login) throw new Error(data?.error || 'Nie udało się pobrać odbiorcy. Spróbuj ponownie.');
+        if (active) { setNewLogin(data.login); setBuyerName(data.name || ''); }
+      } catch (error) { if (active) setNewError((error as Error).message); }
+      finally { if (active) setLookingUp(false); }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [orderId, lookupRevision]);
+
+  async function sendNew() {
+    if (sendingRef.current || lookingUp || !newLogin || !uuid.test(orderId) || !newText.trim()) return;
+    sendingRef.current = true; setSending(true); setNewError('');
+    try {
+      const result = await api('new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: newLogin, orderId, text: newText }) });
+      const recipient = newLogin;
+      setNewText(''); setNewLogin(''); setOrderId(''); setCompose(false); setQuery(''); setUnread(false);
+      const listOk = await load();
+      const threadOk = typeof result.thread?.id === 'string' ? await load(0, { id: result.thread.id, interlocutor: { login: recipient }, read: true }) : true;
+      setNotice({ type: listOk && threadOk ? 'success' : 'warning', text: preview ? 'Wiadomość dodana w demo. Nie została wysłana do klienta.' : listOk && threadOk ? 'Wiadomość wysłana do Allegro.' : 'Wiadomość wysłana. Nie udało się odświeżyć rozmów.' });
+    } catch (error) { setNewError(`${(error as Error).message} Sprawdź rozmowy przed ponowną wysyłką — wynik może być niepewny.`); }
+    finally { sendingRef.current = false; setSending(false); }
+  }
+  async function sendReply() {
+    if (!selected || locked || sendingRef.current || !text.trim()) return;
+    sendingRef.current = true; setSending(true); setNotice(null);
+    try {
+      await api(`/${encodeURIComponent(selected.id)}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      setText('');
+      const refreshed = await load(0, selected);
+      setNotice({ type: refreshed ? 'success' : 'warning', text: preview ? 'Odpowiedź dodana w demo. Nie została wysłana do klienta.' : refreshed ? 'Odpowiedź wysłana.' : 'Odpowiedź wysłana. Odśwież rozmowę, aby zobaczyć aktualną historię.' });
+    } catch (error) { setNotice({ type: 'error', text: `${(error as Error).message} Przed ponowną wysyłką odśwież rozmowę i sprawdź, czy odpowiedź dotarła.` }); }
+    finally { sendingRef.current = false; setSending(false); }
+  }
+  const visible = threads.filter(thread => (!unread || !thread.read) && thread.interlocutor?.login?.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
+  const vars = { '--am-surface': token.colorBgContainer, '--am-border': token.colorBorderSecondary, '--am-subtle': token.colorFillAlter, '--am-selected': token.colorPrimaryBg, '--am-primary': token.colorPrimary, '--am-muted': token.colorTextSecondary, '--am-radius': `${token.borderRadiusLG}px` } as CSSProperties;
+  return <section className={`am-page ${selected ? 'am-reading' : ''} ${preview ? 'am-demo' : ''}`} style={vars} aria-label="Wiadomości klientów Allegro">
+    {preview && <Alert showIcon type="info" message="Tryb demo · przykładowe rozmowy" description="Możesz przetestować odpowiedzi. Wiadomości pozostają tylko w tym podglądzie." />}
+    {notice && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
+    <div className="am-workspace" aria-busy={locked}>
       <aside className="am-inbox" aria-label="Rozmowy">
-        <div className="am-filters"><h2>Rozmowy <small>{visible.length}</small></h2><label>Szukaj rozmówcy na tej stronie<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Login kupującego…" /></label><label className="am-unread"><input type="checkbox" checked={unread} onChange={event => setUnread(event.target.checked)} /> Tylko nieprzeczytane</label></div>
-        <div className="am-thread-list">{visible.map(thread => <button key={thread.id} className="am-thread" disabled={busy} aria-pressed={selected?.id === thread.id} onClick={() => void load(0, thread)}><span className="am-avatar" aria-hidden="true">{(thread.interlocutor?.login || '?').slice(0, 2).toLocaleUpperCase('pl')}</span><span><strong>{thread.interlocutor?.login || 'Rozmówca Allegro'}</strong><small>{!thread.read ? 'Nieprzeczytana' : 'Rozmowa Allegro'}{drafts[thread.id] ? ' · Szkic' : ''}</small></span><span aria-hidden="true">›</span></button>)}
-        {!visible.length && <div className="am-empty"><strong>{busy ? 'Pobieranie rozmów…' : query || unread ? 'Brak pasujących rozmów' : loaded ? 'Skrzynka jest pusta' : 'Nie wczytano rozmów'}</strong><p>{query || unread ? 'Zmień wyszukiwanie lub wyłącz filtr.' : 'Tutaj pojawią się wiadomości od klientów Allegro.'}</p></div>}</div>
-        <nav className="am-pagination" aria-label="Strony rozmów"><button className="button" disabled={busy || !offset} onClick={() => void load(offset - 20)}>Poprzednia</button><span>{offset / 20 + 1}</span><button className="button" disabled={busy || threads.length < 20} onClick={() => void load(offset + 20)}>Następna</button></nav>
+        <div className="am-filters">
+          <Flex justify="space-between" align="center"><Typography.Title level={5} style={{ margin: 0 }}>Rozmowy</Typography.Title><Badge count={visible.length} showZero color={token.colorTextSecondary} /></Flex>
+          <Button type="primary" size="large" block icon={<PlusOutlined />} disabled={locked} onClick={() => setCompose(true)}>Nowa wiadomość</Button>
+          <Input size="large" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj rozmówcy…" value={query} onChange={event => setQuery(event.target.value)} />
+          <Segmented block size="middle" aria-label="Filtr rozmów" value={unread ? 'unread' : 'all'} onChange={value => setUnread(value === 'unread')} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'unread', label: 'Nieprzeczytane' }]} />
+        </div>
+        <div className="am-thread-list">
+          {busy && !loaded ? <div className="am-loading" role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : visible.map(thread => <button key={thread.id} className="am-thread" disabled={locked} aria-pressed={selected?.id === thread.id} onClick={() => void load(0, thread)}>
+            <Avatar size={36} style={{ flexShrink: 0, background: token.colorFillSecondary, color: token.colorText }}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
+            <span className="am-thread-copy"><strong>{thread.interlocutor.login}</strong><span>{drafts[thread.id] ? 'Szkic odpowiedzi' : thread.read ? 'Rozmowa Allegro' : 'Nieprzeczytana wiadomość'}</span></span>
+            {!thread.read && <Badge color={token.colorPrimary} />}
+          </button>)}
+          {!busy && !visible.length && <div className="am-empty"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || unread ? 'Brak pasujących rozmów' : loaded ? 'Nie masz jeszcze rozmów' : 'Nie udało się wczytać rozmów'} />{query || unread ? <Button onClick={() => { setQuery(''); setUnread(false); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}</div>}
+        </div>
+        {(offset > 0 || threads.length >= 20) && <nav className="am-pagination" aria-label="Strony rozmów"><Button icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - 20)} /><Typography.Text type="secondary">Strona {offset / 20 + 1}</Typography.Text><Button icon={<RightOutlined />} aria-label="Następna strona rozmów" disabled={locked || threads.length < 20} onClick={() => void load(offset + 20)} /></nav>}
       </aside>
-      {!selected && <div className="am-welcome"><span aria-hidden="true">✉</span><h2>Wybierz rozmowę</h2><p>Otwórz wiadomości kupującego, aby przeczytać historię i wysłać odpowiedź.</p></div>}
-      {selected && <article className="am-reader">
-        <header className="am-reader-heading"><div><button className="button am-back" disabled={busy} onClick={() => select(null)}>‹ Rozmowy</button><h2>{selected.interlocutor?.login || 'Rozmówca Allegro'}</h2><small>Centrum wiadomości Allegro</small></div><button className="button" disabled={busy} onClick={() => void load(0, selected)}>Odśwież rozmowę</button></header>
-        <div className="am-history"><nav className="am-pagination" aria-label="Strony historii"><button className="button" disabled={busy || messages.length < 20} onClick={() => void load(messageOffset + 20, selected)}>Starsze wiadomości</button><button className="button" disabled={busy || !messageOffset} onClick={() => void load(messageOffset - 20, selected)}>Nowsze wiadomości</button></nav>
-        {messages.slice().reverse().map(message => <div className="am-message" key={message.id}><div className="am-message-meta"><strong>{message.author?.login || 'Uczestnik rozmowy'}</strong><time>{new Date(message.createdAt).toLocaleString('pl-PL')}</time></div><p>{message.text}</p>{message.attachments?.map((a, i) => <small className="am-attachment" key={i}>Załącznik: {a.fileName}</small>)}</div>)}
-        {!messages.length && <p className="am-empty">Brak wiadomości w tej rozmowie.</p>}</div>
-        <form onSubmit={async event => {
-          event.preventDefault(); if (busy || !text.trim()) return;
-          setBusy(true); setFeedback('Wysyłanie…');
-          try {
-            await api(`/${encodeURIComponent(selected.id)}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-            setText(''); setFeedback('Odpowiedź wysłana.');
-            try {
-              const data = await api(`/${encodeURIComponent(selected.id)}/messages?offset=0`);
-              if (!Array.isArray(data.messages)) throw new Error();
-              setMessages(data.messages); setMessageOffset(0);
-            } catch { setFeedback('Odpowiedź wysłana, ale nie udało się odświeżyć historii. Kliknij „Odśwież rozmowę”.'); }
-          } catch (error) { setFeedback(`${(error as Error).message} Przed ponowną wysyłką odśwież rozmowę i sprawdź, czy odpowiedź dotarła.`); }
-          finally { setBusy(false); }
-        }}>
-          <label>Odpowiedź do {selected.interlocutor?.login || 'kupującego'}<textarea rows={4} required maxLength={2000} disabled={busy} value={text} placeholder="Napisz odpowiedź…" aria-describedby="am-draft-note" onChange={event => setText(event.target.value)} /></label>
-          <div className="am-composer-footer"><small id="am-draft-note">{text.length}/2000 · Szkic zachowany do opuszczenia strony</small><button className="button button-primary" disabled={busy || !text.trim()}>Wyślij odpowiedź</button></div>
+      {!selected ? <div className="am-welcome"><MailOutlined style={{ fontSize: 36, color: token.colorPrimary }} /><Typography.Title level={4}>Wybierz rozmowę</Typography.Title><Typography.Paragraph type="secondary">Wybierz klienta z listy, aby przeczytać wiadomości i odpowiedzieć.</Typography.Paragraph></div> : <article className="am-reader">
+        <header className="am-reader-heading"><Flex gap={12} align="center"><Button className="am-back" icon={<ArrowLeftOutlined />} aria-label="Wróć do rozmów" disabled={locked} onClick={() => select(null)} /><Avatar style={{ background: token.colorPrimaryBg, color: token.colorPrimary }}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><div><Typography.Text strong>{selected.interlocutor.login}</Typography.Text><div><Typography.Text type="secondary">Klient Allegro</Typography.Text></div></div></Flex><Tooltip title="Odśwież rozmowę"><Button icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={sending} onClick={() => void load(messageOffset, selected)} /></Tooltip></header>
+        <div className="am-history" ref={history}>
+          {(messageOffset > 0 || messages.length >= 20) && <nav className="am-pagination" aria-label="Strony historii"><Button disabled={locked || messages.length < 20} onClick={() => void load(messageOffset + 20, selected)}>Starsze wiadomości</Button><Button disabled={locked || !messageOffset} onClick={() => void load(messageOffset - 20, selected)}>Nowsze wiadomości</Button></nav>}
+          {messages.slice().reverse().map(message => <div className={`am-message ${message.author.login && message.author.login !== selected.interlocutor.login ? 'am-message-own' : ''}`} key={message.id}><div className="am-message-meta"><Typography.Text strong>{message.author.login || 'Uczestnik rozmowy'}</Typography.Text><Typography.Text type="secondary"><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></Typography.Text></div><p>{message.text}</p>{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{attachment.fileName}</Tag>)}</div>)}
+          {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
+        </div>
+        <form className="am-composer" onSubmit={event => { event.preventDefault(); void sendReply(); }}>
+          <label htmlFor="am-reply"><Typography.Text strong>Odpowiedź do {selected.interlocutor.login}</Typography.Text></label>
+          <Input.TextArea id="am-reply" autoSize={{ minRows: 3, maxRows: 6 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} placeholder="Napisz odpowiedź…" />
+          <Flex className="am-composer-footer" justify="space-between" align="center" gap={12}><Typography.Text type="secondary">{text.length}/2000 · Szkic do opuszczenia strony</Typography.Text><Button size="large" type="primary" htmlType="submit" icon={<SendOutlined />} loading={sending} disabled={busy || !text.trim()}>{preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex>
         </form>
       </article>}
     </div>
+    <Modal title="Nowa wiadomość do kupującego" open={compose} onCancel={() => { if (!sending) setCompose(false); }} footer={null} maskClosable={!sending} closable={!sending} keyboard={!sending} width={560}>
+      <Form layout="vertical" onFinish={() => void sendNew()} style={{ marginTop: token.marginLG }}>
+        {preview && <Alert type="info" showIcon message="Wiadomość demonstracyjna — bez wysyłki do klienta" style={{ marginBottom: token.margin }} />}
+        <Form.Item label="Identyfikator zamówienia Allegro" htmlFor="am-order" required extra={preview ? 'Przykładowy numer pozwoli przetestować formularz.' : 'Wklej pełny identyfikator zamówienia. Automatycznie znajdziemy kupującego.'} validateStatus={orderId && !uuid.test(orderId) ? 'error' : undefined} help={orderId && !uuid.test(orderId) ? 'Wpisz pełny identyfikator w formacie UUID.' : undefined}>
+          <Input id="am-order" size="large" value={orderId} disabled={sending} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" onChange={event => { setNewLogin(''); setOrderId(event.target.value.trim()); setNewError(''); }} />
+          {preview && <Button type="link" style={{ padding: 0 }} disabled={sending} onClick={() => setOrderId('5e2a4f40-a5a6-11ef-9992-73b2635ee427')}>Użyj przykładowego zamówienia</Button>}
+        </Form.Item>
+        <div role="status" aria-live="polite" style={{ marginBottom: token.margin }}>{lookingUp ? <Typography.Text type="secondary">Szukamy kupującego…</Typography.Text> : newLogin ? <Tag color="success">Odbiorca: {buyerName || newLogin}</Tag> : <Typography.Text type="secondary">Odbiorca pojawi się po podaniu zamówienia.</Typography.Text>}</div>
+        <Form.Item label="Wiadomość" htmlFor="am-new-text" required><Input.TextArea id="am-new-text" autoSize={{ minRows: 5, maxRows: 9 }} showCount maxLength={2000} disabled={sending} value={newText} onChange={event => setNewText(event.target.value)} placeholder="Napisz wiadomość…" /></Form.Item>
+        {newError && <Alert type="error" showIcon message={newError} action={!newLogin && uuid.test(orderId) ? <Button onClick={() => setLookupRevision(value => value + 1)}>Ponów</Button> : undefined} style={{ marginBottom: token.margin }} />}
+        <Flex justify="flex-end" wrap gap={8}><Button size="large" disabled={sending} onClick={() => setCompose(false)}>Anuluj</Button><Button size="large" type="primary" htmlType="submit" loading={sending} disabled={lookingUp || !newLogin || !newText.trim()}>{preview ? 'Dodaj wiadomość w demo' : 'Wyślij wiadomość'}</Button></Flex>
+      </Form>
+    </Modal>
   </section>;
 }

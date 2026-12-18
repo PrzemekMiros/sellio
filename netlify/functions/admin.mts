@@ -24,8 +24,6 @@ import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
 
-import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
-
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });

@@ -86,7 +86,6 @@ export const navigation: NavigationItem[] = [
     ['Osoby odpowiedzialne', 'osoby-odpowiedzialne', 'Dane osób odpowiedzialnych za produkty w ofertach.'],
     ['Producenci odpowiedzialni', 'producenci-odpowiedzialni', 'Dane producentów odpowiedzialnych za produkty w ofertach.'],
     ...marketplaceEntries.slice(4),
-    ['Allegro Ads', 'ads', 'Zarządzanie reklamą ofert w Allegro Ads.'],
   ], 'Marketplace'),
   submenu('eBay', 'ebay', 'store', marketplaceEntries, 'Marketplace'),
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),
