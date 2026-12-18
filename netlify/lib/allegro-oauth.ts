@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import type { AllegroErrorCode } from '../../src/lib/allegro-errors.ts';
 
 // Keep consent limited to the profile, offers, settings and orders used by Sellnexo.
-const scopes = ['allegro:api:profile:read', 'allegro:api:sale:offers:read', 'allegro:api:sale:offers:write', 'allegro:api:sale:settings:read', 'allegro:api:orders:read'];
+const scopes = ['allegro:api:profile:read', 'allegro:api:sale:offers:read', 'allegro:api:sale:offers:write', 'allegro:api:sale:settings:read', 'allegro:api:orders:read', 'allegro:api:messaging'];
 const cookieName = '__Host-sellio-allegro-oauth';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 type Tokens = { access_token: string; refresh_token: string; expiresAt: number };

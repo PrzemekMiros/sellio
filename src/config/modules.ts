@@ -48,7 +48,7 @@ const marketplaceEntries: [string, string, string][] = [
 
 export const navigation: NavigationItem[] = [
   link('Strona główna', '', 'dashboard', 'Podsumowanie sprzedaży, zamówień i wysyłek w jednym miejscu.'),
-  link('Wiadomości', 'wiadomosci', 'mail', 'Poczta z podłączonych skrzynek użytkownika.'),
+  link('Wiadomości', 'wiadomosci', 'mail', 'Wiadomości od klientów z Allegro i eBay.'),
   submenu('Zamówienia', 'zamowienia', 'bag', [
     ['Lista zamówień', 'lista', 'Zamówienia z kanałów sprzedaży, ich statusy i operacje zbiorcze.'],
     ['Faktury', 'faktury', 'Faktury, korekty i statusy dokumentów sprzedaży.'],
@@ -86,7 +86,6 @@ export const navigation: NavigationItem[] = [
     ['Producenci odpowiedzialni', 'producenci-odpowiedzialni', 'Dane producentów odpowiedzialnych za produkty w ofertach.'],
     ...marketplaceEntries.slice(4),
     ['Allegro Ads', 'ads', 'Zarządzanie reklamą ofert w Allegro Ads.'],
-    ['Wiadomości', 'wiadomosci', 'Korespondencja z kupującymi na Allegro.'],
   ], 'Marketplace'),
   submenu('eBay', 'ebay', 'store', marketplaceEntries, 'Marketplace'),
   submenu('OLX', 'olx', 'store', marketplaceEntries, 'Marketplace'),

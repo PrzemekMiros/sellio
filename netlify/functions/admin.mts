@@ -23,6 +23,8 @@ import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../sr
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 
+import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
+
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
@@ -342,6 +344,54 @@ export default async (request: Request) => {
       }
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
+  }
+  if (url.pathname === '/v1/admin/allegro/messaging/recipient') {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await allegroMessageRecipient(service, accountId, url.searchParams.get('orderId') || ''));
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kupującego.' }, error instanceof AllegroError ? error.status : 502); }
+  }
+  if (url.pathname === '/v1/admin/allegro/messaging/messages') {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    let payload: ReturnType<typeof newAllegroMessage>;
+    try { payload = newAllegroMessage(await request.json()); }
+    catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowa wiadomość.' }, 400); }
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const buyer = await allegroMessageRecipient(service, accountId, payload.order.id);
+      if (buyer.login !== payload.recipient.login) return json({ error: 'Odbiorca zamówienia zmienił się. Pobierz kupującego ponownie.' }, 409);
+      payload.recipient.login = buyer.login;
+      const response = await service.api(accountId, '/messaging/messages', { method: 'POST', body: JSON.stringify(payload) });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return json({ error: response.status === 403 ? 'Połącz ponownie konto Allegro, udzielając dostępu do Centrum wiadomości.' : response.status === 422 ? 'Allegro odrzuciło wiadomość. Sprawdź login kupującego i identyfikator jego zamówienia.' : 'Nie udało się wysłać wiadomości do Allegro.' }, response.status);
+      if (!data) return json({ error: 'Brak potwierdzenia wysyłki. Sprawdź rozmowy przed ponowieniem.' }, 502);
+      return json(data, response.status);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się wysłać wiadomości.' }, error instanceof AllegroError ? error.status : 502); }
+  }
+  const messaging = url.pathname.match(/^\/v1\/admin\/allegro\/messaging\/threads(?:\/([a-zA-Z0-9_-]{1,200})\/messages)?$/);
+  if (messaging) {
+    if (request.method !== 'GET' && !(request.method === 'POST' && messaging[1])) return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const offset = Number(url.searchParams.get('offset') || 0);
+      if (!Number.isInteger(offset) || offset < 0 || offset > 15000) return json({ error: 'Nieprawidłowa strona.' }, 400);
+      let init: RequestInit = {};
+      if (request.method === 'POST') {
+        const body = await request.json();
+        if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) return json({ error: 'Wpisz odpowiedź do 2000 znaków.' }, 400);
+        init = { method: 'POST', body: JSON.stringify({ text: body.text.trim() }) };
+      }
+      const path = '/messaging/threads' + (messaging[1] ? `/${messaging[1]}/messages` : '') + (request.method === 'GET' ? `?limit=20&offset=${offset}` : '');
+      const response = await service.api(accountId, path, init);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) return json({ error: response.status === 403 ? 'Brak uprawnień do wiadomości. Połącz ponownie konto Allegro w Integracjach, udzielając dostępu do Centrum wiadomości.' : 'Nie udało się obsłużyć wiadomości Allegro.' }, response.status);
+      if (!data) return json({ error: 'Nieprawidłowa odpowiedź Allegro.' }, 502);
+      return json(data, response.status);
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Błąd wiadomości Allegro.' }, error instanceof AllegroError ? error.status : 502); }
   }
   if (url.pathname === '/v1/admin/mailbox') {
     try {
