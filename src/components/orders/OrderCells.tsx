@@ -42,9 +42,9 @@ export function ProductsCell({ row }: { row: OrderRow }) {
     {(expanded ? items : items.slice(0, 2)).map((item: Record<string, any>, index: number) => {
       const image = typeof item.image === 'string' ? item.image : item.image?.src || item.image?.url || item.image_url;
       const shortage = Number(item.missing_quantity);
-      return <div key={item.id || index} className="orders-product-line" style={{ gap: token.marginXS }}>
+      return <div key={item.id || index} className="orders-product-line max-w-full" style={{ gap: token.marginXS }}>
         <Avatar shape="square" size={token.controlHeightSM} src={image} icon={<PictureOutlined />} />
-        <div><Typography.Text className="orders-product-title [font-weight:var(--list-title-weight)]">{item.quantity ?? 1} × {item.name || 'Produkt'}</Typography.Text>
+        <div className="min-w-0 flex-1"><Typography.Text className="orders-product-title !block !whitespace-normal !break-words [font-weight:var(--list-title-weight)]">{item.quantity ?? 1} × {item.name || 'Produkt'}</Typography.Text>
           {Number.isFinite(shortage) && shortage > 0 && <div><Tag color="error">brak {shortage}</Tag></div>}
         </div>
       </div>;
@@ -54,7 +54,7 @@ export function ProductsCell({ row }: { row: OrderRow }) {
 }
 export function AmountCell({ row }: { row: OrderRow }) {
   const payment = orderPayment(row.order);
-  return <div className="orders-amount-cell"><Typography.Text strong>{orderMoney(row.order)}</Typography.Text><div><Tag color={payment.color}>{payment.label}</Tag></div><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{row.order.payment_method || '—'}</Typography.Text></div>;
+  return <div className="orders-amount-cell"><Typography.Text strong>{orderMoney(row.order)}</Typography.Text><div><Tag className="!whitespace-normal !break-normal !font-normal" color={payment.color}>{payment.label}</Tag></div><Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{row.order.payment_method || '—'}</Typography.Text></div>;
 }
 export function ShippingCell({ row }: { row: OrderRow }) {
   const method = row.order.shipping_method;
@@ -65,7 +65,7 @@ export function StatusCell({ row }: { row: OrderRow }) {
   const status = String(row.order.status || '');
   const label = row.statuses.find(([value]) => value === status)?.[1] || status || 'Brak statusu';
   const color = /cancel|fail|suspend/i.test(status) ? 'error' : /completed|picked_up/i.test(status) ? 'success' : /processing|ready|on-hold/i.test(status) ? 'warning' : 'processing';
-  return <div className="orders-status-cell"><Button type="text" size="small" aria-label={`Szczegóły statusu zamówienia ${orderNumber(row)}`} onClick={() => openOrder(row)}><Tag color={color}>● {label}</Tag></Button>{row.order.status_note && <Typography.Text type="secondary">{String(row.order.status_note)}</Typography.Text>}</div>;
+  return <div className="orders-status-cell"><Button type="text" size="small" aria-label={`Szczegóły statusu zamówienia ${orderNumber(row)}`} onClick={() => openOrder(row)}><Tag className="!whitespace-normal !break-normal" color={color}>● {label}</Tag></Button>{row.order.status_note && <Typography.Text type="secondary">{String(row.order.status_note)}</Typography.Text>}</div>;
 }
 export function StateCell({ row }: { row: OrderRow }) {
   const { token } = theme.useToken();
@@ -77,5 +77,5 @@ export function StateCell({ row }: { row: OrderRow }) {
     { Icon: FileTextOutlined, text: row.order.invoice_number ? `Dokument: ${row.order.invoice_number}` : 'Brak danych o dokumencie', known: !!row.order.invoice_number, color: token.colorInfo },
     { Icon: UndoOutlined, text: row.order.status === 'refunded' || row.order.status === 'RETURNED' ? 'Zamówienie zwrócone' : 'Brak danych o zwrocie', known: row.order.status === 'refunded' || row.order.status === 'RETURNED', color: token.colorWarning },
   ];
-  return <Space size={token.marginXXS}>{indicators.map(({ Icon, text, known, color }) => <Tooltip key={text} title={text}><span tabIndex={0} role="img" aria-label={text} className="orders-state-icon" style={{ color: known ? color : token.colorTextTertiary, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`, borderRadius: token.borderRadiusSM, padding: token.paddingXXS }}><Icon /></span></Tooltip>)}</Space>;
+  return <Space wrap size={token.marginXXS}>{indicators.map(({ Icon, text, known, color }) => <Tooltip key={text} title={text}><span tabIndex={0} role="img" aria-label={text} className="orders-state-icon" style={{ color: known ? color : token.colorTextTertiary, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}`, borderRadius: token.borderRadiusSM, padding: token.paddingXXS }}><Icon /></span></Tooltip>)}</Space>;
 }

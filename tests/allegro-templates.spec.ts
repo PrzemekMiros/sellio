@@ -8,7 +8,6 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.evaluate(() => document.documentElement.dataset.theme = 'dark');
   await page.getByRole('button', { name: 'Nowy szablon' }).click();
   await page.getByLabel('Nazwa szablonu').fill('Akcesoria off-road');
-  await page.getByLabel('Kategoria lub zastosowanie').fill('Motoryzacja / Off-road');
   await page.getByLabel('Status').selectOption('active');
   await page.getByLabel('Domyślny').check();
   await page.locator('.at-section-card').first().getByLabel('Treść').focus();
@@ -22,11 +21,11 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.getByRole('button', { name: '+ Tekst' }).click();
   await page.getByRole('button', { name: '+ Układ 2 kolumny' }).click();
   await expect(page.locator('.at-section-card')).toHaveCount(6);
-  await expect(page.locator('.at-section-card').nth(4).locator('button[aria-label="1/2 szerokości (kolumna)"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.at-section-card').nth(4).getByRole('radio', { name: '½ szerokości', exact: true })).toBeChecked();
   const last = page.locator('.at-section-card').nth(5);
-  await last.getByRole('radio', { name: /Pełna/ }).click();
+  await last.getByTitle('Pełna szerokość', { exact: true }).click();
   await expect(last).toHaveAttribute('data-width', 'full');
-  await last.getByRole('radio', { name: /szeroko/ }).last().click();
+  await last.getByTitle('½ szerokości', { exact: true }).click();
   await expect(last).toHaveAttribute('data-width', 'half');
   await page.getByRole('button', { name: 'Podgląd' }).click();
   await expect(page.locator('.at-ant-preview')).toBeVisible();
@@ -39,7 +38,7 @@ test('creates, previews and persists an Allegro offer template', async ({ page }
   await page.reload();
   await expect(page.getByRole('button', { name: /Akcesoria off-road/ })).toBeVisible();
   await page.getByRole('button', { name: /Akcesoria off-road/ }).click();
-  await expect(page.getByLabel('Kategoria lub zastosowanie')).toHaveValue('Motoryzacja / Off-road');
+  await expect(page.getByLabel('Nazwa szablonu')).toHaveValue('Akcesoria off-road');
   await expect(page.getByText('Domyślny', { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

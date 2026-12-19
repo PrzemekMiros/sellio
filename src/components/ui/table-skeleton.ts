@@ -1,0 +1,2 @@
+﻿/** Shared placeholder surface for catalog tables, including the initial render. */
+export const tableSkeleton = "products-skeleton-shimmer relative overflow-hidden bg-[color-mix(in_srgb,var(--text)_7%,var(--surface))] after:absolute after:inset-y-0 after:-left-[60%] after:w-3/5 after:pointer-events-none after:bg-[linear-gradient(105deg,transparent_0%,color-mix(in_srgb,var(--text)_24%,transparent)_50%,transparent_100%)] after:content-[''] after:animate-table-skeleton motion-reduce:after:animate-none";

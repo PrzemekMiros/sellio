@@ -1,3 +1,4 @@
+import { mailboxLayout } from '../components/ui/mailbox-layout';
 import { authenticatedFetch } from './auth';
 
 type Message = { id: string; from: string; subject: string; date: string | null; unread: boolean };
@@ -43,9 +44,9 @@ export function initMailbox() {
     get('mailbox-empty').hidden = visible.length > 0;
     get('mailbox-empty').textContent = !configured ? 'Dodaj skrzynkę, aby zobaczyć wiadomości.' : !messages.length ? 'Ten folder jest pusty.' : 'Brak wiadomości pasujących do filtrów.';
     for (const message of visible) {
-      const item = document.createElement('button'); item.type = 'button'; item.className = 'mailbox-message';
+      const item = document.createElement('button'); item.type = 'button'; item.className = 'mailbox-message ' + mailboxLayout['mailbox-message'];
       item.dataset.unread = String(message.unread); item.setAttribute('aria-pressed', String(selected === message.id));
-      item.innerHTML = '<span class="mailbox-avatar [flex:0_0_34px] inline-flex items-center justify-center w-[34px] h-[34px]"></span><span class="mailbox-message-text"><strong></strong><span></span></span><time></time>';
+      item.innerHTML = `<span class="mailbox-avatar ${mailboxLayout["mailbox-avatar"]} shrink-0 basis-[34px] inline-flex items-center justify-center size-[34px]"></span><span class="mailbox-message-text ${mailboxLayout["mailbox-message-text"]}"><strong></strong><span></span></span><time></time>`;
       item.querySelector('.mailbox-avatar')!.textContent = message.from.slice(0, 2).toLocaleUpperCase('pl');
       item.querySelector('strong')!.textContent = message.from;
       item.querySelector('.mailbox-message-text > span')!.textContent = message.subject;

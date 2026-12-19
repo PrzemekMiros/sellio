@@ -1,3 +1,4 @@
+import { tableSkeleton } from '../ui/table-skeleton';
 import { tableHeaderRow } from '../ui/table-layout';
 import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from '../ui/ListToolbar';
 import CatalogPagination from '../ui/CatalogPagination';
@@ -27,7 +28,7 @@ const statuses = [
 const price = (p: CatalogProduct) => Number(p.price ?? p.regular_price ?? 0);
 // The first client render must match SSR at every viewport height.
 const skeletonRows: CatalogProduct[] = Array.from({ length: 12 }, (_, index) => ({ id: `loading-${index}` }));
-const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
+const skeletonClass = tableSkeleton + " block rounded ";
 
 type SkeletonColumn = 'product' | 'store' | 'price' | 'stock' | 'status' | 'actions';
 

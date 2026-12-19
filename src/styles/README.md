@@ -35,8 +35,8 @@ zamówień zastąpiły klasy Tailwind oraz wspólny motyw Ant Design.
 Usunięto również `account-settings.css` i `ai-description-settings.css`.
 Ustawienia konta, generatora AI i Email responder korzystają z `SettingsUI.tsx`:
 tokeny przez `SettingsProvider`, a układ przez Tailwind i sloty `SettingsCard`.
-`packing.css` zawiera już tylko izolację i formatowanie wydruków; cały układ
-ekranu pakowania, w tym stanowisko w modalu, jest opisany klasami Tailwind.
+Układ pakowania i formatowanie dokumentów do druku są opisane klasami Tailwind.
+Wspólny motyw zachowuje jedynie izolację wydruku od pozostałej części aplikacji.
 
 ## Zasady utrzymania
 
@@ -63,3 +63,11 @@ w Tailwind, wspólne klasy tabel w `offer-layout.ts` i `catalog-layout.ts`,
 a pozycjonowanie modali w `panel-modal-layout.ts`. Wygląd kontrolek pochodzi
 z motywu Ant Design. Pozostałe arkusze edytorów zawierają nadal reguły
 specyficzne dla edycji opisów, natywnego HTML i integracji z edytorem treści.
+
+Usunięto również `allegro-messages.css`, `mailbox.css`, `table-skeleton.css`
+i `packing.css`. Wiadomości korzystają z klas w `allegro-messages-layout.ts`
+i `mailbox-layout.ts`; te same klasy obsługują elementy tworzone przez kontrolery.
+`ReplyInput.tsx` definiuje wspólne tokeny Ant Design dla obu pól odpowiedzi,
+a `table-skeleton.ts` współdzieli klasy placeholderów katalogu. Animacja skeletona
+jest zdefiniowana w wejściu Tailwinda. W CSS pozostają jedynie niestandardowe
+przejścia szuflady, scrollbary, formatowanie HTML otrzymanych e-maili i izolacja druku.

@@ -4,7 +4,7 @@ test('eBay demo saves edits across routes and simulates publication', async ({ p
   await page.goto('/demo/ebay/wystawianie');
   await expect(page.getByRole('button', { name: 'Formularz wystawiania' }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Formularz wystawiania' }).first().click();
-  await page.getByRole('button', { name: 'Edytuj ofertę', exact: true }).click();
+  await page.getByText('Parametry i dane oferty', { exact: true }).click();
   await page.getByLabel('Tytuł oferty').fill('Oferta eBay test zapisu');
   await page.getByRole('region', { name: 'Formularz wystawiania eBay' }).getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await page.goto('/demo/ebay/oferty');

@@ -1310,3 +1310,61 @@ body.admin-panel .ant-input-affix-wrapper:has(> .ant-input[data-filter-selected=
 body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"], [aria-expanded="true"], .ant-dropdown-open):not(:disabled) {
   border-color: var(--accent);
 }
+/* The default-template checkbox is self-explanatory; keep the editor compact. */
+.at-default-template-help { display: none !important; }
+
+/* Message-specific motion, scrollbars and sanitized email typography.
+   Screen layout lives in the Tailwind slots beside the components. */
+.am-conversations-overlay .am-drawer-slide-appear,
+.am-conversations-overlay .am-drawer-slide-enter { transform:translateX(100%); }
+.am-conversations-overlay .am-drawer-slide-appear-active,
+.am-conversations-overlay .am-drawer-slide-enter-active,
+.am-conversations-overlay .am-drawer-slide-leave { transform:translateX(0); }
+.am-conversations-overlay .am-drawer-slide-leave-active { transform:translateX(100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .am-conversations-overlay .am-drawer-slide-appear-active,
+  .am-conversations-overlay .am-drawer-slide-enter-active { transition:transform .36s cubic-bezier(.22,1,.36,1); }
+  .am-conversations-overlay .am-drawer-slide-leave-active { transition:transform .26s cubic-bezier(.4,0,1,1); }
+}
+.am-thread-list::-webkit-scrollbar,.am-history::-webkit-scrollbar { width:5px; }
+.am-thread-list::-webkit-scrollbar-thumb,.am-history::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--text) 20%,transparent); border-radius:8px; }
+.am-thread-list::-webkit-scrollbar-button,.am-history::-webkit-scrollbar-button { display:none; width:0; height:0; }
+
+/* Three-column mail workspace using the admin theme tokens. */
+.mailbox-sidebar::-webkit-scrollbar,.mailbox-folders::-webkit-scrollbar,.mailbox-list::-webkit-scrollbar,.mailbox-reader::-webkit-scrollbar,.mailbox-dialog::-webkit-scrollbar {
+  width:6px;
+  height:6px;
+}
+.mailbox-sidebar::-webkit-scrollbar-track,.mailbox-folders::-webkit-scrollbar-track,.mailbox-list::-webkit-scrollbar-track,.mailbox-reader::-webkit-scrollbar-track,.mailbox-dialog::-webkit-scrollbar-track {
+  background:transparent;
+}
+.mailbox-sidebar::-webkit-scrollbar-thumb,.mailbox-folders::-webkit-scrollbar-thumb,.mailbox-list::-webkit-scrollbar-thumb,.mailbox-reader::-webkit-scrollbar-thumb,.mailbox-dialog::-webkit-scrollbar-thumb {
+  background:var(--muted);
+  border-radius:var(--radius-control);
+}
+/* Use the explicit 6px track where supported; keep native thin bars in Firefox. */
+@supports selector(::-webkit-scrollbar) {
+  :is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog) {
+    scrollbar-width:auto;
+    scrollbar-color:auto;
+  }
+}
+:is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog)::-webkit-scrollbar-button {
+  display:none;
+  width:0;
+  height:0;
+}
+:is(.mailbox-sidebar,.mailbox-folders,.mailbox-list,.mailbox-reader,.mailbox-dialog)::-webkit-scrollbar-corner {
+  background:transparent;
+}
+.page-shell:has(.mailbox-page) { position:relative; }
+@keyframes mailbox-progress { from { transform:translateX(-110%); } to { transform:translateX(330%); } }
+.mailbox-letter [data-message-body] { overflow-wrap:anywhere; font-size:.85rem; line-height:1.7; margin:28px 0; }
+.mailbox-letter [data-message-body] p { margin:0 0 1em; }.mailbox-letter [data-message-body] br { content:""; display:block; margin-bottom:.45em; }
+.mailbox-letter [data-message-body] h1,.mailbox-letter [data-message-body] h2,.mailbox-letter [data-message-body] h3 { line-height:1.3; margin:1.2em 0 .55em; }.mailbox-letter [data-message-body] strong,.mailbox-letter [data-message-body] b { font-weight:700; }.mailbox-letter [data-message-body] a { color:var(--accent); text-decoration:underline; }.mailbox-letter [data-message-body] ul,.mailbox-letter [data-message-body] ol { margin:1em 0; }
+
+/* Isolate the packing document from the application when printing. */
+@media print {
+  body:has(.packing-print) * { visibility: hidden !important; }
+  body:has(.packing-print) .ant-modal-root, body:has(.packing-print) .ant-drawer { display: none !important; }
+}

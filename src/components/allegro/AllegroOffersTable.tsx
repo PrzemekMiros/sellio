@@ -1,3 +1,4 @@
+import { tableSkeleton } from '../ui/table-skeleton';
 import { tableHeaderRow } from '../ui/table-layout';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from '../ui/ListToolbar';
@@ -15,7 +16,7 @@ const statusNames: Record<string, string> = { ACTIVE: 'Trwająca', ENDED: 'Zako�
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
 
 const skeletonRows = Array.from({ length: 12 }, (_, index) => ({ id: `loading-${index}` }));
-const skeletonBar = 'products-skeleton-shimmer offers-skeleton block max-w-full shrink-0 rounded motion-reduce:after:animate-none';
+const skeletonBar = tableSkeleton + " offers-skeleton block max-w-full shrink-0 rounded motion-reduce:after:animate-none";
 function SkeletonCell({ column }: { column: number }) {
   if (column === 0) return <span aria-hidden="true" className={skeletonBar + ' offers-skeleton-image h-11 w-[54px] rounded-md'} />;
   if (column === 1) return <div aria-hidden="true" className="offers-skeleton-title flex h-11 flex-col justify-center gap-2">

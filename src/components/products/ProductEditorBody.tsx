@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { Button, Checkbox, Collapse, ConfigProvider, Form, Input, Select, Space, Tabs, Tag, Typography, theme } from 'antd';
-import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined, CodeOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, ArrowRightOutlined, CloseOutlined, BoldOutlined, ItalicOutlined, UnderlineOutlined, ClearOutlined, UnorderedListOutlined, OrderedListOutlined, AlignLeftOutlined, LinkOutlined, TableOutlined, PictureOutlined } from '@ant-design/icons';
 import { authenticatedFetch } from '../../lib/auth';
 import { sanitizeProductHtml } from '../../lib/sanitize-product-html';
 import { templateForProduct, type AllegroTemplate } from '../../lib/allegro-templates';
@@ -349,7 +349,6 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
         {editorMode === 'html' && <Button type="text" aria-label="Oczyść HTML" title="Usuń formatowanie Worda i uporządkuj HTML" onClick={applyBeautify}>Oczyść HTML</Button>}
       </Space>
       <span className="product-editor-toolbar-divider" aria-hidden="true" />
-      <Button hidden={editorMode === 'html'} type="text" onClick={event => setMode(event, 'html')} aria-label="Edytuj kod HTML" title="Kod HTML" icon={<CodeOutlined />} />
       <Space hidden={editorMode === 'html'} wrap size={token.marginXXS} role="group" aria-label="Format tekstu">
         <Button type="text" className={formatState.block === 'p' ? 'is-active' : undefined} aria-pressed={formatState.block === 'p'} aria-label="Akapit P" title="Akapit" onClick={event => runRichEditorCommand(event, 'formatBlock', 'p', refreshFormatState)}>P</Button>
         <Button type="text" className={formatState.block === 'h2' ? 'is-active' : undefined} aria-pressed={formatState.block === 'h2'} aria-label="Nagłówek H2" title="Nagłówek H2" onClick={event => runRichEditorCommand(event, 'formatBlock', 'h2', refreshFormatState)}>H2</Button>

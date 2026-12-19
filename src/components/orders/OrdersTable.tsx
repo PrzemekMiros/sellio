@@ -1,3 +1,4 @@
+import { offerStatuses, offerCount, offerCountColors } from '../allegro/offer-layout';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Pagination, Select, Skeleton, Space, Table, Tooltip, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
@@ -73,17 +74,20 @@ function OrdersTableContent() {
 
   const keyOf = (row: OrderRow) => `${row.config.storeId}:${row.order.id}`;
   const columns = useMemo(() => [
-    { title: 'Numer', key: 'number', width: 170, sorter: (a: OrderRow, b: OrderRow) => orderNumber(a).localeCompare(orderNumber(b), 'pl', { numeric: true }), render: (_: unknown, row: OrderRow) => <NumberCell row={row} /> },
-    { title: 'Klient', key: 'customer', width: 150, render: (_: unknown, row: OrderRow) => <div className="orders-customer-cell">{[row.order.billing?.first_name || row.order.customer?.first_name, row.order.billing?.last_name || row.order.customer?.last_name].filter(Boolean).join(' ') || row.order.billing?.company || '—'}</div> },
+    { title: 'Numer', key: 'number', width: 150, sorter: (a: OrderRow, b: OrderRow) => orderNumber(a).localeCompare(orderNumber(b), 'pl', { numeric: true }), render: (_: unknown, row: OrderRow) => <NumberCell row={row} /> },
+    { title: 'Klient', key: 'customer', width: 140, render: (_: unknown, row: OrderRow) => <div className="orders-customer-cell">{[row.order.billing?.first_name || row.order.customer?.first_name, row.order.billing?.last_name || row.order.customer?.last_name].filter(Boolean).join(' ') || row.order.billing?.company || '—'}</div> },
     { title: 'Produkty', key: 'items', width: 300, render: (_: unknown, row: OrderRow) => <ProductsCell row={row} /> },
-    { title: 'Kwota', key: 'amount', width: 150, align: 'right' as const, sorter: (a: OrderRow, b: OrderRow) => Number(a.order.total || 0) - Number(b.order.total || 0), render: (_: unknown, row: OrderRow) => <AmountCell row={row} /> },
+    { title: 'Kwota', key: 'amount', width: 185, align: 'right' as const, sorter: (a: OrderRow, b: OrderRow) => Number(a.order.total || 0) - Number(b.order.total || 0), render: (_: unknown, row: OrderRow) => <AmountCell row={row} /> },
     { title: 'Wysyłka', key: 'shipping', width: 120, render: (_: unknown, row: OrderRow) => <ShippingCell row={row} /> },
-    { title: 'Status', key: 'status', width: 115, render: (_: unknown, row: OrderRow) => <StatusCell row={row} /> },
+    { title: 'Status', key: 'status', width: 145, render: (_: unknown, row: OrderRow) => <StatusCell row={row} /> },
     { title: 'Stan', key: 'state', width: 140, render: (_: unknown, row: OrderRow) => <StateCell row={row} /> },
-    { title: 'Data', key: 'date', width: 140, defaultSortOrder: 'descend' as const, sorter: (a: OrderRow, b: OrderRow) => (Date.parse(a.order.created_at) || 0) - (Date.parse(b.order.created_at) || 0), render: (_: unknown, row: OrderRow) => <Tooltip title={`Ostatnia zmiana: ${orderDate(row.order.modified_at)}`}><span className="orders-date-cell">{orderDate(row.order.created_at)}</span></Tooltip> },
+    { title: 'Data', key: 'date', width: 155, defaultSortOrder: 'descend' as const, sorter: (a: OrderRow, b: OrderRow) => (Date.parse(a.order.created_at) || 0) - (Date.parse(b.order.created_at) || 0), render: (_: unknown, row: OrderRow) => <Tooltip title={`Ostatnia zmiana: ${orderDate(row.order.modified_at)}`}><span className="orders-date-cell !whitespace-normal !break-normal">{orderDate(row.order.created_at)}</span></Tooltip> },
   ], []);
-  // The items column absorbs remaining space; fixed-width columns never stretch.
-  const layoutColumns = useMemo(() => columns.map(column => column.key === 'items' ? { ...column, width: undefined } : column), [columns]);
+  // Flexible columns fit the panel; products use the remaining width.
+  const layoutColumns = useMemo(() => {
+    const widths: Record<string, string> = { number: '11%', customer: '11%', amount: '15%', shipping: '9%', status: '12%', state: '10%', date: '11%' };
+    return columns.map(column => ({ ...column, width: widths[column.key] }));
+  }, [columns]);
   const skeletonColumns = useMemo(() => layoutColumns.map(({ sorter, defaultSortOrder, ...column }, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })), [layoutColumns]);
   const loadingRows = Array.from({ length: 8 }, (_, index) => ({ key: `skeleton-${index}` }));
   const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === filteredRows.length && next.length > 0 } })); } };
@@ -97,10 +101,10 @@ function OrdersTableContent() {
       <Pagination current={page} pageSize={pageSize} total={filteredRows.length} showSizeChanger={false} onChange={nextPage => setPage(nextPage)} showLessItems />
     </Space>
   </div>;
-  const statusTabs = <div className="offers-ant-statuses flex gap-1 p-[8px_12px] [overflow-x:auto]" role="group" aria-label="Status zamówień">
+  const statusTabs = <div className={`offers-ant-statuses flex gap-1 p-[8px_12px] overflow-x-auto ${offerStatuses}`} role="group" aria-label="Status zamówień">
     {statusFilterItems.map(item => <Button key={item.key} type="text" className={statusFilter === item.key ? 'is-active' : undefined} disabled={state.loading} aria-label={`Pokaż zamówienia: ${item.label} (${statusCounts[item.key]})`} aria-pressed={statusFilter === item.key} onClick={() => changeStatusFilter(item.key)}>
-      {item.label}<span className={`offer-count offer-count-${item.key === 'all' || item.key === 'new' ? 'active' : item.key === 'to_ship' ? 'activating' : item.key === 'shipped' ? 'inactive' : 'error'}`}>{statusCounts[item.key]}</span>
+      {item.label}<span className={`offer-count offer-count-${item.key === 'all' || item.key === 'new' ? 'active' : item.key === 'to_ship' ? 'activating' : item.key === 'shipped' ? 'inactive' : 'error'} ${offerCount} ${offerCountColors[item.key === 'all' || item.key === 'new' ? 'active' : item.key === 'to_ship' ? 'activating' : item.key === 'shipped' ? 'inactive' : 'error']}`}>{statusCounts[item.key]}</span>
     </Button>)}
   </div>;
-  return <div style={{ '--orders-gap': `${token.marginXXS}px`, '--orders-cell-padding': `${token.paddingSM}px`, '--orders-font': `${token.fontSizeSM}px`, '--orders-selected': token.controlItemBgActive, '--orders-hover': token.controlItemBgHover, '--orders-tab-border': token.colorBorderSecondary, '--orders-tab-active': token.colorPrimary, '--orders-tab-bg': token.colorBgContainer } as React.CSSProperties} className="orders-ant-table" aria-busy={state.loading}>{statusTabs}<OrdersFilters rows={state.rows} value={filters} onChange={changeFilters} loading={state.loading} />{toolbar}{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table tableLayout="fixed" columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 1180 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> tableLayout="fixed" rowKey={keyOf} columns={layoutColumns} dataSource={visibleRows} pagination={false} size="small" scroll={{ x: 1180 }} locale={{ emptyText: state.rows.length ? 'Brak zamówień spełniających filtry.' : 'Brak zamówień.' }} rowSelection={selection} />}</div>;
+  return <div style={{ '--orders-gap': `${token.marginXXS}px`, '--orders-cell-padding': `${token.paddingSM}px`, '--orders-font': `${token.fontSizeSM}px`, '--orders-selected': token.controlItemBgActive, '--orders-hover': token.controlItemBgHover, '--orders-tab-border': token.colorBorderSecondary, '--orders-tab-active': token.colorPrimary, '--orders-tab-bg': token.colorBgContainer } as React.CSSProperties} className="orders-ant-table [&_.ant-table-thead>tr>th]:h-12" aria-busy={state.loading}>{statusTabs}<OrdersFilters rows={state.rows} value={filters} onChange={changeFilters} loading={state.loading} />{toolbar}{state.loading ? <div className="orders-skeleton-table" role="status" aria-label="Ładowanie zamówień"><Table tableLayout="fixed" columns={skeletonColumns} dataSource={loadingRows} rowKey="key" pagination={false} size="small" scroll={{ x: 960 }} showHeader rowSelection={{ selectedRowKeys: [], getCheckboxProps: () => ({ disabled: true }) }} /></div> : <Table<OrderRow> tableLayout="fixed" rowKey={keyOf} columns={layoutColumns} dataSource={visibleRows} pagination={false} size="small" scroll={{ x: 960 }} locale={{ emptyText: state.rows.length ? 'Brak zamówień spełniających filtry.' : 'Brak zamówień.' }} rowSelection={selection} />}</div>;
 }

@@ -1,3 +1,4 @@
+import { messageLayout } from './ui/allegro-messages-layout';
 import { Button, ConfigProvider, Flex, Tabs, Tag, Typography } from 'antd';
 import { PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -12,6 +13,7 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
   const allegroActions = useRef<MessageActions>(null);
   const ebayActions = useRef<MessageActions>(null);
   const [allegroBusy, setAllegroBusy] = useState(true);
+  const [ebayBusy, setEbayBusy] = useState(true);
   const [navigationHost, setNavigationHost] = useState<HTMLDivElement | null>(null);
   const accent = activeMarketplace === 'ebay' ? '#3668d8' : '#e34910';
   const accentHover = activeMarketplace === 'ebay' ? '#2854b8' : '#c73d0b';
@@ -49,17 +51,23 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
     remember(channel);
     window.history.pushState(window.history.state, '', `${basePath}/${channel}${window.location.search}${window.location.hash}`);
   };
-  const marketplaceTab = (name: string, logo: string, className: string) => <span className="marketplace-tab-label inline-flex items-center gap-2 min-h-8 p-[4px_8px]"><img className={`marketplace-tab-logo ${className}`} src={logo} alt="" aria-hidden="true" /><span className="marketplace-tab-name">{name}</span></span>;
-  return <ConfigProvider theme={{ token: channelTokens, components: { Select: { activeBorderColor: accent, hoverBorderColor: accentHover, activeOutlineColor: `color-mix(in srgb, ${accent} 15%, transparent)` }, Segmented: { trackBg: 'color-mix(in srgb, var(--text) 3%, var(--surface))', itemSelectedBg: 'var(--surface)', itemSelectedColor: 'var(--text)', itemHoverBg: 'color-mix(in srgb, var(--text) 6%, var(--surface))' } } }}><section className="messages-center mt-[-16px] [@media(max-width:700px)]:mt-[-8px]" data-marketplace={activeMarketplace} data-marketplace-messages aria-label="Wiadomości od klientów" style={{ minWidth: 0 }}>
-    <Tabs activeKey={activeMarketplace} onChange={changeMarketplace} size="large" renderTabBar={(props, DefaultTabBar) => <div className="am-channel-toolbar flex flex-wrap items-center gap-3 mb-3 p-[8px_12px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2"><DefaultTabBar {...props} />
-      {(initialPreview || activeMarketplace === 'ebay') && <div className="am-demo-note flex flex-1 min-w-0 items-center gap-2 min-h-6 [@media(max-width:700px)]:items-start"><Tag bordered={false}>Demo</Tag><Typography.Text type="secondary">Przykładowe rozmowy. Odpowiedzi nie są wysyłane do klientów.</Typography.Text></div>}
-      <Flex className="am-channel-actions shrink-0 ml-auto [@media(max-width:700px)]:w-full" gap={8} align="center" wrap>
+  const marketplaceTab = (name: string, logo: string, className: string) => <span className={`marketplace-tab-label ${messageLayout["marketplace-tab-label"]} inline-flex items-center gap-2 min-h-8 p-[4px_8px]`}><img className={`marketplace-tab-logo ${messageLayout["marketplace-tab-logo"]} ${className}`} src={logo} alt="" aria-hidden="true" /><span className={`marketplace-tab-name ${messageLayout["marketplace-tab-name"]}`}>{name}</span></span>;
+  return <ConfigProvider theme={{ token: channelTokens, components: { Tabs: { horizontalItemPadding: '0', horizontalItemPaddingLG: '0', horizontalItemGutter: 12 }, Avatar: { colorTextPlaceholder: 'color-mix(in srgb,var(--text) 6%,var(--surface))', colorTextLightSolid: 'var(--text)', textFontSize: 12 }, Select: { activeBorderColor: accent, hoverBorderColor: accentHover, activeOutlineColor: `color-mix(in srgb, ${accent} 15%, transparent)` }, Segmented: { trackBg: 'color-mix(in srgb, var(--text) 3%, var(--surface))', itemSelectedBg: 'var(--surface)', itemSelectedColor: 'var(--text)', itemHoverBg: 'color-mix(in srgb, var(--text) 6%, var(--surface))' } } }}><section className={`messages-center ${messageLayout["messages-center"]} mt-[-16px] [@media(max-width:700px)]:mt-[-8px]`} data-marketplace={activeMarketplace} data-marketplace-messages aria-label="Wiadomości od klientów" style={{ minWidth: 0 }}>
+    <Tabs activeKey={activeMarketplace} onChange={changeMarketplace} size="large" renderTabBar={(props, DefaultTabBar) => <div className={`am-channel-toolbar ${messageLayout["am-channel-toolbar"]} flex flex-wrap items-center gap-3 mb-3 p-[8px_12px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}><DefaultTabBar {...props} className="!m-0 !min-w-0 !flex-none max-[700px]:!basis-full before:!border-0 [&_.ant-tabs-ink-bar]:!hidden" />
+      {(initialPreview || activeMarketplace === 'ebay') && <div className={`am-demo-note ${messageLayout["am-demo-note"]} flex flex-1 min-w-0 items-center gap-2 min-h-6 [@media(max-width:700px)]:items-start`}><Tag bordered={false}>Demo</Tag><Typography.Text type="secondary">Przykładowe rozmowy. Odpowiedzi nie są wysyłane do klientów.</Typography.Text></div>}
+      <ConfigProvider theme={{ components: { Button: {
+        defaultBg: 'color-mix(in srgb,var(--text) 9%,var(--surface))',
+        defaultHoverBg: 'color-mix(in srgb,var(--text) 14%,var(--surface))',
+        defaultActiveBg: 'color-mix(in srgb,var(--text) 18%,var(--surface))',
+        colorBgContainerDisabled: 'color-mix(in srgb,var(--text) 4%,var(--surface))',
+        defaultShadow: 'none',
+      } } }}><Flex className={`am-channel-actions ${messageLayout["am-channel-actions"]} shrink-0 ml-auto [@media(max-width:700px)]:w-full`} gap={8} align="center" wrap>
       <Button size="middle" icon={<UnorderedListOutlined aria-hidden="true" />} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openList()}>Wybierz rozmowę</Button>
-      <div className="am-channel-navigation" ref={setNavigationHost} />
-      {activeMarketplace === 'allegro' && <Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={allegroBusy} onClick={() => allegroActions.current?.openCompose()}>Nowa</Button>}
-    </Flex></div>} items={[
+      <div className={`am-channel-navigation ${messageLayout["am-channel-navigation"]}`} ref={setNavigationHost} />
+      <Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={activeMarketplace === 'ebay' ? ebayBusy : allegroBusy} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openCompose()}>Nowa</Button>
+    </Flex></ConfigProvider></div>} items={[
       { key: 'allegro', label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro'), children: <AllegroMessages initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
-      { key: 'ebay', label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay'), children: <AllegroMessages marketplace="ebay" initialPreview actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
+      { key: 'ebay', label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay'), children: <AllegroMessages marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
     ]} />
   </section></ConfigProvider>;
 }

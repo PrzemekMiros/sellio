@@ -1,3 +1,4 @@
+import { tableSkeleton } from '../ui/table-skeleton';
 import { catalogTableLayout, catalogTitleCell, catalogTitleLink, expandedFilterButton } from '../products/catalog-layout';
 import { useState, type Key } from 'react';
 import { Alert, Button, Dropdown, Input, InputNumber, Modal, Pagination, Select, Space, Tag } from 'antd';
@@ -65,7 +66,7 @@ export default function CatalogExample() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3"><strong>{loading ? '—' : filtered.length} produktów</strong><label htmlFor="design-page-size">Na stronę</label><Select id="design-page-size" className="!h-9 !w-20" value={pageSize} disabled={loading} options={[20, 50].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); reset(); }} /><Pagination current={page} pageSize={pageSize} total={filtered.length} showSizeChanger={false} disabled={loading} onChange={value => { setPage(value); setSelected([]); }} /></div>
       </div>
       <div className={`products-catalog-table ${catalogTableLayout}`} aria-busy={loading}>
-        <ProTable<Product> tableLayout="fixed" size="small" columns={loading ? columns.map((column, i) => ({ ...column, sorter: false, render: () => i === 0 ? <div className="flex items-center gap-3"><span className="products-skeleton-shimmer block size-10 shrink-0 rounded bg-[var(--border)] relative overflow-hidden" /><span className="products-skeleton-shimmer block h-3 w-3/5 rounded bg-[var(--border)] relative overflow-hidden" /></div> : <span className="products-skeleton-shimmer block h-3 w-3/5 rounded bg-[var(--border)] relative overflow-hidden" /> })) : columns}
+        <ProTable<Product> tableLayout="fixed" size="small" columns={loading ? columns.map((column, i) => ({ ...column, sorter: false, render: () => i === 0 ? <div className="flex items-center gap-3"><span className={tableSkeleton + " block size-10 shrink-0 rounded  relative overflow-hidden"} /><span className={tableSkeleton + " block h-3 w-3/5 rounded  relative overflow-hidden"} /></div> : <span className={tableSkeleton + " block h-3 w-3/5 rounded  relative overflow-hidden"} /> })) : columns}
           dataSource={loading ? products.slice(0, 6) : filtered} rowKey="id" search={false} options={false} toolBarRender={false} cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} tableAlertRender={false} scroll={{ x: 940 }}
           pagination={{ current: page, pageSize, position: ['none'] }} rowSelection={{ selectedRowKeys: selected, onChange: setSelected, columnWidth: 42, getCheckboxProps: p => ({ disabled: loading, 'aria-label': `Zaznacz ${p.name}` }) }} />
       </div>

@@ -1,3 +1,4 @@
+import { tableSkeleton } from '../ui/table-skeleton';
 import AllegroListingSettings from './AllegroListingSettings';
 import { tableHeaderRow } from '../ui/table-layout';
 import CatalogPagination from '../ui/CatalogPagination';
@@ -10,7 +11,7 @@ import { tableSkeletonRowCount } from '../../lib/table-skeleton';
 export interface AllegroCatalogRow { id: string; name: string; sku: string; identifier: string; image?: string; status: string; statusKind: 'listed' | 'activating' | 'draft' | 'neutral'; stock: string; price: string; }
 interface TableState { rows: AllegroCatalogRow[]; selected: string[]; loading: boolean; busy: boolean; page: number; pageSize: number; total: number; }
 const skeletonRows = Array.from({ length: tableSkeletonRowCount() }, (_, index) => ({ id: `loading-${index}` }));
-const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)]';
+const skeletonClass = tableSkeleton + " block rounded ";
 
 function SkeletonCell({ column }: { column: number }) {
   // Selection is rendered separately by rowSelection, not included in this index.

@@ -2,6 +2,11 @@
 @import "tailwindcss";
 
 @theme {
+  --animate-table-skeleton: table-skeleton-highlight 1.8s linear infinite;
+  @keyframes table-skeleton-highlight {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(280%); }
+  }
   --animate-loading-slide: loading-slide 1.6s linear infinite;
   @keyframes loading-slide {
     from { transform: translateX(-100%); }

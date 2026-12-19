@@ -16,6 +16,7 @@ import {
   PlayCircleOutlined,
 } from "@ant-design/icons";
 import AdminAntProvider from "../ui/AdminAntProvider";
+import { panelModalDialog, panelModalWrapper } from "../ui/panel-modal-layout";
 import AllegroCatalogFilters from "./AllegroCatalogFilters";
 import AllegroCatalogTable from "./AllegroCatalogTable";
 import AllegroOfferEditor from "./AllegroOfferEditor";
@@ -51,6 +52,8 @@ function ListingContents() {
         }>
       ).detail;
       modal.confirm({
+        wrapClassName: panelModalWrapper,
+        className: panelModalDialog,
         title: "Potwierdź operację",
         content: message,
         okText: "Potwierdź",
