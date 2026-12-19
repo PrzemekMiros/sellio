@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sanitizeProductHtml, MAX_PRODUCT_HTML_LENGTH } from '../src/lib/sanitize-product-html.ts';
-import { productUpdate } from '../netlify/lib/product-update.ts';
+import { productUpdate } from '../backend/lib/product-update.ts';
 
 const attacks = [
   '<img src="https://example.com/x" onerror="alert(1)"><script>alert(1)</script>',

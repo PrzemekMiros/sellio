@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import handler from '../netlify/edge-functions/markdown.js';
-import pages from '../netlify/generated/markdown.js';
-import { wantsMarkdown } from '../netlify/lib/markdown-negotiation.js';
-
+import { readFile } from 'node:fs/promises';
+import pages from '../backend/generated/markdown.js';
+import { wantsMarkdown } from '../backend/lib/markdown-negotiation.js';
+import { staticHandler } from '../backend/static.mjs';
+const handler = staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl', markdown: pages });
 test('Accept negotiation respects explicit preferences and q=0', () => {
   for (const accept of ['', '*/*', 'text/*', 'text/html', 'text/markdown;q=0', 'text/markdown;q=0, */*', 'text/markdown;q=0.2,text/html;q=0.9', 'text/html,text/markdown']) {
     assert.equal(wantsMarkdown(accept), false, accept);
@@ -13,47 +14,35 @@ test('Accept negotiation respects explicit preferences and q=0', () => {
   }
 });
 
-test('every public page has Markdown; browser HTML is preserved across alternating requests', async () => {
+
+test('public pages retain HTML and Markdown across alternating requests', async () => {
   for (const [route, content] of Object.entries(pages)) {
     assert.match(content, /^# /m);
     assert(!/<script\b|<svg\b|<!doctype/i.test(content));
-    assert(!/^\/(admin|api|logowanie)(\/|$)/.test(route));
+    const html = await readFile('dist' + route + 'index.html', 'utf8');
     for (const accept of ['text/markdown', 'text/html', 'text/markdown', '*/*']) {
-      let nextCalled = false;
-      const response = await handler(new Request(`https://sellnexo.pl${route}`, { headers: { Accept: accept } }), {
-        next: async () => { nextCalled = true; return new Response('<html>Original HTML</html>', { headers: { 'Content-Type': 'text/html', Vary: 'Accept-Encoding', Link: '</docs/>; rel="service-doc"' } }); },
-      });
+      const response = await handler(new Request('https://sellnexo.pl' + route, {headers:{accept}}));
       assert.equal(response.status, 200);
-      assert.match(response.headers.get('vary'), /Accept/);
+      assert.equal(response.headers.get('vary'), 'Accept');
       assert.equal(response.headers.get('cache-control'), 'no-store');
-      assert(response.headers.get('link'));
-      if (accept === 'text/markdown') {
-        assert(!nextCalled);
-        assert.match(response.headers.get('content-type'), /^text\/markdown/);
-        assert.equal(await response.text(), content);
-      } else {
-        assert(nextCalled);
-        assert.equal(await response.text(), '<html>Original HTML</html>');
-        assert.match(response.headers.get('vary'), /Accept-Encoding/);
-      }
+      assert.equal(await response.text(), accept === 'text/markdown' ? content : html);
+      assert.match(response.headers.get('content-type'), accept === 'text/markdown' ? /^text\/markdown/ : /^text\/html/);
     }
   }
 });
-
-test('private paths, assets, unknown routes, slash redirects and POST pass through', async () => {
-  for (const [route, method] of [['/admin/', 'GET'], ['/logowanie/', 'GET'], ['/api/test', 'GET'], ['/.netlify/functions/api', 'GET'], ['/missing/', 'GET'], ['/robots.txt', 'GET'], ['/docs', 'GET'], ['/', 'POST']]) {
-    const sentinel = new Response('unchanged', { status: 401 });
-    const response = await handler(new Request(`https://sellnexo.pl${route}`, { method, headers: { Accept: 'text/markdown' } }), { next: async () => sentinel });
-    assert.equal(response, sentinel);
+test('private routes redirect, hidden and unknown paths reject, assets keep their MIME', async () => {
+  for (const route of ['/admin/', '/logowanie/', '/api/test']) {
+    const response = await handler(new Request('https://sellnexo.pl'+route,{headers:{accept:'text/markdown'}}));
+    assert.equal(response.status,308); assert.equal(response.headers.get('location'),'https://app.sellnexo.pl'+route);
   }
+  for (const route of ['/.private/functions/api','/missing/']) assert.equal((await handler(new Request('https://sellnexo.pl'+route))).status,404);
+  assert.match((await handler(new Request('https://sellnexo.pl/robots.txt',{headers:{accept:'text/markdown'}}))).headers.get('content-type'),/^text\/plain/);
+  assert.equal((await handler(new Request('https://sellnexo.pl/',{method:'POST'}))).status,405);
 });
-
 test('HEAD returns Markdown headers with no body', async () => {
-  const response = await handler(new Request('https://sellnexo.pl/', { method: 'HEAD', headers: { Accept: 'text/markdown' } }), { next: () => assert.fail('Unexpected fallthrough') });
-  assert.equal(await response.text(), '');
-  assert.match(response.headers.get('content-type'), /^text\/markdown/);
+  const response = await handler(new Request('https://sellnexo.pl/', {method:'HEAD',headers:{accept:'text/markdown'}}));
+  assert.equal(await response.text(),'');assert.match(response.headers.get('content-type'),/^text\/markdown/);
 });
-
 test('conversion retains documentation tables, code and absolute links', () => {
   assert.match(pages['/docs/'], /```/);
   assert.match(pages['/docs/'], /\|.*Zastosowanie.*\|/);

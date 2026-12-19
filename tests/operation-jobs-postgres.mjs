@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { runOperation } from '../netlify/lib/operation-jobs.ts';
-import { contentVersion } from '../netlify/lib/allegro-management.ts';
+import { runOperation } from '../backend/lib/operation-jobs.ts';
+import { contentVersion } from '../backend/lib/allegro-management.ts';
 
 // Uses a disposable real PostgreSQL database; only provider HTTP is simulated.
 export async function testOperations(sql, user, otherUser) {

@@ -5,14 +5,14 @@
 - Około 100 organizacji klientów.
 - 5–10 integracji na organizację, czyli 500–1000 integracji.
 - Około 2000 produktów na integrację, czyli 1–2 mln produktów i wariantów do obsługi.
-- Panel pozostaje aplikacją Astro wdrażaną w Netlify.
+- Panel pozostaje aplikacją Astro wdrażaną na VPS Hostinger.
 - Publikacja i synchronizacja muszą być odporne na ponowienia, limity API oraz chwilową niedostępność dostawców.
 
 ## Docelowa architektura
 
 ### Warstwa prezentacji
 
-- Astro + Netlify CDN pozostają warstwą panelu administracyjnego.
+- Astro + statyczny serwer Node pozostają warstwą panelu administracyjnego.
 - Zwykłe operacje użytkownika obsługują krótkie funkcje HTTP.
 - Długie importy, synchronizacje i generowanie zbiorcze nie działają w cyklu żądanie–odpowiedź.
 
@@ -20,7 +20,7 @@
 
 - Supabase Postgres jest głównym źródłem prawdy dla organizacji, użytkowników, integracji, produktów, wariantów, ofert, szablonów, zadań i historii synchronizacji.
 - Każda tabela biznesowa ma `organization_id`; izolację wymusza RLS i testy wielodostępności.
-- Netlify Blobs przestaje przechowywać rekordy operacyjne. Może pozostać tymczasowo na potrzeby migracji i małych, nieindeksowanych artefaktów.
+- Rekordy operacyjne przechowuje Supabase; historyczny adapter magazynu został usunięty.
 - Duże surowe odpowiedzi, eksporty i pliki trafiają do obiektowego Storage, a w Postgresie przechowywane są metadane i adres obiektu.
 - Sekrety integracji są szyfrowane po stronie serwera kluczem wersjonowanym poza bazą. Przeglądarka nigdy nie otrzymuje tokenów dostawców.
 
@@ -55,10 +55,10 @@ Klucz produktu: unikalne `(organization_id, integration_id, external_id)`. Najwa
 
 ## Decyzje technologiczne
 
-- Zachować: Astro, TypeScript, Netlify, Supabase Auth.
+- Zachować: Astro, TypeScript, Node.js, Supabase Auth.
 - Rozszerzyć Supabase o Postgres, RLS, Queues, Cron, Storage i PITR.
 - Dodać: walidację kontraktów (np. Zod), warstwę zapytań i migracji (Drizzle lub SQL), osobny worker Node.js oraz Sentry/OpenTelemetry.
-- Netlify Functions pozostawić dla krótkich endpointów; procesy trwające dłużej delegować do kolejki.
+- API Node.js wykorzystać dla krótkich endpointów; procesy trwające dłużej delegować do kolejki.
 - Nie dzielić systemu na mikroserwisy na tym etapie. Jeden modularny backend i jeden typ workera wystarczą dla 100 kont; granice modułów należy jednak utrzymać w kodzie.
 
 ## Etapy

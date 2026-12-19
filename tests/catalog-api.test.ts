@@ -1,16 +1,16 @@
 import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 const calls: Array<{path:string; body:any}> = [];
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => key === 'store:owned' ? { owner_id:'user', metadata:{} } : { owner_id:'other', metadata:{} },
 }) } });
-mock.module('../netlify/lib/database-store.ts', { namedExports: { databaseRequest: async (path:string, init:RequestInit) => {
+mock.module('../backend/lib/database-store.ts', { namedExports: { databaseRequest: async (path:string, init:RequestInit) => {
   calls.push({path,body:JSON.parse(String(init.body))});
   return Response.json(path.endsWith('catalog_page') ? {products:[],total:120,facets:{}} : {product:{id:'1',description:'Full'}});
 } } });
 process.env.PUBLIC_SUPABASE_URL = 'https://db.example.invalid';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test';
-const {default:handler} = await import('../netlify/functions/admin.mts');
+const {default:handler} = await import('../backend/handlers/admin.mts');
 beforeEach(() => {
   calls.length=0;
   mock.method(globalThis,'fetch',async (url:string|URL) => Response.json(String(url).includes('/auth/v1/user') ? {id:'user'} : []));

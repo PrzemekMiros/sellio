@@ -1,6 +1,6 @@
 # Niezawodność Sellnexo — pierwszy proces
 
-Wdrożenie całej aplikacji na VPS bez Netlify opisuje [hostinger.md](hostinger.md).
+Wdrożenie całej aplikacji na VPS w Node.js opisuje [hostinger.md](hostinger.md).
 Zawiera osobne usługi strony, panelu, API, workera i konserwacji.
 
 Trwała kolejka obsługuje import zamówień Allegro, publikację nowych ofert,
@@ -25,7 +25,7 @@ nie należą jeszcze do tej kolejki.
    Proces sam nie wczytuje `.env`; zmienne wstrzykuje supervisor.
    `WORKER_CONCURRENCY=4` (1–16), `WORKER_HEALTH_PORT=9091`.
 6. Wdróż panel/API i sprawdź `GET /api/health`, a na hoście workera
-   `GET http://127.0.0.1:9091/health`. Netlify Functions nie uruchamia tego workera.
+   `GET http://127.0.0.1:9091/health`. Worker działa jako osobna usługa Compose.
 7. Zleć import, zamknij panel, przerwij worker, uruchom go ponownie i sprawdź
    zakończenie tego samego identyfikatora zadania oraz brak duplikatów zamówień.
 
@@ -79,7 +79,7 @@ kategoryzowany nie usuwa produktów poza zakresem. Limit: 100 stron po 100 produ
 - PostgreSQL/Supabase: źródło prawdy dla `jobs`, `job_inputs`, `app_records`, członkostwa,
   integracji i konfiguracji. `app_records` nie jest pamięcią podręczną.
 - Pliki `public/`: zasoby aplikacji i redakcyjne; nie magazyn zamówień ani kolejki.
-- Netlify Blobs: nie jest używany jako zapasowa baza kolejki. Błąd bazy nie może
+- Magazyn dokumentowy: nie jest używany jako zapasowa baza kolejki. Błąd bazy nie może
   uruchomić zapisu do alternatywnego magazynu.
 - Przeglądarka ma tylko RLS SELECT swoich firm. Mutacje i RPC są serwerowe.
   API wyznacza firmę na podstawie wspólnego członkostwa użytkownika i właściciela

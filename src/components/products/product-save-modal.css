@@ -1,7 +1,4 @@
 /* Render the save feedback inside the application shell, never over the sidebar. */
-.page-shell {
-  position: relative;
-}
 
 .page-shell .product-save-ant-modal-wrap {
   inset: 0 0 0 var(--sidebar-width);

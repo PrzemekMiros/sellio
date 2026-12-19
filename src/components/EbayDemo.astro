@@ -1,12 +1,10 @@
 ---
+import '../styles/table-skeleton.css';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
 import EbayDemoApp from './EbayDemoApp';
 import '../styles/allegro-listing.css';
-import '../styles/product-list.css';
-import '../styles/allegro-offers-ant.css';
-import '../styles/allegro-management.css';
 const { mode } = Astro.props as { mode: 'listing' | 'offers' };
 const demo = Astro.url.pathname.startsWith('/demo/');
 const cache = createCache();

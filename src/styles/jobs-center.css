@@ -1,8 +1,0 @@
-.jobs-center { width: 100%; min-width: 0; max-width: 100%; }
-.jobs-center .ant-card-body,
-.jobs-center .ant-space-item,
-.jobs-center .ant-table-wrapper { min-width: 0; max-width: 100%; }
-.jobs-center .ant-card-body { overflow-x: clip; }
-.jobs-center .ant-card-head-wrapper { gap: var(--space-3, 12px); }
-.jobs-center .ant-card-head-title { white-space: normal; }
-.jobs-center .ant-table-cell { overflow-wrap: anywhere; }

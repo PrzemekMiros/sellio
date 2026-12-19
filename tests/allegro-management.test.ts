@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activateAllegroOffer, contentPatch, contentVersion, manageOffers, repairAllegroOffer } from '../netlify/lib/allegro-management.ts';
-import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
+import { activateAllegroOffer, contentPatch, contentVersion, manageOffers, repairAllegroOffer } from '../backend/lib/allegro-management.ts';
+import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 import { normalizeAllegroText, normalizeAllegroDescription } from '../src/lib/allegro-description.ts';
 const content = { images: ['https://example.com/a.jpg'], description: { sections: [{ items: [{ type: 'TEXT', content: '<h2>Opis</h2><p><b>Treść</b></p>' }] }] } };
 const repairFields = { manufacturerPart: 'Producent', responsibleProducerName: 'Firma', safetyInformation: 'Informacja', productId: '', productCategoryId: '' };

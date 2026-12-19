@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failurePolicy } from '../netlify/lib/job-runner.ts';
-import { AllegroError } from '../netlify/lib/allegro-oauth.ts';
-import { jobRPC } from '../netlify/lib/jobs.ts';
+import { failurePolicy } from '../backend/lib/job-runner.ts';
+import { AllegroError } from '../backend/lib/allegro-oauth.ts';
+import { jobRPC } from '../backend/lib/jobs.ts';
 
 test('a successful void RPC is not retried as a JSON parsing failure', async t => {
   const original = process.env.SUPABASE_URL;

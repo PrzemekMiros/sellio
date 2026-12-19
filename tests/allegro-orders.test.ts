@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkoutFormIdFromEvent, normalizeAllegroOrder } from '../netlify/lib/allegro-orders.ts';
+import { checkoutFormIdFromEvent, normalizeAllegroOrder } from '../backend/lib/allegro-orders.ts';
 
 test('normalizes an Allegro checkout form for the shared orders list', () => {
   const order = normalizeAllegroOrder({

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 test('public and setup documentation match the implemented scopes and storage', async () => {
-  const oauth = await readFile(new URL('../netlify/lib/allegro-oauth.ts', import.meta.url), 'utf8');
+  const oauth = await readFile(new URL('../backend/lib/allegro-oauth.ts', import.meta.url), 'utf8');
   const scopes = [...new Set(oauth.match(/allegro:api:[a-z:]+/g))].sort();
   assert.equal(scopes.length, 6);
   for (const path of ['src/pages/integracja-allegro.astro', 'docs/allegro-setup.md', 'README.md']) {

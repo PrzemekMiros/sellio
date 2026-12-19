@@ -6,7 +6,7 @@ const container = process.argv[2];
 const crashMode = process.argv[3] === 'pause';
 const sql = (input: string) => execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-At'], { input, encoding: 'utf8' }).trim();
 const literal = (value: unknown) => value === null || value === undefined ? 'null' : `'${(typeof value === 'string' ? value : JSON.stringify(value)).replaceAll("'", "''")}'`;
-mock.module('../../netlify/lib/database-store.ts', { namedExports: {
+mock.module('../../backend/lib/database-store.ts', { namedExports: {
   databaseRequest: async (path: string, init: RequestInit) => {
     const args = JSON.parse(String(init.body || '{}'));
     const name = path.replace('rpc/', '');
@@ -24,7 +24,7 @@ mock.module('../../netlify/lib/database-store.ts', { namedExports: {
     return Response.json(result ? JSON.parse(result) : null);
   },
 } });
-mock.module('../../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
+mock.module('../../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => {
     const data = sql(`select payload from app_records where namespace='sellio-allegro' and record_key=${literal(key)}`);
     return data ? JSON.parse(data) : null;
@@ -45,7 +45,7 @@ class FixtureAllegro {
     throw new Error('Unexpected provider request');
   }
 }
-mock.module('../../netlify/lib/allegro-oauth.ts', { namedExports: { AllegroOAuth: FixtureAllegro, AllegroError: FixtureError } });
+mock.module('../../backend/lib/allegro-oauth.ts', { namedExports: { AllegroOAuth: FixtureAllegro, AllegroError: FixtureError } });
 process.env.WORKER_HEALTH_PORT = '0';
 process.env.WORKER_CONCURRENCY = '1';
 await import('../../backend/worker.ts');

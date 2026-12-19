@@ -1,12 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import { secureHtml } from '../scripts/build-security.mjs';
-import security from '../netlify/edge-functions/security.js';
+import { httpServer } from '../backend/http-adapter.mjs';
 
-test('edge protection covers API errors and preserves OAuth no-referrer and no-store', async () => {
-  const response = await security(new Request('https://sellnexo.pl/api/test'), { next: async () => Response.json({ error: 'Denied' }, { status: 401, headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } }) });
+test('HTTP protection covers API errors and preserves OAuth no-referrer and no-store', async t => {
+  const server = httpServer(() => Response.json({ error: 'Denied' }, {status:401,headers:{'Referrer-Policy':'no-referrer','Cache-Control':'no-store'}}), {origin:'https://app.sellnexo.pl'});
+  server.listen(0,'127.0.0.1'); await once(server,'listening');
+  t.after(() => {server.closeAllConnections();server.close();});
+  const response = await fetch('http://127.0.0.1:'+server.address().port+'/api/test');
+  assert.equal(response.headers.get('strict-transport-security'),'max-age=31536000');
+  assert.equal(response.headers.get('permissions-policy'),'camera=(), microphone=(), geolocation=()');
   assert.equal(response.status, 401);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(response.headers.get('x-frame-options'), 'DENY');
@@ -26,9 +31,4 @@ test('build CSP permits exact build-owned inline scripts, never arbitrary handle
   assert.ok(output.includes(`script-src-attr 'none'`));
   assert.ok(output.includes(`<script>${script}</script>`));
   assert.doesNotMatch(output.match(/script-src [^;]+/)[0], /unsafe-inline|unsafe-eval|https:/);
-});
-test('hosting policy enforces anti-framing, MIME and referrer protection', async () => {
-  const config = await readFile(new URL('../netlify.toml', import.meta.url), 'utf8');
-  assert.match(config, /for = "\/\*"/);
-  for (const header of ['X-Content-Type-Options = "nosniff"', 'X-Frame-Options = "DENY"', "frame-ancestors 'none'", 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security']) assert.ok(config.includes(header));
 });

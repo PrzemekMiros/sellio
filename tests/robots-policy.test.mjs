@@ -23,7 +23,7 @@ test('missing named groups cannot be satisfied by the wildcard', () => {
 });
 test('specific bot groups cannot accidentally expose private paths or block public pages', () => {
   for (const agent of aiAgents) {
-    for (const rule of ['Allow: /', 'Disallow: /admin', 'Disallow: /logowanie', 'Disallow: /api/', 'Disallow: /.netlify/']) {
+    for (const rule of ['Allow: /', 'Disallow: /admin', 'Disallow: /logowanie', 'Disallow: /api/']) {
       const start = robots.indexOf(`User-agent: ${agent}\n`);
       const end = robots.indexOf('\n\n', start);
       const block = robots.slice(start, end);

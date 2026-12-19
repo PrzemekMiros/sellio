@@ -2,11 +2,11 @@
 
 ## Markdown content negotiation
 
-### P0: deploy the Netlify build
+### P0: deploy the Hostinger build
 
-`scripts/build-markdown.mjs` converts built public pages from the sitemap into Markdown using Turndown, GFM tables and LinkeDOM. The generated `netlify/generated/markdown.js` module is bundled into `netlify/edge-functions/markdown.js`; it is ignored by Git and regenerated on every build. The converter keeps headings, text, lists, tables, code and absolute links from `<main>`, excluding navigation, footer, forms, scripts and the illustrative dashboard. Publishing an article updates both representations on the next deployment. Review conversion output when introducing new content components.
+`scripts/build-markdown.mjs` converts built public pages from the sitemap into Markdown using Turndown, GFM tables and LinkeDOM. The generated `backend/generated/markdown.js` module is copied into the site artifact as `markdown.json`; it is ignored by Git and regenerated on every build. The converter keeps headings, text, lists, tables, code and absolute links from `<main>`, excluding navigation, footer, forms, scripts and the illustrative dashboard. Publishing an article updates both representations on the next deployment. Review conversion output when introducing new content components.
 
-`netlify.toml` registers the Edge Function on `/*`. Only exact canonical public paths in the generated map are handled, and only GET/HEAD; private/admin/auth/API routes, assets, unknown paths and other methods pass through unchanged. Noncanonical paths retain their existing redirect behavior. The Edge Function uses the explicit `Accept: text/markdown` preference, honors q=0 and HTML preference weights, and defaults to HTML for missing Accept or wildcards. Equal explicit HTML/Markdown preferences favor HTML.
+`backend/static.mjs` negotiates the generated public Markdown map for GET/HEAD. Private paths redirect to the application, unknown paths return 404, and assets retain their MIME types. The server honors explicit Accept preferences including q=0; equal explicit HTML/Markdown weights favor HTML.
 
 Expected Markdown response:
 
@@ -18,9 +18,9 @@ Vary: Accept
 Cache-Control: no-store
 ```
 
-Both public representations use `Vary: Accept` and `no-store` (also for the Netlify CDN), with no Edge Function cache opt-in. This conservatively prevents cache mixing; it trades HTML response caching for correctness. Assets retain their normal caching. Do not enable representation caching without proving Accept-based separation at the deployed CDN. `x-markdown-tokens` is omitted because no model-specific tokenizer is used; it is optional. This implements the negotiation on Netlify and does not require enabling Cloudflare's product or changing DNS.
+Both public representations use `Vary: Accept` and `no-store` without opting into shared CDN caching. This conservatively prevents cache mixing; it trades HTML response caching for correctness. Assets retain their normal caching. Do not enable representation caching without proving Accept-based separation at the deployed CDN. `x-markdown-tokens` is omitted because no model-specific tokenizer is used; it is optional. This implements the negotiation in the Node static server and does not require enabling Cloudflare's product or changing DNS.
 
-Run `npm run build` and deploy through the existing Netlify workflow, including Edge Function bundling. Uploading only `dist` is insufficient. The build runs tests for preferences, q=0, HTML/Markdown alternation, HEAD, public content conversion and excluded routes. Astro dev/preview alone does not run this Edge Function. After a clean checkout, build before importing or testing the function so its generated module exists.
+Run `npm run build` and deploy through the Hostinger workflow described in `docs/hostinger.md`, including the static Node server. Uploading only `dist` is insufficient. The build runs tests for preferences, q=0, HTML/Markdown alternation, HEAD, public content conversion and excluded routes. Astro dev/preview alone does not run the production static handler. After a clean checkout, build before importing or testing the function so its generated module exists.
 
 ### P1: verify deployed responses
 
@@ -36,11 +36,11 @@ The remote verifier alternates representations at the same URLs, checks HTTP 200
 
 Keep the build tests enabled and run `npm run verify:markdown -- https://sellnexo.pl` after production deployments and in the daily external monitor alongside the existing SEO commands. Alert on nonzero exit status. An external schedule is not provisioned by this change.
 
-References: https://docs.netlify.com/build/edge-functions/api/ ; https://docs.netlify.com/build/edge-functions/declarations/ ; https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/
+Implementation: `backend/static.mjs` and `backend/lib/markdown-negotiation.js`.
 
 ## HTTP Link discovery (RFC 8288)
 
-P0: `netlify.toml` adds this response header on the static homepage `/`:
+P0: `backend/static.mjs` adds this response header on the static homepage `/`:
 
 ```http
 Link: </docs/>; rel="service-doc"; type="text/html"
@@ -48,7 +48,7 @@ Link: </docs/>; rel="service-doc"; type="text/html"
 
 The target is the existing public integration documentation in `src/pages/docs.astro`. The trailing slash avoids the production redirect from `/docs`. `service-doc` is registered by IANA for human-readable service documentation. RFC 9727's `api-catalog` is optional here: do not advertise a nonexistent catalog or imply that authenticated admin APIs are public.
 
-`npm run build` also runs `scripts/verify-discovery.mjs`, checking the Netlify rule and built documentation. Netlify applies this header at deployment; Astro dev/preview does not emulate Netlify response headers.
+`npm run build` also runs `scripts/verify-discovery.mjs`, checking the actual static handler and built documentation. Astro dev/preview does not emulate the production Node server.
 
 P1: after deploying, run:
 
@@ -58,24 +58,24 @@ curl.exe -sS -D - -o NUL https://sellnexo.pl/
 curl.exe -sS -D - -o NUL https://sellnexo.pl/docs/
 ```
 
-The verifier requires HTTP 200 without redirects, HTML MIME types, the expected homepage Link value, and recognizable documentation content. It repeats anonymous requests for a diagnostic agent, Googlebot, bingbot and OAI-SearchBot. CDN-added Link values are permitted. These User-Agent checks do not prove access from actual crawler IPs. If verification fails, inspect the published Netlify headers, redirects, CDN cache, site password protection and WAF rules; preserve authentication on private API routes. Re-run the original AEO Link headers scan after the public check passes; its score cannot be confirmed locally.
+The verifier requires HTTP 200 without redirects, HTML MIME types, the expected homepage Link value, and recognizable documentation content. It repeats anonymous requests for a diagnostic agent, Googlebot, bingbot and OAI-SearchBot. CDN-added Link values are permitted. These User-Agent checks do not prove access from actual crawler IPs. If verification fails, inspect the published HTTP headers, redirects, CDN cache, site password protection and WAF rules; preserve authentication on private API routes. Re-run the original AEO Link headers scan after the public check passes; its score cannot be confirmed locally.
 
 P2: run `verify:discovery` after every deployment and in the same daily monitor as `verify:seo`, alerting on nonzero exit status. This repository provides build guards and verification commands; it does not provision an external scheduler.
 
 Baseline on 2026-12-05: production homepage returned HTTP 200 HTML with no Link header. Local configuration is awaiting deployment.
 
-References: https://www.rfc-editor.org/rfc/rfc8288.html ; https://www.rfc-editor.org/rfc/rfc9727.html ; https://www.iana.org/assignments/link-relations/ ; https://docs.netlify.com/manage/routing/headers/
+References: https://www.rfc-editor.org/rfc/rfc8288.html ; https://www.rfc-editor.org/rfc/rfc9727.html ; https://www.iana.org/assignments/link-relations/
 
 Canonical origin: `https://sellnexo.pl`, configured as `site` in `astro.config.mjs`.
 
 ## P0: publish these changes
 
-- `public/robots.txt` is copied to `/robots.txt`. The wildcard group and explicit AI groups allow public pages and exclude `/admin`, `/logowanie`, `/api/` and `/.netlify/`. Each named group repeats the exclusions because wildcard rules are not inherited. The file references the canonical sitemap.
+- `public/robots.txt` is copied to `/robots.txt`. The wildcard group and explicit AI groups allow public pages and exclude `/admin`, `/logowanie`, `/api/`. Each named group repeats the exclusions because wildcard rules are not inherited. The file references the canonical sitemap.
 - `src/pages/sitemap.xml.ts` produces `/sitemap.xml` during each build. It discovers static public Astro pages and uses the same Markdown guide list as the article routes. Adding or removing an article updates the sitemap on the next build/deployment. Private, authentication and explicit noindex routes are excluded. `/integracja-allegro` retains its existing noindex and is intentionally omitted; crawlers may still fetch it to read that directive.
-- `netlify.toml` sets text/plain and application/xml UTF-8 MIME types and short cache lifetimes. Both resources are static files, outside application authentication.
+- `backend/static.mjs` sets text/plain and application/xml UTF-8 MIME types with cache revalidation. Both resources are static files, outside application authentication.
 - `lastmod`, priority and changefreq are omitted rather than inventing modification dates or crawl promises.
 
-Run `npm run build`. The build includes `scripts/verify-seo.mjs`: it fails when the artifacts are missing, malformed, contain duplicate/private URLs, or do not match the public built pages. Deploy the resulting `dist` through the existing Netlify workflow.
+Run `npm run build`. The build includes `scripts/verify-seo.mjs`: it fails when the artifacts are missing, malformed, contain duplicate/private URLs, or do not match the public built pages. Deploy the resulting `dist` through the Hostinger workflow described in `docs/hostinger.md`.
 
 Robots rules control crawling, not authorization or guaranteed de-indexing. Keep authentication in place. Do not treat this file as protection for private data.
 
@@ -89,7 +89,7 @@ curl.exe -i https://sellnexo.pl/sitemap.xml
 
 The remote verifier uses anonymous GET requests with redirects disabled. It checks status, MIME type and content for a diagnostic agent, Googlebot, bingbot and all five named AI crawlers, then checks every sitemap URL for HTTP 200 and indexing restrictions. Google-Extended is validated as a robots token, not probed as a separate HTTP crawler identity. This is a useful access check, not proof that requests from real crawler IP ranges bypass every WAF rule. Repeat from an external network if protection is enabled.
 
-Expected: robots.txt HTTP 200, `text/plain`; sitemap.xml HTTP 200, `application/xml`; no redirects, login page, HTML fallback or WAF challenge. The sitemap URLs must use the HTTPS apex domain and the site's trailing-slash convention (except `/`). If the check fails, inspect Netlify deployment output, domain redirects, CDN caches, site password protection and WAF/bot rules. Do not disable application authentication to fix access to these two static resources.
+Expected: robots.txt HTTP 200, `text/plain`; sitemap.xml HTTP 200, `application/xml`; no redirects, login page, HTML fallback or WAF challenge. The sitemap URLs must use the HTTPS apex domain and the site's trailing-slash convention (except `/`). If the check fails, inspect Hostinger deployment output, domain redirects, CDN caches, site password protection and WAF/bot rules. Do not disable application authentication to fix access to these two static resources.
 
 Re-run the same AEO audit after the deployment passes the HTTP checks. Submit `https://sellnexo.pl/sitemap.xml` in the site's Search Console account. A local build or valid XML does not confirm the remote AEO score, crawling or indexing.
 
@@ -99,7 +99,7 @@ Keep the build verifier enabled. Run the remote verifier after each production d
 
 If the domain or excluded routes change, update robots.txt, Astro site, the verifier and the exclusion expression in the sitemap generator together. Check the rendered canonical links too.
 
-References: https://www.rfc-editor.org/rfc/rfc9309.html ; https://www.sitemaps.org/protocol.html ; https://docs.astro.build/en/guides/endpoints/ ; https://docs.netlify.com/manage/routing/headers/
+References: https://www.rfc-editor.org/rfc/rfc9309.html ; https://www.sitemaps.org/protocol.html ; https://docs.astro.build/en/guides/endpoints/
 
 ## Explicit AI crawler policy
 
@@ -109,7 +109,7 @@ The existing wildcard policy allowed crawling of public pages. The explicit grou
 
 | Token | Purpose | Public pages | Excluded paths |
 | --- | --- | --- | --- |
-| OAI-SearchBot | OpenAI search | Allow | /admin, /logowanie, /api/, /.netlify/ |
+| OAI-SearchBot | OpenAI search | Allow | /admin, /logowanie, /api/ |
 | Claude-SearchBot | Anthropic search | Allow | Same exclusions |
 | PerplexityBot | Perplexity search | Allow | Same exclusions |
 | GPTBot | OpenAI model development/training | Allow | Same exclusions |
@@ -122,7 +122,7 @@ RFC 9309 uses the matching named group instead of the wildcard fallback. A named
 
 ### P1: verify after deployment
 
-Run `npm run build`, deploy through Netlify, then run:
+Run `npm run build`, deploy through the Hostinger workflow, then run:
 
 ```powershell
 npm run verify:seo -- https://sellnexo.pl
@@ -154,9 +154,9 @@ Content-Signal: ai-train=yes, search=yes, ai-input=yes
 
 This makes the previously maintained open public-content policy explicit: training/fine-tuning (`ai-train`), search indexing/results (`search`), and input to AI answers such as retrieval and grounding (`ai-input`). Search alone does not include AI-generated summaries. The audit's `ai-train=no, ai-input=no` example is not used because it would change the current policy. Existing Disallow rules for admin, login and API paths remain in every group. Usage preferences do not remove those crawl exclusions or application authentication.
 
-Content Signals is an extension/convention published by Cloudflare, not a required directive in RFC 9309 or a guarantee of adoption by all crawlers. Do not equate this syntax with a finalized IETF standard; AI preference drafts may use other syntax. No Cloudflare account, managed-robots feature or DNS change is required to serve this text on Netlify.
+Content Signals is an extension/convention published by Cloudflare, not a required directive in RFC 9309 or a guarantee of adoption by all crawlers. Do not equate this syntax with a finalized IETF standard; AI preference drafts may use other syntax. No Cloudflare account, managed-robots feature or DNS change is required to serve this text on the static Node server.
 
-P1: build and deploy through the existing Netlify workflow, then run:
+P1: build and deploy through the Hostinger workflow described in `docs/hostinger.md`, then run:
 
 ```powershell
 npm run verify:seo -- https://sellnexo.pl

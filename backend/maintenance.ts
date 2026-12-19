@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import activity from '../netlify/functions/activity-maintenance.mts';
-import allegro from '../netlify/functions/allegro-maintenance.mts';
+import activity from './handlers/activity-maintenance.mts';
+import allegro from './handlers/allegro-maintenance.mts';
 
 // One replica. Run on startup to catch up after downtime; never overlap executions.
 const tasks = [

@@ -2,9 +2,9 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, unknown>();
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({ get: async (key: string) => records.get(key) || null, setJSON: async (key: string, value: unknown) => { records.set(key, value); } }) } });
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({ get: async (key: string) => records.get(key) || null, setJSON: async (key: string, value: unknown) => { records.set(key, value); } }) } });
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-const ai = await import('../netlify/lib/ai-descriptions.ts');
+const ai = await import('../backend/lib/ai-descriptions.ts');
 
 test('translation preserves identifiers and uses responder credentials without brand instructions', async () => {
   const scope = 'translation-test';

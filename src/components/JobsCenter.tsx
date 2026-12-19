@@ -42,11 +42,11 @@ export default function JobsCenter() {
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Błąd połączenia.'); }
     finally { setBusy(undefined); }
   };
-  return <AdminAntProvider><Card className="jobs-center" aria-busy={loading} title="Centrum zadań" extra={<Button onClick={() => setRefresh(value => value + 1)}>Odśwież</Button>}>
-    <Space direction="vertical" style={{ width: '100%', minWidth: 0 }}>
+  return <AdminAntProvider><Card className="jobs-center w-full min-w-0 max-w-full [&_.ant-card-head-wrapper]:gap-3 [&_.ant-card-head-title]:!whitespace-normal" classNames={{ body: "min-w-0 max-w-full overflow-x-clip" }} aria-busy={loading} title="Centrum zadań" extra={<Button onClick={() => setRefresh(value => value + 1)}>Odśwież</Button>}>
+    <Space direction="vertical" className="w-full min-w-0 [&_.ant-space-item]:min-w-0 [&_.ant-space-item]:max-w-full">
       <Typography.Paragraph>Zadania działają po zamknięciu panelu. Wyświetlamy ostatnie 100 zadań Twoich firm.</Typography.Paragraph>
       {error && <Alert type="error" message={error} showIcon />}
-      <Table<Job> rowKey="id" dataSource={jobs} loading={loading} locale={{ emptyText: loading ? 'Ładowanie zadań…' : 'Brak zadań' }} scroll={{ x: 900 }} pagination={{ pageSize: 20 }} columns={[
+      <Table<Job> className="min-w-0 max-w-full [&_.ant-table-cell]:[overflow-wrap:anywhere]" rowKey="id" dataSource={jobs} loading={loading} locale={{ emptyText: loading ? 'Ładowanie zadań…' : 'Brak zadań' }} scroll={{ x: 900 }} pagination={{ pageSize: 20 }} columns={[
         { title: 'Zadanie', dataIndex: 'kind', render: (kind, job) => <><Typography.Text>{kinds[kind] || kind}</Typography.Text><br /><Typography.Text type="secondary" copyable>{job.id}</Typography.Text>{job.result?.offerId && <div>Oferta Allegro: {job.result.offerId}</div>}</> },
         { title: 'Status', dataIndex: 'status', render: (status, job) => <><Tag color={status === 'succeeded' ? 'success' : status === 'unknown' || status === 'failed' ? 'error' : 'processing'}>{labels[status] || status}</Tag>{job.error_code && <div>{errors[job.error_code] || 'Operacja wymaga sprawdzenia.'}</div>}</> },
         { title: 'Zapisy', dataIndex: 'progress' },

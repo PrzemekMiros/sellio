@@ -15,11 +15,14 @@ test('listing skeleton matches product and numeric columns', async ({ page }) =>
   await expect(cells.nth(2).locator('.al-thumb')).toHaveCount(0);
   await expect(cells.nth(1).locator('.products-skeleton-shimmer')).toHaveCount(3);
   for (const index of [3, 4, 5]) {
-    const gap = await cells.nth(index).evaluate(cell => {
+    const { gap, padding } = await cells.nth(index).evaluate(cell => {
       const shape = cell.querySelector('.products-skeleton-shimmer')!;
-      return cell.getBoundingClientRect().right - shape.getBoundingClientRect().right;
+      return {
+        gap: cell.getBoundingClientRect().right - shape.getBoundingClientRect().right,
+        padding: parseFloat(getComputedStyle(cell).paddingRight),
+      };
     });
-    expect(gap).toBeLessThan(15);
+    expect(gap).toBeCloseTo(padding, 1);
   }
   const animation = await cells.nth(1).locator('.al-thumb').evaluate(el =>
     getComputedStyle(el, '::after').animationName);

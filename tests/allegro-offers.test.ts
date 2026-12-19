@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { offerPayload, offerContentForProduct } from '../netlify/lib/allegro-offers.ts';
-import { searchAllegroProducts, loadAllegroParameters } from '../netlify/lib/allegro-catalog.ts';
+import { offerPayload, offerContentForProduct } from '../backend/lib/allegro-offers.ts';
+import { searchAllegroProducts, loadAllegroParameters } from '../backend/lib/allegro-catalog.ts';
 import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
-import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
+import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
 const draft = {
   productId: 'wc-42', title: 'Lampa robocza LED 12V', price: '149.9', quantity: 3,

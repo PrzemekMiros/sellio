@@ -166,6 +166,19 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
         ['images',p.images?.[0] ? [{url:p.images[0].url}] : []],
       ])) });
   }
+  const mediaUpload = url.pathname.match(/^\/v1\/admin\/(wordpress|csv)\/stores\/([^/]+)\/products\/([^/]+)\/media$/);
+  if (method === 'POST' && mediaUpload) {
+    const product = (mediaUpload[1] === 'csv' ? data.csvProducts : data.products).find(p => String(p.id) === decodeURIComponent(mediaUpload[3]));
+    if (!product) return Response.json({ error: 'Nie znaleziono produktu.' }, { status: 404 });
+    const file = init.body instanceof FormData ? init.body.get('file') : null;
+    if (!(file instanceof File) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+      return Response.json({ error: 'Wybierz JPG, PNG, WebP lub GIF do 5 MB.' }, { status: 400 });
+    }
+    const imageUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file);
+    });
+    return Response.json({ id: crypto.randomUUID(), url: imageUrl, alt: file.name, uploaded: true }, { status: 201 });
+  }
   const details = url.pathname.match(/^\/v1\/admin\/(wordpress|csv)\/stores\/([^/]+)\/products\/([^/]+)$/);
   if (method === 'GET' && details) {
     const product = (details[1] === 'csv' ? data.csvProducts : data.products).find(p => String(p.id) === decodeURIComponent(details[3]));
@@ -380,7 +393,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const product = data.products.find(product => product.id === id);
     if (!product) return Response.json({ error: 'Nie znaleziono produktu testowego.' }, { status: 404 });
     const values = JSON.parse(String(init.body || '{}'));
-    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) {
+    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'images', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) {
       if (field in values) product[field] = values[field];
     }
     save(data); return Response.json({ product });

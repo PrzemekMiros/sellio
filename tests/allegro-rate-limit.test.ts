@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AllegroRateLimit, retryAfterSeconds } from '../netlify/lib/allegro-rate-limit.ts';
+import { AllegroRateLimit, retryAfterSeconds } from '../backend/lib/allegro-rate-limit.ts';
 
 function fixture() {
   const rows = new Map<string, { data: any; etag: string }>(); let version = 0; let now = 100_000;

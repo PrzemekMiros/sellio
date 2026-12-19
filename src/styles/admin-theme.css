@@ -1,6 +1,4 @@
 /* Dark administration theme. The public landing page keeps its own styles. */
-
-
 .sidebar {
   background: var(--surface-deep);
   border-right: 0;
@@ -10,22 +8,55 @@
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-#sidebar:hover { scrollbar-color: color-mix(in srgb, var(--ink) 75%, var(--paper)) transparent; }
-#sidebar::-webkit-scrollbar { width: 8px; }
-#sidebar::-webkit-scrollbar-track { background: transparent; }
-#sidebar::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: transparent; background-clip: padding-box; }
-#sidebar:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 75%, var(--paper)); background-clip: padding-box; }
-.brand-row { height: 74px; padding-inline: 26px; }
-.brand { font-size: 35px; color: var(--paper); }
-.brand-symbol { color: var(--ink); width: 37px; height: 38px; line-height: 32px; }
-.workspace { display: none; }
+#sidebar:hover {
+  scrollbar-color: color-mix(in srgb, var(--ink) 75%, var(--paper)) transparent;
+}
+#sidebar::-webkit-scrollbar {
+  width: 8px;
+}
+#sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+#sidebar::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+}
+#sidebar:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  background-clip: padding-box;
+}
+.brand-row {
+  height: 74px;
+  padding-inline: 26px;
+}
+.brand {
+  font-size: 35px;
+  color: var(--paper);
+}
+.brand-symbol {
+  color: var(--ink);
+  width: 37px;
+  height: 38px;
+  line-height: 32px;
+}
+.workspace {
+  display: none;
+}
 .ant-dropdown-menu-item-divider {
   border-block-start: 1px solid color-mix(in srgb, var(--border) 78%, transparent) !important;
   background: transparent !important;
 }
-.sidebar nav { padding: 16px 16px 24px; border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
-.sidebar .sidebar-ant-menu { padding: 0; background: transparent; }
-.sidebar .sidebar-ant-menu { overflow-anchor: none; }
+.sidebar nav {
+  padding: 16px 16px 24px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+.sidebar .sidebar-ant-menu {
+  padding: 0;
+  background: transparent;
+  overflow-anchor: none;
+}
 .sidebar .ant-motion-collapse {
   overflow: hidden;
   transition: height .42s ease-in-out, opacity .18s ease !important;
@@ -33,13 +64,24 @@
 @media (prefers-reduced-motion: reduce) {
   /* Scoped exception to the global reduced-motion reset: retain brief
      expand/collapse feedback, with no fade or decorative movement. */
-  .sidebar .ant-motion-collapse { transition: height .2s linear !important; }
+  .sidebar .ant-motion-collapse {
+    transition: height .2s linear !important;
+  }
 }
 .sidebar .sidebar-ant-menu .ant-menu-item,
-.sidebar .sidebar-ant-menu .ant-menu-item a { color: inherit; text-decoration: none; }
-.sidebar .sidebar-ant-menu .ant-menu-item-selected a { color: inherit; }
-.sidebar .sidebar-ant-menu .sidebar-menu-preparing { opacity: .65; }
-.sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item { font-size: var(--sidebar-child-font-size); }
+.sidebar .sidebar-ant-menu .ant-menu-item a {
+  color: inherit;
+  text-decoration: none;
+}
+.sidebar .sidebar-ant-menu .ant-menu-item-selected a {
+  color: inherit;
+}
+.sidebar .sidebar-ant-menu .sidebar-menu-preparing {
+  opacity: .65;
+}
+.sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item {
+  font-size: var(--sidebar-child-font-size);
+}
 .sidebar .sidebar-ant-menu .ant-menu-item-icon,
 .sidebar .sidebar-ant-menu .ant-menu-submenu-title .ant-menu-item-icon {
   width: 20px;
@@ -50,9 +92,7 @@
   transform: translate(7px, -1px);
 }
 .sidebar .sidebar-ant-menu > .ant-menu-item,
-.sidebar .sidebar-ant-menu > .ant-menu-submenu > .ant-menu-submenu-title {
-  padding-inline-start: 12px !important;
-}
+.sidebar .sidebar-ant-menu > .ant-menu-submenu > .ant-menu-submenu-title,
 .sidebar .sidebar-ant-menu .ant-menu-item-group-list > .ant-menu-submenu > .ant-menu-submenu-title {
   padding-inline-start: 12px !important;
 }
@@ -60,33 +100,19 @@
   height: 36px;
   line-height: 36px;
   padding-inline-start: 52px !important;
+  padding-inline-end: 12px;
 }
-.sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item { padding-inline-end: 12px; }
 .sidebar .sidebar-ant-menu .ant-menu-item-selected,
 .sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
   opacity: 1;
 }
-.sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title {
-  position: relative;
-  background: var(--sidebar-selected-bg) !important;
-  color: var(--text) !important;
-}
+.sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title,
 .sidebar .sidebar-ant-menu .sidebar-menu-active-group > .ant-menu-submenu-title {
   position: relative;
   background: var(--sidebar-selected-bg) !important;
   color: var(--text) !important;
 }
-.sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title::before {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: 0;
-  width: 4px;
-  height: 28px;
-  border-radius: 0 4px 4px 0;
-  background: var(--sidebar-selected-marker);
-  content: '';
-  transform: translateY(-50%);
-}
+.sidebar .sidebar-ant-menu .ant-menu-submenu-selected > .ant-menu-submenu-title::before,
 .sidebar .sidebar-ant-menu .sidebar-menu-active-group > .ant-menu-submenu-title::before {
   position: absolute;
   top: 50%;
@@ -142,30 +168,87 @@
 .sidebar .sidebar-ant-menu .ant-menu-item-group-list > .ant-menu-item-selected .ant-menu-item-icon {
   color: var(--sidebar-selected-marker) !important;
 }
-.sidebar .sidebar-ant-menu .sidebar-menu-preparing.ant-menu-submenu-selected { opacity: 1; }
-.sidebar .sidebar-ant-menu .ant-menu-item-group-title { padding-inline: 16px; }
+.sidebar .sidebar-ant-menu .sidebar-menu-preparing.ant-menu-submenu-selected {
+  opacity: 1;
+}
+.sidebar .sidebar-ant-menu .ant-menu-item-group-title {
+  padding-inline: 16px;
+}
 .sidebar .sidebar-ant-menu > .ant-menu-item-group:not(:first-child) {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
 html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-title-content,
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item-group-title { display: none; }
+html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item-group-title {
+  display: none;
+}
 html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item,
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-title { justify-content: center; padding-inline: 0 !important; }
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arrow { display: none; }
-.nav-link { min-height: 32px; margin: 0; padding: 13px 16px; gap: 15px; font-size: 14px; color: color-mix(in srgb, var(--black) 10%, var(--paper)); border-radius: 25px; }
-.nav-link svg { width: 20px; height: 20px; }
-.nav-link.active { color: var(--accent); background: var(--ink); font-weight: 500; }
-.nav-link:hover { background: color-mix(in srgb, var(--paper) 10%, var(--ink)); color: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
-.nav-label { color: color-mix(in srgb, var(--black) 20%, var(--paper)); letter-spacing: .4px; font-size: 12px; }
-.nav-children .nav-link.active { background: color-mix(in srgb, var(--black) 80%, var(--paper)); }
-.sidebar-bottom { border-color: color-mix(in srgb, var(--paper) 15%, var(--ink)); padding: 20px 23px; }
-.sidebar-bottom strong { font-size: 14px; }
-.avatar { background: color-mix(in srgb, var(--accent) 25%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 50%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-.small { background: var(--accent); color: color-mix(in srgb, var(--paper) 5%, var(--ink)); border: 0; width: 39px; height: 39px; font-size: 13px; letter-spacing: -.2px; white-space: nowrap; }
-.topbar { min-height: 74px; background: var(--surface); border: 0; padding-inline: 25px; }
-.admin-topbar-actions { margin-inline-start: auto; }
+html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-title {
+  justify-content: center;
+  padding-inline: 0 !important;
+}
+html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arrow {
+  display: none;
+}
+.nav-link {
+  min-height: 32px;
+  margin: 0;
+  padding: 13px 16px;
+  gap: 15px;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--black) 10%, var(--paper));
+  border-radius: 25px;
+}
+.nav-link svg {
+  width: 20px;
+  height: 20px;
+}
+.nav-link.active {
+  color: var(--accent);
+  background: var(--ink);
+  font-weight: 500;
+}
+.nav-link:hover {
+  background: color-mix(in srgb, var(--paper) 10%, var(--ink));
+  color: color-mix(in srgb, var(--accent) 65%, var(--paper));
+}
+.nav-label {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+  letter-spacing: .4px;
+  font-size: 12px;
+}
+.nav-children .nav-link.active {
+  background: color-mix(in srgb, var(--black) 80%, var(--paper));
+}
+.sidebar-bottom {
+  border-color: color-mix(in srgb, var(--paper) 15%, var(--ink));
+}
+.avatar {
+  background: color-mix(in srgb, var(--accent) 25%, var(--ink));
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--ink));
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+}
+.small {
+  background: var(--accent);
+  color: color-mix(in srgb, var(--paper) 5%, var(--ink));
+  border: 0;
+  width: 39px;
+  height: 39px;
+  font-size: 13px;
+  letter-spacing: -.2px;
+  white-space: nowrap;
+}
+
+.topbar {
+  min-height: 74px;
+  background: var(--surface);
+  border: 0;
+  padding-inline: 25px;
+}
+.admin-topbar-actions {
+  margin-inline-start: auto;
+}
 .topbar .admin-topbar-actions .ant-btn.ant-btn-circle {
   width: 36px;
   min-width: 36px;
@@ -181,7 +264,9 @@ html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arro
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
-.admin-topbar-actions .ant-btn .anticon { font-size: 15px; }
+.admin-topbar-actions .ant-btn .anticon {
+  font-size: 15px;
+}
 .admin-topbar-tooltip .ant-tooltip-inner {
   min-height: 0;
   padding: 5px 9px;
@@ -205,54 +290,221 @@ html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arro
   border-color: var(--border);
   background: var(--surface);
 }
-.admin-topbar-demo > span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.admin-topbar-user-name { display: block; width: 170px; overflow: hidden; color: var(--text) !important; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.admin-topbar-avatar.ant-avatar { color: var(--ink); background: var(--accent); font-weight: 700; }
-.admin-topbar-actions .ant-divider-vertical { height: 24px; margin-inline: 2px; border-color: var(--border); }
-.breadcrumbs { font-size: 12px; }
-.topbar > astro-island { flex-shrink: 0; }
-.topbar .breadcrumbs { min-width: 0; }
-.topbar .breadcrumbs > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.breadcrumb-parent { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); }
-.prototype-badge { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); color: color-mix(in srgb, var(--black) 15%, var(--paper)); padding: 8px 12px; }
-.prototype-badge > span { background: var(--accent); }
-.icon-button { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 65%, var(--paper)); color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
-.topbar-divider { background: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
-main { max-width: 1800px; padding: 25px 24px 30px; }
-.page-heading { margin-bottom: 23px; }
-.page-heading .eyebrow { font-size: 10px; margin-bottom: 8px; letter-spacing: 1.1px; }
-h1 { font-size: 26px; letter-spacing: -.6px; }
-.page-heading > div > p:last-child { font-size: 14px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.overview-label { color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.welcome-banner { background: var(--surface); border: 0; min-height: 188px; border-radius: var(--radius-card); box-shadow: var(--shadow-card); margin-bottom: 21px; }
-.welcome-content { padding: 24px 27px; }
-.banner-kicker { color: var(--accent); font-size: 11px; letter-spacing: .7px; }
-.welcome-content h2 { color: var(--paper); font-size: 24px; }
-.welcome-content > p { font-size: 14px; color: color-mix(in srgb, var(--black) 15%, var(--paper)); line-height: 1.7; }
-.primary-link { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 700; border-radius: 24px; padding: 11px 19px; margin-top: 17px; }
-.primary-link:hover { background: color-mix(in srgb, var(--accent) 70%, var(--paper)); }
-.banner-note { color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.connection-art { top: 0; right: 45px; }
-.art-tile { background: var(--ink); border-color: color-mix(in srgb, var(--paper) 30%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-.tile-center { background: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--ink)); color: var(--ink); box-shadow: 0 0 0 9px color-mix(in srgb, color-mix(in srgb, var(--accent) 85%, var(--paper)) 7%, transparent); }
-.art-spark { color: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
-.art-ring { border-color: color-mix(in srgb, var(--paper) 45%, var(--black)); }
-.metrics-grid { gap: var(--space-5); margin-bottom: 24px; }
-.metric-card { position: relative; border: 0; background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 24px 22px 0; display: flex; flex-direction: column; align-items: center; }
-:root body.admin-panel [data-dashboard-metrics] .ant-statistic-title { color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.4; }
+.admin-topbar-demo > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.admin-topbar-user-name {
+  display: block;
+  width: 170px;
+  overflow: hidden;
+  color: var(--text) !important;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-topbar-avatar.ant-avatar {
+  color: var(--ink);
+  background: var(--accent);
+  font-weight: 700;
+}
+.admin-topbar-actions .ant-divider-vertical {
+  height: 24px;
+  margin-inline: 2px;
+  border-color: var(--border);
+}
+.breadcrumbs {
+  font-size: 12px;
+}
+.topbar > astro-island {
+  flex-shrink: 0;
+}
+.topbar .breadcrumbs {
+  min-width: 0;
+}
+.topbar .breadcrumbs > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breadcrumb-parent {
+  color: color-mix(in srgb, var(--ink) 25%, var(--paper));
+}
+.prototype-badge {
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  color: color-mix(in srgb, var(--black) 15%, var(--paper));
+  padding: 8px 12px;
+}
+.prototype-badge > span {
+  background: var(--accent);
+}
+.icon-button {
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 65%, var(--paper));
+  color: color-mix(in srgb, var(--black) 10%, var(--paper));
+}
+.topbar-divider {
+  background: color-mix(in srgb, var(--ink) 70%, var(--paper));
+}
+main {
+  max-width: 1800px;
+  padding: 25px 24px 30px;
+}
+.page-heading {
+  margin-bottom: 23px;
+}
+.page-heading .eyebrow {
+  font-size: 10px;
+  margin-bottom: 8px;
+  letter-spacing: 1.1px;
+}
+h1 {
+  font-size: 26px;
+  letter-spacing: -.6px;
+}
+.page-heading > div > p:last-child {
+  font-size: 14px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.overview-label {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+
+.welcome-banner {
+  background: var(--surface);
+  border: 0;
+  min-height: 188px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  margin-bottom: 21px;
+}
+.welcome-content {
+  padding: 24px 27px;
+}
+.banner-kicker {
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: .7px;
+}
+.welcome-content h2 {
+  color: var(--paper);
+  font-size: 24px;
+}
+.welcome-content > p {
+  font-size: 14px;
+  color: color-mix(in srgb, var(--black) 15%, var(--paper));
+  line-height: 1.7;
+}
+.primary-link {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+  border-radius: 24px;
+  padding: 11px 19px;
+  margin-top: 17px;
+}
+.primary-link:hover {
+  background: color-mix(in srgb, var(--accent) 70%, var(--paper));
+}
+.banner-note {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.connection-art {
+  top: 0;
+  right: 45px;
+}
+.art-tile {
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--paper) 30%, var(--ink));
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+}
+.tile-center {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--ink));
+  color: var(--ink);
+  box-shadow: 0 0 0 9px color-mix(in srgb, color-mix(in srgb, var(--accent) 85%, var(--paper)) 7%, transparent);
+}
+.art-spark {
+  color: color-mix(in srgb, var(--accent) 65%, var(--paper));
+}
+.art-ring {
+  border-color: color-mix(in srgb, var(--paper) 45%, var(--black));
+}
+.metrics-grid {
+  gap: var(--space-5);
+  margin-bottom: 24px;
+}
+.metric-card {
+  position: relative;
+  border: 0;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 24px 22px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+:root body.admin-panel [data-dashboard-metrics] .ant-statistic-title {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 :root body.admin-panel [data-dashboard-metrics] .ant-statistic-content-value {
   font-size: 36px;
   font-weight: 600;
   line-height: 1.1;
 }
-.metric-top { justify-content: center; gap: 9px; order: 1; }
-.metric-top h2 { font-size: 17px; font-weight: 600; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-.metric-icon { width: 29px; height: 29px; background: transparent; color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-.metric-value { color: var(--accent); font-size: 58px; line-height: 1; margin: 4px 0 12px; order: 0; }
-.metric-detail { order: 2; font-size: 12px; margin: 12px 0 22px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); text-align: center; }
-.metric-bottom { order: 3; width: 100%; justify-content: center; font-size: 11px; border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); padding: 12px 0; }
-.data-dot { background: color-mix(in srgb, var(--ink) 45%, var(--paper)); }
-.dashboard-bottom { grid-template-columns: minmax(0, 1.3fr) minmax(310px, 1fr); gap: var(--space-6); }
+.metric-top {
+  justify-content: center;
+  gap: 9px;
+  order: 1;
+}
+.metric-top h2 {
+  font-size: 17px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
+}
+.metric-icon {
+  width: 29px;
+  height: 29px;
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+}
+.metric-value {
+  color: var(--accent);
+  font-size: 58px;
+  line-height: 1;
+  margin: 4px 0 12px;
+  order: 0;
+}
+.metric-detail {
+  order: 2;
+  font-size: 12px;
+  margin: 12px 0 22px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+  text-align: center;
+}
+.metric-bottom {
+  order: 3;
+  width: 100%;
+  justify-content: center;
+  font-size: 11px;
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  padding: 12px 0;
+}
+.data-dot {
+  background: color-mix(in srgb, var(--ink) 45%, var(--paper));
+}
+.dashboard-bottom {
+  grid-template-columns: minmax(0, 1.3fr) minmax(310px, 1fr);
+  gap: var(--space-6);
+}
 .dashboard-home-orders-row > .ant-col {
   display: flex;
   min-width: 0;
@@ -261,158 +513,800 @@ h1 { font-size: 26px; letter-spacing: -.6px; }
   width: 100%;
   height: 100%;
 }
-.orders-panel, .getting-started, .module-placeholder, .integration-card { background: var(--surface); border: 0; box-shadow: var(--shadow-card); border-radius: var(--radius-card); }
-.panel-heading { padding: 22px 24px; border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
-.panel-heading h2, .getting-started > h2 { font-size: 20px; font-weight: 600; }
-.panel-heading p { font-size: 13px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.count-badge { color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: var(--ink); border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
-.empty-orders { min-height: 320px; }
-.empty-illustration { background: var(--ink); color: color-mix(in srgb, var(--danger) 60%, var(--paper)); width: 82px; height: 82px; }
-.empty-illustration > span { background: color-mix(in srgb, var(--accent) 25%, var(--ink)); border-color: var(--surface); }
-.empty-orders h3 { font-size: 17px; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-.empty-orders p { font-size: 14px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.text-link { color: color-mix(in srgb, var(--accent) 60%, var(--paper)); font-size: 14px; }
-.panel-footer { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--black) 90%, var(--paper)); color: color-mix(in srgb, var(--black) 20%, var(--paper)); padding: 15px; }
-.getting-started { padding: var(--space-6); }
-.section-kicker { color: color-mix(in srgb, var(--accent) 65%, var(--paper)); font-size: 11px; }
-.getting-started > p { font-size: 14px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.start-step { margin-top: 22px; gap: 14px; }
-.step-icon { background: color-mix(in srgb, var(--accent) 25%, var(--ink)); color: color-mix(in srgb, var(--accent) 60%, var(--paper)); width: 35px; height: 35px; }
-.step-icon.muted { background: var(--ink); color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
-.start-step h3 { font-size: 15px; color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-.start-step p { font-size: 13px; color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-.ready-label { color: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
-.soon-label { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); background: var(--ink); }
-.preview-note { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
-.preview-note p { color: color-mix(in srgb, var(--black) 20%, var(--paper)); font-size: 12px; }
-.neutral-badge { color: color-mix(in srgb, var(--black) 20%, var(--paper)); background: var(--ink); border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
-.large-icon, .integration-logo { background: color-mix(in srgb, var(--accent) 25%, var(--ink)); color: var(--accent); border-color: color-mix(in srgb, var(--black) 70%, var(--paper)); }
-.art-mini { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); color: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
-.art-orbit { border-color: color-mix(in srgb, var(--black) 60%, var(--paper)); }
-.module-placeholder > p, .integration-card p { color: color-mix(in srgb, var(--ink) 25%, var(--paper)); }
-.page-footer { color: color-mix(in srgb, var(--black) 25%, var(--paper)); padding-inline: 24px; }
-.skip-link { color: color-mix(in srgb, var(--black) 90%, var(--paper)); font-weight: 600; }
+.orders-panel, .getting-started, .module-placeholder, .integration-card {
+  background: var(--surface);
+  border: 0;
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-card);
+}
+.panel-heading {
+  padding: 22px 24px;
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+}
+.panel-heading h2, .getting-started > h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.panel-heading p {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.count-badge {
+  color: color-mix(in srgb, var(--ink) 15%, var(--paper));
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+}
+.empty-orders {
+  min-height: 320px;
+}
+.empty-illustration {
+  background: var(--ink);
+  color: color-mix(in srgb, var(--danger) 60%, var(--paper));
+  width: 82px;
+  height: 82px;
+}
+.empty-illustration > span {
+  background: color-mix(in srgb, var(--accent) 25%, var(--ink));
+  border-color: var(--surface);
+}
+.empty-orders h3 {
+  font-size: 17px;
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
+}
+.empty-orders p {
+  font-size: 14px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.text-link {
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+  font-size: 14px;
+}
+.panel-footer {
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  background: color-mix(in srgb, var(--black) 90%, var(--paper));
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+  padding: 15px;
+}
+.getting-started {
+  padding: var(--space-6);
+}
+.section-kicker {
+  color: color-mix(in srgb, var(--accent) 65%, var(--paper));
+  font-size: 11px;
+}
+.getting-started > p {
+  font-size: 14px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.start-step {
+  margin-top: 22px;
+  gap: 14px;
+}
+.step-icon {
+  background: color-mix(in srgb, var(--accent) 25%, var(--ink));
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+  width: 35px;
+  height: 35px;
+}
+.step-icon.muted {
+  background: var(--ink);
+  color: color-mix(in srgb, var(--ink) 30%, var(--paper));
+}
+.start-step h3 {
+  font-size: 15px;
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
+}
+.start-step p {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+}
+.ready-label {
+  color: color-mix(in srgb, var(--accent) 60%, var(--paper));
+}
+.soon-label {
+  color: color-mix(in srgb, var(--ink) 25%, var(--paper));
+  background: var(--ink);
+}
+.preview-note {
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  color: color-mix(in srgb, var(--ink) 30%, var(--paper));
+}
+.preview-note p {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+  font-size: 12px;
+}
+.neutral-badge {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+}
+.large-icon, .integration-logo {
+  background: color-mix(in srgb, var(--accent) 25%, var(--ink));
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--black) 70%, var(--paper));
+}
+.art-mini {
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  color: color-mix(in srgb, var(--accent) 65%, var(--paper));
+}
+.art-orbit {
+  border-color: color-mix(in srgb, var(--black) 60%, var(--paper));
+}
+.module-placeholder > p, .integration-card p {
+  color: color-mix(in srgb, var(--ink) 25%, var(--paper));
+}
+.page-footer {
+  color: color-mix(in srgb, var(--black) 25%, var(--paper));
+  padding-inline: 24px;
+}
+.skip-link {
+  color: color-mix(in srgb, var(--black) 90%, var(--paper));
+  font-weight: 600;
+}
 
 /* High-contrast text, separators and keyboard focus in both themes. */
-button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-:root[data-theme="dark"] :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-:root[data-theme="dark"] :is(h1, h2, h3) { color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-:root[data-theme="dark"] .topbar { border-bottom: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink)); }
-:root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner) { border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper)); }
-:root[data-theme="dark"] :is(.wordpress-setup, .wordpress-import, .wordpress-products, .wordpress-orders) { background: var(--surface); border-color: color-mix(in srgb, var(--black) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); box-shadow: var(--shadow-card); }
-:root[data-theme="dark"] .inventory-sync { background: var(--surface); border-color: color-mix(in srgb, var(--black) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); box-shadow: var(--shadow-card); }
-:root[data-theme="dark"] :is(.wordpress-setup h2, .wordpress-import h2, .wordpress-products h2) { color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-:root[data-theme="dark"] .orders-table-wrap th { color: var(--muted); border-color: var(--border); background: var(--list-header); }
-:root[data-theme="dark"] .integration-settings > h2 { color: color-mix(in srgb, var(--danger) 25%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); }
-:root[data-theme="dark"] :is(.setup-intro, .catalog-details, .catalog-details p, .wordpress-import > div > p, .wordpress-products > div > p, .integration-feedback, .credentials-box p) { color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-:root[data-theme="dark"] .inventory-sync > div > p, :root[data-theme="dark"] .sync-toggle small { color: color-mix(in srgb, var(--black) 20%, var(--paper)); }
-:root[data-theme="dark"] :is(.integration-form label, .product-load-form label) { color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
-:root[data-theme="dark"] :is(.integration-form input, .product-load-form input) { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-:root[data-theme="dark"] :is(.integration-form select, .sync-toggle) { background: var(--ink); border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); color: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
-:root[data-theme="dark"] :is(.integration-form input:focus, .product-load-form input:focus) { border-color: color-mix(in srgb, var(--accent) 75%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
-:root[data-theme="dark"] .products-table-wrap { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
-:root[data-theme="dark"] .products-table-wrap th { background: var(--list-header); color: var(--muted); }
-:root[data-theme="dark"] .products-table-wrap :is(th, td) { border-color: var(--border); }
-:root[data-theme="dark"] .products-table-wrap tr:hover td { background: var(--list-hover); }
-:root[data-theme="dark"] .product-thumbnail { border-color: color-mix(in srgb, var(--ink) 70%, var(--paper)); background: var(--ink); }
-:root[data-theme="dark"] .product-editor { border-color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--paper) 15%, var(--black)); color: color-mix(in srgb, var(--black) 5%, var(--paper)); }
-:root[data-theme="dark"] .credentials-box { background: color-mix(in srgb, var(--paper) 10%, var(--black)); border-color: color-mix(in srgb, var(--accent) 40%, var(--ink)); }
-.sidebar :is(a, button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-/* Shared pagination contract for every Ant table in the admin. Keep controls
-   transparent and let the active page be identified by its border only. */
-.admin-panel .ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next) {
-  width: 40px !important;
-  min-width: 40px !important;
-  height: 40px !important;
-  margin-inline: 0 !important;
-  line-height: 38px !important;
-  border: 1px solid transparent !important;
-  border-radius: 6px !important;
-  background: transparent !important;
+button:focus-visible, a:focus-visible,
+:root[data-theme="dark"] :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
-.admin-panel .ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next) > :is(a, .ant-pagination-item-link) {
-  display: inline-flex;
-  width: 100%;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  border: 0 !important;
-  border-radius: inherit !important;
-  color: var(--text) !important;
-  background: transparent !important;
+:root[data-theme="dark"] :is(h1, h2, h3) {
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
 }
-.admin-panel .ant-pagination :is(.ant-pagination-prev, .ant-pagination-next) > .ant-pagination-item-link {
-  border: 1px solid var(--border) !important;
+:root[data-theme="dark"] .topbar {
+  border-bottom: 1px solid color-mix(in srgb, var(--paper) 15%, var(--ink));
 }
-.admin-panel .ant-pagination :is(.ant-pagination-jump-prev, .ant-pagination-jump-next) {
-  width: 40px !important;
-  min-width: 40px !important;
-  height: 40px !important;
-  margin-inline: 0 !important;
-  line-height: 38px !important;
-  background: transparent !important;
+:root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner) {
+  border: 1px solid color-mix(in srgb, var(--black) 75%, var(--paper));
 }
-.admin-panel .ant-pagination :is(.ant-pagination-jump-prev, .ant-pagination-jump-next) .ant-pagination-item-link {
-  border: 0 !important;
-  background: transparent !important;
+:root[data-theme="dark"] :is(.wordpress-setup, .wordpress-import, .wordpress-products, .wordpress-orders),
+:root[data-theme="dark"] .inventory-sync {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--black) 75%, var(--paper));
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
+  box-shadow: var(--shadow-card);
 }
-.admin-panel .ant-pagination .ant-pagination-item-active {
-  border-color: var(--accent) !important;
-  background: transparent !important;
+:root[data-theme="dark"] :is(.wordpress-setup h2, .wordpress-import h2, .wordpress-products h2) {
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
 }
-.admin-panel .ant-pagination .ant-pagination-item-active > a,
-.admin-panel .ant-pagination :is(.ant-pagination-item, .ant-pagination-prev, .ant-pagination-next):hover {
-  color: var(--text) !important;
-  background: transparent !important;
+:root[data-theme="dark"] .orders-table-wrap th {
+  color: var(--muted);
+  border-color: var(--border);
+  background: var(--list-header);
 }
-.admin-panel .ant-pagination .ant-pagination-item:not(.ant-pagination-item-active):hover {
-  border-color: var(--border) !important;
+:root[data-theme="dark"] .integration-settings > h2 {
+  color: color-mix(in srgb, var(--danger) 25%, var(--paper));
+  background: color-mix(in srgb, var(--paper) 15%, var(--black));
 }
-.admin-panel :is(.ant-select[aria-label="rozmiar strony"], .ant-select[aria-label="Na stronę"]) {
-  width: 80px !important;
-  height: 40px !important;
+:root[data-theme="dark"] :is(.setup-intro, .catalog-details, .catalog-details p, .wordpress-import > div > p, .wordpress-products > div > p, .integration-feedback, .credentials-box p),
+:root[data-theme="dark"] .inventory-sync > div > p, :root[data-theme="dark"] .sync-toggle small {
+  color: color-mix(in srgb, var(--black) 20%, var(--paper));
 }
-.admin-panel :is(.ant-select[aria-label="rozmiar strony"], .ant-select[aria-label="Na stronę"]) > .ant-select-selector {
-  height: 40px !important;
-  min-height: 40px !important;
-  align-items: center;
-  border-color: var(--border) !important;
-  border-radius: 6px !important;
+:root[data-theme="dark"] :is(.integration-form label, .product-load-form label) {
+  color: color-mix(in srgb, var(--black) 5%, var(--paper));
+}
+:root[data-theme="dark"] :is(.integration-form input, .product-load-form input):not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)),
+:root[data-theme="dark"] :is(.integration-form select, .sync-toggle) {
+  background: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  color: color-mix(in srgb, var(--ink) 5%, var(--paper));
+}
+:root[data-theme="dark"] :is(.integration-form input:focus, .product-load-form input:focus):not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  border-color: color-mix(in srgb, var(--accent) 75%, var(--paper));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+:root[data-theme="dark"] .products-table-wrap {
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+}
+:root[data-theme="dark"] .products-table-wrap th {
+  background: var(--list-header);
+  color: var(--muted);
+}
+:root[data-theme="dark"] .products-table-wrap :is(th, td) {
+  border-color: var(--border);
+}
+:root[data-theme="dark"] .products-table-wrap tr:hover td {
+  background: var(--list-hover);
+}
+:root[data-theme="dark"] .product-thumbnail {
+  border-color: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  background: var(--ink);
+}
+:root[data-theme="dark"] .product-editor {
+  border-color: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  background: color-mix(in srgb, var(--paper) 15%, var(--black));
+  color: color-mix(in srgb, var(--black) 5%, var(--paper));
+}
+:root[data-theme="dark"] .credentials-box {
+  background: color-mix(in srgb, var(--paper) 10%, var(--black));
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--ink));
+}
+.sidebar :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-@media (min-width: 1700px) { :root { --sidebar-width: 310px; } .nav-link { min-height: 54px; margin-block: 7px; } }
-@media (max-width: 1200px) { :root { --sidebar-width: 250px; } .nav-link { font-size: 14px; gap: var(--space-3); } .connection-art { right: -35px; } .dashboard-bottom { grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-5); } }
-@media (max-width: 1050px) { .dashboard-bottom { grid-template-columns: 1fr; } .connection-art { right: -100px; } .metric-top h2 { font-size: 14px; } .metric-top { gap: 5px; } }
-@media (max-width: 900px) { :root { --sidebar-width: 280px; } .nav-link { font-size: 15px; } .topbar { padding-inline: 20px; } .connection-art { right: 0; } }
+@media (min-width: 1700px) {
+  :root {
+    --sidebar-width: 310px;
+  }
+  .nav-link {
+    min-height: 54px;
+    margin-block: 7px;
+  }
+}
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-width: 250px;
+  }
+  .nav-link {
+    font-size: 14px;
+    gap: var(--space-3);
+  }
+  .connection-art {
+    right: -35px;
+  }
+  .dashboard-bottom {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--space-5);
+  }
+}
+@media (max-width: 1050px) {
+  .dashboard-bottom {
+    grid-template-columns: 1fr;
+  }
+  .connection-art {
+    right: -100px;
+  }
+  .metric-top h2 {
+    font-size: 14px;
+  }
+  .metric-top {
+    gap: 5px;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --sidebar-width: 280px;
+  }
+  .nav-link {
+    font-size: 15px;
+  }
+  .topbar {
+    padding-inline: 20px;
+  }
+  .connection-art {
+    right: 0;
+  }
+}
 @media (max-width: 1050px) {
   /* Hide entire Space items to retain room for the breadcrumb and actions. */
-  .admin-topbar-actions > .ant-space-item:has(.admin-topbar-demo, .admin-topbar-user-name, .ant-divider-vertical) { display: none; }
+  .admin-topbar-actions > .ant-space-item:has(.admin-topbar-demo, .admin-topbar-user-name, .ant-divider-vertical) {
+    display: none;
+  }
 }
 @media (max-width: 620px) {
-  main { padding: 22px 16px; }
-  .topbar { min-height: 66px; padding-inline: 16px; }
-  .admin-topbar-actions { gap: 4px !important; }
-  .breadcrumbs { gap: 9px; font-size: 12px; }
-  .prototype-badge { font-size: 10px; padding: 6px 7px; }
-  .small { height: 29px; width: 29px; font-size: 8px; }
-  h1 { font-size: 25px; }
-  .welcome-content { padding: 22px; }
-  .welcome-content h2 { font-size: 23px; }
-  .banner-kicker { font-size: 10px; }
-  .metrics-grid { gap: 14px; }
-  .metric-card { display: block; padding: 19px 18px 0; }
-  .metric-top { justify-content: flex-start; flex-direction: row; padding-right: 45px; gap: var(--space-2); }
-  .metric-top h2 { font-size: 15px; }
-  .metric-icon { width: 24px; height: 24px; }
-  .metric-value { position: absolute; top: 9px; right: 18px; font-size: 38px; }
-  .metric-detail { text-align: left; margin: 11px 0 17px; font-size: 12px; }
-  .metric-bottom { justify-content: flex-start; }
-  .panel-heading { padding: 20px 18px; }
-  .panel-heading h2 { font-size: 18px; }
-  .panel-heading p { font-size: 12px; line-height: 1.6; }
-  .empty-orders h3 { font-size: 15px; }
-  .empty-orders p { font-size: 13px; }
-  .page-footer { padding-inline: 16px; font-size: 11px; }
-  .integration-card .neutral-badge { white-space: normal; }
+  main {
+    padding: 22px 16px;
+  }
+  .topbar {
+    min-height: 66px;
+    padding-inline: 16px;
+  }
+  .admin-topbar-actions {
+    gap: 4px !important;
+  }
+  .breadcrumbs {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .prototype-badge {
+    font-size: 10px;
+    padding: 6px 7px;
+  }
+  .small {
+    height: 29px;
+    width: 29px;
+    font-size: 8px;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  .welcome-content {
+    padding: 22px;
+  }
+  .welcome-content h2 {
+    font-size: 23px;
+  }
+  .banner-kicker {
+    font-size: 10px;
+  }
+  .metrics-grid {
+    gap: 14px;
+  }
+  .metric-card {
+    display: block;
+    padding: 19px 18px 0;
+  }
+  .metric-top {
+    justify-content: flex-start;
+    flex-direction: row;
+    padding-right: 45px;
+    gap: var(--space-2);
+  }
+  .metric-top h2 {
+    font-size: 15px;
+  }
+  .metric-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .metric-value {
+    position: absolute;
+    top: 9px;
+    right: 18px;
+    font-size: 38px;
+  }
+  .metric-detail {
+    text-align: left;
+    margin: 11px 0 17px;
+    font-size: 12px;
+  }
+  .metric-bottom {
+    justify-content: flex-start;
+  }
+  .panel-heading {
+    padding: 20px 18px;
+  }
+  .panel-heading h2 {
+    font-size: 18px;
+  }
+  .panel-heading p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .empty-orders h3 {
+    font-size: 15px;
+  }
+  .empty-orders p {
+    font-size: 13px;
+  }
+  .page-footer {
+    padding-inline: 16px;
+    font-size: 11px;
+  }
+  .integration-card .neutral-badge {
+    white-space: normal;
+  }
+}
+
+/* admin-components: retained native controls and shell exceptions. */
+/* Shared controls; feature styles only own layout and specialized variants. */
+body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="switch"]) {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  color-scheme: light;
+  cursor: pointer;
+}
+body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="switch"]):disabled {
+  cursor: not-allowed;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--button-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+.button:hover:not(:disabled) { border-color: var(--accent); }
+.button-primary { color: var(--ink); background: var(--accent); border-color: var(--accent); }
+.button:disabled { opacity: .5; cursor: not-allowed; }
+.integration-form input,
+.import-mode select,
+.integration-form select,
+.product-load-form input {
+  padding: var(--control-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font: inherit;
+}
+/* Native fields share the Ant control surface. Ant's inner inputs remain
+   transparent so compound fields and highlighted code editors keep one layer. */
+:root body.admin-panel :is(input, textarea, select):not(:where(
+  [type="hidden"], [type="checkbox"], [type="radio"], [type="range"],
+  [type="color"], [type="file"], [type="submit"], [type="button"], [type="reset"],
+  .ant-input, .ant-input-number-input, .ant-select-selection-search-input,
+  .ant-picker-input > input, .ant-mentions > textarea
+)) { background-color: var(--control-background); }
+:root body.admin-panel :is(input, textarea, select):disabled:not(:where(
+  [class*="ant-"], .ant-picker-input > input
+)) { background-color: var(--control-background-disabled); }
+
+/* Consistent primary actions in the seller panel. */
+:is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 10px 17px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--black) 90%, var(--paper));
+  background: var(--accent);
+  box-shadow: none;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+:is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button:hover {
+  border-color: color-mix(in srgb, var(--accent) 80%, var(--paper));
+  background: color-mix(in srgb, var(--accent) 80%, var(--paper));
+  transform: translateY(-1px);
+}
+:is(.integration-form, .wordpress-import, .products-toolbar, .product-editor-actions) .button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+
+}
+
+/* Administration popups inherit the palette selected with .theme-toggle. */
+:root dialog {
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+}
+:root dialog::backdrop { background: color-mix(in srgb, var(--black) 80%, transparent); backdrop-filter: blur(3px); }
+:root :is(.product-editor, .ai-description-dialog, .wordpress-setup, .integration-picker)::backdrop { backdrop-filter: none; }
+/* Stable scrollport for long shop forms, including the credentials panel. */
+:root .wordpress-setup[open] {
+  max-height: calc(100svh - 40px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+.wordpress-setup .integration-form :is(label, input, select, .catalog-details) { min-width: 0; }
+.wordpress-setup .integration-form :is(input, select) { width: 100%; }
+.wordpress-setup :is(.setup-intro, .credentials-box, .integration-feedback) { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  :root .wordpress-setup { padding: var(--space-4); }
+  .wordpress-setup .section-heading { flex-wrap: wrap; }
+  .wordpress-setup .integration-form { grid-template-columns: minmax(0, 1fr); }
+  .wordpress-setup .integration-form button { max-width: 100%; }
+}
+:root dialog :is(input, select, textarea):not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  color: var(--text);
+  background: var(--control-background);
+  border-color: var(--border);
+}
+:root dialog :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--muted) 72%, transparent); }
+:root dialog :is(input, select, textarea):focus:not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent); outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+:root dialog :is(.product-editor-header, .product-editor-footer, .ai-description-header, .ai-description-footer, .associations-header, .associations-footer, .integration-picker header, .al-listing-settings header, .al-listing-settings footer) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
+}
+:root dialog :is(.ai-description-content, .associations-content, .product-editor-content, .al-dialog-body, .integration-picker-grid) { background: var(--surface); }
+:root dialog :is(.ai-settings, .ai-generation, .ai-preview section, .information-card, .associations-card, .associations-notice, .ebay-account, .ebay-setup, .al-settings-section) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
+}
+:root dialog :is(p, small, .ai-security-note, .information-card-note, .integration-picker header p, .ebay-account span) { color: var(--muted); }
+:root dialog :is(.button-primary, .al-primary) {
+  color: color-mix(in srgb, var(--black) 90%, var(--paper));
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:root dialog :is(.button, button):not(.button-primary, .al-primary) { border-color: var(--border); }
+:root dialog :is(.integration-dialog-close, .allegro-dialog-close, .ebay-dialog-close, .integration-picker-close, .al-dialog-close, .icon-button) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text));
+  border-color: var(--border);
+}
+:root dialog :is(.integration-dialog-close, .allegro-dialog-close, .ebay-dialog-close, .integration-picker-close, .al-dialog-close, .icon-button):hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Tables share borders and alignment; feature sheets retain column widths and density. */
+.products-table-wrap,
+.orders-table-wrap,
+.integration-table-wrap { position: relative; }
+.products-table-wrap table,
+.orders-table-wrap table,
+.integration-table-wrap table { width: 100%; border-collapse: collapse; }
+.products-table-wrap :is(th, td),
+.orders-table-wrap :is(th, td) {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.products-table-wrap tr:last-child td,
+.orders-table-wrap tr:last-child td { border-bottom: 0; }
+
+/* Integration picker: one scroll area and theme-aware cards. */
+:root dialog.integration-picker { max-height: calc(100dvh - 32px); overflow: hidden; }
+:root dialog.integration-picker[open] { display: flex; flex-direction: column; }
+:root dialog.integration-picker > header,
+:root dialog.integration-picker > .integration-picker-search,
+:root dialog.integration-picker > .integration-picker-feedback { flex-shrink: 0; }
+:root dialog.integration-picker .integration-picker-grid {
+  min-height: 0; max-height: 545px; flex: 1 1 auto;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  align-content: start; grid-auto-rows: max-content;
+}
+:root dialog.integration-picker .integration-choice {
+  color: var(--text); background: var(--surface); border-color: var(--border);
+  transition: border-color .16s, background-color .16s;
+}
+:root dialog.integration-picker .integration-choice:hover {
+  transform: none; border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+:root dialog.integration-picker .integration-choice[hidden] { display: none; }
+:root dialog.integration-picker .integration-choice:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px;  }
+:root dialog.integration-picker .integration-choice-copy strong { color: var(--text); }
+:root dialog.integration-picker .integration-choice-state { color: var(--muted); border-color: var(--border); background: var(--page-background); }
+:root dialog.integration-picker .integration-choice-state.ready { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+:root dialog.integration-picker .integration-picker-search { color: var(--muted); border-color: var(--border); background: var(--surface); }
+:root dialog.integration-picker .integration-picker-search input { min-width: 0; color: var(--text); background: transparent; box-shadow: none; border: 0; }
+:root dialog.integration-picker .integration-picker-search svg { flex-shrink: 0; }
+:root dialog.integration-picker .integration-picker-feedback { min-height: 0; padding-block: 12px; }
+:root dialog.integration-picker .integration-picker-feedback:empty { display: none; }
+@media (max-width: 650px) {
+  :root dialog.integration-picker { max-height: calc(100dvh - 18px); }
+}
+
+/* admin-light: retained native controls and shell exceptions. */
+/* Light workspace adjustments; shared palette lives in admin-tokens.css. */
+
+:root[data-theme="light"] dialog { color-scheme: light; }
+:root[data-theme="light"] .topbar { border-bottom: 1px solid color-mix(in srgb, var(--black) 5%, var(--paper)); }
+:root[data-theme="light"] .topbar-user-name { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
+:root[data-theme="light"] :is(.breadcrumb-parent, .overview-label, .page-footer) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .breadcrumb-separator { color: color-mix(in srgb, var(--ink) 60%, var(--paper)); }
+:root[data-theme="light"] .prototype-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .topbar-divider { background: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .icon-button { background: var(--paper); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-form { color: color-mix(in srgb, var(--paper) 15%, var(--black)); }
+:root[data-theme="light"] .integration-form label { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); }
+:root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  color-scheme: light;
+  color: color-mix(in srgb, var(--paper) 15%, var(--black));
+  border-color: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  background-color: var(--paper);
+}
+:root[data-theme="light"] :is(.integration-form select, .products-store-picker select) option { color: color-mix(in srgb, var(--paper) 15%, var(--black)); background-color: var(--paper); }
+:root[data-theme="light"] .integration-form :is(input, textarea)::placeholder { color: color-mix(in srgb, var(--ink) 50%, var(--paper)); }
+:root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):hover:not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) { border-color: color-mix(in srgb, var(--ink) 30%, var(--paper)); }
+:root[data-theme="light"] :is(.integration-form :is(input:not([type="checkbox"]), select, textarea), .products-store-picker select):focus-visible:not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent); outline-offset: -2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+:root[data-theme="light"] .integration-form small { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .integration-form .sync-toggle { color: color-mix(in srgb, var(--ink) 85%, var(--paper)); border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .integration-form .sync-toggle:hover { border-color: color-mix(in srgb, var(--black) 25%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .integration-form .sync-toggle:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+:root[data-theme="light"] .integration-form input[type="checkbox"] { accent-color: var(--accent); }
+:root[data-theme="light"] :is(.welcome-banner, .metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card) { background: var(--paper); box-shadow: 0 2px 5px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 11%, transparent), 0 6px 20px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 5%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+:root[data-theme="light"] :is(h1, h2, h3, .welcome-content h2, .metric-top h2, .empty-orders h3, .start-step h3) { color: color-mix(in srgb, var(--paper) 5%, var(--ink)); }
+:root[data-theme="light"] :is(.page-heading > div > p:last-child, .welcome-content > p, .metric-detail, .panel-heading p, .empty-orders p, .getting-started > p, .start-step p, .preview-note p, .module-placeholder > p, .integration-card p) { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] :is(.eyebrow, .banner-note, .metric-bottom) { color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+:root[data-theme="light"] :is(.banner-kicker, .section-kicker, .ready-label, .text-link) { color: color-mix(in srgb, var(--accent) 60%, var(--ink)); }
+:root[data-theme="light"] .metric-value { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
+:root[data-theme="light"] .metric-icon { color: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
+:root[data-theme="light"] :is(.metric-bottom, .panel-heading, .preview-note) { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] [data-dashboard-metrics] .ant-card-head,
+:root[data-theme="light"] [data-dashboard-metrics] .ant-list-split .ant-list-item {
+  border-bottom-color: color-mix(in srgb, var(--black) 10%, var(--paper));
+}
+:root[data-theme="light"] .count-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .empty-illustration { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+:root[data-theme="light"] .empty-illustration > span { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); border-color: var(--paper); }
+:root[data-theme="light"] .panel-footer { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 70%, var(--paper)); }
+:root[data-theme="light"] .step-icon { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 65%, var(--ink)); }
+:root[data-theme="light"] .step-icon.muted { background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .soon-label { background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+:root[data-theme="light"] .preview-note { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); }
+:root[data-theme="light"] .neutral-badge { color: color-mix(in srgb, var(--ink) 75%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] :is(.large-icon, .integration-logo) { background: color-mix(in srgb, var(--black) 5%, var(--paper)); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: color-mix(in srgb, var(--danger) 25%, var(--paper)); }
+:root[data-theme="light"] .art-mini { background: var(--paper); color: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: color-mix(in srgb, var(--black) 15%, var(--paper)); }
+:root[data-theme="light"] .art-orbit { border-color: color-mix(in srgb, var(--danger) 35%, var(--paper)); }
+:root[data-theme="light"] .art-tile { color: color-mix(in srgb, var(--danger) 85%, var(--paper)); background: var(--paper); border-color: color-mix(in srgb, var(--danger) 20%, var(--paper)); box-shadow: 0 5px 15px color-mix(in srgb, color-mix(in srgb, var(--accent) 75%, var(--ink)) 6%, transparent); }
+:root[data-theme="light"] .tile-center { background: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, var(--paper)); color: color-mix(in srgb, var(--paper) 15%, var(--ink)); box-shadow: 0 0 0 9px color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .connection-line { border-color: color-mix(in srgb, var(--danger) 45%, var(--paper)); }
+:root[data-theme="light"] .art-ring { border-color: color-mix(in srgb, var(--danger) 60%, var(--paper)); }
+:root[data-theme="light"] .art-spark { color: color-mix(in srgb, var(--danger) 70%, var(--paper)); }
+@media (max-width: 620px) { .topbar-right .prototype-badge { display: none; } .topbar-right { gap: 10px; } }
+
+:root[data-theme="light"] .integration-overview { border-color: color-mix(in srgb, var(--ink) 15%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); box-shadow: 0 3px 10px color-mix(in srgb, color-mix(in srgb, var(--paper) 10%, var(--ink)) 7%, transparent); }
+:root[data-theme="light"] .integration-map { background: var(--paper); }
+:root[data-theme="light"] .integration-actions { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-settings { border-color: color-mix(in srgb, var(--black) 15%, var(--paper)); background: var(--paper); }
+:root[data-theme="light"] .integration-table-wrap table { color: color-mix(in srgb, var(--ink) 95%, var(--paper)); }
+:root[data-theme="light"] .integration-table-wrap th { color: color-mix(in srgb, var(--ink) 65%, var(--paper)); border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); background: color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+:root[data-theme="light"] .integration-table-wrap td { border-color: color-mix(in srgb, var(--black) 10%, var(--paper)); }
+:root[data-theme="light"] .integration-status-label { color: color-mix(in srgb, var(--ink) 55%, var(--paper)); }
+:root[data-theme="light"] .integration-configure { border-color: color-mix(in srgb, var(--black) 25%, var(--paper)); color: color-mix(in srgb, var(--ink) 75%, var(--paper)); }
+
+/* admin-buttons: retained native controls and shell exceptions. */
+/* Shared action buttons in the admin panel; navigation tabs and editor tools
+   retain their compact, task-specific layouts. */
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: var(--button-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--list-control-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+  cursor: pointer;
+  transform: none;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+/* Ant Design compact actions use the same outlined treatment as the rest of
+   the admin toolbar. Keep the accent for emphasis without a filled block. */
+:root body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+  transform: none;
+  filter: none;
+}
+:root body.admin-panel :is(.integration-delete-button, .danger-button) {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--text);
+}
+:root body.admin-panel :is(.integration-delete-button, .danger-button):hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--ink);
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+
+}
+:root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button):is(:disabled, [aria-disabled="true"]) {
+  opacity: .5;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button) { transition: none; }
+}
+
+/* admin-dark: retained native controls and shell exceptions. */
+/* Reference-led dark skin. Layout, light mode and public pages stay unchanged. */
+:root[data-theme="dark"] {
+  --radius-control: 10px;
+  --radius-dialog: 20px;
+  --shadow-card: 0 8px 24px color-mix(in srgb, var(--black) 16%, transparent);
+}
+:root[data-theme="dark"] body.admin-panel {
+  background: radial-gradient(ellipse 650px 360px at 100% 0, color-mix(in srgb, var(--accent) 6%, transparent), transparent), var(--page-background);
+}
+:root .sidebar {
+  background: var(--page-background);
+  border-right: 1px solid var(--border);
+}
+:root[data-theme="dark"] .topbar {
+  background: var(--page-background);
+  border-bottom-color: var(--border);
+}
+:root .sidebar .brand-symbol { color: var(--paper); border-radius: 12px; }
+:root .sidebar .nav-link { color: var(--muted); border-radius: 12px; }
+:root .sidebar .nav-link:hover { color: var(--text); background: var(--surface); }
+:root .sidebar .nav-link.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 13%, var(--ink));
+}
+:root .sidebar .nav-link.active svg { color: var(--accent); }
+:root .sidebar .nav-link.active::before {
+  content: '';
+  position: absolute;
+  inset: 14px auto 14px 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+:root[data-theme="dark"] :is(.nav-label, .breadcrumb-parent, .page-heading > div > p:last-child, .page-footer) { color: var(--muted); }
+:root[data-theme="dark"] :is(.metric-card, .orders-panel, .getting-started, .module-placeholder, .integration-card, .welcome-banner, .inventory-sync) {
+  border: 1px solid var(--border);
+  background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 55%, var(--ink)));
+}
+:root[data-theme="dark"] .metric-value { color: var(--text); }
+:root[data-theme="dark"] :is(.icon-button, .sidebar-collapse-toggle, .prototype-badge) { background: var(--surface); border-color: var(--border); color: var(--muted); }
+:root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button, .primary-link) { border-radius: var(--list-control-radius); }
+:root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--text);
+}
+:root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link) {
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+:root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link):hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--paper));
+  color: var(--ink);
+}
+/* Ant controls draw focus on their own outer container, including checkbox/radio shells. */
+:root[data-theme="dark"] body.admin-panel :is(button, a, input, select, textarea, summary):focus-visible:not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+
+}
+:root[data-theme="dark"] dialog { border-radius: var(--radius-dialog); }
+:root[data-theme="dark"] .ao-table-scroll { position: relative; }
+/* Sidebar has one appearance regardless of the page theme. */
+:root .sidebar { color-scheme: dark; color: var(--text); --radius-control: 10px; }
+:root .sidebar .nav-label { color: var(--muted); }
+:root body.admin-panel .sidebar :is(.icon-button, .sidebar-collapse-toggle) { background: var(--surface); border-color: var(--border); color: var(--muted); }
+
+/* admin-ant: retained native controls and shell exceptions. */
+/* Shared Ant overrides. Values come from AdminAntProvider design tokens, including SSR. */
+.admin-panel .ao-pagination .ao-current-tab,
+.admin-panel .products-result > .ao-pagination .ao-current-tab {
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface)); color: var(--text); border-color: var(--accent);
+}
+.admin-panel .sellnexo-table-price {
+  font-size: var(--admin-ant-font-size);
+  line-height: var(--admin-ant-line-height);
+  font-variant-numeric: tabular-nums;
+}
+.admin-panel .offers-ant-panel .ant-table .offer-duration {
+  font-size: var(--admin-ant-font-size);
+}
+.admin-panel .offers-ant-panel .ant-table .offer-duration small {
+  font-size: var(--admin-ant-font-size-small);
+}
+/* Persistent active controls use the same accent as Ant's hover/focus tokens.
+   Only the outer shell is framed; nested search inputs stay borderless. */
+body.admin-panel .ant-select[data-filter-selected="true"]:not(.ant-select-disabled) > .ant-select-selector,
+body.admin-panel :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker)[data-filter-selected="true"]:not(.ant-input-affix-wrapper > .ant-input):not(:disabled, .ant-input-affix-wrapper-disabled, .ant-input-number-disabled, .ant-picker-disabled),
+body.admin-panel .ant-input-affix-wrapper:has(> .ant-input[data-filter-selected="true"]):not(.ant-input-affix-wrapper-disabled),
+body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"], [aria-expanded="true"], .ant-dropdown-open):not(:disabled) {
+  border-color: var(--accent);
 }

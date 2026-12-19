@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { DatabaseStore } from '../netlify/lib/database-store.ts';
+import { DatabaseStore } from '../backend/lib/database-store.ts';
 import { migrationAction, canonical } from '../scripts/lib/storage-migration.ts';
 
 test('migration excludes old products and removed connections but keeps history and publication locks', () => {

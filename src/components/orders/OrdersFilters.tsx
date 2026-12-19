@@ -1,4 +1,4 @@
-import { Button, Col, ConfigProvider, DatePicker, Form, Row, Select, theme } from 'antd';
+import { Button, DatePicker, Select, theme } from 'antd';
 import dayjs from 'dayjs';
 import type { OrderRow } from './OrderCells';
 import { orderPayment } from './OrderCells';
@@ -17,19 +17,16 @@ export function matchesOrderFilters(row: OrderRow, filters: OrderFilters) {
 
 export default function OrdersFilters({ rows, value, onChange, loading }: { rows: OrderRow[]; value: OrderFilters; onChange: (value: OrderFilters) => void; loading: boolean }) {
   const { token } = theme.useToken();
-  const filterLabel = (label: string) => <span className="orders-filter-label">{label}</span>;
   const shipping = [...new Set(rows.map(row => String(row.order.shipping_method || '__missing')))].sort((a, b) => a.localeCompare(b, 'pl'));
   const channels = [...new Set(rows.map(channelOf))];
   const names = { allegro: 'Allegro', woocommerce: 'WooCommerce', prestashop: 'PrestaShop' };
   const update = (key: keyof OrderFilters, next: string | undefined) => onChange({ ...value, [key]: next });
-  return <ConfigProvider componentSize="middle" theme={{ token: { controlHeight: 42, fontSize: 14 } }}><Form className="orders-filters" layout="vertical" component="div" aria-label="Filtry zamówień" style={{ padding: token.paddingSM, background: token.colorBgContainer, borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}` }}>
-    <Row gutter={[token.marginSM, token.marginXS]} align="bottom">
-      <Col xs={24} sm={12} lg={4}><Form.Item label={filterLabel('Złożone od')} style={{ marginBottom: 0 }}><DatePicker aria-label="Złożone od" placeholder="dd.mm.rrrr" format="DD.MM.YYYY" value={value.from ? dayjs(value.from) : null} disabled={loading} style={{ width: '100%' }} disabledDate={date => !!value.to && date.isAfter(dayjs(value.to), 'day')} onChange={date => update('from', date?.format('YYYY-MM-DD'))} /></Form.Item></Col>
-      <Col xs={24} sm={12} lg={4}><Form.Item label={filterLabel('do')} style={{ marginBottom: 0 }}><DatePicker aria-label="Złożone do" placeholder="dd.mm.rrrr" format="DD.MM.YYYY" value={value.to ? dayjs(value.to) : null} disabled={loading} style={{ width: '100%' }} disabledDate={date => !!value.from && date.isBefore(dayjs(value.from), 'day')} onChange={date => update('to', date?.format('YYYY-MM-DD'))} /></Form.Item></Col>
-      <Col xs={24} sm={12} lg={5}><Form.Item label={filterLabel('Wysyłka')} style={{ marginBottom: 0 }}><Select aria-label="Filtr wysyłki" placeholder="Wszystkie" allowClear showSearch optionFilterProp="label" disabled={loading} value={value.shipping} options={shipping.map(item => ({ value: item, label: item === '__missing' ? 'Brak danych o wysyłce' : item }))} onChange={next => update('shipping', next)} /></Form.Item></Col>
-      <Col xs={24} sm={12} lg={5}><Form.Item label={filterLabel('Płatność')} style={{ marginBottom: 0 }}><Select aria-label="Filtr płatności" placeholder="Wszystkie" allowClear disabled={loading} value={value.payment} options={[{ value: 'success', label: 'Opłacone' }, { value: 'processing', label: 'Za pobraniem' }, { value: 'warning', label: 'Nieopłacone' }, { value: 'default', label: 'Brak danych' }]} onChange={next => update('payment', next)} /></Form.Item></Col>
-      <Col xs={24} sm={12} lg={4}><Form.Item label={filterLabel('Kanał')} style={{ marginBottom: 0 }}><Select aria-label="Filtr kanału" placeholder="Wszystkie" allowClear disabled={loading} value={value.channel} options={channels.map(channel => ({ value: channel, label: names[channel] }))} onChange={next => update('channel', next)} /></Form.Item></Col>
-      <Col xs={24} sm={12} lg={2}><Button disabled={loading || !Object.values(value).some(Boolean)} onClick={() => onChange({})}>Wyczyść</Button></Col>
-    </Row>
-  </Form></ConfigProvider>;
+  return <div className="orders-filters grid grid-cols-1 items-end gap-3 p-3 min-[576px]:grid-cols-2 lg:grid-cols-[4fr_4fr_5fr_5fr_4fr_2fr]" aria-label="Filtry zamówień" style={{ background: token.colorBgContainer, borderBottom: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}` }}>
+      <DatePicker data-filter-selected={!!value.from} aria-label="Złożone od" placeholder="Złożone od" format="DD.MM.YYYY" value={value.from ? dayjs(value.from) : null} disabled={loading} className="w-full min-w-0" disabledDate={date => !!value.to && date.isAfter(dayjs(value.to), 'day')} onChange={date => update('from', date?.format('YYYY-MM-DD'))} />
+      <DatePicker data-filter-selected={!!value.to} aria-label="Złożone do" placeholder="Złożone do" format="DD.MM.YYYY" value={value.to ? dayjs(value.to) : null} disabled={loading} className="w-full min-w-0" disabledDate={date => !!value.from && date.isBefore(dayjs(value.from), 'day')} onChange={date => update('to', date?.format('YYYY-MM-DD'))} />
+      <Select className="w-full min-w-0" data-filter-selected={!!value.shipping} aria-label="Filtr wysyłki" placeholder="Wysyłka: wszystkie" allowClear showSearch optionFilterProp="label" disabled={loading} value={value.shipping} options={shipping.map(item => ({ value: item, label: item === '__missing' ? 'Brak danych o wysyłce' : item }))} onChange={next => update('shipping', next)} />
+      <Select className="w-full min-w-0" data-filter-selected={!!value.payment} aria-label="Filtr płatności" placeholder="Płatność: wszystkie" allowClear disabled={loading} value={value.payment} options={[{ value: 'success', label: 'Opłacone' }, { value: 'processing', label: 'Za pobraniem' }, { value: 'warning', label: 'Nieopłacone' }, { value: 'default', label: 'Brak danych' }]} onChange={next => update('payment', next)} />
+      <Select className="w-full min-w-0" data-filter-selected={!!value.channel} aria-label="Filtr kanału" placeholder="Kanał: wszystkie" allowClear disabled={loading} value={value.channel} options={channels.map(channel => ({ value: channel, label: names[channel] }))} onChange={next => update('channel', next)} />
+      <Button disabled={loading || !Object.values(value).some(Boolean)} onClick={() => onChange({})}>Wyczyść</Button>
+  </div>;
 }

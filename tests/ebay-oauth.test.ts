@@ -2,14 +2,14 @@ import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, unknown>();
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key) ?? null),
   setJSON: async (key: string, data: unknown) => { records.set(key, structuredClone(data)); },
   delete: async (key: string) => { records.delete(key); },
 }) } });
 
-const { EbayOAuth } = await import('../netlify/lib/ebay-oauth.ts');
-const { default: callbackHandler } = await import('../netlify/functions/ebay-callback.mts');
+const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
+const { default: callbackHandler } = await import('../backend/handlers/ebay-callback.mts');
 let requests: { url: string; init?: RequestInit }[] = [];
 let response: (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -55,7 +55,7 @@ test('inventory errors do not become an empty successful list', async () => {
 async function begin(client: InstanceType<typeof EbayOAuth>, owner = 'owner-1') {
   const start = await client.start(owner), consent = new URL(start.url);
   const state = consent.searchParams.get('state');
-  const request = new Request(`https://allsellio.netlify.app/api/ebay/callback?state=${state}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } });
+  const request = new Request(`https://sellnexo.pl/api/ebay/callback?state=${state}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } });
   return { start, consent, request };
 }
 
@@ -130,7 +130,7 @@ test('disconnect removes the server-side connection without exposing tokens', as
 
 test('public callback never redirects with authorization codes or provider details', async t => {
   const logs: unknown[] = []; t.mock.method(console, 'warn', (...args: unknown[]) => logs.push(args));
-  const result = await callbackHandler(new Request('https://allsellio.netlify.app/api/ebay/callback?state=bad&code=secret-code'));
+  const result = await callbackHandler(new Request('https://sellnexo.pl/api/ebay/callback?state=bad&code=secret-code'));
   assert.equal(result.status, 303); assert.equal(result.headers.get('cache-control'), 'no-store');
   assert.equal(result.headers.get('referrer-policy'), 'no-referrer');
   assert.match(result.headers.get('set-cookie') || '', /Max-Age=0/);

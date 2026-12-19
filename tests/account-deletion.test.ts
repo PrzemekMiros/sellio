@@ -20,7 +20,7 @@ mock.module('@supabase/supabase-js', { namedExports: { createClient: () => ({
 }) } });
 process.env.PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.SUPABASE_SECRET_KEY = 'test-secret';
-const { default: handler } = await import('../netlify/functions/account.mts');
+const { default: handler } = await import('../backend/handlers/account.mts');
 beforeEach(() => { authenticated = true; memberships = [{ organization_id: 'my-org', role: 'owner' }]; count = 0; ready = true; deletionError = null; deleted = []; membershipError = null; });
 const request = (method = 'DELETE', body: any = { confirmation: 'DELETE_MY_ACCOUNT', email: 'owner@example.com' }, headers: Record<string, string> = {}) => new Request('https://sellnexo.pl/api/account', { method, headers: { authorization: 'Bearer session', ...headers }, ...(method === 'DELETE' ? { body: JSON.stringify(body) } : {}) });
 test('only the authenticated account is deleted, never a supplied target', async () => {

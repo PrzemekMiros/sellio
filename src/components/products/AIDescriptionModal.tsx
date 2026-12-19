@@ -1,3 +1,4 @@
+import { panelModalWrapper, panelModalDialog, panelModalSlots } from '../ui/panel-modal-layout';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Alert, Button, Card, Col, Form, Input, Modal, Row, Segmented, Select, Skeleton, Space, Typography, theme } from 'antd';
 import './ai-description-modal.css';
@@ -98,7 +99,7 @@ function AIDescriptionModalContent() {
     } catch (reason) { if (current === revision.current) setError(reason instanceof Error ? reason.message : 'Nie udało się wygenerować opisu.'); }
     finally { if (current === revision.current) setGenerating(false); }
   };
-  return <Modal open={!!context} title="Generator opisów AI" onCancel={close} width={1100} zIndex={token.zIndexPopupBase + 100} getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body} wrapClassName="product-ai-modal-wrap" className="product-ai-modal" style={tokenStyles} styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }} footer={[
+  return <Modal open={!!context} title="Generator opisów AI" onCancel={close} width={1100} zIndex={token.zIndexPopupBase + 100} getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body} wrapClassName={`product-ai-modal-wrap ${panelModalWrapper}`} classNames={panelModalSlots} className={`product-ai-modal ${panelModalDialog} !max-w-[calc(100%-2*var(--ai-space))]`} style={tokenStyles} styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }} footer={[
     <Button key="cancel" onClick={close}>Anuluj</Button>,
     <Button key="apply" type="primary" disabled={!result || generating} onClick={() => { if (context && result) { context.apply(result); close(); } }}>Zastosuj w edytorze</Button>,
   ]}>

@@ -87,17 +87,17 @@ function OrdersTableContent() {
   const skeletonColumns = useMemo(() => layoutColumns.map(({ sorter, defaultSortOrder, ...column }, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })), [layoutColumns]);
   const loadingRows = Array.from({ length: 8 }, (_, index) => ({ key: `skeleton-${index}` }));
   const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === filteredRows.length && next.length > 0 } })); } };
-  const toolbar = <div className="orders-table-toolbar" aria-label="Narzędzia tabeli zamówień">
-    <Typography.Text className="orders-selection-count">{selected.length} zaznaczonych</Typography.Text>
-    <Select aria-label="Akcje" placeholder="Akcje" options={[{ value: 'change-status', label: 'Zmień status' }, { value: 'issue-invoices', label: 'Wystaw faktury' }]} disabled={state.loading || selected.length === 0} />
-    <Space className="orders-table-pagination" size={token.marginSM}>
+  const toolbar = <div className="orders-table-toolbar flex min-h-[62px] items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] p-[var(--list-cell-padding)] max-[760px]:flex-wrap" aria-label="Narzędzia tabeli zamówień">
+    <Typography.Text type="secondary" className="orders-selection-count whitespace-nowrap">{selected.length} zaznaczonych</Typography.Text>
+    <Select className="w-[220px]" aria-label="Akcje" placeholder="Akcje" options={[{ value: 'change-status', label: 'Zmień status' }, { value: 'issue-invoices', label: 'Wystaw faktury' }]} disabled={state.loading || selected.length === 0} />
+    <Space className="orders-table-pagination ml-auto items-center whitespace-nowrap max-[760px]:ml-0 max-[760px]:w-full max-[760px]:justify-between max-[760px]:overflow-x-auto" size={token.marginSM}>
       <Typography.Text strong>{filteredRows.length} zamówień</Typography.Text>
       <Typography.Text>Na stronę</Typography.Text>
-      <Select className="orders-page-size" aria-label="Liczba zamówień na stronę" value={pageSize} options={[25, 50, 100].map(size => ({ value: size, label: String(size) }))} onChange={nextSize => { setPage(1); setPageSize(nextSize); }} />
+      <Select className="orders-page-size w-[100px]" aria-label="Liczba zamówień na stronę" value={pageSize} options={[25, 50, 100].map(size => ({ value: size, label: String(size) }))} onChange={nextSize => { setPage(1); setPageSize(nextSize); }} />
       <Pagination current={page} pageSize={pageSize} total={filteredRows.length} showSizeChanger={false} onChange={nextPage => setPage(nextPage)} showLessItems />
     </Space>
   </div>;
-  const statusTabs = <div className="offers-ant-statuses" role="group" aria-label="Status zamówień">
+  const statusTabs = <div className="offers-ant-statuses flex gap-1 p-[8px_12px] [overflow-x:auto]" role="group" aria-label="Status zamówień">
     {statusFilterItems.map(item => <Button key={item.key} type="text" className={statusFilter === item.key ? 'is-active' : undefined} disabled={state.loading} aria-label={`Pokaż zamówienia: ${item.label} (${statusCounts[item.key]})`} aria-pressed={statusFilter === item.key} onClick={() => changeStatusFilter(item.key)}>
       {item.label}<span className={`offer-count offer-count-${item.key === 'all' || item.key === 'new' ? 'active' : item.key === 'to_ship' ? 'activating' : item.key === 'shipped' ? 'inactive' : 'error'}`}>{statusCounts[item.key]}</span>
     </Button>)}

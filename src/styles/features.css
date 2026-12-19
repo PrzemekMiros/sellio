@@ -592,10 +592,8 @@
   .feature-visual .template-copy strong {
     font-size: 20px;
   }
-  .feature-visual .template-feature {
-    font-size: 8px;
-  }
-  .feature-visual .template-image span {
+  .feature-visual .template-feature,
+.feature-visual .template-image span {
     font-size: 8px;
   }
   .feature-visual .template-tools {

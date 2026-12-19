@@ -1,4 +1,5 @@
 ---
+import '../styles/table-skeleton.css';
 import ProductsTable from './products/ProductsTable';
 import ProductsTableStyles from './products/ProductsTableStyles.astro';
 import ProductEditorBody from './products/ProductEditorBody';
@@ -7,11 +8,10 @@ import BulkAIDescriptionModal from './products/BulkAIDescriptionModal';
 import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
 import '../styles/product-editor.css';
-import '../styles/product-list.css';
 ---
-<section class="wordpress-products" aria-labelledby="wordpress-products-title">
+<section class="wordpress-products overflow-hidden p-0 rounded-[var(--list-radius)] bg-[var(--surface)]" aria-labelledby="wordpress-products-title">
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
-  <p class="integration-feedback" role="status" data-products-feedback></p>
+  <p class="integration-feedback !m-0 !min-h-0 !px-[26px] !py-0 [&:not(:empty)]:!py-3.5 [&:not(:empty)]:border-b [&:not(:empty)]:border-[var(--border)]" role="status" data-products-feedback></p>
   <ProductsTableStyles />
   <ProductsTable client:load />
 </section>
@@ -21,7 +21,7 @@ import '../styles/product-list.css';
 <ProductSaveModal client:only="react" />
 <BulkAIDescriptionModal client:event="bulk-ai:open,bulk-ai:update,bulk-ai:close" />
 <AIDescriptionModal client:event="product-ai:open" />
-<dialog class="product-associations-dialog" data-product-associations aria-labelledby="product-associations-title">
+<dialog class="product-associations-dialog [position:fixed] [inset:24px_auto_auto_calc(var(--sidebar-width)_+_24px)] w-[calc(100vw_-_var(--sidebar-width)_-_48px)] h-[calc(100dvh_-_48px)] max-w-[none] min-h-0 max-h-[none] m-0 p-0 overflow-hidden" data-product-associations aria-labelledby="product-associations-title">
   <form method="dialog" class="associations-header">
     <h2 id="product-associations-title" data-associations-title>Powiązania produktu</h2>
     <button class="icon-button" value="cancel" aria-label="Zamknij powiązania">×</button>
@@ -29,14 +29,14 @@ import '../styles/product-list.css';
   <div class="associations-content">
     <div class="associations-notice"><Icon name="info" size={19} /><p>Produkt z katalogu Sellio możesz powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace.</p></div>
     <section class="associations-card" aria-labelledby="external-associations-title">
-      <header><h3 id="external-associations-title">Powiązania z magazynami zewnętrznymi</h3><div class="associations-actions"><button type="button" data-association-action="add"><Icon name="link" size={14} />Dodaj powiązanie</button><button type="button" data-association-action="create"><span aria-hidden="true">＋</span>Utwórz produkt w sklepie</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
-      <div class="associations-table-wrap"><table><thead><tr><th>Integracja</th><th>ID produktu</th><th>ID wariantu</th><th>Stan w sklepie</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-associations-body></tbody></table></div>
+      <header><h3 id="external-associations-title">Powiązania z magazynami zewnętrznymi</h3><div class="associations-actions flex flex-wrap justify-end gap-[var(--space-1)] [@media(max-width:640px)]:justify-start"><button type="button" data-association-action="add"><Icon name="link" size={14} />Dodaj powiązanie</button><button type="button" data-association-action="create"><span aria-hidden="true">＋</span>Utwórz produkt w sklepie</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
+      <div class="associations-table-wrap w-full max-w-[100%] [overflow-x:auto]"><table><thead><tr><th>Integracja</th><th>ID produktu</th><th>ID wariantu</th><th>Stan w sklepie</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-associations-body></tbody></table></div>
     </section>
     <section class="associations-card marketplace-associations" aria-labelledby="marketplace-associations-title">
-      <header><h3 id="marketplace-associations-title">Powiązania z ofertami marketplace</h3><div class="associations-actions"><button type="button" data-association-action="offer"><span aria-hidden="true">＋</span>Wystaw produkt</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
-      <p class="associations-empty" data-associations-marketplace>Brak powiązanych ofert marketplace.</p>
+      <header><h3 id="marketplace-associations-title">Powiązania z ofertami marketplace</h3><div class="associations-actions flex flex-wrap justify-end gap-[var(--space-1)] [@media(max-width:640px)]:justify-start"><button type="button" data-association-action="offer"><span aria-hidden="true">＋</span>Wystaw produkt</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
+      <p class="associations-empty m-0 p-[18px_26px]" data-associations-marketplace>Brak powiązanych ofert marketplace.</p>
     </section>
-    <p class="integration-feedback associations-feedback" role="status" data-associations-feedback></p>
+    <p class="integration-feedback associations-feedback min-h-5 m-[16px_2px_0]" role="status" data-associations-feedback></p>
   </div>
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
@@ -44,7 +44,7 @@ import '../styles/product-list.css';
   import { sanitizeProductHtml as sanitizeEditorHtml } from '../lib/sanitize-product-html';
   import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
   import type { CatalogQuery } from '../lib/products-table-store';
-  import { authenticatedFetch } from "../lib/auth";
+  import { authenticatedFetch, isLocalPreview } from "../lib/auth";
   import { productTable, productKey } from "../lib/products-table-store";
   import { productSave } from '../lib/product-save-store';
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string; credentials: { backend_url?: string } };
@@ -64,6 +64,7 @@ import '../styles/product-list.css';
   let editorValueHydrator: (() => void) | null = null;
   let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
   let editorMediaDirty = false;
+  let mediaUploading = false;
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
@@ -218,17 +219,17 @@ import '../styles/product-list.css';
     } else { const empty = document.createElement('p'); empty.className = 'product-editor-empty'; empty.textContent = product.type === 'variable' ? 'Brak wariantów w aktualnie załadowanym katalogu.' : product.type === 'variation' ? 'Ten produkt jest wariantem. Produkt nadrzędny znajdziesz w zakładce Relacje.' : 'Ten produkt nie ma załadowanych wariantów.'; variantsTarget.append(empty); }
     const gallery = editor.querySelector<HTMLElement>('[data-editor-media]')!; gallery.replaceChildren();
     if (!editorMediaDirty) editorImages = (Array.isArray(product.images) ? product.images : []).flatMap((image: Record<string, any>) => {
-      try { const url = new URL(image.url); return ['https:', 'http:'].includes(url.protocol) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '', ...(image.id != null ? { id: String(image.id) } : {}), ...(image.uploaded === true ? { uploaded: true } : {}) }] : []; } catch { return []; }
+      try { const url = new URL(image.url); return (['https:', 'http:'].includes(url.protocol) || (isLocalPreview() && /^data:image\/(jpeg|png|webp|gif);base64,/.test(image.url))) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '', ...(image.id != null ? { id: String(image.id) } : {}), ...(image.uploaded === true ? { uploaded: true } : {}) }] : []; } catch { return []; }
     }).slice(0, 16);
     const uploadInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
     const uploadLabel = editor.querySelector<HTMLElement>('[data-media-upload-label]')!;
     const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
-    const canUpload = editorConnection?.provider === 'wordpress';
+    const canUpload = Boolean(editorConnection);
     uploadLabel.hidden = !canUpload;
     mediaFeedback.textContent = canUpload
       ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Nowe zdjęcia są zapisywane w Sellnexo. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.`
-      : 'Wgrywanie zdjęć jest dostępne dla połączonego sklepu WooCommerce.';
-    uploadInput.disabled = !canUpload || editorImages.length >= 16;
+      : 'Wybierz produkt, aby dodać zdjęcia.';
+    uploadInput.disabled = mediaUploading || !canUpload || editorImages.length >= 16;
     for (let index = 0; index < 16; index++) {
       const slot = document.createElement('div'); slot.className = 'product-media-slot';
       slot.dataset.mediaIndex = String(index);
@@ -531,7 +532,7 @@ import '../styles/product-list.css';
   const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
   mediaGallery.addEventListener('click', event => {
     const remove = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-media-remove]');
-    if (!remove || !editorProduct) return;
+    if (!remove || !editorProduct || mediaUploading) return;
     const index = Number(remove.dataset.mediaRemove);
     if (!Number.isInteger(index) || index < 0 || index >= editorImages.length) return;
     editorImages.splice(index, 1); editorMediaDirty = true; renderProductDetails(editorProduct);
@@ -554,6 +555,7 @@ import '../styles/product-list.css';
   });
   mediaGallery.addEventListener('drop', event => {
     event.preventDefault();
+    if (mediaUploading) return;
     const target = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
     const sourceIndex = Number(event.dataTransfer?.getData('text/plain'));
     const targetIndex = Number(target?.dataset.mediaIndex);
@@ -569,28 +571,35 @@ import '../styles/product-list.css';
     mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
   });
   mediaInput.addEventListener('change', async () => {
-    if (!editorProduct || !editorConnection) return;
+    if (!editorProduct || !editorConnection || mediaUploading) return;
     const files = Array.from(mediaInput.files || []); mediaInput.value = '';
     if (files.length > 16 - editorImages.length) { mediaFeedback.textContent = `Możesz dodać jeszcze ${16 - editorImages.length} zdjęć.`; return; }
     const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
     const saved = editorConnection, productId = String(editorProduct.id);
-    mediaInput.disabled = true;
+    const uploadingProduct = editorProduct;
+    const images = editorImages.map(image => ({ ...image }));
+    const startCount = images.length;
+    mediaUploading = true; mediaInput.disabled = true;
     try {
       for (const file of files) {
         if (!allowed.has(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Wybierz JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.');
-        mediaFeedback.textContent = `Wgrywanie zdjęcia ${editorImages.length + 1} z ${editorImages.length + files.length}…`;
+        mediaFeedback.textContent = `Wgrywanie zdjęcia ${images.length + 1} z ${startCount + files.length}…`;
         const body = new FormData(); body.append('file', file, file.name);
-        const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/wordpress/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(productId)}/media`, { method: 'POST', body });
+        const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(productId)}/media`, { method: 'POST', body });
         const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się wgrać zdjęcia.');
-        editorImages.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
-        editorMediaDirty = true;
-        renderProductDetails(editorProduct);
-        await saveMediaToSellnexo(saved, productId, editorImages);
-        editorProduct.images = editorImages.map(image => ({ ...image }));
+        images.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
+        await saveMediaToSellnexo(saved, productId, images);
+        uploadingProduct.images = images.map(image => ({ ...image }));
+        invalidateCatalogCache();
+        if (editorProduct === uploadingProduct) {
+          editorImages = images.map(image => ({ ...image }));
+          editorMediaDirty = true;
+          renderProductDetails(uploadingProduct);
+        }
       }
-      mediaFeedback.textContent = 'Zdjęcia wgrano i zapisano w Sellnexo. Możesz zmienić ich kolejność, a następnie kliknąć „Zapisz”.';
-    } catch (error) { mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
-    finally { mediaInput.disabled = editorConnection?.provider !== 'wordpress' || editorImages.length >= 16; }
+      if (editorProduct === uploadingProduct) mediaFeedback.textContent = 'Zdjęcia wgrano i zapisano w Sellnexo. Możesz zmienić ich kolejność, a następnie kliknąć „Zapisz”.';
+    } catch (error) { if (editorProduct === uploadingProduct) mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
+    finally { mediaUploading = false; mediaInput.disabled = !editorConnection || editorImages.length >= 16; }
   });
   const openAdjacentProduct = (direction: number) => {
     const currentProduct = editorProduct;

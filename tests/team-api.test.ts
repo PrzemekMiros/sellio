@@ -146,7 +146,7 @@ process.env.PUBLIC_SUPABASE_URL = 'https://database.example.com';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'pub-key';
 process.env.SUPABASE_SECRET_KEY = 'secret-key';
 
-const { default: handler } = await import('../netlify/functions/team.mts');
+const { default: handler } = await import('../backend/handlers/team.mts');
 
 beforeEach(() => {
   users.clear();
@@ -161,7 +161,7 @@ beforeEach(() => {
   memberships.push({ organization_id: 'org-1', user_id: 'admin-1', role: 'owner', created_at: '2026-11-29T10:00:00Z' });
 });
 
-const teamReq = (method = 'GET', body?: unknown) => new Request('https://allsellio.netlify.app/api/team', {
+const teamReq = (method = 'GET', body?: unknown) => new Request('https://sellnexo.pl/api/team', {
   method,
   headers: { Authorization: 'Bearer token', 'Content-Type': 'application/json' },
   ...(body ? { body: JSON.stringify(body) } : {}),
@@ -206,7 +206,7 @@ test('POST /api/team resends invite for unconfirmed member and recovery link for
   recreated.email_confirmed_at = '2026-11-29T21:15:00Z';
   const resendConfirmed = await handler(teamReq('POST', { email: 'pending@example.com', full_name: 'Pending User', role: 'admin' }));
   assert.equal(resendConfirmed.status, 200);
-  assert.ok(calls.some(c => c.startsWith('resetPasswordForEmail:pending@example.com:https://allsellio.netlify.app/logowanie?zaproszenie=1')));
+  assert.ok(calls.some(c => c.startsWith('resetPasswordForEmail:pending@example.com:https://sellnexo.pl/logowanie?zaproszenie=1')));
 });
 
 test('POST /api/team refuses to steal a user belonging to a different organization', async () => {

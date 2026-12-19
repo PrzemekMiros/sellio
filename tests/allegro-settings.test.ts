@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadAllegroSettings } from '../netlify/lib/allegro-settings.ts';
+import { loadAllegroSettings } from '../backend/lib/allegro-settings.ts';
 
 test('loads and sorts Allegro shipping, return and complaint settings', async () => {
   const responses: Record<string, unknown> = {

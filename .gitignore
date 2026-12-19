@@ -10,11 +10,9 @@ playwright-report/
 .env.*
 !.env.example
 
-# Local Netlify folder
-.netlify
 
-# Rebuilt from public HTML before Netlify bundles Edge Functions
-netlify/generated/
+# Generated backend artifacts
+backend/generated/
 
 # Generated local UI screenshots
 .tmp-*.png

@@ -44,7 +44,7 @@ export function ProductsCell({ row }: { row: OrderRow }) {
       const shortage = Number(item.missing_quantity);
       return <div key={item.id || index} className="orders-product-line" style={{ gap: token.marginXS }}>
         <Avatar shape="square" size={token.controlHeightSM} src={image} icon={<PictureOutlined />} />
-        <div><Typography.Text className="orders-product-title">{item.quantity ?? 1} × {item.name || 'Produkt'}</Typography.Text>
+        <div><Typography.Text className="orders-product-title [font-weight:var(--list-title-weight)]">{item.quantity ?? 1} × {item.name || 'Produkt'}</Typography.Text>
           {Number.isFinite(shortage) && shortage > 0 && <div><Tag color="error">brak {shortage}</Tag></div>}
         </div>
       </div>;

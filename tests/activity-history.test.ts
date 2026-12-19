@@ -11,7 +11,7 @@ mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: Req
   return Response.json(rows);
 });
 
-const { activityCutoff, pruneActivity, readActivity } = await import('../netlify/lib/activity-history.ts');
+const { activityCutoff, pruneActivity, readActivity } = await import('../backend/lib/activity-history.ts');
 const request = new Request('https://app.example/v1/admin/activity', { headers: { Authorization: 'Bearer user-token' } });
 const now = Date.parse('2026-12-13T16:00:00Z');
 

@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { httpServer, listen } from './http-adapter.mjs';
-import { wantsMarkdown } from '../netlify/lib/markdown-negotiation.js';
+import { wantsMarkdown } from './lib/markdown-negotiation.js';
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

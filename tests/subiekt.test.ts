@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { subiektProducts } from '../netlify/lib/subiekt.ts';
+import { subiektProducts } from '../backend/lib/subiekt.ts';
 const product = { id: '12', name: 'Towar', sku: 'SKU', price: 12.3, stock: 0, currency: 'PLN', active: true };
 test('preserves stable source IDs, gross price and zero inventory', () => {
   const [row] = subiektProducts({ version: 1, products: [product] });

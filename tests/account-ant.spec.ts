@@ -6,7 +6,7 @@ test('account demo uses Ant forms, validates inputs and blocks real changes', as
   await page.goto('/demo/ustawienia/dane-konta');
   await expect(page.getByLabel('Imię i nazwisko',{exact:true})).toHaveValue('Podgląd lokalny');
   await expect(page.getByLabel('Adres e-mail',{exact:true})).toHaveAttribute('readonly','');
-  await expect(page.getByLabel('Imię i nazwisko',{exact:true})).toHaveCSS('min-height','48px');
+  expect(await page.getByLabel('Imię i nazwisko',{exact:true}).evaluate(element => element.getBoundingClientRect().height)).toBeCloseTo(48, 0);
   await page.getByLabel('Imię i nazwisko',{exact:true}).fill('A');
   await page.getByRole('button',{name:'Zapisz dane'}).click();
   await expect(page.getByText('Imię i nazwisko musi mieć od 2 do 120 znaków.')).toBeVisible();
@@ -74,6 +74,6 @@ test('account initial production HTML has Ant styles',async({browser})=>{
   const page=await context.newPage();
   await page.goto('http://localhost:4321/demo/ustawienia/dane-konta');
   await expect(page.locator('.account-ant .ant-card').first()).toHaveCSS('border-top-style','solid');
-  await expect(page.locator('[data-account-fullname]')).toHaveCSS('min-height','48px');
+  expect(await page.locator('[data-account-fullname]').evaluate(element => element.getBoundingClientRect().height)).toBeCloseTo(48, 0);
   await context.close();
 });

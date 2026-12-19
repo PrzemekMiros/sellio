@@ -11,6 +11,8 @@ for (const width of [1440, 1024, 768, 320]) {
     await expect(page.locator('astro-island[component-url*="DesignSystemApp"][ssr]')).toHaveCount(0);
     const tab = async (name: string) => {
       const target = page.getByRole('tab', { name: new RegExp(`${name}$`) });
+      // Astro removes its SSR flag before rc-tabs finishes attaching its panel IDs.
+      await expect(target).toHaveAttribute('aria-controls', /-panel-/);
       await target.focus();
       await target.press('Enter');
       await expect(target).toHaveAttribute('aria-selected', 'true');
@@ -37,7 +39,7 @@ for (const width of [1440, 1024, 768, 320]) {
     await page.getByTitle('Brak wyników', { exact: true }).click();
     await expect(table.locator('.ant-table-row')).toHaveCount(0);
     await tab('Formularze');
-    await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveCSS('min-height', '48px');
+    expect(await page.getByLabel('Imię i nazwisko', { exact: true }).evaluate(element => element.getBoundingClientRect().height)).toBeCloseTo(48, 0);
     await page.getByLabel('Imię i nazwisko', { exact: true }).fill('');
     await page.getByRole('button', { name: /Zapisz dane$/ }).click();
     await expect(page.getByText('Podaj imię i nazwisko (minimum 2 znaki).')).toBeVisible();

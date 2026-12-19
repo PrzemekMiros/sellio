@@ -66,7 +66,7 @@ test('separate built artifacts enforce public/panel ownership and preserve CSP, 
   assert.equal((await fetch(`${panel}/`, { redirect: 'manual' })).headers.get('location'), `${appOrigin}/admin/`);
   assert.equal((await fetch(`${panel}/cennik`, { redirect: 'manual' })).headers.get('location'), `${siteOrigin}/cennik`);
 });
-test('bundled API starts without Netlify and keeps authentication plus OAuth subdomain redirects', async t => {
+test('bundled API starts as a standalone Node server and keeps authentication plus OAuth subdomain redirects', async t => {
   const reserve = httpServer(() => new Response(), { origin: appOrigin }); reserve.listen(0, '127.0.0.1'); await once(reserve, 'listening');
   const port = reserve.address().port; await new Promise(resolve => reserve.close(resolve));
   const child = spawn(process.execPath, ['dist-hostinger/runtime/api.mjs'], { env: {
@@ -89,7 +89,7 @@ test('bundled API starts without Netlify and keeps authentication plus OAuth sub
   assert.equal((await fetch(`${base}/api/account`)).status, 401);
   assert.equal((await fetch(`${base}/api/team`)).status, 401);
   assert.equal((await fetch(`${base}/v1/connector/connection`)).status, 401);
-  assert.equal((await fetch(`${base}/.netlify/functions/admin`)).status, 404);
+  assert.equal((await fetch(`${base}/.private/handlers/admin`)).status, 404);
   for (const provider of ['allegro', 'ebay']) {
     const response = await fetch(`${base}/api/${provider}/callback?code=secret`, { redirect: 'manual' });
     assert.equal(response.status, 303);

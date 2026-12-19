@@ -20,7 +20,7 @@ export default defineConfig({
         const env = loadEnv('production', process.cwd(), 'PUBLIC_');
         const url = env.PUBLIC_SUPABASE_URL;
         const key = env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-        // Netlify may redact secret values when building outside its servers.
+        // Reject masked configuration values from build environments.
         // Never ship those placeholders as browser configuration.
         if (url) {
           let valid = false;

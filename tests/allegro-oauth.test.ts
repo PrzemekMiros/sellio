@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 
 const records = new Map<string, { data: any; etag: string }>();
 let revision = 0;
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key)?.data ?? null),
   getWithMetadata: async (key: string) => structuredClone(records.get(key) ?? null),
   setJSON: async (key: string, data: any, options: { onlyIfNew?: boolean; onlyIfMatch?: string } = {}) => {
@@ -15,15 +15,15 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
   delete: async (key: string) => { records.delete(key); },
   list: async ({ prefix }: { prefix: string }) => ({ blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }),
 }) } });
-const { AllegroOAuth } = await import('../netlify/lib/allegro-oauth.ts');
-const { default: callbackHandler } = await import('../netlify/functions/allegro-callback.mts');
+const { AllegroOAuth } = await import('../backend/lib/allegro-oauth.ts');
+const { default: callbackHandler } = await import('../backend/handlers/allegro-callback.mts');
 let requests: { url: string; init?: RequestInit }[];
 let response: (url: string, init?: RequestInit) => Promise<Response>;
 beforeEach(() => {
   records.clear(); revision = 0; requests = [];
   process.env.ALLEGRO_CLIENT_ID = 'test-application'; process.env.ALLEGRO_CLIENT_SECRET = 'test-client-secret';
   process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-  process.env.ALLEGRO_USER_AGENT = 'Sellio/0.1.0 (+https://allsellio.netlify.app/integracja-allegro/)';
+  process.env.ALLEGRO_USER_AGENT = 'Sellio/0.1.0 (+https://sellnexo.pl/integracja-allegro/)';
   response = async (url: string) => url.endsWith('/token') ? Response.json({ access_token: 'access-secret', refresh_token: 'refresh-secret', expires_in: 43200 }) : Response.json({ id: 'allegro-user', login: 'Sklep-testowy' });
 });
 const service = () => new AllegroOAuth((async (url: string, init?: RequestInit) => { requests.push({ url, init }); return response(url, init); }) as typeof fetch);
@@ -38,7 +38,7 @@ test('REST 429 blocks other function instances and never retries a publication',
 });
 async function begin(client: InstanceType<typeof AllegroOAuth>, owner = 'owner-1') {
   const start = await client.start(owner), url = new URL(start.url);
-  return { start, url, request: new Request(`https://allsellio.netlify.app/api/allegro/callback?state=${url.searchParams.get('state')}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } }) };
+  return { start, url, request: new Request(`https://sellnexo.pl/api/allegro/callback?state=${url.searchParams.get('state')}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } }) };
 }
 test('missing application configuration disables connect without leaking credentials', async () => {
   delete process.env.ALLEGRO_CLIENT_SECRET;
@@ -180,7 +180,7 @@ test('concurrent workers cannot refresh the same token simultaneously', async ()
   await client.check('owner-1'); assert.equal(concurrentBlocked, true);
 });
 test('public callback strips codes and returns a safe error on invalid state', async () => {
-  const result = await callbackHandler(new Request('https://allsellio.netlify.app/api/allegro/callback?code=secret-code&state=bad'));
+  const result = await callbackHandler(new Request('https://sellnexo.pl/api/allegro/callback?code=secret-code&state=bad'));
   assert.equal(result.status, 303); assert.match(result.headers.get('location')!, /allegro=failed/);
   assert.ok(![...result.headers].flat().join('').includes('secret-code'));
   assert.equal(result.headers.get('referrer-policy'), 'no-referrer');

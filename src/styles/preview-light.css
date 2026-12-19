@@ -7,10 +7,7 @@
   color-scheme: light;
 }
 
-.product-preview.preview-dashboard > .preview-bar {
-  display: none;
-}
-
+.product-preview.preview-dashboard > .preview-bar,
 .hero-preview:has(.product-preview.preview-dashboard) .preview-caption {
   display: none;
 }

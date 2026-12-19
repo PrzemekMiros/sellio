@@ -2,17 +2,15 @@
 import AllegroOffersTable from './allegro/AllegroOffersTable';
 import OfferUpdateModal from './allegro/OfferUpdateModal';
 import AllegroOffersFallback from './allegro/AllegroOffersFallback.astro';
-import '../styles/allegro-offers-ant.css';
 import '../styles/table-skeleton.css';
 import '../styles/allegro-listing.css';
-import '../styles/allegro-management.css';
 ---
-<section class="al-listing ao" data-offer-manager aria-label="Zarządzanie ofertami Allegro">
+<section class="al-listing ao grid gap-0 min-w-0" data-offer-manager aria-label="Zarządzanie ofertami Allegro">
   <AllegroOffersTable client:only="react">
     <AllegroOffersFallback slot="fallback" />
   </AllegroOffersTable>
-  <p class="ao-source-note">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian. Wystaw zaznaczone szkice” automatycznie używa aktualnego opisu zapisanego w powiązanym produkcie Sellnexo.</p>
-  <section class="ao-update-results" data-results-panel tabindex="-1" hidden aria-label="Wyniki aktualizacji">
+  <p class="ao-source-note !my-3 !text-xs">Zaktualizuj opis i zdjęcia zaznaczonych ofert danymi powiązanych produktów w Sellnexo. Cena, ilość i produkt katalogowy Allegro pozostają bez zmian. Wystaw zaznaczone szkice” automatycznie używa aktualnego opisu zapisanego w powiązanym produkcie Sellnexo.</p>
+  <section class="ao-update-results mt-[1rem] p-[1rem] border border-[var(--border)] rounded-[var(--radius-card)] bg-[var(--surface)] hidden:!hidden [&_h2]:!text-base [&_h2]:!mb-3 [&_li]:my-2 [&_li]:[overflow-wrap:anywhere] [&_[data-state=error]]:text-[color-mix(in_srgb,var(--danger)_70%,var(--text))] [&_[data-state=unknown]]:text-[color-mix(in_srgb,var(--danger)_70%,var(--text))]" data-results-panel tabindex="-1" hidden aria-label="Wyniki aktualizacji">
     <h2>Aktualizacja ofert</h2>
     <p data-update-progress role="status" aria-live="polite"></p>
     <ul data-update-results></ul>
@@ -20,26 +18,26 @@ import '../styles/allegro-management.css';
   </section>
   <OfferUpdateModal client:event="offer-update:open,offer-update:close" />
   <div data-update-popup hidden aria-hidden="true">
-    <div class="ao-popup-mark" aria-hidden="true">s<span>.</span></div>
+    <div class="ao-popup-mark grid relative w-10 h-10 mb-4 place-content-center rounded-xl bg-[var(--accent)] text-[var(--ink)] text-[30px] font-extrabold [&>span]:hidden" aria-hidden="true">s<span>.</span></div>
     <h2 id="ao-update-title" data-update-title>Aktualizacja ofert</h2>
     <p id="ao-update-summary" data-update-summary></p>
     <p class="ao-popup-progress" data-update-live-progress role="status" aria-live="polite" hidden></p>
     <ul class="ao-popup-results" data-update-popup-results hidden></ul>
     <p class="ao-popup-note">Szczegółowe wyniki znajdziesz pod tabelą ofert.</p>
-    <div class="ao-popup-actions">
+    <div class="ao-popup-actions flex flex-wrap justify-end gap-2 mt-6 [&>.al-button]:flex-auto">
       <button class="al-button" type="button" data-update-details>Zobacz szczegóły</button>
       <button class="al-button al-primary" type="button" data-update-dismiss autofocus>Rozumiem</button>
     </div>
   </div>
-  <dialog class="ao-update-popup ao-repair-popup" data-repair-popup aria-labelledby="ao-repair-title">
-    <form data-repair-form>
-      <div class="ao-repair-header"><h2 id="ao-repair-title">Popraw szkic oferty</h2><button class="ao-repair-close" type="button" data-repair-close aria-label="Zamknij okno">×</button></div>
+  <dialog class="ao-update-popup ao-repair-popup fixed inset-0 m-auto !max-h-[calc(100dvh-2rem)] overflow-auto box-border border border-[var(--border)] rounded-[var(--radius-dialog)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-card)] backdrop:bg-[color-mix(in_srgb,var(--black)_65%,transparent)] [&_h2]:!m-[0_0_12px] [&_h2]:!text-xl [&_p]:!leading-[1.6] [&_p]:[overflow-wrap:anywhere] !w-[min(90rem,calc(100vw-2rem))] !p-[clamp(1.25rem,3vw,2rem)] min-[901px]:!start-[var(--sidebar-width)] min-[901px]:!w-[min(90rem,calc(100vw-var(--sidebar-width)-2rem))]" data-repair-popup aria-labelledby="ao-repair-title">
+    <form data-repair-form class="grid grid-cols-2 gap-4 [&>p]:col-span-full [&>.ao-popup-actions]:col-span-full max-[640px]:grid-cols-1 max-[640px]:[&>*]:col-span-1">
+      <div class="ao-repair-header flex items-center justify-between gap-[1rem] col-span-full [&>h2]:!m-0"><h2 id="ao-repair-title">Popraw szkic oferty</h2><button class="ao-repair-close !grid place-items-center shrink-0 basis-10 !size-10 !p-0 !border !border-[var(--border)] !rounded-full !text-[var(--text)] !bg-[var(--surface)] !text-[1.65rem] !leading-none cursor-pointer hover:!border-[var(--accent)] hover:!text-[var(--accent)] focus-visible:!border-[var(--accent)] focus-visible:!text-[var(--accent)] focus-visible:!outline-none" type="button" data-repair-close aria-label="Zamknij okno">×</button></div>
       <p data-repair-message role="status" aria-live="polite"></p>
-      <label class="ao-repair-field">Producent części<input name="manufacturerPart" maxlength="100" placeholder="Wartość parametru wymagana przez kategorię" /></label>
-      <label class="ao-repair-field">Producent odpowiedzialny (GPSR)<input name="responsibleProducerName" maxlength="50" placeholder="Nazwa producenta zapisana na koncie Allegro" /></label>
-      <label class="ao-repair-field">Informacja o bezpieczeństwie<textarea name="safetyInformation" rows="4" maxlength="5000" placeholder="Wymagana informacja dotycząca bezpieczeństwa produktu"></textarea></label>
-      <fieldset class="ao-repair-field ao-repair-product"><legend>Powiązanie z produktem Allegro</legend><div class="ao-repair-search"><input name="productPhrase" type="search" placeholder="Wpisz nazwę produktu lub EAN" /><button class="al-button" type="button" data-repair-search>Szukaj</button></div><div data-repair-products></div><input name="productId" type="hidden" /><input name="productCategoryId" type="hidden" /><small data-repair-selected>Nie zmieniono produktu.</small></fieldset>
-      <div class="ao-popup-actions"><button class="al-button" type="button" data-repair-cancel>Anuluj</button><button class="al-button al-primary" type="submit" data-repair-save>Zapisz poprawki</button></div>
+      <label class="ao-repair-field grid gap-[.375rem] min-w-0 !text-[13px] !font-semibold [&_input]:w-full [&_input]:box-border [&_textarea]:w-full [&_textarea]:box-border [&_small]:text-[var(--muted)] [&_small]:font-normal">Producent części<input name="manufacturerPart" maxlength="100" placeholder="Wartość parametru wymagana przez kategorię" /></label>
+      <label class="ao-repair-field grid gap-[.375rem] min-w-0 !text-[13px] !font-semibold [&_input]:w-full [&_input]:box-border [&_textarea]:w-full [&_textarea]:box-border [&_small]:text-[var(--muted)] [&_small]:font-normal">Producent odpowiedzialny (GPSR)<input name="responsibleProducerName" maxlength="50" placeholder="Nazwa producenta zapisana na koncie Allegro" /></label>
+      <label class="ao-repair-field grid gap-[.375rem] min-w-0 !text-[13px] !font-semibold [&_input]:w-full [&_input]:box-border [&_textarea]:w-full [&_textarea]:box-border [&_small]:text-[var(--muted)] [&_small]:font-normal">Informacja o bezpieczeństwie<textarea name="safetyInformation" rows="4" maxlength="5000" placeholder="Wymagana informacja dotycząca bezpieczeństwa produktu"></textarea></label>
+      <fieldset class="ao-repair-field ao-repair-product grid gap-[.375rem] min-w-0 !text-[13px] !font-semibold [&_input]:w-full [&_input]:box-border [&_textarea]:w-full [&_textarea]:box-border [&_small]:text-[var(--muted)] [&_small]:font-normal col-span-full"><legend>Powiązanie z produktem Allegro</legend><div class="ao-repair-search flex gap-[.5rem] [&>input]:flex-1 [&>input]:min-w-0"><input name="productPhrase" type="search" placeholder="Wpisz nazwę produktu lub EAN" /><button class="al-button" type="button" data-repair-search>Szukaj</button></div><div data-repair-products class="grid gap-1.5 max-h-40 overflow-auto"></div><input name="productId" type="hidden" /><input name="productCategoryId" type="hidden" /><small data-repair-selected>Nie zmieniono produktu.</small></fieldset>
+      <div class="ao-popup-actions flex flex-wrap justify-end gap-2 mt-6 [&>.al-button]:flex-auto"><button class="al-button" type="button" data-repair-cancel>Anuluj</button><button class="al-button al-primary" type="submit" data-repair-save>Zapisz poprawki</button></div>
     </form>
   </dialog>
 </section>

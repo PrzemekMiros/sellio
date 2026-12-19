@@ -1,3 +1,4 @@
+import { staticHandler } from '../backend/static.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -33,10 +34,9 @@ if (remote) {
     console.log(`OK ${agent}: homepage Link; /docs/ HTTP 200 text/html, no redirect`);
   }
 } else {
-  const config = await readFile('netlify.toml', 'utf8');
-  const home = config.split('[[headers]]').find(block => /^\s*for\s*=\s*"\/"\s*$/m.test(block));
-  assert(home, 'Missing Netlify homepage header rule');
-  assert(home.includes(`Link = '${expected}'`), 'Missing expected Netlify discovery Link');
+  const response = await staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl' })(new Request('https://sellnexo.pl/'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('link'), expected);
   verifyDocument(await readFile('dist/docs/index.html', 'utf8'));
-  console.log('OK: Netlify homepage Link configuration and built documentation. HTTP headers require deployment verification.');
+  console.log('OK: Static server homepage Link and built documentation. HTTP headers require deployment verification.');
 }

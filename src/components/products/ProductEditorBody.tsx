@@ -339,10 +339,10 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
     if (html) { html.value = formatted; html.dispatchEvent(new Event('input', { bubbles: true })); }
   };
   return <div ref={containerRef} className="rich-description-editor" data-rich-editor={name} data-react-rich-editor>
-    <div className="rich-editor-heading">
+    <div className="rich-editor-heading flex [align-items:flex-end] justify-between gap-[18px] mb-2 [@media(max-width:640px)]:items-start [@media(max-width:640px)]:flex-col">
       <Typography.Text strong>{label}</Typography.Text>
     </div>
-    <Space wrap className="product-copy-toolbar" style={{ display: 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
+    <Space wrap className="product-copy-toolbar [position:sticky] top-[calc(-1_*_var(--editor-content-padding,_0px))] [z-index:2]" style={{ display: 'flex', padding: token.paddingXS, gap: token.marginXXS, border: `${token.lineWidth}px ${token.lineType} ${token.colorBorder}`, borderBottom: 0, borderRadius: `${token.borderRadius}px ${token.borderRadius}px 0 0`, background: token.colorBgElevated }} role="toolbar" aria-label={`Formatowanie ${label.toLowerCase()}`} onMouseDown={() => { if (containerRef.current) rememberRichEditorSelection(containerRef.current); }}>
       <Space className="product-editor-mode-controls" role="group" aria-label={`Tryb edycji ${label.toLowerCase()}`}>
         <Button type="text" className={editorMode === 'visual' ? 'is-active' : undefined} data-editor-mode="visual" onClick={event => setMode(event, 'visual')}>Wizualny</Button>
         <Button type="text" className={editorMode === 'html' ? 'is-active' : undefined} data-editor-mode="html" onClick={event => setMode(event, 'html')}>HTML</Button>
@@ -370,10 +370,10 @@ function RichEditor({ name, label, large = false, initialProduct }: { name: stri
       <Button hidden={editorMode === 'html'} type="text" onClick={event => runRichEditorCommand(event, 'insertImage', window.prompt('Wpisz adres obrazu (https://…)') || undefined)} aria-label="Wstaw obraz" title="Wstaw obraz" icon={<PictureOutlined />} />
     </Space>
     <div hidden={editorMode === 'html'} className={`rich-editor-visual${large ? ' rich-editor-visual-large' : ''}`} contentEditable role="textbox" aria-multiline="true" aria-label={`${label} - edytor wizualny`} data-editor-visual onInput={() => { const container = containerRef.current; const visual = container?.querySelector<HTMLElement>('[data-editor-visual]'); if (container && visual) syncRichEditorValue(container); refreshFormatState(); }} onMouseUp={() => { if (containerRef.current) { rememberRichEditorSelection(containerRef.current); refreshFormatState(); } }} onKeyUp={() => { if (containerRef.current) { rememberRichEditorSelection(containerRef.current); refreshFormatState(); } }} onSelect={refreshFormatState} />
-    <div hidden={editorMode === 'visual'} className="rich-editor-code-shell" aria-label={`${label} - uproszczony edytor HTML`}>
-      <div ref={codeGutterRef} className="rich-editor-code-gutter" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
-      <div className="rich-editor-code-content">
-        <pre ref={codeHighlightRef} className="rich-editor-code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
+    <div hidden={editorMode === 'visual'} className="rich-editor-code-shell grid grid-cols-[48px_minmax(0,_1fr)] min-h-[260px] overflow-hidden" aria-label={`${label} - uproszczony edytor HTML`}>
+      <div ref={codeGutterRef} className="rich-editor-code-gutter overflow-hidden p-[16px_10px_16px_0]" aria-hidden="true">{Array.from({ length: htmlLineCount }, (_, index) => <span key={index}>{index + 1}</span>)}</div>
+      <div className="rich-editor-code-content relative w-full min-w-0 min-h-[260px] h-full overflow-hidden">
+        <pre ref={codeHighlightRef} className="rich-editor-code-highlight absolute [inset:0] [z-index:0] min-w-[100%] min-h-[260px] m-0 p-4 overflow-hidden" aria-hidden="true" dangerouslySetInnerHTML={{ __html: highlightHtml(htmlSource) }} />
         <textarea name={name} rows={1} aria-label={`${label} - kod HTML`} data-editor-html className="ant-input rich-editor-code" spellCheck={false} autoComplete="off" wrap="soft" value={htmlSource}
         onInput={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
         onChange={event => { updateHtmlLineCount(event.currentTarget.value); setHtmlSource(event.currentTarget.value); }}
@@ -625,8 +625,8 @@ function ProductEditorContent() {
       <input type="hidden" name="id" />
       <div className="product-editor-content" style={{ padding: token.paddingLG, '--editor-content-padding': `${token.paddingLG}px` } as React.CSSProperties}>
         <section className="product-editor-panel" role="tabpanel" id="product-panel-product" aria-labelledby="product-tab-product" data-editor-panel="product">
-          <div className="product-primary-grid">
-            <Field label="Nazwa produktu (PL)" className="product-field-name"><Input name="name" required maxLength={255} addonAfter={<span data-name-count>Liczba znaków: 0</span>} /></Field>
+          <div className="product-primary-grid grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-[18px_24px] [@media(max-width:640px)]:grid-cols-[1fr] [@media(max-width:640px)]:gap-[var(--space-4)]">
+            <Field label="Nazwa produktu (PL)" className="product-field-name [grid-column:1_/_-1] [@media(max-width:640px)]:[grid-column:auto]"><Input name="name" required maxLength={255} addonAfter={<span data-name-count>Liczba znaków: 0</span>} /></Field>
             <Field label="Kategoria">{readOnlyField('category_display')}</Field>
             <Field label="Producent">{readOnlyField('manufacturer', 'Brak danych')}</Field>
             <Field label="Tagi">{readOnlyField('tags', 'Brak tagów produktu')}</Field>
@@ -634,13 +634,13 @@ function ProductEditorContent() {
             <Field label="EAN">{readOnlyField('ean', 'Brak danych')}</Field>
             <Field label="ASIN">{readOnlyField('asin', 'Brak danych')}</Field>
           </div>
-          <div className="product-dimensions-grid">
+          <div className="product-dimensions-grid grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-[var(--space-6)] mt-5 [@media(max-width:640px)]:grid-cols-[1fr] [@media(max-width:640px)]:gap-[var(--space-4)]">
             <Field label="Waga"><SuffixField name="weight" suffix="kg" type="number" min="0" step="any" /></Field>
             <Field label="Wysokość"><SuffixField name="height" suffix="cm" type="number" min="0" step="any" /></Field>
             <Field label="Szerokość"><SuffixField name="width" suffix="cm" type="number" min="0" step="any" /></Field>
             <Field label="Długość"><SuffixField name="length" suffix="cm" type="number" min="0" step="any" /></Field>
           </div>
-          <section className="product-custom-fields" aria-labelledby="custom-fields-title">
+          <section className="product-custom-fields mt-11 pt-7 [@media(max-width:640px)]:mt-[30px]" aria-labelledby="custom-fields-title">
             <Typography.Title level={3} id="custom-fields-title">Twoje pola dodatkowe</Typography.Title>
             <Field label="Wysyłka"><Checkbox data-shipping-field checked={shipping} disabled>Tak</Checkbox></Field>
             <Typography.Paragraph>Pola oznaczone jako informacyjne są synchronizowane, gdy udostępni je połączony sklep.</Typography.Paragraph>
@@ -648,14 +648,14 @@ function ProductEditorContent() {
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-sales" aria-labelledby="product-tab-sales" data-editor-panel="sales" hidden>
-          <div className="sales-prices-grid">
+          <div className="sales-prices-grid grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-[22px_16px] [@media(max-width:900px)]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(max-width:640px)]:grid-cols-[1fr] [@media(max-width:640px)]:gap-[var(--space-4)]">
             <Field label="Cena domyślna"><SuffixField name="regular_price" suffix="PLN" /></Field>
             <Field label="Cena promocyjna"><SuffixField name="sale_price" suffix="PLN" /></Field>
             <Field label="Cena aktualna"><SuffixField name="price_display" suffix="PLN" readOnly /></Field>
           <Field label="Status produktu"><input type="hidden" name="status" value={statusValue} readOnly /><Select value={statusValue} options={[{ value: 'publish', label: 'Opublikowany' }, { value: 'draft', label: 'Szkic' }, { value: 'private', label: 'Prywatny' }, { value: 'pending', label: 'Oczekujący' }]} onChange={value => { setStatusValue(value); const input = document.querySelector<HTMLInputElement>('[data-product-editor] [name="status"]'); if (input) { input.value = value; input.dispatchEvent(new Event('change', { bubbles: true })); } }} /></Field>
           </div>
-          <div className="sales-tax-field"><Field label="Stawka VAT"><div style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}><Input name="tax_rate" readOnly defaultValue="Brak danych" style={{ flex: '1 1 160px', width: 'auto' }} /><Space.Compact><Button type="primary">23%</Button><Button>8%</Button><Button>5%</Button><Button>0%</Button></Space.Compact></div></Field></div>
-          <section className="inventory-section" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid">
+          <div className="sales-tax-field max-w-[520px] mt-[30px]"><Field label="Stawka VAT"><div style={{ display: 'flex', flexWrap: 'wrap', gap: token.marginXS }}><Input name="tax_rate" readOnly defaultValue="Brak danych" style={{ flex: '1 1 160px', width: 'auto' }} /><Space.Compact><Button type="primary">23%</Button><Button>8%</Button><Button>5%</Button><Button>0%</Button></Space.Compact></div></Field></div>
+          <section className="inventory-section mt-[42px] pt-[30px] [@media(max-width:640px)]:mt-[30px] [@media(max-width:640px)]:pt-6" aria-labelledby="inventory-section-title"><Typography.Title level={3} id="inventory-section-title">Lokalizacja w magazynie / Stan magazynowy</Typography.Title><div className="inventory-grid grid grid-cols-[repeat(5,_minmax(0,_1fr))] gap-[18px] [@media(max-width:900px)]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(max-width:640px)]:grid-cols-[1fr] [@media(max-width:640px)]:gap-[var(--space-4)]">
             <Field label="Stan"><SuffixField name="stock_quantity" suffix="szt." type="number" /></Field>
             <button type="button" className="button" data-presta-refresh-stock hidden>Odśwież</button>
             <Field label="Rezerwacja"><SuffixField name="reserved_stock" suffix="szt." readOnly /></Field>
@@ -663,26 +663,26 @@ function ProductEditorContent() {
             <Field label="Stan – próg"><SuffixField name="stock_threshold" suffix="szt." readOnly /></Field>
             <Field label="Lokalizacja">{readOnlyField('stock_location', 'Brak lokalizacji')}</Field>
           </div></section>
-          <section className="purchase-price-section" aria-labelledby="purchase-price-title"><Typography.Title level={3} id="purchase-price-title">Cena zakupu</Typography.Title><div className="purchase-price-grid">
+          <section className="purchase-price-section mt-[42px] pt-[30px] [@media(max-width:640px)]:mt-[30px] [@media(max-width:640px)]:pt-6" aria-labelledby="purchase-price-title"><Typography.Title level={3} id="purchase-price-title">Cena zakupu</Typography.Title><div className="purchase-price-grid grid max-w-[850px] grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[var(--space-6)] [@media(max-width:640px)]:grid-cols-[1fr] [@media(max-width:640px)]:gap-[var(--space-4)]">
             <Field label="Cena zakupu (średnia)"><SuffixField name="purchase_price" suffix="PLN" readOnly /></Field>
             <Field label="Koszt dodatkowy (średni)"><SuffixField name="additional_cost" suffix="PLN" readOnly /></Field>
           </div><Typography.Paragraph>Ceny zakupu, rezerwacje i lokalizacje pojawią się po udostępnieniu ich przez połączony system magazynowy.</Typography.Paragraph></section>
-          <dl className="product-editor-details sales-system-details" data-editor-sales />
+          <dl className="product-editor-details sales-system-details mt-[38px] pt-[26px] grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[22px] m-[28px_0]" data-editor-sales />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-information" aria-labelledby="product-tab-information" data-editor-panel="information" hidden>
-          <div className="information-context"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
-<Collapse defaultActiveKey={['copy']} className="information-accordions" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details" data-editor-information /> }]} />
+          <div className="information-context grid grid-cols-[minmax(0,_1fr)_auto] [align-items:end] gap-[22px] mb-[18px] [@media(max-width:900px)]:grid-cols-[1fr] [@media(max-width:900px)]:items-stretch"><Field label="Szablon do wyboru"><input type="hidden" name="allegro_template_id" value={selectedTemplateId} readOnly /><Select aria-label="Szablon do wyboru" data-information-template data-information-channel value={selectedTemplateId || undefined} loading={templatesLoading} placeholder="Wybierz szablon" notFoundContent={templatesLoading ? 'Ładowanie szablonów…' : 'Brak aktywnych szablonów'} options={templates.map(template => ({ value: template.id, label: template.name }))} onChange={setSelectedTemplateId} /></Field><Button type="primary" data-ai-description-open>Generuj opis z AI</Button></div>
+<Collapse defaultActiveKey={['copy']} className="information-accordions grid gap-[10px]" items={[{ key: 'copy', label: 'Nazwa i opisy', children: <><RichEditor name="short_description" label="Krótki opis" /><RichEditor name="description" label="Opis" large />{additionalDescriptions.map(index => <RichEditor key={index} initialProduct={templateProduct} name={`description_additional_${index}`} label={`Opis dodatkowy ${index}`} large />)}</> }, { key: 'params', label: 'Parametry', forceRender: true, children: <dl className="product-editor-details grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[22px] m-[28px_0]" data-editor-information /> }]} />
         </section>
 
         <section className="product-editor-panel" role="tabpanel" id="product-panel-media" aria-labelledby="product-tab-media" data-editor-panel="media" hidden>
-          <div className="product-media-toolbar"><div data-media-upload-label><Button icon={<PictureOutlined />} onClick={event => event.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}>Dodaj zdjęcia</Button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-media-upload hidden /></div></div>
-          <div className="product-editor-gallery" data-editor-media />
-          <Typography.Paragraph className="product-media-feedback" data-media-feedback role="status" aria-live="polite">Możesz dodać maksymalnie 16 zdjęć. Zmiany galerii zapisz przyciskiem „Zapisz”.</Typography.Paragraph>
+          <div className="product-media-toolbar flex items-center gap-[14px] mb-4"><div data-media-upload-label><Button icon={<PictureOutlined />} onClick={event => event.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}>Dodaj zdjęcia</Button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple data-media-upload hidden /></div></div>
+          <div className="product-editor-gallery grid grid-cols-[repeat(auto-fill,_minmax(160px,_1fr))] gap-[14px] [@media(max-width:640px)]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(max-width:640px)]:gap-[10px]" data-editor-media />
+          <Typography.Paragraph className="product-media-feedback m-[16px_0_0]" data-media-feedback role="status" aria-live="polite">Możesz dodać maksymalnie 16 zdjęć. Zmiany galerii zapisz przyciskiem „Zapisz”.</Typography.Paragraph>
         </section>
 
-        <section className="product-editor-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants" data-editor-panel="variants" hidden><div className="product-panel-heading"><Typography.Title level={3}>Warianty produktu</Typography.Title><Typography.Paragraph>Atrybuty wariantów i powiązane pozycje z aktualnie załadowanego katalogu.</Typography.Paragraph></div><dl className="product-editor-details" data-editor-attributes /><div data-editor-variants /></section>
-        <section className="product-editor-panel" role="tabpanel" id="product-panel-relations" aria-labelledby="product-tab-relations" data-editor-panel="relations" hidden><div className="product-panel-heading"><Typography.Title level={3}>Relacje produktu</Typography.Title><Typography.Paragraph>Powiązania i kategorie odczytane ze sklepu źródłowego.</Typography.Paragraph></div><dl className="product-editor-details" data-editor-relations /><Typography.Paragraph className="product-editor-empty">Powiązania z ofertami marketplace nie są jeszcze dostępne.</Typography.Paragraph></section>
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-variants" aria-labelledby="product-tab-variants" data-editor-panel="variants" hidden><div className="product-panel-heading mb-6"><Typography.Title level={3}>Warianty produktu</Typography.Title><Typography.Paragraph>Atrybuty wariantów i powiązane pozycje z aktualnie załadowanego katalogu.</Typography.Paragraph></div><dl className="product-editor-details grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[22px] m-[28px_0]" data-editor-attributes /><div data-editor-variants /></section>
+        <section className="product-editor-panel" role="tabpanel" id="product-panel-relations" aria-labelledby="product-tab-relations" data-editor-panel="relations" hidden><div className="product-panel-heading mb-6"><Typography.Title level={3}>Relacje produktu</Typography.Title><Typography.Paragraph>Powiązania i kategorie odczytane ze sklepu źródłowego.</Typography.Paragraph></div><dl className="product-editor-details grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[22px] m-[28px_0]" data-editor-relations /><Typography.Paragraph className="product-editor-empty p-[var(--space-6)]">Powiązania z ofertami marketplace nie są jeszcze dostępne.</Typography.Paragraph></section>
       </div>
       <div style={{ padding: token.paddingLG, flexShrink: 0, background: token.colorBgElevated, borderTop: `${token.lineWidth}px ${token.lineType} ${token.colorBorderSecondary}` }}><Typography.Text role="status" data-editor-feedback /><div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: token.margin }}><Button htmlType="button" data-editor-delete danger>Usuń produkt</Button><Space style={{ marginInlineStart: 'auto' }}><Button htmlType="button" data-editor-cancel>Anuluj</Button><Button type="primary" htmlType="submit">Zapisz</Button></Space></div></div>
     </Form>

@@ -19,7 +19,7 @@ This declares the public website only. It does not advertise an agent, an API, a
 
 Version caveat (2026-12-05): the supplied audit requires `protocol_version: "0.1"`, whereas https://personalagentprotocol.org/ now announces 1.0 with updated discovery examples. This file is intentionally pinned to the requested 0.1 audit contract; it does not claim current 1.0 compatibility. Confirm the scanner's supported version before upgrading the document and verifier together.
 
-`netlify.toml` sets `application/json; charset=utf-8`, a five-minute cache lifetime and `nosniff`. The Markdown Edge Function passes this path through unchanged. No authentication is required. Deploy through the existing Netlify workflow after `npm run build`; the build validates the source, copied artifact, website-only scope, canonical domain and MIME rule.
+`backend/static.mjs` serves `application/json; charset=utf-8` and the HTTP adapter adds `nosniff`. Requests use cache revalidation. Deploy with the Hostinger workflow; the build verifies the copied artifact and actual static-handler MIME response.
 
 ## P1: verify public deployment
 
@@ -30,7 +30,7 @@ curl.exe -i https://sellnexo.pl/.well-known/poppy.json
 
 Expected: HTTP 200, JSON MIME, the declared organization domain equal to the requested hostname (ignoring leading www), and the exact supported structure. The remote verifier probes three User-Agents without cookies. It requires direct HTTP 200, which is stricter than the audit's allowance for HTTPS redirects: it follows no redirects and cannot downgrade to HTTP. Use the canonical HTTPS origin; HTTP is allowed only for localhost diagnostics. Local checks validate the canonical domain rather than requiring it to equal localhost.
 
-If the resource returns 404, inspect whether the deployment includes the `.well-known` directory. For redirects or authentication/challenges, inspect Netlify rules, site password protection, CDN caches and WAF/bot rules. A User-Agent probe does not establish access from actual crawler IPs. Check production logs where needed. Re-run the original Poppy AEO scan after live checks pass and record the actual score; local validation does not establish that result or runtime session support.
+If the resource returns 404, inspect whether the deployment includes the `.well-known` directory. For redirects or authentication/challenges, inspect reverse proxy and static server rules, site password protection, CDN caches and WAF/bot rules. A User-Agent probe does not establish access from actual crawler IPs. Check production logs where needed. Re-run the original Poppy AEO scan after live checks pass and record the actual score; local validation does not establish that result or runtime session support.
 
 ## P2: monitor and expand deliberately
 

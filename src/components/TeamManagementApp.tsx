@@ -42,10 +42,10 @@ function TeamContent() {
     } catch (error) { setFeedback({ type: 'error', message: error instanceof Error ? error.message : 'Nie udało się wykonać operacji.' }); }
     finally { setBusy(''); }
   };
-  return <section className="team-ant" aria-label="Zarządzanie użytkownikami">
-    {feedback && <Alert showIcon type={feedback.type} message={feedback.message} role="status" data-team-feedback />}
-    <div className="team-ant-grid">
-      <Card title={<Space><UserAddOutlined /><span>Zaproś użytkownika</span></Space>}>
+  return <section className="team-ant min-w-0 [&_.ant-card-head-title]:!whitespace-normal [&_.ant-card-head-wrapper]:gap-3 [&_.ant-typography]:[overflow-wrap:anywhere]" aria-label="Zarządzanie użytkownikami">
+    {feedback && <Alert className="mb-4" showIcon type={feedback.type} message={feedback.message} role="status" data-team-feedback />}
+    <div className="team-ant-grid grid grid-cols-[minmax(280px,_360px)_minmax(0,_1fr)] gap-6 [align-items:start] [@media(max-width:1100px)]:grid-cols-[minmax(0,_1fr)]">
+      <Card className="min-w-0" classNames={{ body: "max-[520px]:!p-4", header: "max-[520px]:!px-4" }} title={<Space><UserAddOutlined /><span>Zaproś użytkownika</span></Space>}>
         <Typography.Paragraph type="secondary">Użytkownik otrzyma link do ustawienia własnego hasła.</Typography.Paragraph>
         <Form form={form} layout="vertical" requiredMark={false} initialValues={{ role: 'member' }} disabled={Boolean(busy)} onFinish={values => void mutate('invite', 'POST', values, 'Zaproszenie zostało wysłane.', () => form.resetFields())} data-team-form>
           <Form.Item name="full_name" label="Imię i nazwisko" rules={[{ required: true, whitespace: true, min: 2, message: 'Podaj imię i nazwisko (minimum 2 znaki).' }]}><Input autoComplete="name" maxLength={120} placeholder="Np. Jan Kowalski" /></Form.Item>
@@ -54,15 +54,15 @@ function TeamContent() {
           <Button type="primary" htmlType="submit" icon={<MailOutlined />} block loading={busy === 'invite'}>Wyślij zaproszenie</Button>
         </Form>
       </Card>
-      <Card title={<Space wrap><TeamOutlined /><span>Członkowie zespołu</span>{!loading && !loadError && <Tag>{members.length}</Tag>}</Space>} extra={<Button icon={<ReloadOutlined />} aria-label="Odśwież listę członków" onClick={() => void load()} disabled={loading || Boolean(busy)} />}>
+      <Card className="min-w-0" classNames={{ body: "max-[520px]:!p-4", header: "max-[520px]:!px-4" }} title={<Space wrap><TeamOutlined /><span>Członkowie zespołu</span>{!loading && !loadError && <Tag>{members.length}</Tag>}</Space>} extra={<Button icon={<ReloadOutlined />} aria-label="Odśwież listę członków" onClick={() => void load()} disabled={loading || Boolean(busy)} />}>
         {loadError && <Alert type="error" showIcon message="Nie udało się pobrać zespołu" description={loadError} />}
-        {loading ? <div aria-label="Wczytywanie członków" aria-busy="true"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : !loadError && <List dataSource={members} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak członków zespołu" /> }} renderItem={member => {
+        {loading ? <div className="[&>.ant-skeleton+.ant-skeleton]:mt-6" aria-label="Wczytywanie członków" aria-busy="true"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : !loadError && <List dataSource={members} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak członków zespołu" /> }} renderItem={member => {
           const name = memberName(member);
           const invited = !member.last_sign_in_at && member.role !== 'owner';
-          return <List.Item key={member.user_id} className="team-ant-member">
-            <List.Item.Meta avatar={<Avatar size={36}>{name.trim().charAt(0).toUpperCase()}</Avatar>} title={name} description={<Space direction="vertical" size={4}>{name !== member.email && <Typography.Text type="secondary">{member.email}</Typography.Text>}<Tag color={invited ? 'warning' : 'success'}>{invited ? 'Oczekuje na dołączenie' : 'Aktywny'}</Tag></Space>} />
-            <div className="team-ant-actions">
-              {member.canManage ? <Select aria-label={`Rola użytkownika ${name}`} value={roleDrafts[member.user_id] || member.role} options={roles} disabled={loading || Boolean(busy)} onChange={role => setRoleDrafts(current => ({ ...current, [member.user_id]: role }))} /> : <Tag color={member.role === 'owner' ? 'orange' : undefined}>{labels[member.role] || member.role}</Tag>}
+          return <List.Item key={member.user_id} className="team-ant-member flex flex-wrap gap-4 !py-4">
+            <List.Item.Meta className="min-w-[180px] !m-0 [&_.ant-list-item-meta-content]:min-w-0 [&_.ant-list-item-meta-title]:[overflow-wrap:anywhere]" avatar={<Avatar size={36}>{name.trim().charAt(0).toUpperCase()}</Avatar>} title={name} description={<Space direction="vertical" size={4}>{name !== member.email && <Typography.Text type="secondary">{member.email}</Typography.Text>}<Tag color={invited ? 'warning' : 'success'}>{invited ? 'Oczekuje na dołączenie' : 'Aktywny'}</Tag></Space>} />
+            <div className="team-ant-actions max-[520px]:w-full flex flex-wrap gap-2 items-center max-w-[100%]">
+              {member.canManage ? <Select className="w-[184px] max-[520px]:w-full" aria-label={`Rola użytkownika ${name}`} value={roleDrafts[member.user_id] || member.role} options={roles} disabled={loading || Boolean(busy)} onChange={role => setRoleDrafts(current => ({ ...current, [member.user_id]: role }))} /> : <Tag color={member.role === 'owner' ? 'orange' : undefined}>{labels[member.role] || member.role}</Tag>}
               {member.canManage && roleDrafts[member.user_id] && roleDrafts[member.user_id] !== member.role && <Space>
                 <Button type="primary" loading={busy === member.user_id} disabled={loading || Boolean(busy)} onClick={() => void mutate(member.user_id, 'PATCH', { user_id: member.user_id, role: roleDrafts[member.user_id] }, 'Rola została zmieniona.', () => discardRole(member.user_id))}>Zapisz rolę</Button>
                 <Button disabled={Boolean(busy)} onClick={() => discardRole(member.user_id)}>Anuluj</Button>

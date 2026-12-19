@@ -5,12 +5,12 @@
    endpoint `/v1/admin/activity`. Starsza migracja `20261213170000_activity_history.sql`
    dotyczy poprzedniego, niewykorzystywanego już magazynu `app_records`.
 2. Wykonaj również migrację dodającą `user_email` do `activity_events`, a następnie
-   wdróż frontend i funkcje Netlify, w tym `activity-maintenance`.
+   wdróż frontend i backend Node, w tym `activity-maintenance`.
 3. Sprawdź zapis działania i odczyt `/v1/admin/activity` po zalogowaniu.
 
 Serwer ustala czas wpisu. Historia użytkownika jest filtrowana do ostatnich
 168 godzin i pobierana stronami, bez ograniczania całego tygodnia do 250 wpisów.
-Odczyt i zapis usuwają wygasłe wpisy danego użytkownika. Harmonogram Netlify
+Odczyt i zapis usuwają wygasłe wpisy danego użytkownika. Proces `backend/maintenance.ts`
 usuwa wygasłe wpisy wszystkich użytkowników co godzinę również bez ruchu.
 Wpis może zatem fizycznie pozostawać w tabeli do godziny po upływie retencji,
 ale nie będzie już zwracany przez API. Ręczne czyszczenie nadal usuwa własną historię.

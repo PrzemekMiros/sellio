@@ -1,3 +1,4 @@
+import { staticHandler } from '../backend/static.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -26,9 +27,9 @@ if (remote) {
   const built = await readFile('dist/auth.md', 'utf8');
   assert.equal(built, source);
   verify(built);
-  const config = await readFile('netlify.toml', 'utf8');
-  const rule = config.split('[[headers]]').find(block => /^\s*for = "\/auth\.md"\s*$/m.test(block));
-  assert(rule?.includes('Content-Type = "text/markdown; charset=utf-8"'), 'Missing Netlify Markdown MIME rule');
+  const response = await staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl' })(new Request('https://sellnexo.pl/auth.md'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/markdown; charset=utf-8');
   console.log('OK: auth.md artifact and MIME configuration');
 }
 console.log('Scope: manual integration documentation only; agent registration/OAuth protocol is not implemented.');

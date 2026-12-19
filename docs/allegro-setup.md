@@ -9,9 +9,9 @@ Konto sprzedawcy i aplikacja API to osobne elementy. Właściciel Sellio rejestr
 1. Zarejestruj aplikację webową Sellio korzystającą z Authorization Code flow.
 2. Ustaw dokładny Redirect URI: `https://sellnexo.pl/api/allegro/callback` (bez końcowego ukośnika).
 3. Włącz zakresy `allegro:api:profile:read`, `allegro:api:sale:offers:read`, `allegro:api:sale:offers:write`, `allegro:api:sale:settings:read` oraz `allegro:api:orders:read`. Starsze połączenia bez tych uprawnień wymagają ponownej autoryzacji. Po błędzie `invalid_scope` sprawdź wszystkie zakresy w aplikacji, której Client ID jest ustawiony na serwerze.
-4. W Netlify → allsellio → Environment variables dodaj `ALLEGRO_CLIENT_ID` i `ALLEGRO_CLIENT_SECRET`. Ustaw kontekst Production i oznacz sekret jako secret. Jeśli plan pozwala, ogranicz zakres do Functions; w planie bez wyboru zakresów pozostaw domyślne zakresy dla sekretów. Nie wklejaj sekretu do czatu ani plików repozytorium.
+4. W pliku `runtime.env` backendu na VPS ustaw `ALLEGRO_CLIENT_ID` i `ALLEGRO_CLIENT_SECRET`. Sekretów nie zapisuj w repozytorium ani zmiennych PUBLIC_.
 5. `ALLEGRO_TOKEN_ENCRYPTION_KEY` musi zawierać 32 losowe bajty w Base64. Sprawdź, czy został już skonfigurowany, zanim wygenerujesz nowy. Nie zastępuj istniejącego klucza: służy do odszyfrowania zapisanych połączeń.
-6. Wdróż ponownie funkcje Netlify, aby dostały nowe zmienne środowiskowe.
+6. Odtwórz kontenery API i maintenance z aktualnym `runtime.env`, zgodnie z docs/hostinger.md.
 7. Zaloguj się do Sellio, otwórz Integracje → Połączenie z Allegro, kliknij „Połącz konto Allegro” i zaakceptuj zgodę na stronie Allegro.
 8. Po powrocie sprawdź login konta oraz przycisk „Sprawdź połączenie”. Odśwież stronę, aby potwierdzić trwałość połączenia.
 
@@ -32,7 +32,7 @@ Wymagania Allegro: https://developer.allegro.pl/tutorials/informacje-podstawowe-
 - OAuth stosuje PKCE S256, losowy state, jednorazowe wykorzystanie state oraz cookie Secure/HttpOnly/SameSite=Lax. Sesja łączenia jest ważna 10 minut.
 - Wymiana kodu z PKCE wysyła `client_id` i `code_verifier` w formularzu, bez nagłówka Basic, zgodnie z aktualnym poradnikiem Allegro. Odświeżanie tokenów nadal używa Basic z Client ID i Client Secret.
 - Błędy powrotu OAuth pokazują bezpieczny kod przyczyny i losowy identyfikator diagnostyczny. Log funkcji `allegro-callback` zawiera tylko te wartości i status HTTP; nie zapisuje kodów autoryzacji, tokenów, cookies, treści błędów dostawcy ani danych konta.
-- Odnowienie dostępu następuje przy sprawdzaniu połączenia oraz przez zadanie Netlify `allegro-maintenance` co 6 godzin. Cofnięta zgoda wymaga ponownej autoryzacji. Nie obiecujemy bezterminowego dostępu po zmianie hasła czy cofnięciu zgody w Allegro.
+- Odnowienie dostępu następuje przy sprawdzaniu połączenia oraz przez zadanie serwera `allegro-maintenance` co 6 godzin. Cofnięta zgoda wymaga ponownej autoryzacji. Nie obiecujemy bezterminowego dostępu po zmianie hasła czy cofnięciu zgody w Allegro.
 - Warunkowe zapisy ETag chronią przed równoczesnym odświeżaniem tokenów i przywróceniem połączenia po jego odłączeniu.
 - Odłączenie usuwa dane dostępowe z Sellio. Zgodę po stronie Allegro użytkownik może dodatkowo cofnąć w „Powiązanych aplikacjach”.
 - Działają odczyt ofert i ustawień, publikowanie szkiców, operacje na ofertach oraz import zamówień. Samo połączenie nie uruchamia publikacji ani automatycznej synchronizacji cen i stanów. Demo lokalne blokuje prawdziwe usługi zewnętrzne.
@@ -47,6 +47,6 @@ Po wdrożeniu uruchom import zamówień dla właściwego konta. Bieżący import
 
 `npm run test:allegro`, `npm run test:admin-api`, `npm run test:auth`, `npm run check`, `npm run build`.
 
-Netlify maskuje sekrety dla buildów lokalnych. Buduj na Netlify albo dostarcz poprawne publiczne ustawienia Supabase lokalnie przed `npm run build` i użyj `netlify deploy --no-build`. Przed publikacją potwierdź, że bundle nie zawiera zamaskowanych wartości. Sekrety Allegro są potrzebne wyłącznie funkcjom.
+Build wymaga prawidłowych publicznych ustawień Supabase. Użyj `npm run build:hostinger` i procesu opisanego w hostinger.md. Sekrety integracji są potrzebne wyłącznie backendowi.
 
 Dokumentacja Allegro: https://developer.allegro.pl/tutorials/uwierzytelnianie-i-autoryzacja-zlq9e75GdIR

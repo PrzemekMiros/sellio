@@ -5,7 +5,7 @@ export default function PickingList({ orders, state, busy, onClose, onAssign, on
   const [collected, setCollected] = useState<string[]>([]);
   const rows = pickingList(orders, state);
   return <Drawer title={`Lista zbierania · ${orders.length} zamówień`} open onClose={onClose} width={920} extra={<Button onClick={onPrint}>Drukuj listę</Button>}>
-    <div className="packing-stack">
+    <div className="packing-stack grid gap-4 min-w-0">
       <Typography.Paragraph>Produkty ułożone według półek, z sumą sztuk i podziałem na koszyki. Odhaczenia służą do zbierania; na stanowisku ponownie sprawdzisz zawartość każdej paczki.</Typography.Paragraph>
       <Space wrap><Button disabled={busy} onClick={onAssign}>Przypisz wolne koszyki</Button><Button type="primary" disabled={busy} onClick={onPack}>Pakuj te zamówienia</Button><Typography.Text type="secondary">Zebrano {collected.length} / {rows.length} pozycji</Typography.Text></Space>
       <Table rowKey="key" pagination={false} scroll={{ x: 660 }} dataSource={rows} columns={[

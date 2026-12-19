@@ -10,7 +10,7 @@ let failDatabase = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 let lastPrestaCategories: string[] = [];
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => { singleReads.push(key); return records.get(key) ?? null; },
   getMany: async (keys: string[]) => { batchReads.push(keys); return new Map(keys.filter(key => records.has(key)).map(key => [key, records.get(key)])); },
   getWithMetadata: async (key: string) => records.has(key) ? { data: records.get(key), etag: JSON.stringify(records.get(key)) } : null,
@@ -26,8 +26,50 @@ process.env.PUBLIC_SUPABASE_URL = 'https://database.example.com';
 process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-key';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
-const { default: handler } = await import('../netlify/functions/admin.mts');
-const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
+const { default: handler } = await import('../backend/handlers/admin.mts');
+const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
+
+test('product images upload for every catalog provider without contacting a shop', async () => {
+  const previous = globalThis.fetch;
+  const uploads: string[] = [];
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
+    if (String(input).includes('/storage/v1/object/product-media/')) {
+      uploads.push(String(input));
+      assert.equal(init.method, 'POST');
+      assert.equal(new Headers(init.headers).get('Content-Type'), 'image/png');
+      return Response.json({});
+    }
+    return previous(input, init);
+  });
+  for (const provider of ['wordpress', 'prestashop', 'csv', 'subiekt']) {
+    records.set(`store:${provider}`, { owner_id: 'owner-1', metadata: { platform: provider } });
+    records.set(`product:${provider}:variant-1`, { id: 'variant-1' });
+    const body = new FormData();
+    body.append('file', new File([Uint8Array.from([137,80,78,71,13,10,26,10,0])], 'photo.png', { type: 'image/png' }));
+    const response = await handler(new Request(`https://sellnexo.pl/v1/admin/${provider}/stores/${provider}/products/variant-1/media`, {
+      method: 'POST', headers: { authorization: 'Bearer test' }, body,
+    }));
+    assert.equal(response.status, 201);
+    const image = await response.json();
+    assert.ok(image.url.includes(`/storage/v1/object/public/product-media/${provider}/`));
+    assert.equal(image.uploaded, true);
+  }
+  assert.equal(uploads.length, 4);
+});
+
+test('product images reject foreign products, missing products and fake image content', async () => {
+  records.set('store:foreign', { owner_id: 'another-owner', metadata: {} });
+  records.set('store:own', { owner_id: 'owner-1', metadata: {} });
+  records.set('product:own:p1', { id: 'p1' });
+  for (const [store, product, status] of [['foreign', 'p1', 404], ['own', 'missing', 404], ['own', 'p1', 400]] as const) {
+    const body = new FormData();
+    body.append('file', new File(['<script>fake</script>'], 'fake.png', { type: 'image/png' }));
+    const response = await handler(new Request(`https://sellnexo.pl/v1/admin/csv/stores/${store}/products/${product}/media`, {
+      method: 'POST', headers: { authorization: 'Bearer test' }, body,
+    }));
+    assert.equal(response.status, status);
+  }
+});
 
 test('packing denies foreign stores and scopes order data and progress to the authorized store', async () => {
   records.set('store:foreign', { owner_id: 'another-owner', metadata: {} });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newAllegroMessage, allegroMessageRecipient } from '../netlify/lib/allegro-message-input.ts';
+import { newAllegroMessage, allegroMessageRecipient } from '../backend/lib/allegro-message-input.ts';
 const valid = { login: ' buyer ', orderId: '5e2a4f40-a5a6-11ef-9992-73b2635ee427', text: ' Dzień dobry ' };
 test('recipient is read from the seller order and returns only display fields', async () => {
   const service = { api: async (account: string, path: string) => {

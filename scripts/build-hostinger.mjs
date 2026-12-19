@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { resolve, relative, sep } from 'node:path';
 import { build } from 'esbuild';
-import pages from '../netlify/generated/markdown.js';
+import pages from '../backend/generated/markdown.js';
 
 // Dedicated disposable output only; never modify the original Astro output.
 const output = resolve('dist-hostinger');
@@ -27,8 +27,8 @@ await build({ entryPoints: ['backend/api.ts', 'backend/worker.ts', 'backend/main
 });
 await cp('backend/static.mjs', resolve(output, 'static.mjs'));
 await cp('backend/http-adapter.mjs', resolve(output, 'http-adapter.mjs'));
-// Keep the runtime independent of the legacy source-directory name.
+// Keep the distributed static server self-contained.
 const staticSource = await readFile(resolve(output, 'static.mjs'), 'utf8');
-await writeFile(resolve(output, 'static.mjs'), staticSource.replace('../netlify/lib/markdown-negotiation.js', './markdown-negotiation.mjs'));
-await cp('netlify/lib/markdown-negotiation.js', resolve(output, 'markdown-negotiation.mjs'));
+await writeFile(resolve(output, 'static.mjs'), staticSource.replace('./lib/markdown-negotiation.js', './markdown-negotiation.mjs'));
+await cp('backend/lib/markdown-negotiation.js', resolve(output, 'markdown-negotiation.mjs'));
 console.log('Hostinger: separate site, panel, API, worker and maintenance artifacts built.');

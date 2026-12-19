@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { removeAllegroOffer } from '../netlify/lib/allegro-management.ts';
-import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
+import { removeAllegroOffer } from '../backend/lib/allegro-management.ts';
+import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
 for (const action of ['end', 'delete-draft'] as const) {
   for (const outcome of ['success', 'pending', 'rejected', 'timeout']) {

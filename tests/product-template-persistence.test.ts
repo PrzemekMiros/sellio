@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { productUpdate } from '../netlify/lib/product-update.ts';
+import { productUpdate } from '../backend/lib/product-update.ts';
 import { templateForProduct, normalizeAllegroTemplate } from '../src/lib/allegro-templates.ts';
-import { offerContentForProduct } from '../netlify/lib/allegro-offers.ts';
+import { offerContentForProduct } from '../backend/lib/allegro-offers.ts';
 
 test('server save preserves grid selection and extra descriptions through reload and offer rendering', () => {
   const fallback = normalizeAllegroTemplate({ id: 'default', name: 'Default', status: 'active', isDefault: true, sections: [{ type: 'text', content: 'WRONG TEMPLATE' }] });

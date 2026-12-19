@@ -1,13 +1,11 @@
 ---
-import '../styles/product-editor.css';
-import '../styles/orders-list.css';
-import '../styles/allegro-offers-ant.css';
-import '../styles/product-list.css';
+import '../styles/table-skeleton.css';
+import OrderDetails from './orders/OrderDetails';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
-  <div class="orders-result" data-orders-result>
+  <div class="orders-result mt-[18px]" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <OrdersTable client:only="react">
         <OrdersTableFallback slot="fallback" />
@@ -16,25 +14,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
 </section>
-<dialog class="product-editor order-details" data-order-dialog aria-labelledby="order-details-title">
-  <form method="dialog" class="product-editor-header"><div><span class="eyebrow">SZCZEGÓŁY ZAMÓWIENIA</span><h2 id="order-details-title" data-order-title></h2></div><button class="icon-button" aria-label="Zamknij zamówienie">×</button></form>
-  <div class="product-editor-content">
-    <dl class="product-editor-details" data-order-summary></dl>
-    <div class="order-addresses">
-      <section><h3>Dane klienta i rozliczeniowe</h3><p data-order-billing></p><p data-order-contact></p></section>
-      <section><h3>Adres dostawy</h3><p data-order-shipping></p></section>
-    </div>
-    <h3>Pozycje zamówienia</h3>
-    <div class="orders-table-wrap"><table><thead><tr><th>Produkt</th><th>SKU</th><th>Wariant</th><th>Ilość</th><th>Wartość netto</th><th>Podatek</th></tr></thead><tbody data-order-items></tbody></table></div>
-    <p data-order-empty hidden>Brak przesłanych pozycji zamówienia.</p>
-    <dl class="product-editor-details" data-order-totals></dl>
-  </div>
-  <form class="product-editor-footer order-status-form" data-order-status-form>
-    <label for="order-detail-status">Status zamówienia<select id="order-detail-status" class="order-status-select" required></select></label>
-    <button class="button" type="submit" data-order-save>Zapisz status</button>
-    <p class="integration-feedback" role="status" data-order-feedback></p>
-  </form>
-</dialog>
+<OrderDetails client:only="react" />
 <style is:global>
   .wordpress-orders {
     margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
@@ -92,43 +72,19 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-table-wrap { overflow-x: auto; overflow-y: hidden; border: 0; border-radius: 0; scrollbar-gutter: auto; overscroll-behavior-inline: contain; scrollbar-width: none; -ms-overflow-style: none; }
   .orders-table-wrap::-webkit-scrollbar, .orders-table-wrap .ant-table-content::-webkit-scrollbar { width: 0; height: 0; display: none; }
   .orders-table-wrap .ant-table-content { scrollbar-width: none; -ms-overflow-style: none; }
-  .order-addresses { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
-  .product-editor.order-details {
-    inset: 16px auto auto calc(var(--editor-shell-offset) + 16px);
-    width: calc(100vw - var(--editor-shell-offset) - 32px);
-    height: calc(100dvh - 32px);
-    max-width: none;
-    max-height: none;
-    margin: 0;
-  }
-  .order-details h3 { margin: 0 0 14px; font-size: 1rem; }
-  .order-addresses p { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.7; font-size: .875rem; }
-  .order-status-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-  .order-status-form label { display: grid; gap: 8px; font-size: .875rem; }
-  .order-status-form select { min-width: 200px; min-height: 42px; }
-  .order-status-form .button { padding: 12px 18px; border: 0; border-radius: 7px; background: var(--accent); color: color-mix(in srgb, var(--black) 90%, var(--paper)); font-weight: 600; }
-  .order-status-form .button:disabled { opacity: .6; cursor: wait; }
-  .order-status-form .integration-feedback { flex-basis: 100%; margin: 0; }
-  @media (max-width: 760px) { .order-addresses { grid-template-columns: 1fr; } .product-editor.order-details { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; } }
 </style>
 <script>
+  import { orderDetails } from '../lib/order-details-store';
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
   import { loadOrderStores, type OrderStore } from "../lib/wordpress";
   const section = document.querySelector<HTMLElement>('.wordpress-orders')!;
   const feedback = section.querySelector<HTMLElement>('[data-orders-feedback]')!;
   const result = section.querySelector<HTMLElement>('[data-orders-result]')!;
-  const dialog = document.querySelector<HTMLDialogElement>('[data-order-dialog]')!;
-  const detailStatus = dialog.querySelector<HTMLSelectElement>('#order-detail-status')!;
-  const detailFeedback = dialog.querySelector<HTMLElement>('[data-order-feedback]')!;
-  const detailSave = dialog.querySelector<HTMLButtonElement>('[data-order-save]')!;
   const requestedOrder = () => new URLSearchParams(location.search).get('order');
   const requestedStore = () => new URLSearchParams(location.search).get('store');
   let selectedOrder: Record<string, any> | null = null;
   type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
-  let selectedConfig: OrderConfig | null = null;
   let orderStores: OrderStore[] = [];
-  const cell = (value: unknown) => { const element = document.createElement('td'); element.textContent = value === null || value === undefined || value === '' ? '-' : String(value); return element; };
-  const displayDate = (value: unknown) => { if (!value) return '-'; const date = new Date(String(value)); return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }); };
   const toConfig = (store: OrderStore): OrderConfig => ({ storeId: store.external_id, backendUrl: store.credentials.backend_url, provider: store.provider, name: store.name });
   function connections(): OrderConfig[] {
     return orderStores.map(toConfig);
@@ -156,53 +112,24 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     if (!response) throw new Error('Nie udało się połączyć z modułem zamówień.');
     return response;
   }
-  function statusOptions(select: HTMLSelectElement, status: string, statuses: [string, string][]) {
-    select.replaceChildren();
-    for (const [value, label] of statuses) { const option = new Option(label, value); select.append(option); }
-    if (status && !statuses.some(([value]) => value === status)) select.append(new Option(`Status ze sklepu: ${status}`, status));
-    select.value = status;
-  }
-  const money = (value: unknown, currency: string) => value === null || value === undefined || value === '' ? '-' : `${value} ${currency}`;
-  function details(selector: string, entries: [string, unknown][]) {
-    const target = dialog.querySelector<HTMLElement>(selector)!; target.replaceChildren();
-    for (const [label, value] of entries) { const item = document.createElement('div'); const dt = document.createElement('dt'); const dd = document.createElement('dd'); dt.textContent = label; dd.textContent = value === null || value === undefined || value === '' ? '-' : String(value); item.append(dt, dd); target.append(item); }
-  }
-  function renderDetails(order: Record<string, any>, config: OrderConfig) {
-    const statuses = statusCache.get(config.storeId) || wooStatuses;
-    const currency = order.currency || '';
-    dialog.querySelector<HTMLElement>('[data-order-title]')!.textContent = `Zamówienie #${order.number || order.id}`;
-    statusOptions(detailStatus, order.status, statuses);
-    details('[data-order-summary]', [['Data zamówienia', displayDate(order.created_at)], ['Status', statuses.find(([value]) => value === order.status)?.[1] || order.status], ['Metoda płatności', order.payment_method], ['Data opłacenia', displayDate(order.date_paid)], ['Sposób dostawy', order.shipping_method], ['Ostatnia zmiana', displayDate(order.modified_at)]]);
-    const address = (value: Record<string, any> | undefined) => value ? [[value.first_name, value.last_name].filter(Boolean).join(' '), value.company, value.address_1, value.address_2, [value.postcode, value.city].filter(Boolean).join(' '), value.state, value.country].filter(Boolean).join('\n') || 'Brak danych adresowych.' : 'Brak danych adresowych.';
-    dialog.querySelector<HTMLElement>('[data-order-billing]')!.textContent = address(order.billing);
-    dialog.querySelector<HTMLElement>('[data-order-shipping]')!.textContent = address(order.shipping);
-    dialog.querySelector<HTMLElement>('[data-order-contact]')!.textContent = [`E-mail: ${order.email || order.customer?.email || '-'}`, `Telefon: ${order.phone || order.customer?.phone || order.shipping?.phone || '-'}`].join('\n');
-    const items = Array.isArray(order.items) ? order.items : [];
-    const itemBody = dialog.querySelector<HTMLElement>('[data-order-items]')!; itemBody.replaceChildren();
-    for (const item of items) { const row = document.createElement('tr'); const attributes = item.variation_attributes && typeof item.variation_attributes === 'object' ? Object.entries(item.variation_attributes).map(([key, value]) => `${key}: ${value}`).join(', ') : ''; row.append(cell(item.name), cell(item.sku), cell(attributes), cell(item.quantity), cell(money(item.total, currency)), cell(money(item.total_tax, currency))); itemBody.append(row); }
-    dialog.querySelector<HTMLElement>('[data-order-empty]')!.hidden = items.length > 0;
-    details('[data-order-totals]', [['Rabat netto', money(order.discount_total, currency)], ['Dostawa netto', money(order.shipping_total, currency)], ['Podatek', money(order.total_tax, currency)], ['Razem brutto', money(order.total, currency)]]);
-  }
   function openOrder(order: Record<string, any>, config: OrderConfig, updateUrl = true) {
     if (updateUrl) {
       const url = new URL(location.href); url.searchParams.set('order', String(order.id)); url.searchParams.set('store', config.storeId);
       history.replaceState(history.state, '', url);
     }
-    selectedOrder = order; selectedConfig = config; detailFeedback.textContent = ''; renderDetails(order, config); dialog.showModal();
-    dialog.querySelector<HTMLElement>('.product-editor-content')!.scrollTop = 0;
+    selectedOrder = order;
+    orderDetails.open({ order, config, statuses: statusCache.get(config.storeId) || (config.provider === 'allegro' ? allegroStatuses : config.provider === 'woocommerce' ? wooStatuses : []),
+      onSave: status => updateStatus(config, order, status),
+      onClose: () => {
+        selectedOrder = null;
+        const url = new URL(location.href); url.searchParams.delete('order'); url.searchParams.delete('store');
+        history.replaceState(history.state, '', url);
+      },
+    });
   }
-  dialog.addEventListener('close', () => {
-    selectedOrder = null; selectedConfig = null;
-    const url = new URL(location.href); url.searchParams.delete('order'); url.searchParams.delete('store');
-    history.replaceState(history.state, '', url);
-  });
-  dialog.querySelector<HTMLFormElement>('[data-order-status-form]')!.addEventListener('submit', async event => {
-    event.preventDefault(); if (!selectedOrder || !selectedConfig) return;
-    await updateStatus(selectedConfig, selectedOrder, detailStatus.value, detailSave, detailFeedback);
-  });
-  async function updateStatus(config: OrderConfig, order: Record<string, any>, status: string, button: HTMLButtonElement, message = feedback) {
+  async function updateStatus(config: OrderConfig, order: Record<string, any>, status: string) {
     const platform = config.provider === 'allegro' ? 'Allegro' : config.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
-    button.disabled = true; message.textContent = isLocalPreview() ? 'Zapisuję status lokalnie…' : `Zapisuję status w ${platform}…`;
+    feedback.textContent = isLocalPreview() ? 'Zapisuję status lokalnie…' : `Zapisuję status w ${platform}…`;
     try {
       if (config.provider === 'allegro') throw new Error('Status zamówienia Allegro zmieniaj w Centrum Sprzedaży Allegro.');
       const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
@@ -210,13 +137,14 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać statusu.');
       Object.assign(order, data.order || { status });
       window.dispatchEvent(new CustomEvent('orders:table-status-sync', { detail: { order, config } }));
-      if (selectedOrder === order) renderDetails(order, config);
-      message.textContent = isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
-    } catch (error) { message.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać statusu.'; } finally { button.disabled = false; }
+      if (selectedOrder === order) orderDetails.refresh(order);
+      const message = isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
+      feedback.textContent = message; return message;
+    } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać statusu.'; throw error; }
   }
   window.addEventListener('orders:open', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) openOrder(detail.order, detail.config); });
-  window.addEventListener('orders:status-change', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig; status: string }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.status, document.createElement('button')); });
-  window.addEventListener('orders:status-save', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.order.status, document.createElement('button')); });
+  window.addEventListener('orders:status-change', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig; status: string }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.status).catch(() => {}); });
+  window.addEventListener('orders:status-save', event => { const detail = (event as CustomEvent<{ order: Record<string, any>; config: OrderConfig }>).detail; if (detail) void updateStatus(detail.config, detail.order, detail.order.status).catch(() => {}); });
   function render(rows: { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] }[], background = false) {
     (window as Window & { __ordersTableRows?: typeof rows }).__ordersTableRows = rows;
     window.dispatchEvent(new CustomEvent(background ? 'orders:table-refresh' : 'orders:table-update', { detail: rows }));
@@ -276,7 +204,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       result.hidden = false;
       const orderId = requestedOrder(), storeId = requestedStore();
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
-      if (requested && !dialog.open) openOrder(requested.order, requested.config, false);
+      if (requested && !orderDetails.snapshot().open) openOrder(requested.order, requested.config, false);
       const config = configs.length === 1 ? configs[0] : null;
       const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;

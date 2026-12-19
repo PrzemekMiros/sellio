@@ -16,7 +16,7 @@
   border-radius: var(--list-radius);
 }
 
-:root :is(.wordpress-setup, .allegro-connection, .ebay-connection) :is(input, select, textarea) {
+:root :is(.wordpress-setup, .allegro-connection, .ebay-connection) :is(input, select, textarea):not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
   box-sizing: border-box;
   min-height: var(--integration-control-height);
   border: 1px solid var(--border);
@@ -27,7 +27,7 @@
   transition: border-color .16s ease, box-shadow .16s ease;
 }
 
-:root :is(.wordpress-setup, .allegro-connection, .ebay-connection) :is(input, select, textarea):focus {
+:root :is(.wordpress-setup, .allegro-connection, .ebay-connection) :is(input, select, textarea):focus:not(:where(.ant-input, .ant-input-number-input, .ant-select-selection-search-input, .ant-picker-input > input, .ant-mentions > textarea, .ant-checkbox-input, .ant-radio-input, .ant-radio-button-input)) {
   border-color: var(--accent);
   outline: 0;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);

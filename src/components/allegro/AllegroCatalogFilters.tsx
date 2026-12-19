@@ -47,18 +47,18 @@ export default function AllegroCatalogFilters() {
 
   return <AdminAntProvider>
     <CatalogFiltersLayout>
-      <Input className="!h-[42px] !px-3 !text-sm" classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
+      <Input data-filter-selected={!!query.trim()} classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
         prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
         allowClear disabled={locked} value={query} onChange={event => setQuery(event.target.value)} />
-      <Select data-products-store data-filter-selected={Boolean(store)} className="!h-[42px] !text-sm !font-semibold" aria-label="Wybierz magazyn" disabled={locked || !stores.length} value={store} options={[{ value: '', label: stores.length ? 'Wszystkie magazyny' : 'Wszystkie magazyny' }, ...stores]} onChange={value => {
+      <Select data-products-store data-filter-selected={Boolean(store)}  aria-label="Wybierz magazyn" disabled={locked || !stores.length} value={store} options={[{ value: '', label: stores.length ? 'Wszystkie magazyny' : 'Wszystkie magazyny' }, ...stores]} onChange={value => {
         setStore(value);
         if (storeRef.current) { storeRef.current.value = value; notify(storeRef.current, 'change'); }
       }} />
-      <Select data-filter-selected={Boolean(stock)} className="!h-[42px] !min-w-0 !flex-1 !text-sm" aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined} options={stockOptions} onChange={value => {
+      <Select data-filter-selected={Boolean(stock)} className=" !min-w-0 !flex-1 " aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined} options={stockOptions} onChange={value => {
         setStock(value);
         if (stockRef.current) { stockRef.current.value = value || ''; notify(stockRef.current, 'change'); }
       }} />
-      <Select data-filter-selected={Boolean(status)} className="!h-[42px] !min-w-0 !text-sm" aria-label="Filtruj status Allegro" placeholder="Status" allowClear disabled={locked} value={status || undefined} options={statusOptions} onChange={value => {
+      <Select data-filter-selected={Boolean(status)} className=" !min-w-0 " aria-label="Filtruj status Allegro" placeholder="Status" allowClear disabled={locked} value={status || undefined} options={statusOptions} onChange={value => {
         setStatus(value || '');
         if (statusRef.current) { statusRef.current.value = value || ''; notify(statusRef.current, 'change'); }
       }} />

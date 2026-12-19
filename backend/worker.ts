@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import { jobRPC, type Job } from '../netlify/lib/jobs.ts';
-import { runJob } from '../netlify/lib/job-runner.ts';
+import { jobRPC, type Job } from './lib/jobs.ts';
+import { runJob } from './lib/job-runner.ts';
 
 const concurrency = Number(process.env.WORKER_CONCURRENCY || 4);
 if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) throw new Error('WORKER_CONCURRENCY must be 1..16');

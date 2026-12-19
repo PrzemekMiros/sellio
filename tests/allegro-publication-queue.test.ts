@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rememberPublication, listOffersWithQueue } from '../netlify/lib/allegro-publication-queue.ts';
-import { publishOffer } from '../netlify/lib/allegro-offers.ts';
-import type { DatabaseStore } from '../netlify/lib/database-store.ts';
-import type { AllegroOAuth } from '../netlify/lib/allegro-oauth.ts';
+import { rememberPublication, listOffersWithQueue } from '../backend/lib/allegro-publication-queue.ts';
+import { publishOffer } from '../backend/lib/allegro-offers.ts';
+import type { DatabaseStore } from '../backend/lib/database-store.ts';
+import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
 function fixture() {
   const records = new Map<string, any>();

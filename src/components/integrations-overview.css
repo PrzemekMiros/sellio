@@ -1,5 +1,4 @@
 /* Geometry preserves the original integration map; colors follow Ant tokens. */
-.integration-ant-overview { min-width: 0; }
 .integration-ant-overview .integration-overview,
 .integration-ant-overview .integration-settings { background: var(--surface); border-color: var(--border); border-radius: var(--list-radius); }
 .integration-ant-overview .integration-nodes { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; gap: 24px; }
@@ -43,9 +42,7 @@
 }
 :root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card span,
 :root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card small,
-:root:not([data-theme="light"]) .integration-picker-modal .integration-choice-copy strong {
-  color: var(--text);
-}
+:root:not([data-theme="light"]) .integration-picker-modal .integration-choice-copy strong,
 :root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card .integration-node-brand + span {
   color: var(--text);
 }
@@ -67,7 +64,6 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, var(--paper));
 }
-.integration-picker-panel { display: flex; flex-direction: column; min-height: 0; }
 #integration-picker .integration-picker-panel > header { flex-shrink: 0; background: var(--surface); border-color: var(--border); }
 #integration-picker .integration-picker-panel header h2 { color: var(--text); }
 #integration-picker .integration-picker-panel header p { color: var(--muted); }
@@ -102,8 +98,7 @@
 .integration-picker-modal .ant-modal-content { padding: 0; overflow: hidden; }
 .integration-picker-modal .ant-modal-body { padding: 0; }
 .integration-picker-modal .ant-modal-header { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.integration-picker-modal .integration-picker-panel { width: 100%; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-.integration-picker-modal .integration-picker-panel { position: relative; }
+.integration-picker-modal .integration-picker-panel { width: 100%; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; position: relative; }
 .integration-picker-modal .integration-picker-panel > header {
   display: contents;
 }

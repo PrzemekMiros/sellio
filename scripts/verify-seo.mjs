@@ -5,7 +5,7 @@ import { aiAgents, verifyRobots } from './lib/robots-policy.mjs';
 
 const origin = 'https://sellnexo.pl';
 const remote = process.argv[2];
-const excluded = /^\/(?:admin|demo|logowanie|api|\.netlify)(?:\/|$)/;
+const excluded = /^\/(?:admin|demo|logowanie|api)(?:\/|$)/;
 // Google-Extended is a robots usage-control token, not a crawler HTTP identity.
 const agents = ['Sellnexo-SEO-Check/1.0', 'Googlebot', 'bingbot', ...aiAgents.filter(agent => agent !== 'Google-Extended')];
 const decodeXml = value => value.replace(/&(amp|lt|gt|quot|apos);/g, (_, key) => ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[key]));

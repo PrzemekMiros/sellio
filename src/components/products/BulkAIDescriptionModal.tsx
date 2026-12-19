@@ -1,3 +1,4 @@
+import { panelModalWrapper, panelModalDialog, panelModalSlots } from '../ui/panel-modal-layout';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, List, Modal, Progress, Select, Space, Tag, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
@@ -64,8 +65,8 @@ function BulkAIDescriptionModalContent() {
     width={980}
     centered
     getContainer={() => document.querySelector<HTMLElement>('.page-shell') || document.body}
-    wrapClassName="bulk-ai-modal-wrap"
-    className="bulk-ai-modal"
+    wrapClassName={`bulk-ai-modal-wrap ${panelModalWrapper}`}
+    classNames={panelModalSlots} className={`bulk-ai-modal ${panelModalDialog} !w-[min(980px,100%)]`}
     onCancel={() => dispatch('close-request')}
     closable
     maskClosable={!state.running}

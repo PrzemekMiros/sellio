@@ -1,5 +1,6 @@
+import { SettingsCard, SettingsProvider, settingsTextarea, settingsFooter, promptItemClasses } from './ui/SettingsUI';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Col, Collapse, ConfigProvider, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Col, Collapse, ConfigProvider, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
@@ -72,13 +73,13 @@ function AIDescriptionSettingsContent() {
   const ready = Boolean(status?.serverReady && status.configured);
   const statusLabel = !status ? 'Sprawdzanie…' : !status.serverReady ? 'Błąd konfiguracji serwera' : ready ? `Aktywny · ${status.model}` : 'Wymaga konfiguracji';
 
-  return <div className="ai-settings-app" aria-busy={loading || saving}>
-    {!status?.serverReady && status && <Alert type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
+  return <div className="ai-settings-app w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
+    {!status?.serverReady && status && <Alert className="mb-4" type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
 
     <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving} requiredMark={false} data-ai-settings-form>
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={17}>
-          <Card className="ai-settings-card" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
+          <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
             <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
             <Row gutter={[16, 0]}>
               <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
@@ -88,44 +89,44 @@ function AIDescriptionSettingsContent() {
                 <span className="min-w-0 grow basis-64">Prompt jest automatycznie wstawiany w generatorze. Możesz zmienić go dla pojedynczego produktu.</span>
                 <span className="ml-auto whitespace-nowrap" id="default-prompt-count">{prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</span>
               </div>}>
-              <Input.TextArea rows={10} maxLength={20000} aria-describedby="default-prompt-count" placeholder="Opisz zasady tworzenia opisów produktów…" />
+              <Input.TextArea classNames={{ textarea: settingsTextarea }} rows={10} maxLength={20000} aria-describedby="default-prompt-count" placeholder="Opisz zasady tworzenia opisów produktów…" />
             </Form.Item>
-          </Card>
+          </SettingsCard>
         </Col>
         <Col xs={24} xl={7}>
-          <Card className="ai-settings-card ai-security-card" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
-            <Alert type="info" showIcon message="Klucz jest chroniony" description="Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie." />
-            <div className="ai-security-points"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
-          </Card>
+          <SettingsCard className="ai-settings-card ai-security-card h-auto [align-self:start]" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
+            <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message="Klucz jest chroniony" description="Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie." />
+            <div className="ai-security-points grid gap-[9px] mt-5 pt-[18px] border-t border-[var(--border)] text-[13px]"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
+          </SettingsCard>
         </Col>
         <Col span={24}>
-          <Card className="ai-settings-card ai-prompts-card" title={<div><Typography.Title level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
-            {prompts.length ? <Collapse accordion activeKey={activePrompt} onChange={keys => { setActivePrompt(Array.isArray(keys) ? keys[0] : keys); setFocusPrompt(undefined); }} items={prompts.map(item => ({
-              key: item.id,
-              label: <div className="saved-prompt-heading"><span>{item.name.trim() || 'Nowy prompt'}</span><Typography.Text type="secondary">{item.prompt.trim() ? `${item.prompt.length.toLocaleString('pl-PL')} znaków` : 'Uzupełnij treść'}</Typography.Text></div>,
-              children: <div className="saved-prompt-fields">
+          <SettingsCard prompts className="ai-settings-card ai-prompts-card h-auto" title={<div><Typography.Title className="!mb-1 !mt-0" level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph className="!m-0 !text-[13px] !font-normal !leading-normal" type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
+            {prompts.length ? <Collapse className="overflow-hidden" accordion activeKey={activePrompt} onChange={keys => { setActivePrompt(Array.isArray(keys) ? keys[0] : keys); setFocusPrompt(undefined); }} items={prompts.map(item => ({
+              key: item.id, classNames: promptItemClasses,
+              label: <div className="saved-prompt-heading flex items-center justify-between gap-4 min-w-0 [@media(max-width:700px)]:items-start [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-1 [&>span:first-child]:[overflow-wrap:anywhere] [&_.ant-typography]:shrink-0 [&_.ant-typography]:text-xs [&_.ant-typography]:font-normal"><span>{item.name.trim() || 'Nowy prompt'}</span><Typography.Text type="secondary">{item.prompt.trim() ? `${item.prompt.length.toLocaleString('pl-PL')} znaków` : 'Uzupełnij treść'}</Typography.Text></div>,
+              children: <div className="saved-prompt-fields grid gap-5 [&>.ant-form-item]:!mb-0 [&>.ant-form-item:first-child]:w-full [&>.ant-form-item:first-child]:max-w-[560px]">
                 <Form.Item label="Nazwa promptu" htmlFor={`prompt-name-${item.id}`} extra="Krótka nazwa ułatwi znalezienie promptu w generatorze.">
                   <Input id={`prompt-name-${item.id}`} ref={input => { if (input && focusPrompt === item.id) { input.focus({ cursor: 'end', preventScroll: true }); setFocusPrompt(undefined); } }} value={item.name} maxLength={100} placeholder="Np. Opisy akcesoriów 4×4" onChange={event => updatePrompt(item.id, 'name', event.target.value)} />
                 </Form.Item>
                 <Form.Item label="Treść promptu" htmlFor={`prompt-content-${item.id}`}>
-                  <Input.TextArea id={`prompt-content-${item.id}`} value={item.prompt} rows={9} maxLength={20000} placeholder="Opisz styl, strukturę i zasady tworzenia opisów produktów…" onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} />
+                  <Input.TextArea classNames={{ textarea: settingsTextarea }} id={`prompt-content-${item.id}`} value={item.prompt} rows={9} maxLength={20000} placeholder="Opisz styl, strukturę i zasady tworzenia opisów produktów…" onChange={event => updatePrompt(item.id, 'prompt', event.target.value)} />
                 </Form.Item>
-                <div className="saved-prompt-actions">
+                <div className="saved-prompt-actions flex items-center justify-between flex-wrap gap-3 [&_.ant-typography]:text-xs">
                   <Popconfirm title="Usunąć ten prompt?" description="Zmiana zostanie utrwalona po zapisaniu konfiguracji." okText="Usuń prompt" cancelText="Anuluj" okButtonProps={{ danger: true }} onConfirm={() => { setPrompts(current => current.filter(prompt => prompt.id !== item.id)); setActivePrompt(undefined); markDirty(); }}>
                     <Button danger type="text" icon={<DeleteOutlined />}>Usuń prompt</Button>
                   </Popconfirm>
                   <Typography.Text type="secondary">{item.prompt.length.toLocaleString('pl-PL')} / 20 000 znaków</Typography.Text>
                 </div>
               </div>
-            }))} /> : <div className="ai-empty-prompts"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
-          </Card>
+            }))} /> : <div className="ai-empty-prompts flex items-center justify-between gap-4 min-h-16 [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-1"><Typography.Text type="secondary">Nie masz jeszcze zapisanych promptów.</Typography.Text><Button type="link" onClick={addPrompt}>Dodaj pierwszy prompt</Button></div>}
+          </SettingsCard>
         </Col>
       </Row>
-      <div className="ai-settings-footer"><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
+      <div className={`ai-settings-footer flex items-center justify-between gap-4 mt-4 p-[16px_20px] [position:sticky] bottom-3 [z-index:5] [@media(max-width:700px)]:bottom-2 [@media(max-width:700px)]:p-3 [@media(max-width:700px)]:gap-[10px] [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col ${settingsFooter}`}><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
     </Form>
   </div>;
 }
 
 export default function AIDescriptionSettingsApp() {
-  return <AdminAntProvider><ConfigProvider theme={{ components: { Input: { activeShadow: 'none', errorActiveShadow: 'none', warningActiveShadow: 'none' } } }}><AIDescriptionSettingsContent /></ConfigProvider></AdminAntProvider>;
+  return <AdminAntProvider><ConfigProvider theme={{ components: { Input: { activeShadow: 'none', errorActiveShadow: 'none', warningActiveShadow: 'none' } } }}><SettingsProvider><AIDescriptionSettingsContent /></SettingsProvider></ConfigProvider></AdminAntProvider>;
 }

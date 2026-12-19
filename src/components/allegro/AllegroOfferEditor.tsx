@@ -1,0 +1,695 @@
+﻿import { useEffect, useState } from "react";
+import {
+  Alert,
+  AutoComplete,
+  Button,
+  Card,
+  Collapse,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Tag,
+  Typography,
+} from "antd";
+import { DeleteOutlined, SearchOutlined } from "@ant-design/icons";
+import { authenticatedFetch } from "../../lib/auth";
+import type { AllegroDraft } from "../../lib/allegro-drafts";
+import type {
+  AllegroParameter,
+  AllegroParameterDefinition,
+} from "../../lib/allegro-parameters";
+import type { AllegroTemplate } from "../../lib/allegro-templates";
+export interface EditorState {
+  drafts: AllegroDraft[];
+  products: Record<string, any>[];
+  templates: AllegroTemplate[];
+  templateError: string;
+  settings: Record<string, { id: string; name: string }[]> | null;
+  change: (draft: AllegroDraft) => void;
+  remove: (draft: AllegroDraft) => void;
+}
+const grid = "grid min-w-0 grid-cols-1 gap-x-5 md:grid-cols-2 xl:grid-cols-3";
+const times = [
+  ["PT24H", "24 godziny"],
+  ["PT48H", "2 dni"],
+  ["PT72H", "3 dni"],
+  ["P4D", "4 dni"],
+  ["P5D", "5 dni"],
+  ["P7D", "7 dni"],
+  ["P10D", "10 dni"],
+  ["P14D", "14 dni"],
+].map(([value, label]) => ({ value, label }));
+export default function AllegroOfferEditor() {
+  const [state, setState] = useState<EditorState>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const update = (e: Event) =>
+      setState({ ...(e as CustomEvent<EditorState>).detail });
+    const lock = (e: Event) => setBusy((e as CustomEvent<boolean>).detail);
+    window.addEventListener("allegro:editor-update", update);
+    window.addEventListener("allegro:editor-busy", lock);
+    return () => {
+      window.removeEventListener("allegro:editor-update", update);
+      window.removeEventListener("allegro:editor-busy", lock);
+    };
+  }, []);
+  return (
+    <>
+      {state?.drafts.map((draft) => (
+        <Offer key={draft.productId} draft={draft} state={state} busy={busy} />
+      ))}
+    </>
+  );
+}
+function Offer({
+  draft,
+  state,
+  busy,
+}: {
+  draft: AllegroDraft;
+  state: EditorState;
+  busy: boolean;
+}) {
+  const [, redraw] = useState(0);
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [issues, setIssues] = useState<string[]>([]);
+  const [definitions, setDefinitions] = useState<AllegroParameterDefinition[]>(
+    [],
+  );
+  const [replacement, setReplacement] = useState<{ run: () => void }>();
+  useEffect(() => {
+    const change = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d.id === draft.productId)
+        setReplacement(d.run ? { run: d.run } : undefined);
+    };
+    window.addEventListener("allegro:offer-replacement", change);
+    return () =>
+      window.removeEventListener("allegro:offer-replacement", change);
+  }, [draft.productId]);
+  const product = state.products.find((p) => String(p.id) === draft.productId);
+  const update = (key: keyof AllegroDraft, value: any) => {
+    if (busy) return;
+    if (key === "categoryId" && draft.categoryId !== value) {
+      draft.parameters = [];
+      draft.parameterCategoryId = "";
+      draft.allegroProductId = "";
+    }
+    if (key === "manufacturer" || key === "manufacturerCode")
+      draft.parameters = draft.parameters?.filter(
+        (p) =>
+          p.name.toLocaleLowerCase("pl") !==
+            (key === "manufacturer" ? "producent" : "kod producenta") &&
+          !(key === "manufacturerCode" && p.id === "224017"),
+      );
+    (draft as any)[key] = value;
+    setIssues((current) => current.filter((issue) => issue !== key));
+    state.change(draft);
+    redraw((v) => v + 1);
+  };
+  useEffect(() => {
+    const show = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail.id === draft.productId) {
+        setIssues(detail.fields);
+        if (detail.fields.length) setExpanded(["details"]);
+      }
+    };
+    window.addEventListener("allegro:editor-issues", show);
+    return () => window.removeEventListener("allegro:editor-issues", show);
+  }, [draft.productId]);
+  const item = (
+    key: keyof AllegroDraft,
+    label: string,
+    child: React.ReactNode,
+    extra?: string,
+  ) => (
+    <Form.Item
+      label={label}
+      validateStatus={issues.includes(key) ? "error" : undefined}
+      help={issues.includes(key) ? "Uzupełnij pole" : undefined}
+      extra={extra}
+    >
+      {child}
+    </Form.Item>
+  );
+  const input = (key: keyof AllegroDraft, label: string, maxLength?: number) =>
+    item(
+      key,
+      label,
+      <Input
+        aria-label={label}
+        data-field={key}
+        maxLength={maxLength}
+        value={String(draft[key] ?? "")}
+        onChange={(e) => update(key, e.target.value)}
+      />,
+    );
+  const manufacturer = (
+    key: "manufacturer" | "manufacturerCode",
+    label: string,
+  ) => {
+    const definition = definitions.find(
+      (d) => d.name.toLocaleLowerCase("pl") === label.toLocaleLowerCase("pl"),
+    );
+    const saved = draft.parameters?.find(
+      (p) =>
+        p.name.toLocaleLowerCase("pl") === label.toLocaleLowerCase("pl") ||
+        (key === "manufacturerCode" && p.id === "224017"),
+    );
+    const value =
+      draft[key] ||
+      saved?.values?.join(", ") ||
+      saved?.valuesIds
+        ?.map(
+          (id) => definition?.dictionary?.find((d) => d.id === id)?.value || "",
+        )
+        .filter(Boolean)
+        .join(", ") ||
+      "";
+    return item(
+      key,
+      label,
+      <AutoComplete
+        value={value}
+        options={definition?.dictionary?.map((d) => ({ value: d.value }))}
+        filterOption={(query, option) =>
+          String(option?.value || "")
+            .toLocaleLowerCase("pl")
+            .includes(query.toLocaleLowerCase("pl"))
+        }
+        onChange={(v) => update(key, v.slice(0, 200))}
+      >
+        <Input aria-label={label} data-field={key} />
+      </AutoComplete>,
+    );
+  };
+  const select = (
+    key: keyof AllegroDraft,
+    label: string,
+    options: { value: string; label: string }[],
+    disabled = false,
+    extra?: string,
+  ) =>
+    item(
+      key,
+      label,
+      <Select
+        aria-label={label}
+        data-field={key}
+        className="w-full"
+        disabled={disabled || busy}
+        value={String(draft[key] || "") || undefined}
+        placeholder="Wybierz"
+        options={options}
+        onChange={(value) => update(key, value)}
+      />,
+      extra,
+    );
+  const setting = (key: keyof AllegroDraft, label: string, type: string) => {
+    const options = (state.settings?.[type] || []).map((x) => ({
+      value: x.id,
+      label: x.name,
+    }));
+    const value = String(draft[key] || "");
+    if (value && !options.some((o) => o.value === value))
+      options.push({ value, label: `Zapisane ustawienie (${value})` });
+    return select(key, label, options, !state.settings?.[type]?.length);
+  };
+  const templates = state.templates.map((t) => ({
+    value: t.id,
+    label: t.name,
+  }));
+  if (
+    draft.offerTemplate &&
+    !templates.some((t) => t.value === draft.offerTemplate!.id)
+  )
+    templates.push({
+      value: draft.offerTemplate.id,
+      label: `${draft.offerTemplate.name} (zapisany w szkicu)`,
+    });
+  return (
+    <article
+      data-product-id={draft.productId}
+      role="listitem"
+      className="min-w-0"
+    >
+      <Card styles={{ body: { padding: 20 } }}>
+        <Form layout="vertical" disabled={busy} component="div">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_140px_160px_auto]">
+            <div className="flex min-w-0 items-center gap-3">
+              {product?.images?.[0]?.url && (
+                <img
+                  className="size-16 shrink-0 rounded-md border border-[var(--border)] object-contain"
+                  src={product.images[0].url}
+                  alt=""
+                />
+              )}
+              <div className="min-w-0">
+                <Typography.Text strong className="!block break-words">
+                  {product?.name || draft.title}
+                </Typography.Text>
+                <Typography.Text type="secondary">
+                  SKU {draft.sku || "—"}
+                </Typography.Text>
+                <div className="mt-2">
+                  <Tag>
+                    {draft.allegroProductId
+                      ? "Wybrano produkt Allegro"
+                      : draft.ean
+                        ? "Powiązanie przez EAN / GTIN"
+                        : "Brak EAN / GTIN"}
+                  </Tag>
+                </div>
+              </div>
+            </div>
+            {item(
+              "quantity",
+              "Ilość",
+              <InputNumber
+                aria-label="Ilość"
+                data-field="quantity"
+                className="!w-full"
+                min={0}
+                precision={0}
+                value={draft.quantity}
+                onChange={(v) => update("quantity", v)}
+              />,
+            )}
+            {input("price", "Cena (PLN)")}
+            <Button
+              danger
+              type="text"
+              icon={<DeleteOutlined />}
+              onClick={() => state.remove(draft)}
+            >
+              Usuń
+            </Button>
+          </div>
+          <Collapse
+            activeKey={expanded}
+            onChange={(keys) =>
+              setExpanded(Array.isArray(keys) ? keys : [keys])
+            }
+            items={[
+              {
+                key: "details",
+                forceRender: true,
+                label: "Parametry i dane oferty",
+                children: (
+                  <>
+                    <div className={grid}>
+                      {input("title", "Tytuł oferty", 200)}
+                      {input("categoryId", "ID kategorii Allegro", 30)}
+                      {input("ean", "EAN / GTIN", 50)}
+                      {select("condition", "Stan produktu", [
+                        { value: "new", label: "Nowy" },
+                        { value: "used", label: "Używany" },
+                        { value: "refurbished", label: "Odnowiony" },
+                      ])}
+                      {manufacturer("manufacturer", "Producent")}
+                      {manufacturer("manufacturerCode", "Kod producenta")}
+                      {input("sku", "SKU", 100)}
+                      {setting(
+                        "shippingRatesId",
+                        "Cennik wysyłki",
+                        "shippingRates",
+                      )}
+                      {setting(
+                        "returnPolicyId",
+                        "Warunki zwrotów",
+                        "returnPolicies",
+                      )}
+                      {setting(
+                        "warrantyId",
+                        "Warunki reklamacji",
+                        "impliedWarranties",
+                      )}
+                      {select(
+                        "handlingTime",
+                        "Czas wysyłki",
+                        draft.handlingTime &&
+                          !times.some((t) => t.value === draft.handlingTime)
+                          ? [
+                              ...times,
+                              {
+                                value: draft.handlingTime,
+                                label: `Zapisany czas (${draft.handlingTime})`,
+                              },
+                            ]
+                          : times,
+                      )}
+                      {input(
+                        "responsibleProducerName",
+                        "Producent odpowiedzialny (GPSR)",
+                        50,
+                      )}
+                      {item(
+                        "offerTemplate",
+                        "Szablon oferty",
+                        <Select
+                          aria-label="Szablon oferty"
+                          data-field="offerTemplate"
+                          value={draft.offerTemplate?.id || ""}
+                          options={[
+                            {
+                              value: "",
+                              label: "Bez szablonu — opis z produktu",
+                            },
+                            ...templates,
+                          ]}
+                          onChange={(v) =>
+                            update(
+                              "offerTemplate",
+                              structuredClone(
+                                state.templates.find((t) => t.id === v) ||
+                                  (v ? draft.offerTemplate : null),
+                              ),
+                            )
+                          }
+                        />,
+                        state.templateError ||
+                          (!templates.length
+                            ? "Brak aktywnych szablonów. Dodaj je w zakładce Szablony ofert."
+                            : undefined),
+                      )}
+                    </div>
+                    <Parameters
+                      draft={draft}
+                      update={update}
+                      busy={busy}
+                      onDefinitions={setDefinitions}
+                    />
+                    <ProductMatch draft={draft} update={update} busy={busy} />
+                  </>
+                ),
+              },
+            ]}
+          />
+        </Form>
+        <div
+          data-offer-feedback
+          role="status"
+          className="mt-3 empty:hidden text-sm"
+        />
+        {replacement && (
+          <Button className="mt-3" disabled={busy} onClick={replacement.run}>
+            Utwórz nową ofertę
+          </Button>
+        )}
+      </Card>
+    </article>
+  );
+}
+function Parameters({
+  draft,
+  update,
+  busy,
+  onDefinitions,
+}: {
+  draft: AllegroDraft;
+  update: (key: keyof AllegroDraft, value: any) => void;
+  busy: boolean;
+  onDefinitions: (definitions: AllegroParameterDefinition[]) => void;
+}) {
+  const [definitions, setDefinitions] = useState<AllegroParameterDefinition[]>(
+    [],
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    setDefinitions([]);
+    onDefinitions([]);
+    setError("");
+  }, [draft.categoryId]);
+  const load = async () => {
+    if (!/^\d+$/.test(draft.categoryId) || busy) return;
+    const category = draft.categoryId;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await authenticatedFetch(
+        `/v1/admin/allegro/categories/${category}/parameters`,
+      );
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data?.parameters))
+        throw Error(data?.error || "Nie udało się pobrać parametrów.");
+      if (category === draft.categoryId) {
+        setDefinitions(data.parameters);
+        onDefinitions(data.parameters);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, [draft.categoryId]);
+  const change = (
+    d: AllegroParameterDefinition,
+    value: Partial<AllegroParameter>,
+  ) => {
+    draft.parameterCategoryId = draft.categoryId;
+    update("parameters", [
+      ...(draft.parameters || []).filter((p) => p.id !== d.id),
+      {
+        id: d.id,
+        name: d.name,
+        product: d.options?.describesProduct === true,
+        ...value,
+      },
+    ]);
+  };
+  return (
+    <section className="mt-4 border-t border-[var(--border)] pt-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <Typography.Title level={5}>
+          Parametry kategorii Allegro
+        </Typography.Title>
+        <Button
+          loading={loading}
+          disabled={busy || !/^\d+$/.test(draft.categoryId)}
+          onClick={() => void load()}
+        >
+          Pobierz parametry
+        </Button>
+      </div>
+      {!draft.categoryId && (
+        <Alert
+          type="info"
+          showIcon
+          message="Podaj ID kategorii Allegro, aby pobrać parametry."
+        />
+      )}
+      {error && <Alert type="error" showIcon message={error} />}
+      <div className={grid}>
+        {definitions
+          .filter((d) => d.id !== "11323")
+          .map((d) => {
+            const saved = draft.parameters?.find((p) => p.id === d.id);
+            const label = `${d.name}${d.unit ? ` (${d.unit})` : ""}`;
+            const multi = d.restrictions?.multipleChoices === true;
+            if (
+              ["producent", "kod producenta"].includes(
+                d.name.trim().toLocaleLowerCase("pl"),
+              )
+            )
+              return null;
+            return (
+              <Form.Item
+                key={d.id}
+                label={label}
+                required={d.required || d.requiredForProduct}
+              >
+                {d.type === "dictionary" ? (
+                  <>
+                    <Select
+                      aria-label={label}
+                      mode={multi ? "multiple" : undefined}
+                      value={multi ? saved?.valuesIds : saved?.valuesIds?.[0]}
+                      options={d.dictionary?.map((x) => ({
+                        value: x.id,
+                        label: x.value,
+                      }))}
+                      onChange={(v) =>
+                        change(d, { valuesIds: Array.isArray(v) ? v : [v] })
+                      }
+                    />
+                    {d.options?.customValuesEnabled &&
+                      saved?.valuesIds?.includes(
+                        d.options.ambiguousValueId || "",
+                      ) && (
+                        <Input
+                          className="mt-2"
+                          aria-label={`${d.name} - własna wartość`}
+                          placeholder="Własna wartość"
+                          value={saved.values?.[0] || ""}
+                          onChange={(e) =>
+                            change(d, {
+                              valuesIds: saved.valuesIds,
+                              values: [e.target.value],
+                            })
+                          }
+                        />
+                      )}
+                  </>
+                ) : d.restrictions?.range ? (
+                  <div className="flex gap-2">
+                    {(["from", "to"] as const).map((key, i) => (
+                      <Input
+                        key={key}
+                        aria-label={`${d.name} - ${i ? "do" : "od"}`}
+                        placeholder={i ? "Do" : "Od"}
+                        value={saved?.rangeValue?.[key] || ""}
+                        onChange={(e) =>
+                          change(d, {
+                            rangeValue: {
+                              from: saved?.rangeValue?.from || "",
+                              to: saved?.rangeValue?.to || "",
+                              [key]: e.target.value.replace(",", "."),
+                            },
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (d.restrictions?.allowedNumberOfValues || 1) > 1 ? (
+                  <Input.TextArea
+                    aria-label={label}
+                    placeholder="Każda wartość w osobnym wierszu"
+                    value={saved?.values?.join("\n") || ""}
+                    onChange={(e) =>
+                      change(d, {
+                        values: e.target.value
+                          .split("\n")
+                          .map((v) =>
+                            ["integer", "float"].includes(d.type)
+                              ? v.trim().replace(",", ".")
+                              : v.trim(),
+                          )
+                          .filter(Boolean),
+                      })
+                    }
+                  />
+                ) : (
+                  <Input
+                    aria-label={label}
+                    maxLength={d.restrictions?.maxLength}
+                    value={saved?.values?.[0] || ""}
+                    onChange={(e) =>
+                      change(d, {
+                        values: [
+                          ["integer", "float"].includes(d.type)
+                            ? e.target.value.replace(",", ".")
+                            : e.target.value,
+                        ],
+                      })
+                    }
+                  />
+                )}
+              </Form.Item>
+            );
+          })}
+      </div>
+    </section>
+  );
+}
+function ProductMatch({
+  draft,
+  update,
+  busy,
+}: {
+  draft: AllegroDraft;
+  update: (key: keyof AllegroDraft, value: any) => void;
+  busy: boolean;
+}) {
+  const [query, setQuery] = useState(draft.ean || draft.title),
+    [mode, setMode] = useState(draft.ean ? "GTIN" : ""),
+    [results, setResults] = useState<
+      { id: string; name: string; categoryId: string }[]
+    >([]),
+    [loading, setLoading] = useState(false),
+    [status, setStatus] = useState("");
+  const search = async () => {
+    setLoading(true);
+    setResults([]);
+    try {
+      const response = await authenticatedFetch(
+        `/v1/admin/allegro/catalog/products?${new URLSearchParams({ phrase: query.trim(), mode })}`,
+      );
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data?.products))
+        throw Error(data?.error || "Nie udało się wyszukać produktów.");
+      setResults(data.products);
+      setStatus(
+        data.products.length
+          ? `Wyniki: ${data.products.length}. Porównaj nazwę i kategorię.`
+          : "Brak wyników. Spróbuj wyszukać po nazwie lub innym EAN.",
+      );
+    } catch (e) {
+      setStatus((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <section className="mt-4 border-t border-[var(--border)] pt-4">
+      <Typography.Title level={5}>
+        Wyszukaj produkt w katalogu Allegro
+      </Typography.Title>
+      <div className="grid gap-3 md:grid-cols-[1fr_180px_auto]">
+        <Input
+          aria-label="Wyszukaj produkt w katalogu Allegro"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <Select
+          aria-label="Szukaj według"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "GTIN", label: "EAN / GTIN" },
+            { value: "", label: "Nazwa produktu" },
+          ]}
+        />
+        <Button
+          icon={<SearchOutlined />}
+          loading={loading}
+          disabled={busy}
+          onClick={() => void search()}
+        >
+          Szukaj w Allegro
+        </Button>
+      </div>
+      <p role="status" className="my-3">
+        {status}
+      </p>
+      <div className="grid gap-2">
+        {results.map((p) => (
+          <Button
+            key={p.id}
+            className="!h-auto !whitespace-normal !text-left"
+            onClick={() => {
+              update("categoryId", p.categoryId);
+              update("allegroProductId", p.id);
+              setResults([]);
+            }}
+          >
+            {p.name} · kategoria {p.categoryId}
+          </Button>
+        ))}
+      </div>
+      {draft.allegroProductId && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Tag>Wybrany produkt: {draft.allegroProductId}</Tag>
+          <Button onClick={() => update("allegroProductId", "")}>
+            Usuń dopasowanie
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -52,11 +52,9 @@ Nie publikuje portów kontenerów na VPS, nie dotyka projektów n8n ani Hermes.
 Łączny limit RAM nowych usług wynosi około 1,9 GiB. To limity, nie rezerwacje.
 Kompilację najlepiej wykonywać w GitHub Actions, aby nie obciążać 2 vCPU VPS.
 
-API korzysta z istniejących handlerów w `netlify/functions` i logiki w
-`netlify/lib`, ale uruchamia je zwykły Node 24, bez usług, konta ani SDK runtime
-Netlify. Historyczne nazwy katalogów oraz konfiguracja starego wdrożenia zostały
-zachowane na czas weryfikacji. Nie uruchamiać starego `npm run backend`: to inny,
-niepełny serwer. Właściwy entrypoint to zbudowany `api.mjs`.
+API korzysta z `backend/handlers` i `backend/lib` w Node 24.
+Lokalne `npm run backend` uruchamia `backend/api.ts`; wdrożenie używa zbudowanego
+`api.mjs`. Worker i maintenance mają osobne entrypointy.
 
 ## 1. Przygotowanie bazy i integracji
 

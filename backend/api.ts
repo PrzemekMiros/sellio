@@ -1,11 +1,11 @@
-import admin from '../netlify/functions/admin.mts';
-import connector from '../netlify/functions/connector.mts';
-import account from '../netlify/functions/account.mts';
-import team from '../netlify/functions/team.mts';
-import allegroCallback from '../netlify/functions/allegro-callback.mts';
-import ebayCallback from '../netlify/functions/ebay-callback.mts';
-import health from '../netlify/functions/health.mts';
-import { appOrigin } from '../netlify/lib/app-origin.ts';
+import admin from './handlers/admin.mts';
+import connector from './handlers/connector.mts';
+import account from './handlers/account.mts';
+import team from './handlers/team.mts';
+import allegroCallback from './handlers/allegro-callback.mts';
+import ebayCallback from './handlers/ebay-callback.mts';
+import health from './handlers/health.mts';
+import { appOrigin } from './lib/app-origin.ts';
 import { httpServer, listen } from './http-adapter.mjs';
 
 export async function api(request: Request): Promise<Response> {

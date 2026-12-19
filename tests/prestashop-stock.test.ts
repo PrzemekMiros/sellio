@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prestaStock } from '../netlify/lib/prestashop-stock.ts';
+import { prestaStock } from '../backend/lib/prestashop-stock.ts';
 const metadata = { catalog_url: 'https://shop.example/module/allsellioconnector/api', catalog_token: 'secret' };
 test('writes the selected variant with the previously read quantity', async () => {
   const result = await prestaStock(metadata, '12:34', { quantity: 3, expected_quantity: 5 }, (async (input, init) => {

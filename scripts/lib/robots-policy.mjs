@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export const aiAgents = ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot', 'GPTBot', 'ClaudeBot', 'Google-Extended'];
-const exclusions = ['/admin', '/logowanie', '/api/', '/.netlify/'];
+const exclusions = ['/admin', '/logowanie', '/api/'];
 
 // Validate this site's deliberately simple policy, not arbitrary REP patterns.
 // Specific groups must carry their own exclusions: '*' is a fallback, not inheritance.
@@ -41,7 +41,7 @@ export function verifyRobots(text) {
   }
   assert.deepEqual(sitemaps, ['https://sellnexo.pl/sitemap.xml']);
   for (const agent of ['*', ...aiAgents]) {
-    const blockedRoutes = agent === '*' ? ['/api/', '/.netlify/'] : exclusions;
+    const blockedRoutes = agent === '*' ? ['/api/'] : exclusions;
     const expected = ['allow: /', ...blockedRoutes.map(route => `disallow: ${route}`)].sort();
     const matched = groups.filter(entry => entry.agents.includes(agent.toLowerCase()));
     assert.equal(matched.length, 1, `Expected one explicit group for ${agent}`);

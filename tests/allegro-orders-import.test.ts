@@ -2,7 +2,7 @@ import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const records = new Map<string, any>();
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: ({ name }: { name: string }) => {
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: ({ name }: { name: string }) => {
   assert.ok(['sellio-connector', 'sellio-allegro', 'sellio-ebay', 'sellio-ai', 'sellio-mailboxes'].includes(name), 'namespace must be allowed by app_records_namespace_check');
   return {
     get: async (key: string) => records.get(key) ?? null,
@@ -10,7 +10,7 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: ({ name }
     list: async ({ prefix }: { prefix: string }) => ({ blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }),
   };
 } } });
-const { importAllegroOrders, listAllegroOrders } = await import('../netlify/lib/allegro-orders.ts');
+const { importAllegroOrders, listAllegroOrders } = await import('../backend/lib/allegro-orders.ts');
 beforeEach(() => records.clear());
 
 test('durable import resumes snapshot checkpoint and never advances a failed event', async () => {

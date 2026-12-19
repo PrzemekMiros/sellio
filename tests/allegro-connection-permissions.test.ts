@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({}) } });
-const { AllegroOAuth } = await import('../netlify/lib/allegro-oauth.ts');
-const { default: handler } = await import('../netlify/functions/admin.mts');
+mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({}) } });
+const { AllegroOAuth } = await import('../backend/lib/allegro-oauth.ts');
+const { default: handler } = await import('../backend/handlers/admin.mts');
 let actor = 'member';
 let role = 'member';
 let mutations: string[];

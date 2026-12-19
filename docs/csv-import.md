@@ -2,7 +2,7 @@
 
 Przed użyciem importu wykonaj w docelowym projekcie Supabase migrację
 [`20261206223000_csv_products.sql`](../supabase/migrations/20261206223000_csv_products.sql).
-Samo wdrożenie aplikacji na Netlify nie wykonuje migracji SQL.
+Samo wdrożenie aplikacji na VPS nie wykonuje migracji SQL.
 
 Błąd `23514` z ograniczeniem `stores_provider_check` podczas tworzenia
 magazynu CSV oznacza, że baza odrzuca typ integracji `csv`. Zapis produktów

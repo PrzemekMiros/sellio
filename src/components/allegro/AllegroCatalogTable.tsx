@@ -1,3 +1,5 @@
+import AllegroListingSettings from './AllegroListingSettings';
+import { tableHeaderRow } from '../ui/table-layout';
 import CatalogPagination from '../ui/CatalogPagination';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Select, Tag } from 'antd';
@@ -12,7 +14,7 @@ const skeletonClass = 'products-skeleton-shimmer block rounded bg-[var(--border)
 
 function SkeletonCell({ column }: { column: number }) {
   // Selection is rendered separately by rowSelection, not included in this index.
-  if (column === 0) return <div aria-hidden="true" className="al-catalog-product flex items-center gap-3"><span className={`al-thumb shrink-0 ${skeletonClass}`} /><div className="flex min-w-0 flex-1 flex-col gap-2"><span className={`${skeletonClass} h-3 w-3/4`} /><span className={`${skeletonClass} h-2 w-1/2`} /></div></div>;
+  if (column === 0) return <div aria-hidden="true" className="al-catalog-product flex items-center gap-3 min-w-[280px] max-w-[780px]"><span className={`al-thumb shrink-0 ${skeletonClass}`} /><div className="flex min-w-0 flex-1 flex-col gap-2"><span className={`${skeletonClass} h-3 w-3/4`} /><span className={`${skeletonClass} h-2 w-1/2`} /></div></div>;
   const shape = column === 1 ? 'h-7 w-24 !rounded-full'
     : column === 2 ? 'ml-auto h-3 w-12'
     : column === 3 ? 'ml-auto h-3 w-24'
@@ -41,15 +43,16 @@ export default function AllegroCatalogTable() {
   }, []);
 
   const columns = useMemo<ProColumns<AllegroCatalogRow>[]>(() => [
-    { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><span className="al-product-title">{row.name}</span>{row.identifier && <small>{row.identifier}</small>}</div></div> },
+    { title: 'Produkt', dataIndex: 'name', key: 'name', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3 min-w-[280px] max-w-[780px]"><span className="al-thumb shrink-0">{row.image ? <img src={row.image} alt="" loading="lazy" /> : '◇'}</span><div className="min-w-0"><span className="al-product-title">{row.name}</span>{row.identifier && <small>{row.identifier}</small>}</div></div> },
     { title: 'Status Allegro', dataIndex: 'status', key: 'status', width: 160, render: (_, row) => <Tag color={row.statusKind === 'listed' ? 'success' : row.statusKind === 'draft' ? 'warning' : row.statusKind === 'activating' ? 'processing' : undefined}>{row.status.replace(/^[✓◷]\s*/, '')}</Tag> },
     { title: 'Stan', dataIndex: 'stock', key: 'stock', width: 110, align: 'right' },
     { title: 'Cena', dataIndex: 'price', key: 'price', width: 140, align: 'right', render: value => <span className="sellnexo-table-price">{value}</span> },
-    { title: 'Wystaw', key: 'action', width: 190, align: 'right', render: (_, row) => <Button type="primary" aria-label="Formularz wystawiania" disabled={locked} onClick={() => window.dispatchEvent(new CustomEvent('allegro:table-open', { detail: { id: row.id } }))}>Formularz wystawiania »</Button> },
+    { title: 'Wystaw', key: 'action', width: 190, align: 'right', render: (_, row) => <Button type="default" size="small" aria-label="Formularz wystawiania" disabled={locked} onClick={() => window.dispatchEvent(new CustomEvent('allegro:table-open', { detail: { id: row.id } }))}>Formularz wystawiania »</Button> },
   ], [locked]);
 
   const dataSource = loadingRows ? skeletonRows.map(row => ({ id: row.id } as AllegroCatalogRow)) : state.rows;
   return <AdminAntProvider>
+    <AllegroListingSettings />
     <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-[.8rem]">
       <span className="text-[var(--muted)]" role="status">{state.selected.length} zaznaczonych</span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
@@ -64,6 +67,6 @@ export default function AllegroCatalogTable() {
       </div>
     </div>
     <div aria-busy={loadingRows} data-allegro-table className={`al-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
-    <ProTable<AllegroCatalogRow> components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={(_, index) => loadingRows ? { ...(((index ?? 99) < 6) ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}} />
+    <ProTable<AllegroCatalogRow> onHeaderRow={tableHeaderRow} components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={(_, index) => loadingRows ? { ...(((index ?? 99) < 6) ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}} />
   </div></AdminAntProvider>;
 }

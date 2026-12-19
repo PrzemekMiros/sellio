@@ -4,11 +4,6 @@ import '../styles/admin-utilities.css';
 import '../styles/global.css';
 import '../styles/admin-tokens.css';
 import '../styles/admin-theme.css';
-import '../styles/admin-components.css';
-import '../styles/admin-light.css';
-import '../styles/admin-buttons.css';
-import '../styles/admin-dark.css';
-import '../styles/admin-ant.css';
 import AdminTopbar from '../components/AdminTopbar.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
@@ -60,13 +55,13 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
   <body class="auth-pending admin-panel">
     <LoadingIndicator />
     <a class="skip-link" href="#main">Przejdź do treści</a>
-    <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+    <div class="sidebar-overlay [position:fixed] [inset:0] [z-index:30]" id="sidebar-overlay" hidden></div>
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
-      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
-      <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial">M</span></div>
+      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word mb-[5px]">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
+      <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial ml-auto p-[2px_5px]">M</span></div>
       <SidebarNavStyles module={module} />
       <SidebarNav module={module} basePath={sidebarBasePath} client:load />
-      <div class="sidebar-bottom"><a class="sidebar-users-link" href="/admin/uzytkownicy"><span class="avatar"><Icon name="users" size={17} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span aria-hidden="true">→</span></a></div>
+      <div class="sidebar-bottom"><a class="sidebar-users-link flex w-full min-w-0 items-center gap-3 p-[10px]" href="/admin/uzytkownicy" aria-label="Użytkownicy — zarządzaj zespołem" title="Użytkownicy"><span class="avatar" aria-hidden="true"><Icon name="users" size={18} /></span><div><strong>Użytkownicy</strong><span>Zarządzaj zespołem</span></div><span class="sidebar-users-arrow" aria-hidden="true"><Icon name="chevron" size={16} /></span></a></div>
     </aside>
     <script is:inline id="sidebar-ready">
       // The render blocker is released after the menu and its scroll restoration
@@ -98,10 +93,10 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
         window.addEventListener('pagehide', flush);
       })();
     </script>
-    <div class="page-shell">
+    <div class="page-shell relative">
       <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><AdminTopbar /></header>
       <main id="main" tabindex="-1"><slot /></main>
-      {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot">·</span> v1.1</span></footer>}
+      {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot p-[0_5px]">·</span> v1.1</span></footer>}
     </div>
     <script>
       const sidebar = document.querySelector<HTMLElement>('#sidebar')!;

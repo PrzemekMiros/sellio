@@ -45,7 +45,7 @@ export function initMailbox() {
     for (const message of visible) {
       const item = document.createElement('button'); item.type = 'button'; item.className = 'mailbox-message';
       item.dataset.unread = String(message.unread); item.setAttribute('aria-pressed', String(selected === message.id));
-      item.innerHTML = '<span class="mailbox-avatar"></span><span class="mailbox-message-text"><strong></strong><span></span></span><time></time>';
+      item.innerHTML = '<span class="mailbox-avatar [flex:0_0_34px] inline-flex items-center justify-center w-[34px] h-[34px]"></span><span class="mailbox-message-text"><strong></strong><span></span></span><time></time>';
       item.querySelector('.mailbox-avatar')!.textContent = message.from.slice(0, 2).toLocaleUpperCase('pl');
       item.querySelector('strong')!.textContent = message.from;
       item.querySelector('.mailbox-message-text > span')!.textContent = message.subject;

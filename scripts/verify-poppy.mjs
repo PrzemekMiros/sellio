@@ -1,3 +1,4 @@
+import { staticHandler } from '../backend/static.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -32,8 +33,8 @@ if (remote) {
   const built = await readFile(`dist${route}`, 'utf8');
   assert.equal(built, source, 'Poppy discovery must be included in the deployed artifact');
   verify(built);
-  const config = await readFile('netlify.toml', 'utf8');
-  const rule = config.split('[[headers]]').find(block => block.includes(`for = "${route}"`));
-  assert(rule?.includes('Content-Type = "application/json; charset=utf-8"'), 'Missing Netlify JSON MIME rule');
-  console.log('OK: Poppy website-only 0.1 discovery, canonical domain and Netlify MIME configuration');
+  const response = await staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl' })(new Request('https://sellnexo.pl/.well-known/poppy.json'));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+  console.log('OK: Poppy website-only 0.1 discovery, canonical domain and server MIME configuration');
 }

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyPackingCommand, basketFor, initialPackingState, normalizePackingOrder, pickingList } from '../src/lib/packing.ts';
-import { packingResponse } from '../netlify/lib/packing.ts';
-import type { DatabaseStore } from '../netlify/lib/database-store.ts';
+import { packingResponse } from '../backend/lib/packing.ts';
+import type { DatabaseStore } from '../backend/lib/database-store.ts';
 const order = normalizePackingOrder({ id: 'one', number: '101', status: 'processing', customer_note: 'Prezent', items: [{ id: 'item', sku: 'SKU', name: 'Kubek', quantity: 2, shelf: 'A-2' }] });
 const command = (state: ReturnType<typeof initialPackingState>, action: string, extra = {}) => applyPackingCommand(state, [order], { action, revision: state.revision, session: 'station-1', orderId: 'one', ...extra }, 'owner', 1000);
 test('packing requires every unit, note acknowledgement, basket scan and frees basket only after completion', () => {

@@ -17,7 +17,7 @@ test('Ant team management preserves workflows and responsive layout', async ({ p
   await page.goto('/demo/uzytkownicy');
   const rows = page.locator('.team-ant-member');
   await expect(rows).toHaveCount(2);
-  await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveCSS('min-height', '42px');
+  await expect(page.getByLabel('Imię i nazwisko', { exact: true })).toHaveCSS('height', '42px');
   await expect(page.locator('.team-ant-actions .ant-select').first()).toHaveCSS('height', '42px');
   await expect(rows.first().getByRole('button', { name: /Usuń/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Wyślij zaproszenie' }).click();
