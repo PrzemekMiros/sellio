@@ -29,6 +29,25 @@ process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../netlify/functions/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../netlify/lib/allegro-oauth.ts');
 
+test('packing denies foreign stores and scopes order data and progress to the authorized store', async () => {
+  records.set('store:foreign', { owner_id: 'another-owner', metadata: {} });
+  const headers = { authorization: 'Bearer test', 'Content-Type': 'application/json' };
+  const foreign = await handler(new Request('https://sellnexo.pl/v1/admin/packing?provider=woocommerce&storeId=foreign', { headers }));
+  assert.equal(foreign.status, 404);
+  records.set('store:own', { owner_id: 'owner-1', metadata: {} });
+  records.set('event:own', { store_id: 'own', received_at: '2026-12-19', payload: { data: { id: 'one', status: 'processing', email: 'private@example.test', items: [{ id: 'p', quantity: 1 }] } } });
+  records.set('event:foreign', { store_id: 'foreign', payload: { data: { id: 'secret', status: 'processing', items: [{ quantity: 1 }] } } });
+  const url = 'https://sellnexo.pl/v1/admin/packing?provider=woocommerce&storeId=own';
+  const response = await handler(new Request(url, { headers }));
+  const board = await response.json();
+  assert.equal(response.status, 200); assert.deepEqual(board.orders.map((order: any) => order.id), ['one']);
+  assert.equal(board.orders[0].email, undefined);
+  const added = await handler(new Request(url, { method: 'POST', headers, body: JSON.stringify({ action: 'addBasket', revision: 0, name: 'A' }) }));
+  assert.equal(added.status, 200); assert.equal(records.get('packing:store:own').baskets.A, null);
+  const stale = await handler(new Request(url, { method: 'POST', headers, body: JSON.stringify({ action: 'addBasket', revision: 0, name: 'B' }) }));
+  assert.equal(stale.status, 409); assert.equal(records.has('packing:store:foreign'), false);
+});
+
 test('order import enqueues with authenticated identity and never calls provider orders in HTTP request', async () => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
   mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: '123' } }));

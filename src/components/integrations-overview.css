@@ -23,9 +23,13 @@
 .integration-ant-overview .integration-type { display: inline-flex; align-items: center; gap: 6px; }
 .integration-ant-overview .integration-type img { width: 18px; height: 18px; object-fit: contain; }
 
-/* Keep integration tiles readable on the dark admin canvas. The tile itself
-   stays light, while the surrounding page and modal retain the active theme. */
-:root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card,
+/* Pair the diagram's text and surface tokens in both themes. */
+:root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card {
+  color: var(--text);
+  background: var(--surface) !important;
+  border-color: var(--border);
+}
+
 :root:not([data-theme="light"]) .integration-picker-modal .integration-choice.ant-btn {
   color: var(--text);
   background: var(--paper) !important;
@@ -34,7 +38,7 @@
 
 :root:not([data-theme="light"]) .integration-ant-overview .integration-core {
   color: var(--text);
-  background: var(--paper);
+  background: var(--surface);
   border-color: var(--border);
 }
 :root:not([data-theme="light"]) .integration-ant-overview .integration-node.ant-card span,
@@ -106,9 +110,10 @@
 .integration-picker-modal .integration-picker-panel > header > div { display: none; }
 .integration-picker-modal .integration-picker-panel header h2 { margin: 6px 0 8px; color: var(--text); font-size: 30px; line-height: 1.15; }
 .integration-picker-modal .integration-picker-panel header p { margin: 0; color: var(--muted); font-size: 14px; }
-.integration-picker-modal .integration-picker-close.ant-btn { position: absolute; z-index: 1; top: 28px; right: 30px; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; color: var(--text); background: var(--list-header); font-size: 24px; line-height: 1; }
+.integration-picker-modal .integration-picker-close.ant-btn { position: absolute; z-index: 1; top: 26px; right: 30px; width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: var(--list-control-radius); color: var(--text); background: var(--list-header); font-size: 24px; line-height: 1; }
 .integration-picker-modal .integration-picker-close.ant-btn:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 14%, var(--list-header)); }
-.integration-picker-modal .integration-picker-search { height: 48px; margin: 22px 30px 4px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: var(--surface); }
+.integration-picker-modal .integration-picker-search { height: 48px; margin: 22px 82px 4px 30px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: var(--surface); }
+.integration-picker-modal .integration-picker-search > .ant-input-affix-wrapper { flex: 1; min-width: 0; padding: 0; background: transparent; }
 .integration-picker-modal .integration-picker-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); }
 .integration-picker-modal .integration-picker-search .ant-input { min-width: 0; height: 100%; padding: 0; color: var(--text); background: transparent; }
 .integration-picker-modal .integration-picker-grid { max-height: min(545px, calc(100dvh - 250px)); overflow-y: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; padding: 18px 30px 26px; }
@@ -136,7 +141,7 @@
 @media (max-width: 650px) {
   .integration-picker-modal .integration-picker-panel > header { padding: 20px 18px 18px; }
   .integration-picker-modal .integration-picker-panel header h2 { font-size: 24px; }
-  .integration-picker-modal .integration-picker-search { margin: 16px 18px 4px; }
+  .integration-picker-modal .integration-picker-search { margin: 16px 70px 4px 18px; }
   .integration-picker-modal .integration-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 14px 18px 20px; }
   :root .integration-picker-modal .integration-choice.ant-btn { min-height: 154px !important; }
   .integration-picker-modal .integration-choice-logo { height: 78px; }
@@ -172,7 +177,7 @@
 @media (max-width: 650px) {
   .integration-ant-overview .integration-nodes { gap: 12px; }
   .integration-ant-overview .integration-node.ant-card { width: min(190px, 100%); }
-  .integration-picker-modal .integration-picker-close.ant-btn { top: 18px; right: 18px; }
+  .integration-picker-modal .integration-picker-close.ant-btn { top: 20px; right: 18px; }
   #integration-picker .integration-picker-panel header { padding: 18px; }
   #integration-picker .integration-choice-logo strong { overflow-wrap: anywhere; }
 }

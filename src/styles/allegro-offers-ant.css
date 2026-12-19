@@ -63,7 +63,7 @@
 .offers-ant-panel .offer-title-cell { width: 330px; max-width: 330px; }
 .offers-ant-panel .ant-table-cell { min-width: 0; }
 .offers-ant-panel .ant-table small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
-.offers-ant-panel .offer-thumbnail { width: 54px; height: 44px; object-fit: contain; }
+.offers-ant-panel .offer-thumbnail { display: block; width: 54px; height: 44px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); }
 .offers-ant-panel .offer-no-image { display: grid; place-items: center; color: var(--muted); }
 .offers-ant-panel .offer-title { color: var(--text); font-weight: var(--list-title-weight); display: block; overflow-wrap: anywhere; }
 .offers-ant-panel .offer-title:hover { color: var(--accent); }

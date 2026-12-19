@@ -82,7 +82,7 @@ export default function AllegroOffersTable() {
     const link = document.createElement('a'); link.href = url; link.download = 'oferty-allegro.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const columns: ColumnsType<any> = [
-    { title: 'Zdjęcie', width: 72, className: 'offer-column-image', render: (_, row) => row.primaryImage?.url ? <img className="offer-thumbnail" src={row.primaryImage.url} alt="" loading="lazy" /> : <span className="offer-thumbnail offer-no-image">—</span> },
+    { title: 'Zdjęcie', width: 72, className: 'offer-column-image', render: (_, row) => row.primaryImage?.url ? <img className="offer-thumbnail" src={row.primaryImage.url} alt={`Zdjęcie produktu: ${row.name}`} loading="lazy" /> : <span className="offer-thumbnail offer-no-image" aria-label="Brak zdjęcia">—</span> },
     { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><a className="offer-title" href={`https://allegro.pl/oferta/${encodeURIComponent(String(row.id))}`} target="_blank" rel="noopener noreferrer">{row.name}</a><small>Allegro ID: {row.id}{row.external?.id ? ` · Sygnatura: ${row.external.id}` : ''}</small></> },
     { title: 'Ilość w ofercie', width: 110, className: 'offer-column-stock', render: (_, row) => <>{row.stock?.available == null ? '—' : `${row.stock.available} szt.`}{row.stock?.sold != null && <small>{row.stock.sold} sprzedanych</small>}</> },
     { title: 'Cena', width: 112, align: 'right', render: (_, row) => { const price = row.sellingMode?.price; return price?.amount == null ? '—' : <strong className="sellnexo-table-price">{Number(price.amount).toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {price.currency || ''}</strong>; } },

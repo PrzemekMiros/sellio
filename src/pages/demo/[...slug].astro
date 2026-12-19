@@ -2,7 +2,9 @@
 import AdminPage from '../admin/[...slug].astro';
 import { modules } from '../../config/modules';
 export function getStaticPaths() {
-  return modules.map(module => ({ params: { slug: module.slug || undefined }, props: { module } }));
+  return modules.flatMap(module => (module.slug === 'wiadomosci'
+    ? ['wiadomosci', 'wiadomosci/allegro', 'wiadomosci/ebay']
+    : [module.slug || undefined]).map(slug => ({ params: { slug }, props: { module } })));
 }
 const { module } = Astro.props;
 if (module.slug === 'ustawienia') return Astro.redirect('/demo/ustawienia/dane-konta');

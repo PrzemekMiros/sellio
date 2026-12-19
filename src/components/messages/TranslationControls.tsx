@@ -1,0 +1,38 @@
+import { Alert, Button, Flex, Input, Select, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import type { useTranslation, LanguageMode } from './useTranslation';
+import { demoPolishReply } from './translation';
+import LanguageBadge from './LanguageBadge';
+
+type State = ReturnType<typeof useTranslation>;
+export function LanguageControls({ state, disabled }: { state: State; disabled: boolean }) {
+  return <Flex className="am-language-controls" align="center" justify="space-between" gap={8} wrap>
+    <Flex gap={6} align="center"><LanguageBadge language="pl" />{state.needsTranslation && <><span aria-hidden="true">→</span><LanguageBadge language={state.targetLanguage!} /></>}</Flex>
+    <Typography.Text type="secondary">{state.needsTranslation ? `Piszesz po polsku · Klient otrzyma ${state.targetLabel}` : state.languagePending ? 'Rozpoznawanie języka…' : 'Język odpowiedzi'}</Typography.Text>
+    <Select size="small" virtual={false} aria-label="Język rozmowy" value={state.mode} disabled={disabled} onChange={(value: LanguageMode) => state.setMode(value)} options={[
+      { value: 'auto', label: 'Rozpoznaj automatycznie' }, { value: 'en', label: 'Angielski · piszę po polsku' }, { value: 'de', label: 'Niemiecki · piszę po polsku' }, { value: 'fr', label: 'Francuski · piszę po polsku' }, { value: 'pl', label: 'Polski' }, { value: 'original', label: 'Bez tłumaczenia' },
+    ]} />
+  </Flex>;
+}
+
+export function ReplyTranslation({ state, source, demo, disabled, setSource }: { state: State; source: string; demo: boolean; disabled: boolean; setSource: (text: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 701px)');
+    setExpanded(media.matches);
+    const change = () => setExpanded(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  if (state.languageError) return <Alert type="warning" showIcon message={state.languageError} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />;
+  if (!state.needsTranslation) return null;
+  return <div className="am-reply-translation">
+    <Flex justify="space-between" gap={8} align="center" wrap><Typography.Text strong>Odpowiedź {state.targetLabel} do wysłania</Typography.Text><Button size="small" type="link" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Zwiń podgląd' : 'Pokaż podgląd'}</Button></Flex>
+    <div role="status" aria-live="polite" className="am-translation-status">
+      {state.pending ? 'Aktualizuję tłumaczenie…' : !source.trim() ? 'Napisz odpowiedź po polsku.' : state.error ? '' : state.outgoing.length > 2000 ? 'Tłumaczenie przekracza 2000 znaków. Skróć je przed wysłaniem.' : `Sprawdź odpowiedź ${state.targetLabel} przed wysłaniem.`}
+    </div>
+    {state.error && <Alert type="warning" showIcon message={state.error} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />}
+    {expanded && !!state.outgoing && !state.pending && !state.error && <Input.TextArea variant="borderless" aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />}
+    {demo && <Button type="link" size="small" disabled={disabled} onClick={() => setSource(demoPolishReply)}>Wstaw przykładową odpowiedź</Button>}
+  </div>;
+}

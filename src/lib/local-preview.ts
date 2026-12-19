@@ -1,6 +1,8 @@
 /** Local fixtures: never forwards requests to a backend. */
 import { productTemplatePrice, formatTemplatePrice } from './template-price';
 const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v2' : 'sellio-local-preview-v2';
+const gardenImageNames = ['lawn-mower', 'grill', 'furniture', 'hammock', 'planter', 'hose', 'gazebo', 'composter'];
+const gardenImage = (index: number) => ({ url: new URL(`/images/demo-products/${gardenImageNames[index % gardenImageNames.length]}.png`, location.origin).href });
 const demoProducts = Array.from({ length: 24 }, (_, index) => {
   const number = index + 1;
   const gardenNames = ['Kosiarka akumulatorowa GardenPro 40V', 'Grill gazowy stalowy PatioChef', 'Zestaw mebli ogrodowych Verona', 'Hamak ogrodowy z moskitiera', 'Donica tarasowa z wlokna szklanego', 'Waz ogrodowy FlexGarden 30 m', 'Pawilon ogrodowy z moskitiera', 'Kompostownik ogrodowy EcoBox'];
@@ -11,7 +13,7 @@ const demoProducts = Array.from({ length: 24 }, (_, index) => {
     regular_price: price, sale_price: number % 4 === 0 ? (Number(price) * .9).toFixed(2) : null, price, currency: 'PLN',
     stock_quantity: number % 7 === 0 ? 0 : 3 + (number * 4) % 28, stock_status: number % 7 === 0 ? 'outofstock' : 'instock', manage_stock: true,
     short_description: 'Przykładowy produkt demonstracyjny Sellnexo.', description: 'Dane produktu demonstracyjnego do podglądu panelu.',
-    images: [], categories: [{ id: 'demo-category', name: number % 2 ? 'Akcesoria 4x4' : 'Zawieszenie' }], attributes: [], parent_id: null, fixture: true,
+    images: [gardenImage(index)], categories: [{ id: 'demo-category', name: number % 2 ? 'Akcesoria 4x4' : 'Zawieszenie' }], attributes: [], parent_id: null, fixture: true,
   };
 });
 demoProducts.forEach(product => {
@@ -36,7 +38,7 @@ const initial = () => ({
     stock_quantity: 10, stock_status: 'instock', manage_stock: true,
     short_description: 'Przykładowy produkt do lokalnego podglądu panelu.',
     description: 'Dane testowe. Zmiany zapisują się tylko w tej przeglądarce i nie trafiają do sklepu.',
-    images: [], categories: [{ id: 'local-garden-category', name: 'Ogród' }], attributes: [], parent_id: null, fixture: true,
+    images: [gardenImage(2)], categories: [{ id: 'local-garden-category', name: 'Ogród' }], attributes: [], parent_id: null, fixture: true,
   }, ...demoProducts] as Record<string, any>[],
   allegroDrafts: [] as Record<string, any>[],
   allegroPublicationPreview: null as null | { offerId: string; status: string },
@@ -64,7 +66,11 @@ function read(): ReturnType<typeof initial> {
     const saved = JSON.parse(localStorage.getItem(key) || 'null');
     if (saved?.store?.external_id === 'wp_local' && Array.isArray(saved.products)) {
       const merge = (base: Record<string, any>[], current: unknown) => [...base, ...(Array.isArray(current) ? current : [])].reduce((map, item) => map.set(String(item.id), item), new Map<string, Record<string, any>>());
-      return { ...defaults, ...saved, products: [...merge(defaults.products, saved.products).values()], orders: [...merge(defaults.orders, saved.orders).values()], managedAllegroOffers: [...merge(defaults.managedAllegroOffers, saved.managedAllegroOffers).values()] };
+      const defaultImages = new Map(defaults.products.map(product => [String(product.id), product.images]));
+      const products = [...merge(defaults.products, saved.products).values()].map(product => ({ ...product,
+        images: product.images?.length ? product.images : defaultImages.get(String(product.id)) || [],
+      }));
+      return { ...defaults, ...saved, products, orders: [...merge(defaults.orders, saved.orders).values()], managedAllegroOffers: [...merge(defaults.managedAllegroOffers, saved.managedAllegroOffers).values()] };
     }
   } catch {}
   return defaults;
@@ -225,7 +231,13 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       const offset = Number(url.searchParams.get('offset')) || 0;
       const requestedLimit = Number(url.searchParams.get('limit')) || 50;
       const limit = Math.min(100, Math.max(1, Math.floor(requestedLimit)));
-      return Response.json({ offers: filtered.slice(offset, offset + limit), totalCount: filtered.length, statusCounts: { ...Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])), ERROR: offers.filter(isErrored).length } });
+      const visibleOffers = filtered.slice(offset, offset + limit).map(offer => {
+        const sourceProduct = data.products.find(product => String(product.id) === String(offer.sourceProductId));
+        const sourceImage = sourceProduct?.images?.[0];
+        const imageUrl = typeof sourceImage === 'string' ? sourceImage : sourceImage?.url || sourceImage?.src;
+        return imageUrl && !offer.primaryImage ? { ...offer, primaryImage: { url: imageUrl } } : offer;
+      });
+      return Response.json({ offers: visibleOffers, totalCount: filtered.length, statusCounts: { ...Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])), ERROR: offers.filter(isErrored).length } });
     }
     const offer = offers.find(offer => offer.id === managed[1]);
     if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });

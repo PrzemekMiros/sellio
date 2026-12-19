@@ -6,10 +6,12 @@ import DashboardHomeFallback from '../../components/DashboardHomeFallback.astro'
 import { modules } from '../../config/modules';
 
 export function getStaticPaths() {
-  return modules.map(module => ({
-    params: { slug: module.slug || undefined },
+  return modules.flatMap(module => (module.slug === 'wiadomosci'
+    ? ['wiadomosci', 'wiadomosci/allegro', 'wiadomosci/ebay']
+    : [module.slug || undefined]).map(slug => ({
+    params: { slug },
     props: { module },
-  }));
+  })));
 }
 
 const { module } = Astro.props;

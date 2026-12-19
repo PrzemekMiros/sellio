@@ -1,5 +1,30 @@
 import { test, expect } from '@playwright/test';
 
+test('eBay examples support local replies and keep drafts separate from Allegro', async ({ page }) => {
+  const remoteRequests: string[] = [];
+  page.on('request', request => { if (/\/v1\/admin\/(allegro|ebay|ai)\//.test(request.url())) remoteRequests.push(request.url()); });
+  await page.goto('/demo/wiadomosci');
+  await page.getByLabel('Odpowiedź do anna_kowalska').fill('Szkic Allegro');
+  await page.getByRole('tab', { name: 'eBay', exact: true }).click();
+  const ebay = page.getByRole('region', { name: 'Wiadomości klientów eBay', exact: true });
+  await expect(ebay.locator('.am-message')).toHaveCount(3);
+  await expect(ebay.locator('.am-history')).toContainText('GardenPro 40V');
+  await expect(page.locator('.am-channel-toolbar .am-demo-note')).toContainText('Odpowiedzi nie są wysyłane do klientów.');
+  await ebay.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
+  await page.getByRole('option', { name: 'Bez tłumaczenia', exact: true }).click();
+  await ebay.getByLabel('Odpowiedź do garden_fan_uk').fill('Thank you! This is a demo reply.');
+  await ebay.getByRole('button', { name: 'Dodaj odpowiedź w demo' }).click();
+  await expect(ebay.locator('.am-history')).toContainText('Thank you! This is a demo reply.');
+  await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
+  await expect(drawer.locator('.am-thread')).toHaveCount(5);
+  await drawer.getByRole('button', { name: /outdoor_weekend/ }).click();
+  await expect(ebay.locator('.am-history')).toContainText(/assembly instructions|instrukcj/);
+  await page.getByRole('tab', { name: 'Allegro', exact: true }).click();
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue('Szkic Allegro');
+  expect(remoteRequests).toEqual([]);
+});
+
 test('workspace keeps its geometry through hydration', async ({ browser, page }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
   const initial = await context.newPage();
@@ -7,7 +32,7 @@ test('workspace keeps its geometry through hydration', async ({ browser, page })
   const before = await initial.locator('.am-workspace').boundingBox();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/demo/wiadomosci');
-  await expect(page.locator('.am-thread')).toHaveCount(3);
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toBeVisible();
   const after = await page.locator('.am-workspace').boundingBox();
   expect(before).not.toBeNull();
   expect(after).not.toBeNull();
@@ -19,12 +44,15 @@ test('demo filters conversations, preserves drafts and simulates messages withou
   const requests: string[] = [];
   page.on('request', request => { if (request.url().includes('/allegro/messaging/')) requests.push(request.url()); });
   await page.goto('/demo/wiadomosci');
+  const allegro = page.getByRole('region', { name: 'Wiadomości klientów Allegro', exact: true });
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toBeVisible();
+  await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   await expect(page.locator('.am-thread')).toHaveCount(3);
   await page.locator('.am-filters .ant-segmented-item-label').filter({ hasText: 'Nieprzeczytane' }).click();
   await expect(page.locator('.am-thread')).toHaveCount(2);
   await page.locator('.am-filters .ant-segmented-item-label').filter({ hasText: 'Wszystkie' }).click();
   await page.getByLabel('Szukaj rozmówcy na tej stronie').fill('nieistniejacy');
-  await expect(page.getByText('Brak pasujących rozmów')).toBeVisible();
+  await expect(page.getByText('Brak pasujących rozmów na tej stronie')).toBeVisible();
   await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
   await page.getByRole('button', { name: /anna_kowalska/ }).click();
   const sentBeforeAI = await page.locator('.am-message-own').count();
@@ -33,18 +61,23 @@ test('demo filters conversations, preserves drafts and simulates messages withou
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue(/Dziękuję za wiadomość/);
   await expect(page.getByText('AI przygotowało szkic. Sprawdź treść przed wysłaniem.')).toBeVisible();
   await page.getByLabel('Odpowiedź do anna_kowalska').fill('Szkic odpowiedzi');
+  await page.getByRole('button', { name: 'Następna rozmowa' }).click();
+  await expect(page.getByLabel('Odpowiedź do marek_nowak')).toHaveValue('');
+  await page.getByLabel('Odpowiedź do marek_nowak').fill('Drugi szkic');
+  await page.getByRole('button', { name: 'Poprzednia rozmowa', exact: true }).click();
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue('Szkic odpowiedzi');
   await page.getByRole('tab', { name: 'eBay', exact: true }).click();
   await page.getByRole('tab', { name: 'Allegro', exact: true }).click();
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue('Szkic odpowiedzi');
   await page.getByLabel('Odpowiedź do anna_kowalska').press('Control+Enter');
-  await expect(page.locator('.am-message-own')).toContainText('Szkic odpowiedzi');
+  await expect(allegro.locator('.am-message-own')).toContainText('Szkic odpowiedzi');
   await expect(page.locator('#am-reply')).toHaveValue('');
   await page.getByRole('button', { name: /Nowa wiadomość/ }).click();
   await page.getByRole('button', { name: 'Użyj przykładowego zamówienia' }).click();
   await page.getByLabel('Wiadomość', { exact: true }).fill('Nowa rozmowa demonstracyjna');
   await page.getByRole('button', { name: 'Dodaj wiadomość w demo' }).click();
-  await expect(page.getByRole('dialog')).not.toBeVisible();
-  await expect(page.locator('.am-history')).toContainText('Nowa rozmowa demonstracyjna');
+  await expect(page.getByRole('dialog', { name: 'Nowa wiadomość do kupującego' })).not.toBeVisible();
+  await expect(allegro.locator('.am-history')).toContainText('Nowa rozmowa demonstracyjna');
   expect(requests).toEqual([]);
 });
 
@@ -52,7 +85,7 @@ test('responsive light and dark layouts keep the composer usable', async ({ page
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/demo/wiadomosci');
-  await expect(page.locator('.am-thread')).toHaveCount(3);
+  await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toBeVisible();
   for (const mode of ['light', 'dark']) {
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, mode);
     for (const width of [1440, 768, 375]) {
@@ -60,11 +93,16 @@ test('responsive light and dark layouts keep the composer usable', async ({ page
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     }
   }
-  await page.getByRole('button', { name: /anna_kowalska/ }).click();
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toBeVisible();
-  await expect(page.locator('.am-inbox')).not.toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.getByRole('button', { name: 'Wróć do rozmów' }).click();
+  await page.getByRole('button', { name: 'Następna rozmowa' }).click();
+  await expect(page.getByLabel('Odpowiedź do marek_nowak')).toBeVisible();
+  await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  await expect(page.getByLabel('Szukaj rozmówcy na tej stronie')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.getByRole('dialog', { name: 'Rozmowy', exact: true }).getByRole('button', { name: 'Zamknij', exact: true }).click();
+  await page.setViewportSize({ width: 375, height: 900 });
+  expect(await page.locator('.am-composer').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
   await page.getByRole('button', { name: /Nowa wiadomość/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -84,12 +122,13 @@ test('failed sends retain the draft and never retry automatically', async ({ pag
   let sends = 0;
   await page.route('**/v1/admin/**', async route => {
     const request = route.request();
+    if (request.url().includes('/message-translations')) return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
     if (!request.url().includes('/messaging/')) return route.fulfill({ json: {} });
     if (request.method() === 'POST') { sends++; return route.fulfill({ status: 502, json: { error: 'Nie udało się potwierdzić wysyłki.' } }); }
     return route.fulfill({ json: request.url().includes('/messages?') ? { messages: [{ id: 'm1', text: 'Pytanie klienta', createdAt: '2026-12-18T10:00:00Z', author: { login: 'kupujacy' } }] } : { threads: [{ id: 't1', interlocutor: { login: 'kupujacy' }, read: false }] } });
   });
   await page.goto('/admin/wiadomosci');
-  await page.getByRole('button', { name: /kupujacy/ }).click();
+  await expect(page.getByLabel('Odpowiedź do kupujacy')).toBeVisible();
   await page.getByLabel('Odpowiedź do kupujacy').fill('Odpowiedź zachowana po błędzie');
   await page.getByRole('button', { name: 'Wyślij odpowiedź' }).click();
   await expect(page.getByRole('alert')).toContainText('Przed ponowną wysyłką');

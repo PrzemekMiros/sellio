@@ -6,6 +6,46 @@ mock.module('../netlify/lib/app-store.ts', { namedExports: { getStore: () => ({ 
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const ai = await import('../netlify/lib/ai-descriptions.ts');
 
+test('translation preserves identifiers and uses responder credentials without brand instructions', async () => {
+  const scope = 'translation-test';
+  await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model', prompt: 'Never use this for translations' });
+  const original = 'Zamówienie AB-123 kosztuje 49,99 EUR. Link: https://example.test/AB-123';
+  const translated = await ai.translateMessage(scope, { text: original, target: 'en' }, (async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.store, false);
+    assert.equal(body.model, 'translation-model');
+    assert.equal(JSON.stringify(body).includes('Never use this'), false);
+    assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer test-translation-key-1234567');
+    const input = JSON.parse(body.input);
+    assert.equal(input.text.includes('AB-123'), false);
+    return Response.json({ output_text: JSON.stringify({ text: input.text.replace('Zamówienie', 'Order').replace('kosztuje', 'costs'), sourceLanguage: 'pl' }) });
+  }) as typeof fetch);
+  assert.equal(translated.text, 'Order AB-123 costs 49,99 EUR. Link: https://example.test/AB-123');
+  await assert.rejects(() => ai.translateMessage(scope, { text: original, target: 'en' }, (async () => Response.json({ output_text: JSON.stringify({ text: 'Changed number 99', sourceLanguage: 'pl' }) })) as typeof fetch), /identyfikator/);
+  await assert.rejects(() => ai.translateMessage(scope, { text: 'a'.repeat(10001), target: 'en' }), /10 000/);
+  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'es' }), /francuski/);
+  await assert.rejects(() => ai.translateMessage('unconfigured', { text: 'Hello', target: 'pl' }), /Email responder/);
+  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pl' }, (async () => Response.json({ status: 'incomplete', output_text: JSON.stringify({ text: 'Dzień dobry', sourceLanguage: 'en' }) })) as typeof fetch), /pełnego/);
+});
+
+test('translation accepts German and French as source and target languages', async () => {
+  const scope = 'multilingual-test';
+  await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model' });
+  for (const language of ['de', 'fr']) {
+    for (const target of ['pl', language]) {
+      const sourceLanguage = target === 'pl' ? language : 'pl';
+      const result = await ai.translateMessage(scope, { text: 'Example', target }, (async (_url, init) => {
+        const body = JSON.parse(String(init?.body));
+        assert.equal(JSON.parse(body.input).target, target);
+        assert.ok(body.text.format.schema.properties.sourceLanguage.enum.includes(language));
+        return Response.json({ output_text: JSON.stringify({ text: 'Translated example', sourceLanguage }) });
+      }) as typeof fetch);
+      assert.equal(result.sourceLanguage, sourceLanguage);
+      assert.equal(result.text, 'Translated example');
+    }
+  }
+});
+
 test('message drafts use independent credentials and preserve them when editing style', async () => {
   const scope = 'responder-isolation-test';
   const productKey = 'test-product-key-1234567890';

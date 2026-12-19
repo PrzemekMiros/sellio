@@ -51,6 +51,10 @@
 }
 
 /* Public light surfaces use the same palette roles without redefining them in page styles. */
+.product-preview.preview-dashboard .catalog-main,
+.sellio-pricing-result,
+.sellio-plan-card,
+.integrations-section,
 .public-content-light,
 .entry-paper,
 .entry-latest,
@@ -61,6 +65,7 @@
   --surface: var(--paper);
   --surface-deep: color-mix(in srgb, var(--paper) 98%, var(--ink));
   --page-background: var(--paper);
+  --list-header: color-mix(in srgb, var(--paper) 95%, var(--ink));
 }
 
 .marketing-paper .feature-visual {

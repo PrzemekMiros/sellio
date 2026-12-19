@@ -1,0 +1,60 @@
+.packing-app { display: grid; gap: 16px; min-width: 0; color: var(--text); }
+.packing-heading, .packing-actions, .packing-station-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.packing-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.packing-stack, .packing-products { display: grid; gap: 16px; min-width: 0; }
+.packing-stack-tight { display: grid; gap: 4px; min-width: 0; }
+.packing-stack-tight .ant-tag { width: fit-content; white-space: normal; }
+.packing-filters { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.4fr) minmax(180px, 1fr) auto; align-items: center; gap: 12px; }
+.packing-toolbar { justify-content: flex-end; }
+.packing-filters > *, .packing-full { width: 100%; min-width: 0; }
+.packing-actions { margin-bottom: 16px; }
+.packing-actions > .ant-input-search { max-width: 360px; }
+.packing-carrier .ant-card-body { padding: 0; }
+.packing-carrier .ant-card-head { min-height: 60px; }
+.packing-app .ant-card, .packing-app .ant-card-body, .packing-app .ant-table-wrapper { min-width: 0; }
+.packing-app .ant-table-cell { overflow-wrap: anywhere; }
+.packing-app .ant-table-measure-row { display: none; }
+.packing-queue-product { display: flex; align-items: flex-start; gap: 12px; }
+.packing-queue-product .ant-avatar { flex-shrink: 0; }
+.packing-product { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; }
+.packing-product-description { flex: 1; min-width: 0; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.packing-product-description .ant-tag { width: fit-content; }
+.packing-counter { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.packing-counter strong { min-width: 48px; text-align: center; }
+/* Match the admin .page-shell, including the collapsed sidebar. */
+.packing-station-wrap.ant-modal-wrap { left: var(--sidebar-width); padding-inline: 24px; }
+.packing-station-wrap .packing-station.ant-modal { top: 0; padding-bottom: 0; max-width: 100%; }
+.packing-station .ant-modal-content { display: flex; flex-direction: column; max-height: calc(100dvh - 48px); }
+.packing-station .ant-modal-body { overflow-y: auto; min-height: 0; }
+.packing-station .ant-modal-header, .packing-station .ant-modal-footer { flex-shrink: 0; }
+.packing-footnote { margin: 16px 0 0; font-size: 12px; }
+.packing-scan-message { color: var(--text); padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--control-background); }
+.packing-print { display: none; }
+@media (max-width: 1200px) { .packing-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 900px) { .packing-station-wrap.ant-modal-wrap { left: 0; padding-inline: 16px; } }
+@media (max-width: 600px) {
+  .packing-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .packing-filters { grid-template-columns: minmax(0, 1fr); }
+  .packing-toolbar { justify-content: flex-start; }
+  .packing-filters > .ant-input-affix-wrapper { grid-column: auto; grid-row: auto; }
+  .packing-app .packing-workspace > .ant-card-body { padding: 12px; }
+  .packing-heading > .ant-space, .packing-actions > .ant-input-search { width: 100%; max-width: none; }
+  .packing-carrier .ant-card-head-wrapper { align-items: flex-start; flex-direction: column; gap: 8px; padding-block: 12px; }
+  .packing-product { flex-wrap: wrap; padding: 12px; }
+  .packing-product > .ant-avatar { flex-shrink: 0; }
+  .packing-product-description { flex-basis: calc(100% - 64px); }
+  .packing-counter { flex-wrap: wrap; }
+  .packing-station-footer { align-items: stretch; }
+  .packing-station-wrap.ant-modal-wrap { padding-inline: 8px; }
+  .packing-station .ant-modal-content { max-height: calc(100dvh - 16px); }
+}
+@media print {
+  body:has(.packing-print) * { visibility: hidden !important; }
+  body:has(.packing-print) .packing-print, body:has(.packing-print) .packing-print * { visibility: visible !important; color: #000 !important; background: #fff !important; }
+  .packing-print { display: block; position: absolute; inset: 0; padding: 16px; }
+  .packing-print article { break-after: page; }
+  .packing-print article:last-child { break-after: auto; }
+  .packing-print table { width: 100%; border-collapse: collapse; }
+  .packing-print th, .packing-print td { border: 1px solid #999; padding: 8px; text-align: left; }
+  body:has(.packing-print) .ant-modal-root, body:has(.packing-print) .ant-drawer { display: none !important; }
+}

@@ -1,0 +1,20 @@
+# Tłumaczenia rozmów
+
+Wspólny widok Allegro/eBay pozwala czytać wiadomości klienta po polsku i pisać polski szkic z edytowalną angielską wersją do wysłania. Tryb rozmowy (automatyczny, angielski, polski, bez tłumaczenia) jest zapamiętywany w przeglądarce per kanał i wątek. Teksty i tłumaczenia nie są zapisywane w localStorage; pamięć podręczna działa do opuszczenia widoku (maksymalnie 250 wpisów na zamontowaną skrzynkę).
+
+## Konfiguracja
+
+Rzeczywiste tłumaczenia wymagają osobnego klucza API i modelu w **Ustawienia → Email responder**. Korzystają z tej samej konfiguracji co szkice odpowiedzi, ale bez instrukcji stylu i historii marki. Serwer wywołuje Responses API z `store: false`; nie wysyła tłumaczeń do marketplace. Endpoint `POST /v1/admin/ai/message-translations` wymaga uwierzytelnienia i używa konfiguracji bieżącego użytkownika.
+
+Demo korzysta wyłącznie z lokalnych przykładów. Przycisk **Wstaw przykładową odpowiedź** i szkic AI pozwalają przejść cały proces bez płatnych wywołań. Własny tekst w demo pokazuje informację o ograniczeniu, zamiast udawać poprawne tłumaczenie. Wiadomości eBay nadal są demonstracyjne.
+
+## Zachowanie
+
+- Najnowsza wiadomość klienta jest analizowana od razu; pozostałe tłumaczą się po wejściu w widoczny obszar historii.
+- Polski szkic jest tłumaczony po 750 ms przerwy w pisaniu. Nieaktualne odpowiedzi API nie zmieniają bieżącej wersji.
+- Ręcznie poprawiona wersja angielska jest zachowana przy zmianie rozmowy. Zmiana polskiego źródła wymaga nowego tłumaczenia.
+- Wysyłka i Ctrl+Enter wymagają aktualnego, niepustego tekstu do 2000 znaków. Błąd tłumacza nie powoduje wysyłki polskiego tekstu. Wyłączenie tłumaczenia jest jawnym wyborem użytkownika.
+- Identyfikatory zawierające cyfry, adresy URL, adresy e-mail i wartości liczbowe/kwoty są zastępowane znacznikami i przywracane po weryfikacji. To nie zastępuje sprawdzenia znaczenia tłumaczenia przez użytkownika.
+- Inny język niż polski lub angielski wymaga ręcznego wyboru sposobu odpowiedzi. Oryginał wiadomości jest zawsze dostępny.
+
+Testy lokalne wykorzystują kontrolowane odpowiedzi API. Nie potwierdzają działania z produkcyjnym modelem ani wysyłki do rzeczywistego konta marketplace.

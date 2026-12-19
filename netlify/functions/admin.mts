@@ -15,10 +15,11 @@ import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publica
 import { activateAllegroOffer, contentVersion, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { listAllegroOrders } from '../lib/allegro-orders.ts';
+import { packingResponse } from '../lib/packing.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
-import { AIError, aiStatus, generateDescriptions, generateMessageReply, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
+import { AIError, aiStatus, generateDescriptions, generateMessageReply, translateMessage, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
@@ -210,6 +211,44 @@ export default async (request: Request) => {
   let membersPromise: Promise<string[]> | undefined;
   const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/packing') {
+    try {
+      const provider = url.searchParams.get('provider');
+      if (provider === 'allegro') {
+        const service = new AllegroOAuth();
+        const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+        const status = await service.status(accountId);
+        if (!status.connected || !status.account?.id) return json({ error: 'Połącz konto Allegro.' }, 409);
+        const seller = status.account.id;
+        return await packingResponse(request, draftBlobs, `packing:allegro:${accountId}:${seller}`, user.id,
+          async () => (await listAllegroOrders(service, accountId, seller)).orders);
+      }
+      if (!['woocommerce', 'prestashop'].includes(provider || '')) return json({ error: 'Wybierz źródło zamówień.' }, 400);
+      const storeId = url.searchParams.get('storeId') || '';
+      if (!/^[\w-]{1,100}$/.test(storeId)) return json({ error: 'Nieprawidłowy sklep.' }, 400);
+      const connection = await findOwned(storeId, user.id, getMembers);
+      if (!connection) return json({ error: 'Nie znaleziono sklepu.' }, 404);
+      return await packingResponse(request, draftBlobs, `packing:store:${storeId}`, user.id, async () => {
+        const entries = (await blobs.list({ prefix: 'event:' })).blobs;
+        const events = await blobs.getMany(entries.map(entry => entry.key));
+        const latest = new Map<string, Record<string, any>>();
+        for (const event of events.values()) {
+          const order = event?.store_id === storeId ? event.payload?.data : null;
+          if (!order?.id) continue;
+          const previous = latest.get(String(order.id));
+          if (!previous || String(event.received_at || '') > String(previous.received_at || '')) latest.set(String(order.id), { ...order, received_at: event.received_at });
+        }
+        const orders = [...latest.values()];
+        const productIds = [...new Set(orders.flatMap(order => (Array.isArray(order.items) ? order.items : []).map((item: any) => String(item.variation_id || item.product_id || '')).filter(Boolean)))];
+        const products = await blobs.getMany(productIds.flatMap(id => [`product:${storeId}:${id}`, `product-override:${storeId}:${id}`]));
+        return orders.map(order => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).map((item: any) => {
+          const id = String(item.variation_id || item.product_id || '');
+          const product = { ...products.get(`product:${storeId}:${id}`), ...products.get(`product-override:${storeId}:${id}`) };
+          return { ...item, ean: item.ean || product.ean || product.global_unique_id || '', shelf: item.shelf || product.shelf || product.location || '', image_url: item.image_url || product.images?.[0]?.url || product.images?.[0]?.src || '' };
+        }) }));
+      });
+    } catch { return json({ error: 'Nie udało się odczytać lub zapisać pakowania. Odśwież kolejkę, aby sprawdzić wynik.' }, 503); }
+  }
   const jobRoute = url.pathname.match(/^\/v1\/admin\/jobs(?:\/([0-9a-f-]{36})(\/(?:retry|reconcile))?)?$/i);
   if (jobRoute) {
     try {
@@ -479,6 +518,16 @@ export default async (request: Request) => {
       return json(await generateDescriptions(user.id, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);
+    }
+  }
+  if (url.pathname === '/v1/admin/ai/message-translations') {
+    if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const raw = await request.text();
+      if (raw.length > 65_000) return json({ error: 'Tekst jest zbyt długi.' }, 413);
+      return json(await translateMessage(user.id, JSON.parse(raw)));
+    } catch (error) {
+      return json({ error: error instanceof AIError ? error.message : 'Nie udało się przetłumaczyć wiadomości.' }, error instanceof AIError ? error.status : 400);
     }
   }
   if (url.pathname === '/v1/admin/ai/message-replies') {

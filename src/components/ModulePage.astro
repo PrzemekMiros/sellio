@@ -20,6 +20,9 @@ import AIDescriptionSettingsStyles from './AIDescriptionSettingsStyles.astro';
 import AllegroTemplates from './AllegroTemplatesApp';
 import ActivityHistory from './ActivityHistory';
 import JobsCenter from './JobsCenter';
+import PackingApp from './packing/PackingApp';
+import PackingStyles from './packing/PackingStyles.astro';
+import '../styles/packing.css';
 import JobsCenterStyles from './JobsCenterStyles.astro';
 import ActivityHistoryFallback from './ActivityHistoryFallback.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
@@ -28,6 +31,7 @@ import '../styles/allegro-templates-ant.css';
 interface Props { module: Module; }
 const { module } = Astro.props;
 const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
+const packingDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
 ---
 {!completedModuleSlugs.has(module.slug) && !ebayDemo && <section class="module-placeholder" aria-label={`${module.name} - w przygotowaniu`}><div class="placeholder-art"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
 {module.slug === 'integracje' && <IntegrationOverview />}
@@ -35,6 +39,7 @@ const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
+{module.slug === 'pakowanie' && <><PackingStyles demo={packingDemo} /><PackingApp demo={packingDemo} client:load /></>}
 {module.slug === 'zadania' && <><JobsCenterStyles /><JobsCenter client:load /></>}
 
 {module.slug === 'allegro/wystawianie' && <AllegroListing />}

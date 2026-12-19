@@ -1,0 +1,90 @@
+import { test, expect } from '@playwright/test';
+test('packing workflow: baskets, picking, scan validation, notes, persisted completion and responsive layout', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/demo/pakowanie/');
+  await expect(page.getByRole('heading', { name: 'Pakowanie', exact: true })).toHaveCount(0);
+  await expect(page.locator('.packing-app')).toHaveAttribute('aria-busy', 'false');
+  await page.getByRole('button', { name: 'Koszyki', exact: true }).click();
+  const baskets = page.getByRole('dialog', { name: 'Koszyki', exact: true });
+  await baskets.getByRole('textbox', { name: 'Nazwa koszyka' }).fill('A');
+  await baskets.getByRole('button', { name: 'Dodaj koszyk' }).click();
+  await expect(baskets.getByText('KOSZ-A', { exact: true })).toBeVisible();
+  await baskets.getByRole('switch', { name: 'Wymagaj skanu koszyka' }).click();
+  await baskets.getByRole('button', { name: 'Zamknij', exact: true }).click();
+  const row = page.locator('.ant-table-row').filter({ hasText: '#SN-1041' });
+  await expect(row).toContainText('Zestaw mebli ogrodowych Verona');
+  await expect(row).toContainText('Kosiarka akumulatorowa GardenPro 40V 1');
+  await row.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Lista zbierania', exact: true }).click();
+  const picking = page.getByRole('dialog', { name: /Lista zbierania/ });
+  await picking.getByRole('button', { name: 'Przypisz wolne koszyki' }).click();
+  await expect(picking.getByText('Koszyk A × 1').first()).toBeVisible();
+  await picking.getByRole('button', { name: 'Pakuj te zamówienia' }).click();
+  const station = page.getByRole('dialog', { name: /Pakowanie #SN-1041/ });
+  const complete = station.getByRole('button', { name: 'Spakowano', exact: true });
+  await expect(complete).toBeDisabled();
+  const scan = station.getByRole('searchbox', { name: 'Skan produktu lub koszyka' });
+  await scan.fill('WRONG'); await scan.press('Enter');
+  await expect(station.getByRole('status')).toContainText('Ten kod nie należy');
+  for (const code of ['OGROD-DEMO-001', 'DEMO-001']) { await scan.fill(code); await scan.press('Enter'); }
+  await expect(complete).toBeDisabled();
+  await station.getByRole('checkbox', { name: 'Przeczytane i zrobione' }).check();
+  await expect(complete).toBeDisabled();
+  await scan.fill('KOSZ-A'); await scan.press('Enter');
+  await expect(complete).toBeEnabled();
+  await page.setViewportSize({ width: 375, height: 900 });
+  expect(await station.evaluate(element => element.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  expect(await complete.evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+  await page.screenshot({ path: 'test-results/packing-station-mobile.png' });
+  await complete.click();
+  await expect(station).not.toBeVisible();
+  await page.reload();
+  await expect(page.locator('.packing-app')).toHaveAttribute('aria-busy', 'false');
+  await page.getByRole('tab', { name: 'Spakowane', exact: true }).click();
+  await expect(page.locator('.ant-table-row').filter({ hasText: '#SN-1041' })).toContainText('Zakończono');
+  await page.getByRole('tab', { name: 'Do spakowania', exact: true }).click();
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+    for (const width of [320, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  }
+  await page.screenshot({ path: 'test-results/packing-desktop.png', fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('queue scanner, hold/resume, print view and configurable statuses', async ({ page }) => {
+  await page.goto('/demo/pakowanie/');
+  await expect(page.locator('.packing-app')).toHaveAttribute('aria-busy', 'false');
+  await page.locator('.packing-summary .ant-statistic-title').first().click();
+  await page.keyboard.type('SN-1042', { delay: 10 }); await page.keyboard.press('Enter');
+  const station = page.getByRole('dialog', { name: /Pakowanie #SN-1042/ });
+  await expect(station).toBeVisible();
+  await station.getByRole('button', { name: 'Do wyjaśnienia', exact: true }).click();
+  const hold = page.getByRole('dialog', { name: 'Odłóż do wyjaśnienia' });
+  await hold.getByRole('textbox', { name: 'Powód odłożenia' }).fill('Brakuje jednej sztuki');
+  await hold.getByRole('button', { name: 'Zapisz i odłóż' }).click();
+  await expect(station).not.toBeVisible();
+  await page.getByRole('tab', { name: 'Do wyjaśnienia', exact: true }).click();
+  await expect(page.locator('.ant-table-row')).toContainText('Brakuje jednej sztuki');
+  await page.getByRole('button', { name: 'Przywróć', exact: true }).click();
+  await expect(page.getByText('Brak zamówień spełniających filtry.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Do spakowania', exact: true }).click();
+  await page.locator('.ant-table-row').filter({ hasText: '#SN-1042' }).getByRole('checkbox').check();
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.getByRole('button', { name: 'Drukuj karty', exact: true }).click();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.packing-print')).toBeVisible();
+  await expect(page.locator('.packing-print')).toContainText('Karta pakowania #SN-1042');
+  await expect(page.locator('#sidebar')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
+  await page.getByRole('button', { name: 'Statusy do pakowania', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Statusy do pakowania', exact: true });
+  const removals = settings.locator('.ant-select-selection-item-remove');
+  while (await removals.count()) await removals.first().click();
+  await settings.getByRole('button', { name: 'Zapisz statusy' }).click();
+  await expect(page.getByText('Brak zamówień spełniających filtry.')).toBeVisible();
+});

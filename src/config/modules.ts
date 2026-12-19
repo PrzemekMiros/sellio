@@ -23,6 +23,7 @@ completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('allegro/wiadomosci');
 completedModuleSlugs.add('analityka');
 completedModuleSlugs.add('zadania');
+completedModuleSlugs.add('pakowanie');
 completedModuleSlugs.add('ustawienia/dane-konta');
 completedModuleSlugs.add('ustawienia/design-system');
 
@@ -62,6 +63,8 @@ export const navigation: NavigationItem[] = [
     ['Import przelewów', 'import-przelewow', 'Import płatności i powiązanie przelewów z zamówieniami.'],
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi zamówień.'],
   ]),
+  link('Pakowanie', 'pakowanie', 'box', 'Pakowanie zamówień.'),
+  link('Przesyłki', 'przesylki', 'truck', 'Obsługa przesyłek, etykiet i numerów śledzenia.'),
   submenu('Produkty', 'produkty', 'box', [
     ['Lista produktów', 'lista', 'Katalog produktów, SKU, warianty i zdjęcia.'],
     ['Kontrola magazynu', 'kontrola-magazynu', 'Dostępność produktów, dostawy i kontrola stanów magazynowych.'],
@@ -77,9 +80,9 @@ export const navigation: NavigationItem[] = [
     page('Email responder', 'email-responder', 'mail', 'Styl i materiały marki do generowania odpowiedzi dla klientów.', 'Ustawienia'),
     page('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.', 'Ustawienia'),
   ]),
-  link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
   link('Centrum zadań', 'zadania', 'activity', 'Postęp importów, wyniki i bezpieczne ponawianie zadań.'),
+  link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 2),
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],

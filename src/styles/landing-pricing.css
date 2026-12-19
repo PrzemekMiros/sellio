@@ -1,11 +1,11 @@
-.sellio-pricing-section { padding: 92px 0 84px; background: var(--page-background); color: var(--ink); }
+.sellio-pricing-section { padding: 92px 0 84px; background: #faf7f7; color: var(--ink); }
 .sellio-pricing-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 30px; }
 .sellio-pricing-heading .eyebrow { color: var(--accent); }
 .sellio-pricing-heading h2 { max-width: 850px; margin: 10px 0 12px; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -1.8px; }
 .sellio-pricing-heading p { max-width: 850px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
-.sellio-pricing-link { flex: 0 0 auto; color: var(--ink); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.sellio-pricing-link { flex: 0 0 auto; color: var(--text); font-size: 13px; font-weight: 650; white-space: nowrap; }
 .sellio-pricing-link span { margin-left: 8px; color: var(--accent); font-size: 20px; vertical-align: -1px; }
-.sellio-pricing-calculator { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1.02fr); gap: 42px; padding: 42px 44px; border-radius: 20px; background: var(--ink); color: var(--text); }
+.sellio-pricing-calculator { --text: color-mix(in srgb, var(--paper) 96%, var(--ink)); --muted: color-mix(in srgb, var(--paper) 76%, var(--ink)); --border: color-mix(in srgb, var(--paper) 23%, var(--ink)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1.02fr); gap: 42px; padding: 42px 44px; border-radius: 20px; background: var(--ink); color: var(--text); }
 .sellio-pricing-controls { min-width: 0; align-self: center; }
 .sellio-pricing-controls > label { display: block; margin-bottom: 12px; font-size: 16px; font-weight: 650; }
 .sellio-pricing-controls > label:nth-of-type(2) { margin-top: 40px; }
@@ -40,11 +40,11 @@
 .sellio-pricing-note { margin: 18px 0; color: var(--muted); font-size: 12px; text-align: center; }
 .sellio-pricing-note span { margin-right: 8px; color: var(--success); font-size: 16px; }
 .sellio-plan-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.sellio-plan-card { min-width: 0; padding: 18px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); }
+.sellio-plan-card { min-width: 0; padding: 18px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
 .sellio-plan-card.is-featured { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .sellio-plan-card > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sellio-plan-card > div strong { font-size: 14px; }
-.sellio-plan-card > div span { padding: 3px 6px; border-radius: 4px; color: color-mix(in srgb, var(--accent) 70%, var(--ink)); background: var(--paper)0e9; font-size: 9px; font-weight: 700; }
+.sellio-plan-card > div span { padding: 3px 6px; border-radius: 4px; color: color-mix(in srgb, var(--accent) 70%, var(--ink)); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); font-size: 9px; font-weight: 700; }
 .sellio-plan-card small { display: block; margin-top: 8px; color: var(--muted); font-size: 11px; }
 .sellio-plan-card p { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
 .sellio-plan-card p strong { color: var(--ink); font-size: 17px; }

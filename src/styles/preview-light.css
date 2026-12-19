@@ -196,7 +196,8 @@
 .hero-preview .preview-dashboard table { font-size: 12px; }
 .hero-preview .preview-dashboard th { background: var(--list-header); color: var(--text); font-size: 11px; padding: 13px 10px; }
 .hero-preview .preview-dashboard td { padding: 12px 10px; border-color: var(--border); color: var(--text); }
-.hero-preview .preview-dashboard tbody tr:hover { background: var(--paper)8f3; }
+.hero-preview .preview-dashboard tbody tr { transition: background-color .15s ease; }
+.hero-preview .preview-dashboard tbody tr:hover > td { background: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
 .hero-preview .preview-dashboard .catalog-product strong { font-size: 13px; font-weight: 650; }
 .hero-preview .preview-dashboard .catalog-product small { font-size: 10px; color: var(--muted); }
 .hero-preview .preview-dashboard .catalog-thumbnail { width: 42px; height: 42px; background: var(--list-header); border: 0; border-radius: 5px; }

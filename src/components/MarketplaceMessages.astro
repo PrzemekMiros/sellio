@@ -5,7 +5,9 @@ import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
 import MarketplaceMessagesApp from './MarketplaceMessagesApp';
 const cache = createCache();
 const initialPreview = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
-renderToString(createElement(StyleProvider, { cache }, createElement(MarketplaceMessagesApp, { initialPreview })));
+const initialMarketplace = /\/wiadomosci\/ebay\/?$/.test(Astro.url.pathname) ? 'ebay' : 'allegro';
+const basePath = `${Astro.url.pathname.startsWith('/demo/') ? '/demo' : '/admin'}/wiadomosci`;
+renderToString(createElement(StyleProvider, { cache }, createElement(MarketplaceMessagesApp, { initialPreview, initialMarketplace, basePath })));
 ---
 <Fragment set:html={extractStyle(cache)} />
-<MarketplaceMessagesApp client:load initialPreview={initialPreview} />
+<MarketplaceMessagesApp client:load initialPreview={initialPreview} initialMarketplace={initialMarketplace} basePath={basePath} />
