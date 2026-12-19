@@ -27,10 +27,13 @@ try {
   await ready();
   docker('exec', container, 'createdb', '-U', 'postgres', 'migrations_check');
   const migrationSQL = input => execFileSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-d', 'migrations_check', '-v', 'ON_ERROR_STOP=1'], { input, stdio: ['pipe', 'pipe', 'pipe'] });
-  // Supabase owns auth and roles; exercise every application migration in order.
+  // Supabase owns auth, storage and roles; exercise every application migration in order.
   sql('create role anon; create role authenticated; create role service_role bypassrls;');
   migrationSQL(`create schema auth; create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
-    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`);
+    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create schema storage;
+    create table storage.buckets(id text primary key, name text not null unique, public boolean default false,
+      file_size_limit bigint, allowed_mime_types text[]);`);
   for (const migration of readdirSync(new URL('../supabase/migrations/', import.meta.url)).filter(name => name.endsWith('.sql')).sort()) {
     try { migrationSQL(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8')); }
     catch (error) { throw new Error(`Migration failed: ${migration}`, { cause: error }); }
