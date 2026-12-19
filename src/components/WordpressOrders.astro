@@ -40,6 +40,8 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-amount-cell { display: block; text-align: right; font-weight: 650; white-space: nowrap; }
   .orders-skeleton-table { min-width: 0; }
   .orders-ant-table .ant-table { font-size: var(--orders-font); }
+  .orders-ant-table .orders-date-cell { font-size: calc(var(--orders-font) - .5px); gap: 2px; }
+  .orders-ant-table .orders-date-cell > span { white-space: nowrap; }
   .orders-ant-table .ant-table-tbody > tr > td { vertical-align: top; padding-block: var(--orders-cell-padding); overflow-wrap: anywhere; }
   .orders-ant-table .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--orders-selected); }
   .orders-ant-table .ant-table-tbody > tr:hover > td { background: var(--orders-hover); }
@@ -50,6 +52,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   .orders-product-line { display: flex; align-items: flex-start; min-width: 0; }
   .orders-product-line .ant-avatar { flex-shrink: 0; }
   .orders-product-line > div { min-width: 0; }
+  .orders-ant-table .orders-product-title { line-height: 1.3; }
   .orders-items-cell { gap: var(--orders-gap); }
   .orders-items-cell > .ant-btn { justify-self: start; }
   .orders-amount-cell { display: grid; justify-items: end; gap: var(--orders-gap); white-space: normal; }

@@ -59,13 +59,11 @@
 }
 .sidebar .ant-motion-collapse {
   overflow: hidden;
-  transition: height .42s ease-in-out, opacity .18s ease !important;
+  transition: height .28s cubic-bezier(.2, 0, 0, 1), opacity .18s ease !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Scoped exception to the global reduced-motion reset: retain brief
-     expand/collapse feedback, with no fade or decorative movement. */
   .sidebar .ant-motion-collapse {
-    transition: height .2s linear !important;
+    transition: none !important;
   }
 }
 .sidebar .sidebar-ant-menu .ant-menu-item,
@@ -179,17 +177,32 @@
   padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 }
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-title-content,
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item-group-title {
-  display: none;
-}
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item,
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-title {
-  justify-content: center;
-  padding-inline: 0 !important;
-}
-html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-submenu-arrow {
-  display: none;
+@media (min-width: 901px) {
+  .sidebar .sidebar-ant-menu :is(.ant-menu-title-content, .ant-menu-item-group-title, .ant-menu-submenu-arrow) {
+    transition: opacity .16s ease, visibility .16s;
+  }
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu :is(.ant-menu-title-content, .ant-menu-item-group-title, .ant-menu-submenu-arrow) {
+    opacity: 0;
+  }
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu > .ant-menu-item > .ant-menu-title-content {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+  }
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu > .ant-menu-item > .ant-menu-title-content > a {
+    display: block;
+    height: 100%;
+  }
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu > .ant-menu-item,
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu > .ant-menu-submenu > .ant-menu-submenu-title,
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-item-group-list > .ant-menu-submenu > .ant-menu-submenu-title {
+    padding-inline-start: 4px !important;
+    padding-inline-end: 0;
+  }
+  /* Match the collapsed first paint before the React island hydrates. */
+  html[data-sidebar="collapsed"]:not([data-sidebar-animating]) .sidebar .ant-menu-sub {
+    display: none;
+  }
 }
 .nav-link {
   min-height: 32px;

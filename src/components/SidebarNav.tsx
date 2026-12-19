@@ -75,6 +75,16 @@ function SidebarMenuContent({ module, basePath = '/admin' }: Props) {
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useClientLayoutEffect(() => {
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const sync = () => setCollapsed(desktop.matches && document.documentElement.dataset.sidebar === 'collapsed');
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-sidebar'] });
+    desktop.addEventListener('change', sync);
+    sync();
+    return () => { observer.disconnect(); desktop.removeEventListener('change', sync); };
+  }, []);
   useClientLayoutEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync = () => setReducedMotion(preference.matches);
@@ -114,11 +124,9 @@ function SidebarMenuContent({ module, basePath = '/admin' }: Props) {
       },
     },
     token: {
-      // Keep Ant's collapse lifecycle enabled. Reduced motion uses a short
-      // height transition instead of removing the requested menu feedback.
-      motion: true,
-      motionDurationSlow: reducedMotion ? '0.2s' : '0.42s',
-      motionDurationMid: reducedMotion ? '0.2s' : '0.18s',
+      motion: !reducedMotion,
+      motionDurationSlow: '0.28s',
+      motionDurationMid: '0.28s',
       colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
       colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
     },
@@ -131,8 +139,12 @@ function SidebarMenuContent({ module, basePath = '/admin' }: Props) {
         inlineIndent={28}
         items={items}
         selectedKeys={[module.href]}
-        openKeys={hasInteracted ? openKeys : activeParentKey ? [activeParentKey] : openKeys}
-        onOpenChange={keys => { setHasInteracted(true); saveOpenKeys(keys.map(String).slice(-1)); }}
+        openKeys={collapsed ? [] : hasInteracted ? openKeys : activeParentKey ? [activeParentKey] : openKeys}
+        onOpenChange={keys => {
+          if (collapsed) document.getElementById('sidebar-collapse')?.click();
+          setHasInteracted(true);
+          saveOpenKeys(keys.map(String).slice(-1));
+        }}
       />
     </ConfigProvider>
   </nav>;

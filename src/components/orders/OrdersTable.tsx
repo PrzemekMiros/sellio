@@ -81,7 +81,7 @@ function OrdersTableContent() {
     { title: 'Wysyłka', key: 'shipping', width: 120, render: (_: unknown, row: OrderRow) => <ShippingCell row={row} /> },
     { title: 'Status', key: 'status', width: 145, render: (_: unknown, row: OrderRow) => <StatusCell row={row} /> },
     { title: 'Stan', key: 'state', width: 140, render: (_: unknown, row: OrderRow) => <StateCell row={row} /> },
-    { title: 'Data', key: 'date', width: 155, defaultSortOrder: 'descend' as const, sorter: (a: OrderRow, b: OrderRow) => (Date.parse(a.order.created_at) || 0) - (Date.parse(b.order.created_at) || 0), render: (_: unknown, row: OrderRow) => <Tooltip title={`Ostatnia zmiana: ${orderDate(row.order.modified_at)}`}><span className="orders-date-cell !whitespace-normal !break-normal">{orderDate(row.order.created_at)}</span></Tooltip> },
+    { title: 'Data', key: 'date', width: 155, defaultSortOrder: 'descend' as const, sorter: (a: OrderRow, b: OrderRow) => (Date.parse(a.order.created_at) || 0) - (Date.parse(b.order.created_at) || 0), render: (_: unknown, row: OrderRow) => <Tooltip title={`Ostatnia zmiana: ${orderDate(row.order.modified_at)}`}><span className="orders-date-cell">{orderDate(row.order.created_at).split(',').map((part, index) => <span key={index}>{part.trim()}</span>)}</span></Tooltip> },
   ], []);
   // Flexible columns fit the panel; products use the remaining width.
   const layoutColumns = useMemo(() => {
