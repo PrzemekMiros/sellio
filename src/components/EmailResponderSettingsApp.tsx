@@ -6,7 +6,7 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
 
-type Settings = { apiKey?: string; model: string; configured: boolean; keyHint: string; prompt: string; history: string; fileName: string; updatedAt: string | null };
+type Settings = { local?: boolean; apiKey?: string; model: string; configured: boolean; keyHint: string; prompt: string; history: string; fileName: string; updatedAt: string | null };
 
 async function request(path: string, init?: RequestInit) {
   const response = await authenticatedFetch(path, init);
@@ -22,21 +22,22 @@ function EmailResponderSettingsContent() {
   const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false), [fileName, setFileName] = useState('');
   const [configured, setConfigured] = useState(false);
   const [keyHint, setKeyHint] = useState('');
+  const [local, setLocal] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  useEffect(() => { void (async () => { try { const data = await request('/v1/admin/ai/message-settings') as Settings; form.setFieldsValue({ ...data, apiKey: '' }); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setLoading(false); } })(); }, [form]);
+  useEffect(() => { void (async () => { try { const data = await request('/v1/admin/ai/message-settings') as Settings; form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setLoading(false); } })(); }, [form]);
   const readFile = async (file: File) => {
     if (file.size > 200_000) { setFeedback({ type: 'error', text: 'Plik może mieć maksymalnie 200 KB.' }); return; }
     const text = await file.text();
     form.setFieldValue('history', text.slice(0, 200_000)); setFileName(file.name); setFeedback(null);
   };
-  const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.apiKey || '', model: values.model, prompt: values.prompt || '', history: values.history || '', fileName }) }); form.setFieldsValue({ ...data, apiKey: '' }); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
+  const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.apiKey || '', model: values.model, prompt: values.prompt || '', history: values.history || '', fileName }) }); form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: data.local ? 'Konfiguracja działa lokalnie. Możesz testować tłumaczenia i szkice AI w wiadomościach demo.' : 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
   return <div className="ai-settings-app email-responder-settings [&_.ant-input-textarea-show-count]:mb-[18px] [&_.ant-form-item-extra]:pt-2 max-[700px]:[&_.ant-card-head-wrapper]:flex-wrap max-[700px]:[&_.ant-card-head-wrapper]:gap-2 max-[700px]:[&_.ant-card-head-wrapper]:py-3 w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
     {feedback && <Alert type={feedback.type} showIcon message={feedback.text} closable onClose={() => setFeedback(null)} style={{ marginBottom: 16 }} />}
     <Form form={form} layout="vertical" requiredMark={false} onFinish={save} disabled={loading || saving} initialValues={{ prompt: '', history: '', model: '', apiKey: '' }}>
       <Row gutter={[16, 16]}><Col xs={24} xl={17}>
       <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja odpowiedzi AI</span></Space>} extra={<Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={configured ? 'success' : 'warning'}><span aria-hidden="true" />{configured ? 'Klucz zapisany' : 'Wymaga konfiguracji'}</Tag>}>
         <Typography.Paragraph type="secondary">Własny klucz OpenAI i model dla szkiców wiadomości. Ustawienia są niezależne od generatora opisów produktów.</Typography.Paragraph>
-        <Row gutter={[16, 0]}><Col xs={24} md={12}><Form.Item name="apiKey" label="Klucz API Email responder" extra={configured ? `Zapisany klucz: ${keyHint}. Pozostaw puste, aby go zachować.` : 'Klucz zostanie zapisany w postaci zaszyfrowanej.'} rules={[{ required: !configured, message: 'Podaj klucz API dla odpowiedzi.' }, { validator: (_, value) => !value || (value.trim().length >= 20 && value.trim().length <= 300 && !/\s/.test(value.trim())) ? Promise.resolve() : Promise.reject(new Error('Podaj prawidłowy klucz API.')) }]}>
+        <Row gutter={[16, 0]}><Col xs={24} md={12}><Form.Item name="apiKey" label="Klucz API Email responder" extra={configured ? `Zapisany klucz: ${keyHint}. Pozostaw puste, aby go zachować.` : local ? 'Klucz pozostanie w pamięci lokalnego serwera do jego wyłączenia.' : 'Klucz zostanie zapisany w postaci zaszyfrowanej.'} rules={[{ required: !configured, message: 'Podaj klucz API dla odpowiedzi.' }, { validator: (_, value) => !value || (value.trim().length >= 20 && value.trim().length <= 300 && !/\s/.test(value.trim())) ? Promise.resolve() : Promise.reject(new Error('Podaj prawidłowy klucz API.')) }]}>
           <Input.Password autoComplete="new-password" placeholder={configured ? 'Wpisz nowy klucz, aby zmienić' : 'Wpisz klucz API'} />
         </Form.Item>
         </Col><Col xs={24} md={12}><Form.Item name="model" label="Model odpowiedzi" extra="Wpisz identyfikator modelu dostępnego dla tego klucza API." rules={[{ required: true, message: 'Podaj model odpowiedzi.' }, { pattern: /^[a-zA-Z0-9._:-]{2,100}$/, message: 'Podaj prawidłowy identyfikator modelu.' }]}>
@@ -52,7 +53,7 @@ function EmailResponderSettingsContent() {
       </SettingsCard>
       </Col><Col xs={24} xl={7}>
         <SettingsCard className="ai-settings-card ai-security-card h-auto [align-self:start]" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
-          <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message="Oddzielny, chroniony klucz" description="Responder korzysta z własnego klucza i modelu. Klucz jest szyfrowany na serwerze i nie jest ponownie wyświetlany. W demo nie zapisujemy klucza ani nie wywołujemy AI." />
+          <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message={local ? 'Lokalny test AI' : 'Oddzielny, chroniony klucz'} description={local ? 'Klucz działa od razu po zapisaniu i pozostaje tylko w pamięci lokalnego serwera do jego wyłączenia. Tekst do tłumaczenia i kontekst szkicu są wysyłane do OpenAI. Odpowiedzi pozostają w rozmowach demo i nie trafiają do klientów.' : 'Responder korzysta z własnego klucza i modelu. Klucz jest szyfrowany na serwerze i nie jest ponownie wyświetlany. W publicznym demo nie zapisujemy klucza ani nie wywołujemy AI.'} />
           <div className="ai-security-points grid gap-[9px] mt-5 pt-[18px] border-t border-[var(--border)] text-[13px]"><Typography.Text strong>Jak przygotować odpowiedzi?</Typography.Text><Typography.Text type="secondary">1. Ustaw klucz API i model.</Typography.Text><Typography.Text type="secondary">2. Opisz styl marki bez danych klientów.</Typography.Text><Typography.Text type="secondary">3. Przygotuj szkic w wiadomościach i sprawdź go przed wysłaniem.</Typography.Text></div>
         </SettingsCard>
       </Col><Col span={24}>

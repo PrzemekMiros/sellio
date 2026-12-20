@@ -174,9 +174,28 @@ export function redactReplyContext(text: string): string {
     .replace(/\b(?:ul\.|ulica|al\.|aleja|os\.)\s+[^\n,;]+/gi, '[adres]')
     .replace(/\b\d{2}-\d{3}\s+[^\n,;]+/g, '[adres]');
 }
+
+function messageAIProviderError(status: number, data: any): AIError {
+  const code = typeof data?.error?.code === 'string' ? data.error.code : '';
+  if (code === 'model_not_found') return new AIError('Wybrany model nie istnieje lub nie jest dostępny dla tego klucza. Sprawdź model w ustawieniach Email responder.', 422);
+  if (['insufficient_quota', 'credit_balance_exhausted', 'billing_hard_limit_reached'].includes(code)) return new AIError('Brak środków lub wyczerpany limit rozliczeniowy OpenAI API. Sprawdź rozliczenia projektu przypisanego do klucza.', 422);
+  if (['organization_spend_limit_exceeded', 'project_spend_limit_exceeded', 'api_key_spend_limit_exceeded', 'organization_usage_limit_exceeded'].includes(code)) return new AIError('Osiągnięto limit wydatków lub użycia OpenAI API. Sprawdź limity organizacji, projektu i klucza.', 422);
+  if (status === 401) return new AIError('OpenAI odrzuciło klucz API. Sprawdź klucz w ustawieniach Email responder.', 422);
+  if (status === 403) return new AIError('OpenAI odmówiło dostępu. Sprawdź uprawnienia klucza, projektu i dostępność modelu.', 422);
+  if (status === 429) return new AIError('Przekroczono limit częstotliwości wywołań OpenAI API. Spróbuj później.', 429);
+  // Return only bounded technical identifiers, never the raw provider message (it can echo secrets).
+  const param = typeof data?.error?.param === 'string' && /^[a-zA-Z0-9_.\[\]-]{1,100}$/.test(data.error.param) ? ` Parametr: ${data.error.param}.` : '';
+  const knownCode = ['unsupported_parameter', 'unsupported_value', 'invalid_json_schema', 'invalid_value', 'invalid_api_key'].includes(code) ? ` Kod: ${code}.` : '';
+  return new AIError(`OpenAI API odrzuciło żądanie (HTTP ${status}).${param}${knownCode}`, 502);
+}
 /** Generate a reply draft only; sending it to the marketplace remains a separate user action. */
 export async function generateMessageReply(scope: string, input: Record<string, unknown>, fetcher: typeof fetch = fetch) {
   const record = await read(scope, 'responder');
+  return generateMessageReplyText(input, record, fetcher);
+}
+
+/** Server-only drafting shared with the localhost responder settings. */
+export async function generateMessageReplyText(input: Record<string, unknown>, record: { apiKey: string; model: string; responderPrompt?: string } | null, fetcher: typeof fetch = fetch) {
   if (!record?.apiKey || !record.model) throw new AIError('Najpierw skonfiguruj oddzielny klucz API i model w Ustawienia → Email responder.', 409);
   const recipient = typeof input.recipient === 'string' ? input.recipient.trim().slice(0, 120) : '';
   const messages = Array.isArray(input.messages) ? input.messages : [];
@@ -201,10 +220,7 @@ export async function generateMessageReply(scope: string, input: Record<string, 
     }),
   }).catch(error => { throw new AIError(error instanceof Error && error.name === 'TimeoutError' ? 'Model nie odpowiedział w ciągu 60 sekund.' : 'Nie udało się połączyć z API modelu.', 502); });
   const data = await response.json().catch(() => null) as any;
-  if (!response.ok) {
-    const message = response.status === 401 ? 'Klucz API został odrzucony.' : response.status === 429 ? 'Przekroczono limit API lub środki na koncie.' : `API modelu zwróciło HTTP ${response.status}.`;
-    throw new AIError(message, response.status === 401 ? 422 : 502);
-  }
+  if (!response.ok) throw messageAIProviderError(response.status, data);
   let parsed: any;
   try { parsed = JSON.parse(outputText(data)); } catch { throw new AIError('Model zwrócił nieprawidłowy format odpowiedzi. Spróbuj ponownie.', 502); }
   const reply = typeof parsed?.reply === 'string' ? parsed.reply.replace(/\s+/g, ' ').trim().slice(0, 2000) : '';
@@ -214,8 +230,13 @@ export async function generateMessageReply(scope: string, input: Record<string, 
 
 /** Translation never calls a marketplace. Credentials are scoped to the current responder. */
 export async function translateMessage(scope: string, input: Record<string, unknown>, fetcher: typeof fetch = fetch) {
-  if (!input || typeof input.text !== 'string' || !input.text.trim() || input.text.length > 10_000 || !['pl', 'en', 'de', 'fr'].includes(String(input.target))) throw new AIError('Podaj tekst do 10 000 znaków i język polski, angielski, niemiecki lub francuski.', 422);
   const record = await read(scope, 'responder');
+  return translateMessageText(input, record, fetcher);
+}
+
+/** Server-only translation shared by the authenticated API and localhost development. */
+export async function translateMessageText(input: Record<string, unknown>, record: { apiKey: string; model: string } | null, fetcher: typeof fetch = fetch) {
+  if (!input || typeof input.text !== 'string' || !input.text.trim() || input.text.length > 10_000 || !['pl', 'en', 'de', 'fr'].includes(String(input.target))) throw new AIError('Podaj tekst do 10 000 znaków i język polski, angielski, niemiecki lub francuski.', 422);
   if (!record?.apiKey || !record.model) throw new AIError('Skonfiguruj klucz API i model w Ustawienia → Email responder, aby korzystać z tłumaczeń.', 409);
   // Protect literal identifiers, URLs, email addresses and numbers instead of trusting a prompt alone.
   if (input.text.includes('__KEEP_')) throw new AIError('Tekst zawiera zarezerwowany znacznik tłumaczenia.', 422);
@@ -234,7 +255,7 @@ export async function translateMessage(scope: string, input: Record<string, unkn
     }),
   }).catch(() => { throw new AIError('Nie udało się uzyskać tłumaczenia. Spróbuj ponownie.', 502); });
   const data = await response.json().catch(() => null) as any;
-  if (!response.ok) throw new AIError(response.status === 429 ? 'Przekroczono limit API tłumaczeń. Spróbuj później.' : response.status === 401 ? 'Sprawdź klucz API w ustawieniach Email responder.' : 'Usługa tłumaczeń jest chwilowo niedostępna.', 502);
+  if (!response.ok) throw messageAIProviderError(response.status, data);
   let parsed: any;
   try { parsed = JSON.parse(outputText(data)); } catch { throw new AIError('Nieprawidłowa odpowiedź tłumacza. Spróbuj ponownie.', 502); }
   if ((data?.status && data.status !== 'completed') || typeof parsed?.text !== 'string' || !parsed.text.trim() || parsed.text.length > 20_000 || !['pl', 'en', 'de', 'fr', 'other'].includes(parsed.sourceLanguage)) throw new AIError('Nie otrzymano pełnego tłumaczenia. Spróbuj ponownie.', 502);

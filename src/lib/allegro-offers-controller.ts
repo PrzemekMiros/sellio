@@ -96,11 +96,12 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
   }
   async function linkSource(id: string) {
     if (state.busy) return;
+    lock(true);
     try {
       const current = await api(`/${id}`);
-      const sku = window.prompt('Wpisz dokładne SKU produktu Sellnexo, który odpowiada tej ofercie. Powiązanie zostanie zapisane tylko wtedy, gdy SKU wskazuje jeden produkt.', current.external?.id || '');
-      if (sku == null || !sku.trim()) return;
-      lock(true);
+      const { promptOfferSource } = await import('../components/allegro/OfferActionDialogs');
+      const sku = await promptOfferSource(current.external?.id || '');
+      if (sku == null || !sku.trim() || disposed) { lock(false); return; }
       await api(`/${id}/source-link`, { method: 'POST', body: JSON.stringify({ sku: sku.trim() }) });
       lock(false); await updates.update([id]);
     } catch (error) { lock(false); patch({ message: (error as Error).message }); }
@@ -144,23 +145,24 @@ export function createOffersController(root: HTMLElement, notify: (state: Offers
     } finally { updates.finishProgress('Zakończono ponowne wystawianie.'); lock(false); }
   }
   const beforeUnload = (event: BeforeUnloadEvent) => { if (state.busy) event.preventDefault(); };
-  async function remove(ids: string[], action: 'end' | 'delete-draft') {
+  async function remove(ids: string[], action: 'end' | 'delete-draft' | 'hide-ended') {
     if (state.busy || !ids.length) return;
     const rows = state.offers.filter(row => ids.includes(String(row.id)));
     lock(true);
-    updates.startProgress(action === 'end' ? 'Kończenie ofert' : 'Usuwanie szkiców', rows.length);
+    updates.startProgress(action === 'end' ? 'Kończenie ofert' : action === 'hide-ended' ? 'Usuwanie ofert z listy Sellnexo' : 'Usuwanie szkiców', rows.length);
     let completed = 0;
     try {
       for (const row of rows) {
         const id = String(row.id);
         try {
           const result = await api(`/${id}/${action}`, { method: 'POST' });
-          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.job || result.pending ? 'pending' : 'done', message: result.job ? 'Zlecono zadanie. Wynik sprawdzisz w Centrum zadań.' : result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : 'Szkic usunięty.' });
+          updates.updateProgress(++completed, rows.length, { id, name: row.name, state: result.job || result.pending ? 'pending' : 'done', message: result.job ? 'Zlecono zadanie. Wynik sprawdzisz w Centrum zadań.' : result.pending ? 'Allegro przetwarza operację. Odśwież listę, aby sprawdzić status.' : action === 'end' ? 'Oferta zakończona.' : action === 'hide-ended' ? 'Oferta usunięta z listy Sellnexo. Pozostaje na Allegro.' : 'Szkic usunięty.' });
         } catch (error) {
           updates.updateProgress(++completed, rows.length, { id, name: row.name, state: 'error', message: `${(error as Error).message} Sprawdź status na Allegro przed ponowieniem.` });
         }
       }
       countsNeeded = true; lock(false); await load();
+      if (!state.offers.length && state.page > 1) { patch({ page: state.page - 1 }); await load(); }
     } finally { updates.finishProgress('Zakończono przetwarzanie. Sprawdź wyniki każdej oferty.'); lock(false); }
   }
   window.addEventListener('beforeunload', beforeUnload);

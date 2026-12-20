@@ -2,12 +2,13 @@ import { defineConfig } from 'astro/config';
 import { loadEnv } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@astrojs/react';
+import localMessageTranslations from './scripts/local-message-translations.mjs';
 
 export default defineConfig({
   site: 'https://sellnexo.pl',
   // Accept both URL forms locally; canonical links and sitemap retain trailing slashes.
   output: 'static', trailingSlash: 'ignore', devToolbar: { enabled: false },
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss(), localMessageTranslations()] },
   integrations: [react(), {
     name: 'on-demand-dialogs',
     hooks: { 'astro:config:setup': ({ addClientDirective }) => {

@@ -1,5 +1,6 @@
 /** Local fixtures: never forwards requests to a backend. */
 import { productTemplatePrice, formatTemplatePrice } from './template-price';
+import { isLocalAIEnvironment } from './local-ai';
 const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v2' : 'sellio-local-preview-v2';
 const gardenImageNames = ['lawn-mower', 'grill', 'furniture', 'hammock', 'planter', 'hose', 'gazebo', 'composter'];
 const gardenImage = (index: number) => ({ url: new URL(`/images/demo-products/${gardenImageNames[index % gardenImageNames.length]}.png`, location.origin).href });
@@ -54,6 +55,7 @@ const initial = () => ({
   allegroTemplates: [] as Record<string, any>[],
   activity: [] as Record<string, any>[],
   managedAllegroOffers: demoOffers as Record<string, any>[],
+  hiddenEndedOfferIds: [] as string[],
   orders: Array.from({ length: 14 }, (_, index) => 101 + index).map(id => ({
     id: String(id), number: `TEST-${id}`, status: id % 6 === 0 ? 'completed' : id % 5 === 0 ? 'on-hold' : id % 3 === 0 ? 'pending' : 'processing',
     created_at: new Date(Date.now() - (id - 101) * 86400000).toISOString(), modified_at: new Date(Date.now() - (id - 101) * 86400000).toISOString(),
@@ -122,6 +124,9 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const url = new URL(input, location.origin);
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
+  if (isLocalAIEnvironment() && ['/v1/admin/ai/message-settings', '/v1/admin/ai/message-replies'].includes(url.pathname)) {
+    return fetch(url.pathname.replace('/v1/admin/', '/__local/'), init);
+  }
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
   if (url.pathname === '/v1/admin/ai/settings') {
     if (method === 'PUT') {
@@ -265,10 +270,19 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const phrase = (url.searchParams.get('phrase') || '').toLocaleLowerCase('pl');
     return Response.json({ products: (data.allegroProducts || []).filter(product => product.name.toLocaleLowerCase('pl').includes(phrase)) });
   }
+  const hideEnded = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/hide-ended$/);
+  if (hideEnded && method === 'POST') {
+    const offer = data.managedAllegroOffers?.find(item => item.id === hideEnded[1]);
+    if (offer?.publication?.status !== 'ENDED') return Response.json({ error: 'Można usunąć z listy tylko zakończoną ofertę.' }, { status: 409 });
+    data.hiddenEndedOfferIds = [...new Set([...(data.hiddenEndedOfferIds || []), hideEnded[1]])];
+    save(data);
+    return Response.json({ pending: false });
+  }
   const managed = url.pathname.match(/^\/v1\/admin\/allegro\/offers(?:\/(\d+))?$/);
   if (managed) {
-    const offers = data.managedAllegroOffers || [];
+    const allOffers = data.managedAllegroOffers || [];
     if (!managed[1]) {
+      const offers = allOffers.filter(offer => offer.publication?.status !== 'ENDED' || !(data.hiddenEndedOfferIds || []).includes(String(offer.id)));
       const phrase = (url.searchParams.get('phrase') || '').toLowerCase(), status = url.searchParams.get('status');
       const isErrored = (offer: any) => Array.isArray(offer.validation?.errors) && offer.validation.errors.length > 0;
       const filtered = offers.filter(offer => (!phrase || offer.name.toLowerCase().includes(phrase) || offer.id === phrase) && (!status || (status === 'ERROR' ? isErrored(offer) : offer.publication.status === status)));
@@ -283,7 +297,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       });
       return Response.json({ offers: visibleOffers, totalCount: filtered.length, statusCounts: { ...Object.fromEntries(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(status => [status, offers.filter(offer => offer.publication.status === status).length])), ERROR: offers.filter(isErrored).length } });
     }
-    const offer = offers.find(offer => offer.id === managed[1]);
+    const offer = allOffers.find(offer => offer.id === managed[1]);
     if (!offer) return Response.json({ error: 'Nie znaleziono oferty demonstracyjnej.' }, { status: 404 });
     if (method === 'PATCH') { Object.assign(offer, JSON.parse(String(init.body))); offer.version = String(Number(offer.version || 0) + 1); save(data); return Response.json({ pending: false }); }
     return Response.json(offer);

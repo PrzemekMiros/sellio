@@ -12,7 +12,8 @@ import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
 import { offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
-import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publication-queue.ts';
+import { rememberPublication } from '../lib/allegro-publication-queue.ts';
+import { hideEndedOffer, listVisibleOffers } from '../lib/allegro-hidden-offers.ts';
 import { activateAllegroOffer, contentVersion, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
@@ -678,12 +679,13 @@ export default async (request: Request) => {
   }
   const activateOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/activate$/);
   const relistOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/relist$/);
-  const removeOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/(end|delete-draft)$/);
+  const removeOffer = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d{1,30})\/(end|delete-draft|hide-ended)$/);
   if (removeOffer) {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (removeOffer[2] === 'hide-ended') return json(await hideEndedOffer(draftBlobs, service, accountId, removeOffer[1]));
       return json(await removeAllegroOffer(service, accountId, removeOffer[1], removeOffer[2] as 'end' | 'delete-draft'));
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się wykonać operacji. Sprawdź stan oferty na Allegro przed ponowieniem.' }, error instanceof AllegroError ? error.status : 503); }
   }
@@ -755,7 +757,7 @@ export default async (request: Request) => {
         return json(await enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${managedOffer[1]}`,
           { organizationId: tenant.organization_id, offerId: managedOffer[1], body: patch, version: body.version }, account.account.id, request.headers.get('Idempotency-Key') || undefined), 202);
       }
-      return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listOffersWithQueue(draftBlobs, service, accountId, request));
+      return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listVisibleOffers(draftBlobs, service, accountId, request));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (url.pathname === '/v1/admin/allegro/settings') {

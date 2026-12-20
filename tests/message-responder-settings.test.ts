@@ -6,6 +6,33 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({ 
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const ai = await import('../backend/lib/ai-descriptions.ts');
 
+test('translation explains model, billing and rate errors without exposing provider messages', async () => {
+  const credentials = { apiKey: 'fixture-secret-never-return-12345', model: 'test-model' };
+  const cases = [
+    { status: 404, code: 'model_not_found', expected: /model nie istnieje/, resultStatus: 422 },
+    { status: 429, code: 'insufficient_quota', expected: /Brak środków/, resultStatus: 422 },
+    { status: 429, code: 'credit_balance_exhausted', expected: /Brak środków/, resultStatus: 422 },
+    { status: 429, code: 'project_spend_limit_exceeded', expected: /limit wydatków/, resultStatus: 422 },
+    { status: 429, code: 'rate_limit_exceeded', expected: /częstotliwości/, resultStatus: 429 },
+    { status: 401, code: 'invalid_api_key', expected: /odrzuciło klucz/, resultStatus: 422 },
+    { status: 403, code: 'permission_denied', expected: /odmówiło dostępu/, resultStatus: 422 },
+    { status: 400, code: 'invalid_json_schema', expected: /HTTP 400.*Parametr: text.format.*invalid_json_schema/, resultStatus: 502 },
+  ];
+  for (const item of cases) {
+    const fetcher = (async () => Response.json({ error: { code: item.code, param: 'text.format', message: `Private provider details: ${credentials.apiKey}` } }, { status: item.status })) as typeof fetch;
+    for (const generate of [
+      () => ai.translateMessageText({ text: 'Nie wiem', target: 'en' }, credentials, fetcher),
+      () => ai.generateMessageReplyText({ recipient: 'buyer', messages: [{ author: 'buyer', text: 'Hello' }] }, credentials, fetcher),
+    ]) await assert.rejects(generate, (error: Error & { status?: number }) => {
+      assert.match(error.message, item.expected);
+      assert.equal(error.status, item.resultStatus);
+      assert.ok(!error.message.includes(credentials.apiKey));
+      assert.ok(!error.message.includes('Private provider details'));
+      return true;
+    });
+  }
+});
+
 test('translation preserves identifiers and uses responder credentials without brand instructions', async () => {
   const scope = 'translation-test';
   await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model', prompt: 'Never use this for translations' });

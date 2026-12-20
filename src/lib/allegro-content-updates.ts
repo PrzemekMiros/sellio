@@ -68,7 +68,14 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     sessionStorage.setItem(key, JSON.stringify(results));
   }
   async function update(ids: string[], nameForId: (id: string) => string | undefined = () => undefined, operations?: { content: boolean; nameFromSource?: boolean; priceFromSource?: boolean; patch: Record<string, unknown> }) {
-    if (isBusy() || (!operations && !confirm(`Zaktualizować opis i zdjęcia w ${ids.length} ofertach na Allegro danymi produktów Sellnexo? Obecna treść zostanie zastąpiona. Cena i ilość nie zmienią się.`))) return;
+    if (isBusy() || !ids.length) return;
+    if (!operations) {
+      lock(true);
+      try {
+        const { confirmOfferUpdate } = await import('../components/allegro/OfferActionDialogs');
+        if (!await confirmOfferUpdate(ids.length)) return;
+      } finally { lock(false); }
+    }
     returnFocus = get('update-selected');
     lock(true);
     startProgress('Aktualizacja ofert', ids.length);

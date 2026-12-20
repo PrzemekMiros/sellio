@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+
+test('reply picker inserts the chosen template, preserves drafts on cancel and fits mobile', async ({ page }) => {
+  const apiRequests: string[] = [];
+  page.on('request', request => { if (/\/(?:__local\/ai|v1\/admin)\//.test(request.url())) apiRequests.push(request.url()); });
+  await page.goto('/demo/wiadomosci/ebay');
+  const insert = page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true });
+  const source = page.locator('#ebay-reply');
+  const dialog = page.getByRole('dialog', { name: 'Wybierz gotową odpowiedź' });
+  await insert.click();
+  await expect(dialog).toBeVisible();
+  await expect(source).toHaveValue('');
+  await expect(dialog.getByRole('button', { name: /Sprawdzenie informacji|Status i termin dostawy|Prośba o numer zamówienia|Prośba o doprecyzowanie|Problem z produktem|Podziękowanie i zakończenie/ })).toHaveCount(6);
+  await dialog.getByRole('button', { name: /^Prośba o numer zamówienia/ }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(source).toHaveValue('Proszę o numer zamówienia, abym mógł sprawdzić szczegóły i pomóc w tej sprawie.');
+  await expect(page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania', exact: true })).toHaveValue('Please provide your order number so I can check the details and help you with this matter.');
+  const previous = await source.inputValue();
+  const count = await page.locator('.am-message').count();
+  await insert.click();
+  await expect(dialog).toContainText('Wybrana odpowiedź zastąpi obecną treść.');
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(source).toHaveValue(previous);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await insert.click();
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().left >= 0 && element.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await dialog.getByRole('button', { name: /^Podziękowanie i zakończenie/ }).click();
+  await expect(source).toHaveValue('Dziękuję za informację. W razie dodatkowych pytań jestem do dyspozycji. Życzę miłego dnia!');
+  await expect(page.locator('.am-message')).toHaveCount(count);
+  expect(apiRequests).toEqual([]);
+});

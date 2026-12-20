@@ -4,7 +4,8 @@ for (const theme of ['light', 'dark']) {
   test(`reply inputs keep their geometry on hover and focus in ${theme}`, async ({ page }) => {
     await page.goto('/demo/wiadomosci/ebay');
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-    await page.getByRole('button', { name: 'Wstaw przykładową odpowiedź' }).click();
+    await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
     const translated = page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' });
     await expect(translated).toHaveValue(/Thank you/);
     for (const field of [page.locator('#ebay-reply'), translated]) {

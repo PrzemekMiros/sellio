@@ -1,14 +1,12 @@
 import { authenticatedFetch } from '../../lib/auth';
+import { isLocalAIEnvironment } from '../../lib/local-ai';
+import { replyTemplates } from './reply-templates';
 
 export type Translation = { text: string; sourceLanguage: 'pl' | 'en' | 'de' | 'fr' | 'other' };
 export type Translate = (text: string, target: 'pl' | 'en' | 'de' | 'fr') => Promise<Translation>;
-export const demoPolishReply = 'Dziękuję za wiadomość. Sprawdzę szczegóły i wrócę do Ciebie z konkretną informacją.';
+export const demoPolishReply = replyTemplates[0].text;
 export const replyLanguageLabels = { en: 'po angielsku', de: 'po niemiecku', fr: 'po francusku' };
-const demoReplies = {
-  en: 'Thank you for your message. I will check the details and get back to you with specific information.',
-  de: 'Vielen Dank für Ihre Nachricht. Ich werde die Details prüfen und mich mit konkreten Informationen bei Ihnen melden.',
-  fr: 'Merci pour votre message. Je vais vérifier les détails et revenir vers vous avec des informations précises.',
-};
+const demoReplies = replyTemplates[0].translations;
 const examples: Record<string, string> = {
   [demoReplies.de]: demoPolishReply,
   [demoReplies.fr]: demoPolishReply,
@@ -41,14 +39,22 @@ export function createTranslator(demo: boolean): Translate {
     if (cached) return cached;
     const request = (async (): Promise<Translation> => {
       if (demo) {
-        if (target !== 'pl' && text.trim() === demoPolishReply) return { text: demoReplies[target], sourceLanguage: 'pl' };
+        const template = replyTemplates.find(item => item.text === text.trim());
+        if (target !== 'pl' && template) return { text: template.translations[target], sourceLanguage: 'pl' };
+        if (target === 'pl') {
+          for (const item of replyTemplates) for (const language of ['en', 'de', 'fr'] as const) {
+            if (item.translations[language] === text.trim()) return { text: item.text, sourceLanguage: language };
+          }
+        }
         if (target === 'pl' && examples[text]) return { text: examples[text], sourceLanguage: /^(Guten|Vielen)/.test(text) ? 'de' : /^(Bonjour|Je l|Avec plaisir|Merci pour)/.test(text) ? 'fr' : 'en' };
         if (target === 'pl' && /[ąćęłńóśźż]|\b(czy|tak|nie|prosze)\b/i.test(text)) return { text, sourceLanguage: 'pl' };
-        throw new Error('Demo obsługuje przykładowe tłumaczenia. Użyj „Wstaw przykładową odpowiedź”. Własne teksty wymagają skonfigurowanego Email responder w panelu.');
+        if (!isLocalAIEnvironment()) throw new Error('Demo obsługuje gotowe tłumaczenia. Użyj „Wstaw odpowiedź”. Własne teksty wymagają skonfigurowanego Email responder w panelu.');
       }
-      const response = await authenticatedFetch('/v1/admin/ai/message-translations', {
+      const response = await (demo ? fetch('/__local/ai/message-translations', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, target }), signal: AbortSignal.timeout(35000),
-      });
+      }) : authenticatedFetch('/v1/admin/ai/message-translations', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, target }), signal: AbortSignal.timeout(35000),
+      }));
       const data = await response.json().catch(() => null);
       if (!response.ok || typeof data?.text !== 'string' || !data.text.trim() || !['pl', 'en', 'de', 'fr', 'other'].includes(data.sourceLanguage)) throw new Error(data?.error || 'Nie udało się przetłumaczyć wiadomości. Spróbuj ponownie.');
       return data;

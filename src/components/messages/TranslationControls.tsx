@@ -1,9 +1,9 @@
 import ReplyInput from './ReplyInput';
 import { messageLayout } from '../ui/allegro-messages-layout';
-import { Alert, Button, Flex, Select, Typography } from 'antd';
+import { Alert, Button, Flex, Modal, Select, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import type { useTranslation, LanguageMode } from './useTranslation';
-import { demoPolishReply } from './translation';
+import { replyTemplates } from './reply-templates';
 import LanguageBadge from './LanguageBadge';
 
 type State = ReturnType<typeof useTranslation>;
@@ -19,6 +19,7 @@ export function LanguageControls({ state, disabled }: { state: State; disabled: 
 
 export function ReplyTranslation({ state, source, demo, disabled, setSource }: { state: State; source: string; demo: boolean; disabled: boolean; setSource: (text: string) => void }) {
   const [expanded, setExpanded] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   useEffect(() => {
     const media = window.matchMedia('(min-width: 701px)');
     setExpanded(media.matches);
@@ -35,6 +36,16 @@ export function ReplyTranslation({ state, source, demo, disabled, setSource }: {
     </div>
     {state.error && <Alert type="warning" showIcon message={state.error} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />}
     {expanded && !!state.outgoing && !state.pending && !state.error && <ReplyInput  aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />}
-    {demo && <Button type="link" size="small" disabled={disabled} onClick={() => setSource(demoPolishReply)}>Wstaw przykładową odpowiedź</Button>}
+    {demo && <>
+      <Button type="link" size="small" disabled={disabled} onClick={() => setTemplatesOpen(true)}>Wstaw odpowiedź</Button>
+      <Modal title="Wybierz gotową odpowiedź" open={templatesOpen} onCancel={() => setTemplatesOpen(false)} footer={<Button onClick={() => setTemplatesOpen(false)}>Anuluj</Button>} width={640} destroyOnHidden>
+        <Typography.Paragraph type="secondary">Wybierz odpowiedź i dopasuj ją przed wysłaniem.{source.trim() ? ' Wybrana odpowiedź zastąpi obecną treść.' : ''}</Typography.Paragraph>
+        <div className="grid gap-3 max-h-[60vh] overflow-y-auto p-1">
+          {replyTemplates.map(template => <Button key={template.id} block disabled={disabled} className="!h-auto !whitespace-normal !items-start !justify-start !text-left !px-4 !py-3" onClick={() => { setSource(template.text); setTemplatesOpen(false); }}>
+            <span className="block min-w-0"><span className="block font-semibold mb-1">{template.title}</span><span className="block text-[var(--muted)] text-[13px] leading-normal">{template.text}</span></span>
+          </Button>)}
+        </div>
+      </Modal>
+    </>}
   </div>;
 }

@@ -38,8 +38,9 @@ export default function AllegroOffersTable() {
   const [operations, setOperations] = useState<{ kind?: string; value: string }[]>([{ value: '' }]);
   const [operationError, setOperationError] = useState('');
   const [operationBounds, setOperationBounds] = useState({ left: 0, right: 0 });
+  const [removal, setRemoval] = useState<{ action: 'end' | 'delete-draft' | 'hide-ended'; rows: any[] } | null>(null);
   useEffect(() => {
-    if (!operationIds.length) return;
+    if (!operationIds.length && !removal) return;
     const shell = host.current?.closest('.page-shell');
     if (!shell) return;
     const measure = () => {
@@ -51,7 +52,7 @@ export default function AllegroOffersTable() {
     observer.observe(shell);
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
-  }, [operationIds.length]);
+  }, [operationIds.length, removal]);
   const operationOptions = [
     { value: 'name', label: 'Zaktualizuj tytuł' },
     { value: 'content', label: 'Zaktualizuj opis i zdjęcia' },
@@ -74,7 +75,6 @@ export default function AllegroOffersTable() {
     } catch (error) { setOperationError((error as Error).message); }
   }
   const [selected, setSelected] = useState<React.Key[]>([]);
-  const [removal, setRemoval] = useState<{ action: 'end' | 'delete-draft'; rows: any[] } | null>(null);
   useEffect(() => {
     controller.current = createOffersController(host.current!.closest('[data-offer-manager]') as HTMLElement, next => {
       setState(next); if (next.loading) setSelected([]);
@@ -114,6 +114,7 @@ export default function AllegroOffersTable() {
         { key: 'export', label: 'Eksportuj CSV', disabled: state.busy || !ids.length, onClick: exportCSV },
         { key: 'end', label: 'Zakończ oferty', danger: true, disabled: state.busy || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ACTIVE'), onClick: () => setRemoval({ action: 'end', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
         { key: 'delete', label: 'Usuń szkice', danger: true, disabled: state.busy || !ids.length || drafts.length !== ids.length, onClick: () => setRemoval({ action: 'delete-draft', rows: state.offers.filter(row => ids.includes(String(row.id))) }) },
+        ...(state.status === 'ENDED' ? [{ key: 'hide-ended', label: 'Usuń z listy Sellnexo', danger: true, disabled: state.busy || !ids.length || state.offers.some(row => ids.includes(String(row.id)) && row.publication?.status !== 'ENDED'), onClick: () => setRemoval({ action: 'hide-ended', rows: state.offers.filter(row => ids.includes(String(row.id))) }) }] : []),
       ] }}><Button className={`offers-actions ${listActionLayout}`} data-update-selected disabled={state.busy}>Akcje <ListActionArrow /></Button></Dropdown>
       <form className={`offers-ant-search offers-ant-search-inline flex gap-3 p-3 [@media(max-width:600px)]:flex-wrap ${offerSearch}`} onSubmit={event => { event.preventDefault(); controller.current?.refresh(); }}>
         <Input data-filter-selected={!!query.trim()} aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
@@ -132,8 +133,8 @@ export default function AllegroOffersTable() {
       onRow={(_, index) => state.loading ? { ...(((index ?? 99) < 6) ? { 'data-offers-skeleton-row': true } : { 'data-offers-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
       rowSelection={{ selectedRowKeys: state.loading ? [] : selected, onChange: setSelected, renderCell: (_checked, _record, _index, node) => state.loading ? <span className={skeletonBar + ' offers-skeleton-checkbox mx-auto size-4'} /> : node, getCheckboxProps: row => ({ disabled: state.busy || state.loading, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
     </div>
-  </div><Modal open={!!removal} title={removal?.action === 'end' ? 'Zakończyć zaznaczone oferty?' : 'Trwale usunąć zaznaczone szkice?'} onCancel={() => setRemoval(null)} okText={removal?.action === 'end' ? 'Zakończ oferty' : 'Usuń szkice'} cancelText="Anuluj" okButtonProps={{ danger: true }} onOk={() => { if (!removal) return; const { rows, action } = removal; setRemoval(null); setSelected([]); void controller.current?.remove(rows.map(row => String(row.id)), action); }}>
-    <Alert showIcon type="warning" message={removal?.action === 'end' ? 'Oferty przestaną być dostępne do zakupu i trafią do zakończonych.' : 'Szkice zostaną trwale usunięte z Allegro. Tej operacji nie można cofnąć.'} />
+  </div><Modal open={!!removal} centered styles={{ wrapper: { ...operationBounds, width: 'auto', alignItems: 'center' } }} title={removal?.action === 'end' ? 'Zakończyć zaznaczone oferty?' : removal?.action === 'hide-ended' ? 'Usunąć zakończone oferty z listy Sellnexo?' : 'Trwale usunąć zaznaczone szkice?'} onCancel={() => setRemoval(null)} okText={removal?.action === 'end' ? 'Zakończ oferty' : removal?.action === 'hide-ended' ? 'Usuń z listy Sellnexo' : 'Usuń szkice'} cancelText="Anuluj" okButtonProps={{ danger: true }} onOk={() => { if (!removal) return; const { rows, action } = removal; setRemoval(null); setSelected([]); void controller.current?.remove(rows.map(row => String(row.id)), action); }}>
+    <Alert showIcon type="warning" message={removal?.action === 'end' ? 'Oferty przestaną być dostępne do zakupu i trafią do zakończonych.' : removal?.action === 'hide-ended' ? 'Zaznaczone oferty znikną z listy zakończonych w Sellnexo, także po odświeżeniu. Oferty pozostaną na Allegro. Produkty i zamówienia pozostaną bez zmian.' : 'Szkice zostaną trwale usunięte z Allegro. Tej operacji nie można cofnąć.'} />
     <List dataSource={removal?.rows || []} style={{ maxHeight: '40vh', overflowY: 'auto' }} renderItem={row => <List.Item>{row.name} · Allegro ID: {row.id} · SKU: {row.external?.id || '—'}</List.Item>} />
   </Modal>
   <ConfigProvider componentSize="large" theme={{ token: { controlHeightLG: 44 } }}>

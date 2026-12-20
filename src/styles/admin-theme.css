@@ -1248,19 +1248,23 @@ body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="swit
   transform: none;
   transition: background-color .16s ease, border-color .16s ease, color .16s ease;
 }
-/* Ant Design compact actions use the same outlined treatment as the rest of
-   the admin toolbar. Keep the accent for emphasis without a filled block. */
+/* Native actions share the palette roles used by adminComponents.Button. */
 :root body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button) {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
 }
 :root body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--lime);
-  background: var(--lime);
-  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--list-hover);
+  color: var(--accent);
   transform: none;
   filter: none;
+}
+:root body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
+  border-color: color-mix(in srgb, var(--accent) 85%, var(--paper));
+  background: color-mix(in srgb, var(--accent) 85%, var(--paper));
+  color: var(--ink);
 }
 :root body.admin-panel :is(.integration-delete-button, .danger-button) {
   border-color: var(--danger);
@@ -1328,17 +1332,12 @@ body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="swit
 :root[data-theme="dark"] .metric-value { color: var(--text); }
 :root[data-theme="dark"] :is(.icon-button, .sidebar-collapse-toggle, .prototype-badge) { background: var(--surface); border-color: var(--border); color: var(--muted); }
 :root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button, .danger-button, .primary-link) { border-radius: var(--list-control-radius); }
-:root[data-theme="dark"] body.admin-panel :is(.button, .al-button, .at-button, .ai-description-open, .add-integration, .integration-configure, .orders-filter-button, .orders-refresh-button):hover:not(:disabled, [aria-disabled="true"]) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  color: var(--text);
-}
 :root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link) {
   background: var(--accent);
   color: var(--ink);
   box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 12%, transparent);
 }
-:root[data-theme="dark"] body.admin-panel :is(.button-primary, .al-primary, .at-primary, .button.is-primary, .ai-description-open, .add-integration, .orders-refresh-button, .primary-link):hover:not(:disabled, [aria-disabled="true"]) {
+:root[data-theme="dark"] body.admin-panel .primary-link:hover:not(:disabled, [aria-disabled="true"]) {
   background: color-mix(in srgb, var(--accent) 85%, var(--paper));
   color: var(--ink);
 }

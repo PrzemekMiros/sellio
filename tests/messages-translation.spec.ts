@@ -9,8 +9,9 @@ test('English demo shows Polish incoming text, sends the reviewed translation an
   await expect(latest).toContainText('przewidywany czas dostawy');
   await latest.getByRole('button', { name: 'Pokaż oryginał' }).click();
   await expect(latest).toContainText('estimated delivery time');
-  await page.getByRole('button', { name: 'Wstaw przykładową odpowiedź' }).click();
-  const english = page.getByRole('textbox', { name: 'Angielska odpowiedź do wysłania' });
+  await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
+  const english = page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' });
   await expect(english).toHaveValue(/Thank you for your message/);
   await english.fill('Thank you! I will check the details.');
   await page.locator('#ebay-reply').press('Control+Enter');
@@ -83,8 +84,9 @@ test('translation rejects stale results, retains edits across threads and blocks
 
 test('translated composer fits small screens and manual language selection persists', async ({ page }) => {
   await page.goto('/demo/wiadomosci/ebay');
-  await page.getByRole('button', { name: 'Wstaw przykładową odpowiedź' }).click();
-  await expect(page.getByRole('textbox', { name: 'Angielska odpowiedź do wysłania' })).toHaveValue(/Thank you/);
+  await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' })).toHaveValue(/Thank you/);
   for (const theme of ['light', 'dark']) {
     await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
     for (const width of [1440, 1024, 768, 320]) {

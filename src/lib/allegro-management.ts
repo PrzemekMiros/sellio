@@ -34,11 +34,12 @@ export function initOfferManager() {
 
   async function linkSource(id: string) {
     if (busy) return;
+    lock(true);
     try {
       const current = await api(`/${id}`);
-      const sku = window.prompt('Wpisz dokładne SKU produktu Sellnexo, który odpowiada tej ofercie. Powiązanie zostanie zapisane tylko wtedy, gdy SKU wskazuje jeden produkt.', current.external?.id || '');
-      if (sku == null || !sku.trim()) return;
-      lock(true);
+      const { promptOfferSource } = await import('../components/allegro/OfferActionDialogs');
+      const sku = await promptOfferSource(current.external?.id || '');
+      if (sku == null || !sku.trim()) { lock(false); return; }
       await api(`/${id}/source-link`, { method: 'POST', body: JSON.stringify({ sku: sku.trim() }) });
       lock(false);
       await updates.update([id]);

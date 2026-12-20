@@ -5,6 +5,7 @@ import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } 
 import { Alert, Avatar, Badge, Button, Drawer, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Tag, Tooltip, Typography, theme } from 'antd';
 import { BulbOutlined, DownOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
+import { isLocalAIEnvironment } from '../lib/local-ai';
 import { useTranslation } from './messages/useTranslation';
 import TranslatedMessage from './messages/TranslatedMessage';
 import { LanguageControls, ReplyTranslation } from './messages/TranslationControls';
@@ -208,7 +209,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     setAiGenerating(true); setNotice(null);
     try {
       const context = messages.slice().reverse().slice(-20).map(message => ({ author: message.author.login || 'Uczestnik rozmowy', text: message.text }));
-      if (preview) setText('Dziękuję za wiadomość. Sprawdzę szczegóły i wrócę do Ciebie z konkretną informacją.');
+      if (preview && !isLocalAIEnvironment()) setText('Dziękuję za wiadomość. Sprawdzę szczegóły i wrócę do Ciebie z konkretną informacją.');
       else {
         const response = await authenticatedFetch('/v1/admin/ai/message-replies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: selected.interlocutor.login, messages: context }), signal: AbortSignal.timeout(65000) });
         const data = await response.json().catch(() => null);
