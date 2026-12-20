@@ -60,7 +60,7 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     for (const result of results) {
       const row = document.createElement('li'); row.textContent = `${result.name || `Oferta ${result.id}`} · Allegro ID: ${result.id} — ${result.message}`;
       row.dataset.state = result.state; get('update-results').append(row);
-      if (result.state === 'error' && /Brak jednoznacznego powiązania oferty z produktem Sellnexo/i.test(result.message)) {
+      if (result.state === 'error' && /Brak jednoznacznego powiązania oferty z produktem Sellnexo|Powiązany produkt został usunięty z Sellnexo/i.test(result.message)) {
         const link = document.createElement('button'); link.type = 'button'; link.className = 'al-button'; link.textContent = 'Powiąż z produktem Sellnexo'; link.onclick = () => onLinkSource(result.id); row.append(' ', link);
       }
     }

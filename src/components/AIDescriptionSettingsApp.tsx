@@ -6,7 +6,7 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
 type SavedPrompt = { id: string; name: string; prompt: string };
-type Settings = { configured: boolean; serverReady: boolean; model: string; keyHint?: string; prompt: string; prompts?: SavedPrompt[] };
+type Settings = { preview?: boolean; configured: boolean; serverReady: boolean; model: string; keyHint?: string; prompt: string; prompts?: SavedPrompt[] };
 type FormValues = { apiKey: string; model: string; prompt: string };
 
 async function request(init?: RequestInit) {
@@ -52,7 +52,7 @@ function AIDescriptionSettingsContent() {
     setSaving(true); setFeedback('');
     try {
       const settings = await request({ method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, prompts }) });
-      display(settings); setFeedbackType('success'); setFeedback('Konfiguracja została zapisana.');
+      display(settings); setFeedbackType('success'); setFeedback(settings.preview ? 'Konfiguracja demo została zapisana w tej przeglądarce.' : 'Konfiguracja została zapisana.');
     } catch (error) { setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się zapisać konfiguracji.'); }
     finally { setSaving(false); }
   };
@@ -71,7 +71,7 @@ function AIDescriptionSettingsContent() {
   };
 
   const ready = Boolean(status?.serverReady && status.configured);
-  const statusLabel = !status ? 'Sprawdzanie…' : !status.serverReady ? 'Błąd konfiguracji serwera' : ready ? `Aktywny · ${status.model}` : 'Wymaga konfiguracji';
+  const statusLabel = !status ? 'Sprawdzanie…' : status.preview ? 'Podgląd demo' : !status.serverReady ? 'Błąd konfiguracji serwera' : ready ? `Aktywny · ${status.model}` : 'Wymaga konfiguracji';
 
   return <div className="ai-settings-app w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
     {!status?.serverReady && status && <Alert className="mb-4" type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
@@ -82,7 +82,7 @@ function AIDescriptionSettingsContent() {
           <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
             <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
             <Row gutter={[16, 0]}>
-              <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={status?.preview ? 'Klucz API nie jest używany ani zapisywany w demo.' : keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password disabled={loading || saving || Boolean(status?.preview)} autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
               <Col xs={24} md={12}><Form.Item label="Model" name="model" rules={[{ required: true, message: 'Podaj nazwę modelu.' }]}><Input placeholder="np. gpt-5-mini" maxLength={100} /></Form.Item></Col>
             </Row>
               <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pt-2">
@@ -95,7 +95,7 @@ function AIDescriptionSettingsContent() {
         </Col>
         <Col xs={24} xl={7}>
           <SettingsCard className="ai-settings-card ai-security-card h-auto [align-self:start]" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
-            <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message="Klucz jest chroniony" description="Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie." />
+            <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message={status?.preview ? 'Konfiguracja demo' : 'Klucz jest chroniony'} description={status?.preview ? 'Model i prompty zapisują się tylko w tej przeglądarce. Generowanie opisów przez OpenAI jest wyłączone w demo.' : 'Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie.'} />
             <div className="ai-security-points grid gap-[9px] mt-5 pt-[18px] border-t border-[var(--border)] text-[13px]"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
           </SettingsCard>
         </Col>

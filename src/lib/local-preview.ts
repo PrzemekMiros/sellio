@@ -28,6 +28,11 @@ const demoOffers = demoProducts.slice(0, 16).map((product, index) => ({
   validation: { errors: [] }, productSet: [], fixture: true,
 }));
 const initial = () => ({
+  aiSettings: {
+    model: 'gpt-5-mini',
+    prompt: 'Napisz opis produktu po polsku na podstawie podanych danych. Nie wymyślaj parametrów produktu.',
+    prompts: [] as Array<{ id: string; name: string; prompt: string }>,
+  },
   csvConnected: false,
   csvProducts: [] as Record<string, any>[],
   productLinks: [] as Record<string, any>[],
@@ -81,6 +86,7 @@ const blocked = () => Response.json({ error: key === 'sellnexo-public-demo-v2' ?
 export async function previewDatabase(path: string, init: RequestInit = {}) {
   const url = new URL(path, 'https://preview.invalid/');
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+
   if (url.pathname !== '/stores') return blocked();
   if (method === 'GET') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'PATCH' && url.searchParams.get('id') === 'eq.local-store') {
@@ -117,6 +123,31 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   // Never forward a preview request to an actual backend, even if a form contains its URL.
   if (url.origin !== location.origin) return blocked();
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if (url.pathname === '/v1/admin/ai/settings') {
+    if (method === 'PUT') {
+      try {
+        const input = JSON.parse(String(init.body || '{}'));
+        const model = typeof input.model === 'string' ? input.model.trim() : '';
+        const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : '';
+        if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(model)) throw new Error('Podaj prawidłową nazwę modelu.');
+        if (!prompt || prompt.length > 20000) throw new Error('Prompt jest wymagany i może mieć maksymalnie 20000 znaków.');
+        const items = input.prompts ?? data.aiSettings.prompts;
+        if (!Array.isArray(items) || items.length > 20) throw new Error('Możesz zapisać maksymalnie 20 promptów.');
+        const prompts = items.map((item, index) => {
+          const name = typeof item?.name === 'string' ? item.name.trim() : '';
+          const content = typeof item?.prompt === 'string' ? item.prompt.trim() : '';
+          if (!name || name.length > 100) throw new Error(`Nazwa promptu nr ${index + 1} jest wymagana i może mieć maksymalnie 100 znaków.`);
+          if (!content || content.length > 20000) throw new Error(`Prompt nr ${index + 1} jest wymagany i może mieć maksymalnie 20000 znaków.`);
+          return { id: typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(item.id) ? item.id : crypto.randomUUID(), name, prompt: content };
+        });
+        // Only non-secret preferences belong in browser storage. Never persist apiKey.
+        data.aiSettings = { model, prompt, prompts };
+        save(data);
+      } catch (error) { return Response.json({ error: (error as Error).message }, { status: 422 }); }
+    }
+    if (method === 'GET' || method === 'PUT') return Response.json({ ...data.aiSettings, preview: true, serverReady: true, configured: false, keyHint: '' });
+    return Response.json({ error: 'Niedozwolona metoda.' }, { status: 405 });
+  }
   if (url.pathname === '/v1/admin/jobs' && method === 'GET') return Response.json({ jobs: [] });
   if (url.pathname === '/v1/admin/ai/message-settings') {
     if (method === 'GET') return Response.json({ configured: false, keyHint: '', model: '', prompt: '', history: '', fileName: '', updatedAt: null });

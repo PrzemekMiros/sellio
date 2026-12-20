@@ -73,7 +73,7 @@ export async function saveAISettings(scope: string, input: Record<string, unknow
   }
   const record = { apiKey, model, prompt, prompts, updatedAt: new Date().toISOString() };
   await storage.setJSON(`settings:${scope}`, seal(scope, record));
-  return { configured: true, model, prompt, prompts, keyHint: `••••${apiKey.slice(-4)}`, updatedAt: record.updatedAt };
+  return { serverReady: true, configured: true, model, prompt, prompts, keyHint: `••••${apiKey.slice(-4)}`, updatedAt: record.updatedAt };
 }
 
 function cleanHtml(value: unknown, limit: number) {
