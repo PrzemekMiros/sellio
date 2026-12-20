@@ -14,11 +14,7 @@ class AllsellioConnector extends Module
     {
         $this->name = 'allsellioconnector';
         $this->tab = 'administration';
-<<<<<<< HEAD:src/allsellio-prestashop-connector/allsellioconnector.php
-        $this->version = '1.1.0';
-=======
-        $this->version = '1.0.3';
->>>>>>> 60b402a0618562581ebbb88dcb72d523d9c6fd91:connectors/prestashop/allsellio-prestashop-connector/allsellioconnector.php
+        $this->version = '1.1.1';
         $this->author = 'Allsellio';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -84,7 +80,7 @@ class AllsellioConnector extends Module
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
     }
 
-    private function orderData(Order $order)
+    public function orderData(Order $order)
     {
         $customer = new Customer($order->id_customer); $address = new Address($order->id_address_delivery); $currency = new Currency($order->id_currency);
         $items = array(); foreach ($order->getProducts() as $row) { $items[] = array('product_id' => (string) $row['product_id'], 'variation_id' => !empty($row['product_attribute_id']) ? (string) $row['product_attribute_id'] : null, 'name' => $row['product_name'], 'sku' => $row['product_reference'] ?: null, 'quantity' => (int) $row['product_quantity'], 'total' => number_format((float) $row['total_price_tax_incl'], 2, '.', '')); }

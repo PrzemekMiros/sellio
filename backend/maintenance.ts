@@ -2,11 +2,13 @@ import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import activity from './handlers/activity-maintenance.mts';
 import allegro from './handlers/allegro-maintenance.mts';
+import { jobRPC } from './lib/jobs.ts';
 
 // One replica. Run on startup to catch up after downtime; never overlap executions.
 const tasks = [
   { name: 'activity', interval: 60 * 60_000, run: activity, next: 0, success: 0 },
   { name: 'allegro', interval: 6 * 60 * 60_000, run: allegro, next: 0, success: 0 },
+  { name: 'operation-inputs', interval: 24 * 60 * 60_000, run: () => jobRPC('prune_operation_inputs', {}), next: 0, success: 0 },
 ];
 let stopping = false;
 const server = createServer((_req, res) => {

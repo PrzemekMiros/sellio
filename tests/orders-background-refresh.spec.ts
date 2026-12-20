@@ -16,8 +16,8 @@ for (const failRefresh of [false, true]) {
         if(path.endsWith('/jobs/job'))return Response.json({jobs:[{status:window.releaseImport?'succeeded':'running'}]});
         if(path==='/v1/admin/allegro/orders'){
           window.orderCounts.allegro++;
-          if(window.orderCounts.allegro>1 && ${failRefresh})return Response.json({error:'Fixture refresh failure'},{status:400});
-          return Response.json({orders:[order(window.orderCounts.allegro>1?'updated-order':'cached-order')]});
+          if(window.orderCounts.allegro>2 && ${failRefresh})return Response.json({error:'Fixture refresh failure'},{status:400});
+          return Response.json({orders:[order(window.orderCounts.allegro>2?'updated-order':'cached-order')]});
         }
         if(path.endsWith('/orders')){window.orderCounts.shop++;return Response.json({orders:[order('shop-order')]});}
         return Response.json({});
@@ -28,6 +28,8 @@ for (const failRefresh of [false, true]) {
     await expect(table).toHaveAttribute('aria-busy','false');
     await expect(table.getByText('cached-order',{exact:true})).toBeVisible();
     await table.locator('.ant-table-row').filter({hasText:'shop-order'}).getByRole('checkbox').check();
+    expect(await page.evaluate(()=>(window as any).orderCounts.import)).toBe(0);
+    await page.locator('[data-orders-sync]').click();
     await page.evaluate(()=>{(window as any).releaseImport=true;});
     if(failRefresh) {
       await expect(page.locator('[data-orders-feedback]')).toHaveText('Fixture refresh failure');
@@ -36,6 +38,6 @@ for (const failRefresh of [false, true]) {
     await expect(table.getByText('shop-order',{exact:true})).toBeVisible();
     await expect(page.locator('.orders-selection-count')).toHaveText('1 zaznaczonych');
     await expect(table).toHaveAttribute('aria-busy','false');
-    expect(await page.evaluate(()=>(window as any).orderCounts)).toEqual({shop:1,allegro:2,import:1,loading:1});
+    expect(await page.evaluate(()=>(window as any).orderCounts)).toEqual({shop:1,allegro:3,import:1,loading:1});
   });
 }

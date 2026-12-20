@@ -21,10 +21,10 @@ export function publicJob(job: Job) {
     canReconcile: status === 'unknown' && ['allegro.offer.publish', 'allegro.offer.sync'].includes(kind),
     needsOfferId: kind === 'allegro.offer.publish' && !job.checkpoint?.offerId };
 }
-export async function listJobs(userId: string, id?: string) {
+export async function listJobs(userId: string, id?: string, organizationId?: string) {
   const members = await (await databaseRequest(`organization_members?${new URLSearchParams({ user_id: `eq.${userId}`, select: 'organization_id' })}`)).json() as { organization_id: string }[];
-  if (!members.length) return [];
-  const params = new URLSearchParams({ organization_id: `in.(${members.map(m => m.organization_id).join(',')})`, order: 'created_at.desc', limit: '100' });
+  if (!members.length || (organizationId && !members.some(row => row.organization_id === organizationId))) return [];
+  const params = new URLSearchParams({ organization_id: organizationId ? `eq.${organizationId}` : `in.(${members.map(m => m.organization_id).join(',')})`, order: 'created_at.desc', limit: '100' });
   if (id) params.set('id', `eq.${id}`);
   const jobs = await (await databaseRequest(`jobs?${params}`)).json() as Job[];
   return jobs.map(publicJob);

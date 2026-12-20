@@ -63,6 +63,9 @@ test('message drafts use independent credentials and preserve them when editing 
     assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${replyKey}`);
     const body = JSON.parse(String(init.body));
     assert.equal(body.model, 'reply-model');
+    assert.equal(body.store, false);
+    assert.equal(JSON.parse(body.input).brandHistory, undefined);
+    assert.equal(JSON.parse(body.input).recipient, undefined);
     assert.equal(JSON.parse(body.input).brandStyle, 'Nowy styl');
     return Response.json({ output_text: JSON.stringify({ reply: 'Szkic odpowiedzi' }) });
   }) as typeof fetch;

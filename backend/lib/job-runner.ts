@@ -28,8 +28,9 @@ export async function runJob(job: Job) {
     }
     if (job.kind !== 'orders.allegro.import') throw new Error('Unsupported job');
     const result = await importAllegroOrders(new AllegroOAuth(), job.payload.accountId, {
-      sellerId: job.payload.sellerId, strict: true, guard,
+      sellerId: job.payload.sellerId, strict: true, guard: async () => { guard(); await jobRPC('operation_job_guard', { p_id: job.id, p_token: job.lease_token }); },
       checkpoint: job.checkpoint,
+      commitEvent: async records => { guard(); await jobRPC('commit_order_event', { p_id: job.id, p_token: job.lease_token, p_records: records }); },
       saveCheckpoint: async checkpoint => {
         guard();
         if (!await jobRPC('checkpoint_job', { p_id: job.id, p_token: job.lease_token, p_checkpoint: checkpoint })) throw new JobLeaseLost();
@@ -40,6 +41,10 @@ export async function runJob(job: Job) {
       },
     });
     guard();
+    if ('pending' in result && result.pending) {
+      await jobRPC('finish_job', { p_id: job.id, p_token: job.lease_token, p_status: 'retry_wait', p_delay: 0 });
+      return;
+    }
     const finished = await jobRPC('finish_job', { p_id: job.id, p_token: job.lease_token, p_status: 'succeeded',
       p_result: { imported: result.imported, events: result.events } });
     if (finished) console.log(JSON.stringify({ operationId: job.id, event: 'job_finished' }));

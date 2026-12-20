@@ -9,7 +9,7 @@ const orderPrefix = (accountId: string, sellerId: string) => `order:${sellerKey(
 const syncKey = (accountId: string, sellerId: string) => `sync:${sellerKey(accountId, sellerId)}`;
 
 type AllegroOrder = Record<string, any> & { id: string };
-type SyncState = { eventId?: string; importedAt?: string; allegroAccountId?: string };
+type SyncState = { eventId?: string; importedAt?: string; snapshotAt?: string; allegroAccountId?: string };
 
 const text = (value: unknown) => typeof value === 'string' ? value : value == null ? '' : String(value);
 const money = (value: any) => value && typeof value === 'object' ? { amount: text(value.amount), currency: text(value.currency) } : { amount: '', currency: '' };
@@ -71,7 +71,8 @@ async function readAll(accountId: string, sellerId: string) {
   // Legacy order:<user>:<order> rows may already mix sellers. Never infer their
   // ownership from the last sync record; recover verified orders via Allegro.
   const entries = await ordersStore.list({ prefix: orderPrefix(accountId, sellerId) });
-  const orders = (await Promise.all(entries.blobs.map(entry => ordersStore.get(entry.key, { type: 'json' })))).filter(order => order?.allegro_seller_id === sellerId) as Array<Record<string, any>>;
+  const records = await ordersStore.getMany(entries.blobs.map(entry => entry.key));
+  const orders = [...records.values()].filter(order => order?.allegro_seller_id === sellerId) as Array<Record<string, any>>;
   return orders.sort((a, b) => new Date(b.modified_at || b.created_at || 0).getTime() - new Date(a.modified_at || a.created_at || 0).getTime());
 }
 
@@ -84,14 +85,15 @@ export async function listAllegroOrders(service: AllegroOAuth, accountId: string
 }
 
 type ImportCheckpoint = { offset?: number; snapshotDone?: boolean; imported?: number };
-type DurableImport = { sellerId: string; strict: true; guard: () => void; write: (key: string, value: unknown) => Promise<void>;
+type DurableImport = { sellerId: string; strict: true; guard: () => void | Promise<void>; write: (key: string, value: unknown) => Promise<void>;
+  commitEvent?: (records: Record<string, unknown>) => Promise<void>;
   checkpoint?: ImportCheckpoint; saveCheckpoint?: (checkpoint: ImportCheckpoint) => Promise<void> };
 
 /** Shared worker service. GETs can be repeated; writes are fenced and keyed by provider order ID. */
 async function durableImport(service: AllegroOAuth, accountId: string, options: DurableImport) {
   const sellerId = await activeSeller(service, accountId, options.sellerId);
   const api = async (path: string) => {
-    options.guard();
+    await options.guard();
     const response = await service.api(accountId, path, {}, sellerId);
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new AllegroError('Nie udało się pobrać zamówień.', response.status >= 400 ? response.status : 502);
@@ -103,12 +105,15 @@ async function durableImport(service: AllegroOAuth, accountId: string, options: 
     await options.write(`${orderPrefix(accountId, sellerId)}${encodeURIComponent(order.id)}`, { ...normalizeAllegroOrder(order), allegro_seller_id: sellerId });
   };
   let imported = options.checkpoint?.imported || 0, events = 0;
-  for (let offset = options.checkpoint?.offset || 0; !options.checkpoint?.snapshotDone && offset < 10000; offset += 100) {
+  const previousSync = await ordersStore.get(syncKey(accountId, sellerId), { type: 'json' }) as SyncState | null;
+  const recentSnapshot = previousSync?.snapshotAt && Date.now() - Date.parse(previousSync.snapshotAt) < 6 * 60 * 60_000;
+  for (let offset = options.checkpoint?.offset || 0; !recentSnapshot && !options.checkpoint?.snapshotDone && offset < 10000; offset += 100) {
     const page = await api(`/order/checkout-forms?limit=100&offset=${offset}`);
     if (!Array.isArray(page.checkoutForms)) throw new AllegroError('Nieprawidłowa lista zamówień.', 502);
     for (const order of page.checkoutForms) { await writeOrder(order); imported++; }
     await options.saveCheckpoint?.({ offset: offset + 100, imported, snapshotDone: page.checkoutForms.length < 100 || offset === 9900 });
     if (page.checkoutForms.length < 100) break;
+    if (offset < 9900) return { imported, events, orders: [], total: imported, pending: true };
   }
   let cursor = (await ordersStore.get(syncKey(accountId, sellerId), { type: 'json' }) as SyncState | null)?.eventId;
   let resetCursor = false;
@@ -126,15 +131,29 @@ async function durableImport(service: AllegroOAuth, accountId: string, options: 
     for (const event of page.events) {
       if (!event.id) throw new AllegroError('Brak identyfikatora zdarzenia.', 502);
       const id = checkoutFormIdFromEvent(event);
-      if (id) { await writeOrder(await api(`/order/checkout-forms/${encodeURIComponent(id)}`)); events++; }
+      const records: Record<string, unknown> = {};
+      if (id) {
+        try {
+          const order = await api(`/order/checkout-forms/${encodeURIComponent(id)}`);
+          if (order.id !== id) throw new AllegroError('Invalid order ID', 502);
+          records[`${orderPrefix(accountId, sellerId)}${encodeURIComponent(id)}`] = { ...normalizeAllegroOrder(order), allegro_seller_id: sellerId };
+          events++;
+        } catch (error) {
+          if (!(error instanceof AllegroError) || error.status !== 404) throw error;
+          records[`exception:${sellerKey(accountId, sellerId)}:${encodeURIComponent(event.id)}`] = { event, reason: 'checkout_form_removed', needsReconciliation: true };
+        }
+      }
       cursor = String(event.id);
-      await options.write(syncKey(accountId, sellerId), { eventId: cursor, allegroAccountId: sellerId });
+      records[syncKey(accountId, sellerId)] = { eventId: cursor, allegroAccountId: sellerId, importedAt: previousSync?.importedAt, snapshotAt: previousSync?.snapshotAt };
+      await activeSeller(service, accountId, sellerId);
+      if (options.commitEvent) await options.commitEvent(records);
+      else for (const [key, value] of Object.entries(records)) await options.write(key, value);
     }
     if (page.events.length < 100) break;
     if (cursor === previous) throw new AllegroError('Kursor importu nie zmienił się.', 502);
   }
   await activeSeller(service, accountId, sellerId);
-  await options.write(syncKey(accountId, sellerId), { eventId: cursor, importedAt: new Date().toISOString(), allegroAccountId: sellerId });
+  await options.write(syncKey(accountId, sellerId), { eventId: cursor, importedAt: new Date().toISOString(), snapshotAt: recentSnapshot ? previousSync?.snapshotAt : new Date().toISOString(), allegroAccountId: sellerId });
   return { imported, events, orders: [], total: imported };
 }
 

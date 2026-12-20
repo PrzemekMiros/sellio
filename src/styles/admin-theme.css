@@ -1,4 +1,14 @@
 /* Dark administration theme. The public landing page keeps its own styles. */
+:root {
+  --ebay-message-link: #3668d8;
+  --ebay-message-link-hover: #2854b8;
+  --ebay-message-link-active: #204493;
+}
+:root[data-theme="dark"] {
+  --ebay-message-link: #82b1ff;
+  --ebay-message-link-hover: #a4c6ff;
+  --ebay-message-link-active: #679bfa;
+}
 .sidebar {
   background: var(--surface-deep);
   border-right: 0;
@@ -57,13 +67,48 @@
   background: transparent;
   overflow-anchor: none;
 }
+/* Keep closed inline lists in layout at zero height, without display:none. */
+.sidebar .sidebar-ant-menu .ant-menu-sub.ant-menu-hidden {
+  display: block;
+  height: 0;
+  min-height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
 .sidebar .ant-motion-collapse {
   overflow: hidden;
-  transition: height .28s cubic-bezier(.2, 0, 0, 1), opacity .18s ease !important;
+  transition: height .34s cubic-bezier(.22, .61, .36, 1), opacity .24s ease !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item {
+    transition: opacity .2s ease, transform .24s cubic-bezier(.22, .61, .36, 1), color .16s ease, background-color .16s ease;
+  }
+  .sidebar .sidebar-ant-menu .ant-motion-collapse-enter .ant-menu-item {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  .sidebar .sidebar-ant-menu .ant-motion-collapse-enter-active .ant-menu-item {
+    opacity: var(--sidebar-item-opacity, 1);
+    transform: translateX(0);
+    transition-delay: var(--sidebar-item-delay, 0ms);
+  }
+  .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item:nth-child(2) { --sidebar-item-delay: 20ms; }
+  .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item:nth-child(3) { --sidebar-item-delay: 40ms; }
+  .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item:nth-child(4) { --sidebar-item-delay: 60ms; }
+  .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item:nth-child(n + 5) { --sidebar-item-delay: 80ms; }
+  .sidebar .sidebar-ant-menu .ant-motion-collapse-leave-active .ant-menu-item {
+    opacity: 0;
+    transform: translateX(-4px);
+    transition-duration: .14s;
+    transition-delay: 0s;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .sidebar .ant-motion-collapse {
-    transition: none !important;
+    transition: height .18s ease-out, opacity .12s ease-out !important;
   }
 }
 .sidebar .sidebar-ant-menu .ant-menu-item,
@@ -75,6 +120,7 @@
   color: inherit;
 }
 .sidebar .sidebar-ant-menu .sidebar-menu-preparing {
+  --sidebar-item-opacity: .65;
   opacity: .65;
 }
 .sidebar .sidebar-ant-menu .ant-menu-sub .ant-menu-item {
@@ -179,12 +225,16 @@
 }
 @media (min-width: 901px) {
   .sidebar .sidebar-ant-menu :is(.ant-menu-title-content, .ant-menu-item-group-title, .ant-menu-submenu-arrow) {
-    transition: opacity .16s ease, visibility .16s;
+    transition: opacity .18s ease .1s, transform .28s cubic-bezier(.22, .61, .36, 1);
   }
   html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu :is(.ant-menu-title-content, .ant-menu-item-group-title, .ant-menu-submenu-arrow) {
     opacity: 0;
+    transition-delay: 0s;
   }
-  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu > .ant-menu-item > .ant-menu-title-content {
+  html[data-sidebar="collapsed"] .sidebar .sidebar-ant-menu .ant-menu-title-content {
+    transform: translateX(-6px);
+  }
+  html[data-sidebar="collapsed"]:not([data-sidebar-animating]) .sidebar .sidebar-ant-menu > .ant-menu-item > .ant-menu-title-content {
     position: absolute;
     inset: 0;
     margin: 0;
@@ -201,7 +251,13 @@
   }
   /* Match the collapsed first paint before the React island hydrates. */
   html[data-sidebar="collapsed"]:not([data-sidebar-animating]) .sidebar .ant-menu-sub {
-    display: none;
+    height: 0;
+    min-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 .nav-link {

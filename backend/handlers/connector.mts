@@ -1,4 +1,5 @@
 import { getStore } from '../lib/app-store.ts';
+import { jobRPC } from '../lib/jobs.ts';
 import { subiektProducts } from '../lib/subiekt.ts';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
@@ -38,8 +39,20 @@ export default async (request: Request) => {
     const eventId = request.headers.get('idempotency-key') ?? '';
     const data = event.data as Record<string, unknown> | undefined;
     if (!eventId || event.event_id !== eventId || event.store_id !== id || !['order.created', 'order.updated', 'order.snapshot'].includes(String(event.event_type)) || typeof data?.id !== 'string') return json({ error: 'Invalid connector event' }, 422);
-    const eventKey = `event:${eventId}`;
-    if (!await blobs.get(eventKey)) await blobs.setJSON(eventKey, { store_id: id, event_type: event.event_type, payload: event, received_at: new Date().toISOString() });
+    try { await jobRPC('ingest_shop_order', { p_store: id, p_event_id: eventId, p_event: event }); }
+    catch { return json({ error: 'Order persistence failed; retry the same event.' }, 503); }
+    // Same-version conflicts remain ineligible unless a current authenticated source read resolves them.
+    const saved = await blobs.get(`order:${id}:${data.id}`, { type: 'json' });
+    if (saved?.source_conflict && connection.metadata.catalog_token) {
+      try {
+        const presta = connection.metadata.platform === 'prestashop';
+        const target = presta ? new URL(String(connection.metadata.catalog_url)) : new URL(`/wp-json/sellio/v1/orders/${encodeURIComponent(data.id)}`, String(connection.metadata.site_url));
+        if (presta) { target.searchParams.set('action', 'order'); target.searchParams.set('id', data.id); }
+        if (target.protocol !== 'https:') throw new Error('HTTPS required');
+        const response = await fetch(target, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token) }, redirect: 'error', signal: AbortSignal.timeout(10000) });
+        if (response.ok) await jobRPC('reconcile_shop_order', { p_store: id, p_expected: saved, p_current: await response.json() });
+      } catch { /* The persisted conflict remains blocked; another source event can reconcile it. */ }
+    }
     return json({ accepted: true, event_id: eventId }, 202);
   }
   return json({ error: 'Not found' }, 404);

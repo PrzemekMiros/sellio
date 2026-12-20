@@ -11,7 +11,7 @@ mock.module('../../backend/lib/database-store.ts', { namedExports: {
     const args = JSON.parse(String(init.body || '{}'));
     const name = path.replace('rpc/', '');
     const signatures: Record<string, string[]> = {
-      job_health: [], claim_job: ['p_kinds'], touch_job: ['p_id', 'p_token'], checkpoint_job: ['p_id', 'p_token', 'p_checkpoint'],
+      operation_job_guard: ['p_id', 'p_token'], commit_order_event: ['p_id', 'p_token', 'p_records'], job_health: [], claim_job: ['p_kinds'], touch_job: ['p_id', 'p_token'], checkpoint_job: ['p_id', 'p_token', 'p_checkpoint'],
       write_job_record: ['p_id', 'p_token', 'p_key', 'p_payload'], finish_job: ['p_id', 'p_token', 'p_status', 'p_error', 'p_delay', 'p_result'],
     };
     if (!signatures[name]) throw new Error('Unsupported fixture RPC');

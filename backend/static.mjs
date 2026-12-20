@@ -56,8 +56,8 @@ export function staticHandler({ root, role, appOrigin, siteOrigin, markdown = {}
           return redirect(`${siteOrigin}${url.pathname}/${url.search}`);
         }
         return new Response(request.method === 'HEAD' ? null : await readFile(file), { headers: {
-          'cache-control': path.startsWith('/_astro/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-          ...headers, 'content-type': types[extension] || 'application/octet-stream',
+          ...headers,
+          'cache-control': /^\/_astro\/[^/]+\.[\w-]{8,}\.(?:js|css|woff2?|png|webp|svg)$/.test(path) ? 'public, max-age=31536000, immutable' : headers['cache-control'] || 'no-cache', 'content-type': types[extension] || 'application/octet-stream',
           ...(path === '/' ? { link: '</docs/>; rel="service-doc"; type="text/html"' } : {}),
         } });
       } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }

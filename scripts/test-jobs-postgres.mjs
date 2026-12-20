@@ -60,11 +60,13 @@ try {
     create table organizations(id uuid primary key);
     create table organization_members(organization_id uuid references organizations on delete cascade, user_id uuid references auth.users on delete cascade, role text);
     grant select on organization_members to authenticated, service_role;
-    create table stores(id uuid primary key, external_id text, provider text);
+    create table stores(id uuid primary key, external_id text, provider text, organization_id uuid references organizations);
+    create function is_organization_member(org uuid) returns boolean language sql as $$ select exists(select 1 from organization_members where organization_id=org and user_id=auth.uid()) $$;
+    create function is_organization_admin(org uuid) returns boolean language sql as $$ select exists(select 1 from organization_members where organization_id=org and user_id=auth.uid() and role in ('owner','admin')) $$;
     insert into auth.users values('${userA}'),('${userB}');
     insert into organizations values('${orgA}'),('${orgB}');
     insert into organization_members values('${orgA}','${userA}','owner'),('${orgB}','${userB}','owner');`);
-  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql', '20261217190000_operation_jobs.sql']) {
+  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql', '20261217190000_operation_jobs.sql', '20261220010000_audit_operation_integrity.sql', '20261220040000_order_event_checkpoint.sql', '20261220060000_tenant_roles.sql']) {
     sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
   }
   const first = enqueue(userA, 'operation-1');
@@ -139,7 +141,7 @@ try {
   restarted.child.kill('SIGTERM');
   await restarted.exited;
   assert.equal(sql(`select status from jobs where id='${restartJob.id}'`), 'succeeded');
-  assert.equal(sql(`select attempts from jobs where id='${restartJob.id}'`), '2');
+  assert.equal(sql(`select attempts from jobs where id='${restartJob.id}'`), '1', 'a committed page resets the failure budget');
   assert.equal(sql(`select count(*) from app_records where record_key='order:${userA}:456:process-restart-order'`), '1');
   // Backup restoration rehearsal into a separate database, including RLS/schema/data.
   const dump = docker('exec', container, 'pg_dump', '-U', 'postgres', '--no-owner', 'postgres');

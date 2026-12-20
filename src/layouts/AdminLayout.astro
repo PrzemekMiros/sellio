@@ -131,9 +131,11 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
         if (mobile.matches) return;
         clearTimeout(collapseTimer);
         document.documentElement.dataset.sidebarAnimating = 'true';
+        // Commit the starting width before changing it, including the first click.
+        void sidebar.offsetWidth;
         setCollapsed(document.documentElement.dataset.sidebar !== 'collapsed');
         // Allow Ant Menu's next-frame height transition to finish too.
-        collapseTimer = setTimeout(() => { delete document.documentElement.dataset.sidebarAnimating; }, 380);
+        collapseTimer = setTimeout(() => { delete document.documentElement.dataset.sidebarAnimating; }, 450);
       });
       closer.addEventListener('click', () => toggleMenu(false));
       overlay.addEventListener('click', () => toggleMenu(false));

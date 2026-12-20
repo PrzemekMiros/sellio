@@ -26,7 +26,7 @@ export function normalizeDraft(value: unknown): AllegroDraft {
     return (input[key] as string).trim();
   };
   const productId = text('productId', 100);
-  if (!/^[\w-]+$/.test(productId)) throw new Error('Nieprawidłowy identyfikator produktu.');
+  if (!/^(?:[\w-]+|\d{1,12}:\d{1,12})$/.test(productId)) throw new Error('Nieprawidłowy identyfikator produktu.');
   const price = text('price', 30).replace(',', '.');
   if (price && (!/^\d+(\.\d{1,2})?$/.test(price) || Number(price) > 999999999)) throw new Error('Cena musi być liczbą nieujemną z maksymalnie dwoma miejscami po przecinku.');
   const quantity = input.quantity;

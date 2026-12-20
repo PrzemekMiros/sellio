@@ -2,6 +2,7 @@ import { getStore } from '../lib/app-store.ts';
 import { uploadProductImage } from '../lib/product-media.ts';
 import { productUpdate } from '../lib/product-update.ts';
 import { databaseRequest } from '../lib/database-store.ts';
+import { resolveTenant, TenantError } from '../lib/tenant-context.ts';
 import { deleteUserActivity, readActivity, writeActivity } from '../lib/activity-history.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { prestaStock } from '../lib/prestashop-stock.ts';
@@ -14,7 +15,7 @@ import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { rememberPublication, listOffersWithQueue } from '../lib/allegro-publication-queue.ts';
 import { activateAllegroOffer, contentVersion, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
-import { listAllegroOrders } from '../lib/allegro-orders.ts';
+import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
 import { packingResponse } from '../lib/packing.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
@@ -60,35 +61,13 @@ async function currentUser(request: Request) {
     return typeof user?.id === 'string' ? user as { id: string; email?: string } : null;
   } catch { return null; }
 }
-async function getOrganizationMemberIds(request: Request, userId: string) {
-  const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
-  const apiKey = process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '';
-  const authorization = request.headers.get('authorization') ?? '';
-  if (!base || !apiKey || !authorization) return [userId];
-  const headers = { apikey: apiKey, Authorization: authorization };
-  try {
-    const ownRes = await fetch(`${base}/rest/v1/organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
-    if (!ownRes.ok) return [userId];
-    const memberships = await ownRes.json() as Array<{ organization_id?: string }>;
-    const organizationIds = [...new Set(memberships.map(item => item.organization_id).filter((id): id is string => typeof id === 'string' && id.length > 0))];
-    if (!organizationIds.length) return [userId];
-    const filter = organizationIds.length === 1
-      ? `organization_id=eq.${encodeURIComponent(organizationIds[0])}`
-      : `organization_id=in.(${organizationIds.map(id => encodeURIComponent(id)).join(',')})`;
-    const membersRes = await fetch(`${base}/rest/v1/organization_members?${filter}&select=user_id,role&order=created_at.asc`, { headers, signal: AbortSignal.timeout(10_000) });
-    if (!membersRes.ok) return [userId];
-    const rows = await membersRes.json() as Array<{ user_id?: string; role?: string }>;
-    const rank = (role?: string) => role === 'owner' ? 0 : role === 'admin' ? 1 : 2;
-    rows.sort((a, b) => rank(a.role) - rank(b.role));
-    const ids = new Set<string>([userId]);
-    for (const row of rows) if (typeof row.user_id === 'string' && row.user_id) ids.add(row.user_id);
-    return [...ids];
-  } catch { return [userId]; }
-}
 async function findOwned(id: string, userId: string, getMembers: () => Promise<string[]>) {
   const connection = await find(id);
   if (!connection) return null;
-  if (connection.owner_id === userId) return connection;
+  const organizationId = (getMembers as typeof getMembers & { organizationId?: string }).organizationId;
+  if (!organizationId) return null;
+  const registered = await (await databaseRequest(`stores?${new URLSearchParams({ external_id: `eq.${id}`, organization_id: `eq.${organizationId}`, select: 'id' })}`)).json();
+  if (!Array.isArray(registered) || registered.length !== 1) return null;
   if (!connection.owner_id) return null;
   const members = await getMembers();
   return members.includes(connection.owner_id) ? connection : null;
@@ -102,7 +81,7 @@ async function findProductsBySku(sku: string, userId: string, getMembers: () => 
   const connections = await blobs.getMany(storeEntries.map(entry => entry.key));
   for (const entry of storeEntries) {
     const storeId = entry.key.slice('store:'.length), connection = connections.get(entry.key);
-    if (!connection?.owner_id || !members.has(connection.owner_id)) continue;
+    if (!connection?.owner_id || !members.has(connection.owner_id) || !await findOwned(storeId, userId, getMembers)) continue;
     const entries = await listBlobEntries(`product:${storeId}:`);
     for (let start = 0; start < entries.length; start += 100) {
       const batch = entries.slice(start, start + 100);
@@ -119,10 +98,14 @@ async function findProductsBySku(sku: string, userId: string, getMembers: () => 
   return matches;
 }
 async function resolveSharedAccountId<T extends { status(id: string): Promise<{ connected: boolean; reconnect?: boolean; account?: unknown }> }>(service: T, userId: string, getMembers: () => Promise<string[]>) {
+  const membership = await (await databaseRequest(`organization_members?${new URLSearchParams({ user_id: `eq.${userId}`, select: 'organization_id' })}`)).json();
+  if (membership.length !== 1) throw new AllegroError('Przypisz osobne konto integracji do jednej firmy przed użyciem marketplace.', 409);
   const own = await service.status(userId);
   if (own.connected || own.reconnect || own.account) return userId;
   for (const memberId of await getMembers()) {
     if (memberId === userId) continue;
+    const organizations = await (await databaseRequest(`organization_members?${new URLSearchParams({ user_id: `eq.${memberId}`, select: 'organization_id' })}`)).json();
+    if (organizations.length !== 1) continue;
     const status = await service.status(memberId).catch(() => null);
     if (status && (status.connected || status.reconnect || status.account)) return memberId;
   }
@@ -155,11 +138,9 @@ async function registerConnection(request: Request, userId: string, id: string, 
     }
     return response;
   };
-  const existing = await (await query(`stores?provider=eq.${encodeURIComponent(provider)}&external_id=eq.${encodeURIComponent(id)}&select=id&limit=1`)).json();
+  const organizationId = (await resolveTenant(request, userId)).organization_id;
+  const existing = await (await query(`stores?organization_id=eq.${encodeURIComponent(organizationId)}&provider=eq.${encodeURIComponent(provider)}&external_id=eq.${encodeURIComponent(id)}&select=id&limit=1`)).json();
   if (existing.length) return;
-  const memberships = await (await query(`organization_members?user_id=eq.${encodeURIComponent(userId)}&select=organization_id&order=created_at.asc&limit=1`)).json();
-  if (!memberships[0]) throw new Error('Nie znaleziono firmy dla tego konta.');
-  const organizationId = memberships[0].organization_id;
   const siteUrl = String(connection.metadata.site_url || '');
   const sameCatalog = await (await query(`stores?organization_id=eq.${encodeURIComponent(organizationId)}&provider=eq.${encodeURIComponent(provider)}&site_url=eq.${encodeURIComponent(siteUrl)}&select=id,credentials&order=updated_at.desc&limit=1`)).json();
   if (sameCatalog[0]) {
@@ -176,7 +157,7 @@ async function registerConnection(request: Request, userId: string, id: string, 
 }
 
 
-async function importCatalog(id: string, input: Record<string, unknown>, userId: string, getMembers: () => Promise<string[]>) {
+async function importCatalog(request: Request, id: string, input: Record<string, unknown>, userId: string, getMembers: () => Promise<string[]>) {
   const current = await findOwned(id, userId, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
   let siteUrl: string;
   try { siteUrl = validUrl(input.catalog_url || current.metadata.site_url); }
@@ -185,21 +166,22 @@ async function importCatalog(id: string, input: Record<string, unknown>, userId:
   if (!explicitToken && siteUrl !== current.metadata.site_url) return json({ error: 'Dla innego adresu sklepu podaj nowy token katalogu.' }, 400);
   const catalogToken = explicitToken || String(current.metadata.catalog_token ?? '');
   if (!catalogToken) return json({ error: 'Token katalogu jest wymagany.' }, 400);
+  if (catalogToken !== current.metadata.catalog_token || siteUrl !== current.metadata.site_url) return json({ error: 'Zapisz nowe połączenie przed uruchomieniem importu.' }, 409);
   const rawCategoryIds = input.category_ids === undefined ? [] : input.category_ids;
   if (!Array.isArray(rawCategoryIds) || rawCategoryIds.length > 100 || rawCategoryIds.some(id => typeof id !== 'string' || !/^\d{1,12}$/.test(id) || Number(id) <= 2)) return json({ error: 'Wybierz prawidłowe kategorie PrestaShop.' }, 400);
   const categoryIds = [...new Set(rawCategoryIds as string[])].sort((a, b) => Number(a) - Number(b));
   const scope = categoryIds.length ? categoryIds.join(',') : '*';
   const scopedImports = (current.metadata.catalog_imported_at_by_scope && typeof current.metadata.catalog_imported_at_by_scope === 'object' && !Array.isArray(current.metadata.catalog_imported_at_by_scope) ? current.metadata.catalog_imported_at_by_scope : {}) as Record<string, string>;
   const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
-  const incremental = input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
+  const incremental = current.metadata.platform !== 'prestashop' && input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
   const modifiedAfter = incremental ? String(scopeImportedAt) : '';
   try {
     return json(await enqueueOperation(userId, current.owner_id || userId, 'catalog.sync', `catalog:${id}`, {
-      storeId: id, platform: current.metadata.platform, catalogToken,
+      organizationId: (await resolveTenant(request, userId)).organization_id, storeId: id, platform: current.metadata.platform, credentialVersion: hash(catalogToken),
       catalogUrl: current.metadata.platform === 'prestashop' ? String(current.metadata.catalog_url) : `${siteUrl}/wp-json/sellio/v1/products`,
       categoryIds, scope, incremental, modifiedAfter, startedAt: new Date().toISOString(),
-    }), 202);
-  } catch { return json({ error: 'Nie udało się dodać importu do kolejki.' }, 503); }
+    }, '', request.headers.get('Idempotency-Key') || undefined), 202);
+  } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się dodać importu do kolejki.' }, error instanceof AllegroError ? error.status : 503); }
 }
 
 export default async (request: Request) => {
@@ -208,8 +190,16 @@ export default async (request: Request) => {
   }
   const user = await currentUser(request);
   if (!user) return json({ error: 'Zaloguj się ponownie, aby zarządzać integracjami.' }, 401);
+  let tenant: Awaited<ReturnType<typeof resolveTenant>>;
+  try { tenant = await resolveTenant(request, user.id); }
+  catch (error) { return json({ error: error instanceof TenantError ? error.message : 'Nie można potwierdzić dostępu do firmy.',
+    code: error instanceof TenantError && error.status === 409 ? 'organization_required' : 'organization_access_denied',
+    organizations: error instanceof TenantError ? error.organizations : undefined }, error instanceof TenantError ? error.status : 503); }
   let membersPromise: Promise<string[]> | undefined;
-  const getMembers = () => (membersPromise ??= getOrganizationMemberIds(request, user.id));
+  const getMembers = Object.assign(() => (membersPromise ??= (async () => {
+    const rows = await (await databaseRequest(`organization_members?${new URLSearchParams({ organization_id: `eq.${tenant.organization_id}`, select: 'user_id,role' })}`)).json() as { user_id: string; role: string }[];
+    return rows.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map(row => row.user_id);
+  })()), { organizationId: tenant.organization_id });
   const url = new URL(request.url);
   if (url.pathname === '/v1/admin/packing') {
     try {
@@ -221,39 +211,45 @@ export default async (request: Request) => {
         if (!status.connected || !status.account?.id) return json({ error: 'Połącz konto Allegro.' }, 409);
         const seller = status.account.id;
         return await packingResponse(request, draftBlobs, `packing:allegro:${accountId}:${seller}`, user.id,
-          async () => (await listAllegroOrders(service, accountId, seller)).orders);
+          async () => (await listAllegroOrders(service, accountId, seller)).orders, async id => {
+            const response = await service.api(accountId, `/order/checkout-forms/${encodeURIComponent(id)}`, {}, seller);
+            if (!response.ok) throw new Error('Order unavailable');
+            return normalizeAllegroOrder(await response.json());
+          });
       }
       if (!['woocommerce', 'prestashop'].includes(provider || '')) return json({ error: 'Wybierz źródło zamówień.' }, 400);
       const storeId = url.searchParams.get('storeId') || '';
       if (!/^[\w-]{1,100}$/.test(storeId)) return json({ error: 'Nieprawidłowy sklep.' }, 400);
       const connection = await findOwned(storeId, user.id, getMembers);
       if (!connection) return json({ error: 'Nie znaleziono sklepu.' }, 404);
+      const enrich = async (orders: Record<string, any>[]) => {
+      const productIds = [...new Set(orders.flatMap(order => (Array.isArray(order.items) ? order.items : []).map((item: any) => String(item.variation_id || item.product_id || '')).filter(Boolean)))];
+      const products = await blobs.getMany(productIds.flatMap(id => [`product:${storeId}:${id}`, `product-override:${storeId}:${id}`]));
+      return orders.map(order => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).map((item: any) => {
+        const id = String(item.variation_id || item.product_id || '');
+        const product = { ...products.get(`product:${storeId}:${id}`), ...products.get(`product-override:${storeId}:${id}`) };
+        return { ...item, ean: item.ean || product.ean || product.global_unique_id || '', shelf: item.shelf || product.shelf || product.location || '', image_url: item.image_url || product.images?.[0]?.url || product.images?.[0]?.src || '' };
+      }) }));
+      };
       return await packingResponse(request, draftBlobs, `packing:store:${storeId}`, user.id, async () => {
-        const entries = (await blobs.list({ prefix: 'event:' })).blobs;
-        const events = await blobs.getMany(entries.map(entry => entry.key));
-        const latest = new Map<string, Record<string, any>>();
-        for (const event of events.values()) {
-          const order = event?.store_id === storeId ? event.payload?.data : null;
-          if (!order?.id) continue;
-          const previous = latest.get(String(order.id));
-          if (!previous || String(event.received_at || '') > String(previous.received_at || '')) latest.set(String(order.id), { ...order, received_at: event.received_at });
-        }
-        const orders = [...latest.values()];
-        const productIds = [...new Set(orders.flatMap(order => (Array.isArray(order.items) ? order.items : []).map((item: any) => String(item.variation_id || item.product_id || '')).filter(Boolean)))];
-        const products = await blobs.getMany(productIds.flatMap(id => [`product:${storeId}:${id}`, `product-override:${storeId}:${id}`]));
-        return orders.map(order => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).map((item: any) => {
-          const id = String(item.variation_id || item.product_id || '');
-          const product = { ...products.get(`product:${storeId}:${id}`), ...products.get(`product-override:${storeId}:${id}`) };
-          return { ...item, ean: item.ean || product.ean || product.global_unique_id || '', shelf: item.shelf || product.shelf || product.location || '', image_url: item.image_url || product.images?.[0]?.url || product.images?.[0]?.src || '' };
-        }) }));
+        const entries = (await blobs.list({ prefix: `order:${storeId}:` })).blobs;
+        return enrich([...(await blobs.getMany(entries.map(entry => entry.key))).values()]);
+      }, async id => {
+        if (!['woocommerce', 'prestashop'].includes(provider || '') || !/^\d+$/.test(id)) throw new Error('Current source order is unavailable');
+        const target = provider === 'prestashop' ? new URL(String(connection.metadata.catalog_url)) : new URL(`/wp-json/sellio/v1/orders/${encodeURIComponent(id)}`, String(connection.metadata.site_url));
+        if (provider === 'prestashop') { target.searchParams.set('action', 'order'); target.searchParams.set('id', id); }
+        const response = await fetch(target, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token || '') }, redirect: 'error', signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error('Current source order is unavailable');
+        return (await enrich([await response.json()]))[0];
       });
     } catch { return json({ error: 'Nie udało się odczytać lub zapisać pakowania. Odśwież kolejkę, aby sprawdzić wynik.' }, 503); }
   }
   const jobRoute = url.pathname.match(/^\/v1\/admin\/jobs(?:\/([0-9a-f-]{36})(\/(?:retry|reconcile))?)?$/i);
   if (jobRoute) {
     try {
-      if (request.method === 'GET' && !jobRoute[2]) return json({ jobs: await listJobs(user.id, jobRoute[1]) });
+      if (request.method === 'GET' && !jobRoute[2]) return json({ jobs: await listJobs(user.id, jobRoute[1], tenant.organization_id) });
       if (request.method === 'POST' && jobRoute[1] && jobRoute[2]) {
+        if (!(await listJobs(user.id, jobRoute[1], tenant.organization_id)).length) return json({ error: 'Job not found' }, 404);
         if (jobRoute[2] === '/reconcile') {
           const input = await request.json().catch(() => ({}));
           if (input.offerId != null && (typeof input.offerId !== 'string' || !/^\d{1,30}$/.test(input.offerId))) return json({ error: 'Nieprawidłowy identyfikator oferty.' }, 400);
@@ -705,7 +701,7 @@ export default async (request: Request) => {
         const account = await service.status(accountId);
         if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
         return enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${activateOffer[1]}`,
-          { offerId: activateOffer[1], body, version: contentVersion(current), expectedStatus: 'INACTIVE' }, account.account.id);
+          { organizationId: tenant.organization_id, offerId: activateOffer[1], body, version: contentVersion(current), expectedStatus: 'INACTIVE' }, account.account.id, request.headers.get('Idempotency-Key') || undefined);
       });
       if (result.pending) await rememberPublication(draftBlobs, accountId, activateOffer[1], result.operation);
       return json(result, result.job ? 202 : 200);
@@ -725,7 +721,7 @@ export default async (request: Request) => {
         const account = await service.status(accountId);
         if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
         return enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${relistOffer[1]}`,
-          { offerId: relistOffer[1], body, version: contentVersion(current), expectedStatus: 'ENDED' }, account.account.id);
+          { organizationId: tenant.organization_id, offerId: relistOffer[1], body, version: contentVersion(current), expectedStatus: 'ENDED' }, account.account.id, request.headers.get('Idempotency-Key') || undefined);
       });
       if (result.pending) await rememberPublication(draftBlobs, accountId, relistOffer[1], result.operation);
       return json(result, result.job ? 202 : 200);
@@ -757,7 +753,7 @@ export default async (request: Request) => {
         const account = await service.status(accountId);
         if (!account.connected || !account.account?.id) return json({ error: 'Połącz konto Allegro.' }, 409);
         return json(await enqueueOperation(user.id, accountId, 'allegro.offer.sync', `offer:${managedOffer[1]}`,
-          { offerId: managedOffer[1], body: patch, version: body.version }, account.account.id), 202);
+          { organizationId: tenant.organization_id, offerId: managedOffer[1], body: patch, version: body.version }, account.account.id, request.headers.get('Idempotency-Key') || undefined), 202);
       }
       return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listOffersWithQueue(draftBlobs, service, accountId, request));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
@@ -938,8 +934,12 @@ export default async (request: Request) => {
     }
     return json({ error: 'Niedozwolona metoda.' }, 405);
   }
-  const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([\w-]+))?$/);
+  const draftMatch = url.pathname.match(/^\/v1\/admin\/allegro\/stores\/([\w-]+)\/drafts(?:\/([^/]+))?$/);
   if (draftMatch) {
+    if (draftMatch[2]) {
+      try { draftMatch[2] = decodeURIComponent(draftMatch[2]); } catch { return json({ error: 'Invalid product ID' }, 400); }
+      if (!/^(?:[\w-]+|\d{1,12}:\d{1,12})$/.test(draftMatch[2])) return json({ error: 'Invalid product ID' }, 400);
+    }
     const owned = await findOwned(draftMatch[1], user.id, getMembers);
     if (!owned) return json({ error: 'Nie znaleziono magazynu.' }, 404);
     const scopeOwnerId = owned.owner_id || user.id;
@@ -952,7 +952,7 @@ export default async (request: Request) => {
       let existing = previousRow?.data as Record<string, unknown> | null;
       const expectedPublication = existing;
       if (existing?.jobId) {
-        const jobs = await listJobs(user.id, String(existing.jobId));
+        const jobs = await listJobs(user.id, String(existing.jobId), tenant.organization_id);
         if (jobs[0]?.status === 'failed' && jobs[0].canRetry) existing = existing.previousPublication as Record<string, unknown> | null;
         else if (jobs[0] && jobs[0].status !== 'succeeded') return json({ accepted: true, job: jobs[0] }, 202);
       }
@@ -992,9 +992,9 @@ export default async (request: Request) => {
         if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
         if (replacement && account.account.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji.', 409);
         return json(await enqueueOperation(user.id, accountId, 'allegro.offer.publish', publicationKey, {
-          publicationKey, productId: draftMatch[2], previousPublication: existing || null, expectedPublication: expectedPublication || null,
+          organizationId: tenant.organization_id, publicationKey, productId: draftMatch[2], previousPublication: existing || null, expectedPublication: expectedPublication || null,
           body: offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]),
-        }, account.account.id), 202);
+        }, account.account.id, request.headers.get('Idempotency-Key') || undefined), 202);
       } catch (error) {
         return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się dodać publikacji do kolejki.' }, error instanceof AllegroError ? error.status : 503);
       }
@@ -1037,7 +1037,7 @@ export default async (request: Request) => {
   if (request.method === 'GET' && url.pathname === '/v1/admin/integrations/stores') {
     try {
       const base = (process.env.PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
-      const response = await fetch(`${base}/rest/v1/stores?provider=in.(woocommerce,prestashop,fakturownia,csv,subiekt)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
+      const response = await fetch(`${base}/rest/v1/stores?organization_id=eq.${encodeURIComponent(tenant.organization_id)}&provider=in.(woocommerce,prestashop,fakturownia,csv,subiekt)&select=id,external_id,provider,name,site_url&order=updated_at.desc`, {
         headers: { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -1122,7 +1122,7 @@ export default async (request: Request) => {
   const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && prestaImportMatch) {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    return importCatalog(prestaImportMatch[1], input, user.id, getMembers);
+    return importCatalog(request, prestaImportMatch[1], input, user.id, getMembers);
   }
   const storeDeleteMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)$/);
   if (request.method === 'DELETE' && storeDeleteMatch) {
@@ -1134,12 +1134,13 @@ export default async (request: Request) => {
     const headers = { apikey: process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '', Authorization: request.headers.get('authorization') ?? '', Prefer: 'return=minimal' };
     // An orphaned registry row still belongs to its organization. Missing Blob
     // data must not prevent its owner from disconnecting it, or bypass ownership.
-    if (current?.owner_id !== user.id) {
+    {
       const storeResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&select=organization_id`, { headers, signal: AbortSignal.timeout(10_000) });
       if (!storeResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
       const storeRows = await storeResponse.json() as Array<{ organization_id?: string }>;
       if (storeRows.length !== 1 || !storeRows[0].organization_id) return json({ error: 'Brak dostępu do połączenia.' }, 403);
       const organizationId = storeRows[0].organization_id;
+      if (organizationId !== tenant.organization_id) return json({ error: 'Brak dostępu do połączenia w aktywnej firmie.' }, 403);
       const membershipResponse = await fetch(`${base}/rest/v1/organization_members?organization_id=eq.${encodeURIComponent(organizationId)}&user_id=eq.${encodeURIComponent(user.id)}&role=eq.owner&select=organization_id,user_id,role`, { headers, signal: AbortSignal.timeout(10_000) });
       if (!membershipResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
       const memberships = await membershipResponse.json() as Array<{ organization_id: string; user_id: string; role: string }>;
@@ -1169,7 +1170,7 @@ export default async (request: Request) => {
   const importMatch = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && importMatch) {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
-    return importCatalog(importMatch[1], input, user.id, getMembers);
+    return importCatalog(request, importMatch[1], input, user.id, getMembers);
   }
   const productsMatch = url.pathname.match(/^\/v1\/admin\/(?:wordpress|prestashop|csv|subiekt)\/stores\/([\w-]+)\/products$/);
   if (request.method === 'GET' && productsMatch) {
@@ -1207,17 +1208,9 @@ export default async (request: Request) => {
   const ordersMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/orders$/);
   if (request.method === 'GET' && ordersMatch) {
     const current = await findOwned(ordersMatch[2], user.id, getMembers); if (!current) return json({ error: 'Store not found' }, 404);
-    const eventKeys = (await blobs.list({ prefix: 'event:' })).blobs;
-    const events = await Promise.all(eventKeys.map(entry => blobs.get(entry.key, { type: 'json' }) as Promise<Record<string, any> | null>));
-    const latest = new Map<string, Record<string, any>>();
-    for (const event of events) {
-      if (!event) continue;
-      const order = event?.store_id === ordersMatch[2] ? event.payload?.data : null;
-      if (!order?.id) continue;
-      const existing = latest.get(String(order.id));
-      if (!existing || String(event.received_at ?? '') > String(existing.received_at ?? '')) latest.set(String(order.id), { ...order, received_at: event.received_at, event_type: event.event_type });
-    }
-    const orders = [...latest.values()].sort((left, right) => String(right.modified_at ?? right.created_at ?? '').localeCompare(String(left.modified_at ?? left.created_at ?? '')));
+    const orderKeys = (await blobs.list({ prefix: `order:${ordersMatch[2]}:` })).blobs;
+    const orders = [...(await blobs.getMany(orderKeys.map(entry => entry.key))).values()]
+      .sort((a, b) => String(b.modified_at || '').localeCompare(String(a.modified_at || '')));
     return json({ orders, total: orders.length, store: current.metadata.name });
   }
   const prestaStatusesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/order-statuses$/);

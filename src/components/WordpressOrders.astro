@@ -4,6 +4,7 @@ import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
 <section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
+  <button type="button" class="btn" data-orders-sync>Synchronizuj zamówienia Allegro</button>
   <div class="orders-result mt-[18px]" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <OrdersTable client:only="react">
@@ -168,7 +169,12 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     } catch { feedback.textContent = 'Import działa w tle. Postęp sprawdzisz w Centrum zadań.'; }
     finally { watchingImport = false; }
   }
-  async function load(startImport = true, background = false) {
+  document.querySelector<HTMLButtonElement>('[data-orders-sync]')?.addEventListener('click', async event => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    try { await load(true, true); void watchImport(); } finally { button.disabled = false; }
+  });
+  async function load(startImport = false, background = false) {
     if (!background) {
       result.hidden = false; (window as Window & { __ordersTableLoading?: boolean }).__ordersTableLoading = true;
       window.dispatchEvent(new CustomEvent('orders:table-loading', { detail: true })); feedback.textContent = '';
@@ -207,7 +213,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       const requested = orderId ? orders.find(item => String(item.order.id) === orderId && (!storeId || item.config.storeId === storeId)) : null;
       if (requested && !orderDetails.snapshot().open) openOrder(requested.order, requested.config, false);
       const config = configs.length === 1 ? configs[0] : null;
-      const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro.' : config?.provider === 'prestashop' ? 'Brak odebranych zamówień PrestaShop. Nowe zamówienia pojawią się automatycznie po ich utworzeniu w sklepie.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
+      const emptyMessage = config?.provider === 'allegro' ? 'Brak zamówień Allegro. Użyj synchronizacji, aby pobrać zamówienia.' : config?.provider === 'prestashop' ? 'Moduł PrestaShop nie przesyła automatycznie zamówień. Ten widok pokazuje wyłącznie wcześniej odebrane dane.' : config?.provider === 'woocommerce' ? 'Brak odebranych zamówień. W WordPress: WooCommerce → Sellio Connector wybierz „Wyślij ostatnie 30 dni”.' : 'Brak zamówień we wszystkich sklepach.';
       feedback.textContent = orders.length ? failures.length ? `Pobrano zamówienia, ale nie udało się pobrać danych z ${failures.length} integracji.` : '' : emptyMessage;
       if (pendingImport) feedback.textContent += ' Import Allegro działa w tle. Postęp: Centrum zadań.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać zamówień.'; }

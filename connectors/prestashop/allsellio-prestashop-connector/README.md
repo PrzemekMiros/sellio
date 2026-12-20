@@ -1,8 +1,8 @@
 # Allsellio Connector dla PrestaShop 8.0.1
 
-Wersja 1.1.0: odczyt polskiego katalogu, zmiana statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga aktualizacji backendu i panelu Sellnexo razem z modułem.
+Wersja 1.1.1: odczyt polskiego katalogu, zmiana statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga aktualizacji backendu i panelu Sellnexo razem z modułem.
 
-## Zakres 1.1.0
+## Zakres 1.1.1
 
 - Język polski jest wymagany i wybierany niezależnie od sesji sklepu. Brak aktywnego polskiego języka blokuje API.
 - Standardowe pola: nazwa, opisy, SKU, EAN, MPN, ISBN, UPC, zdjęcia, kategorie, cechy, atrybuty wariantów, producent, waga, wymiary, SEO, ceny netto/brutto i regularna, waluta, stan oraz dostępność. Warianty mają osobne ID `produkt:wariant`. Pola własne innych modułów, załączniki oraz wewnętrzne dane dostawców nie są eksportowane.

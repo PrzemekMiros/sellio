@@ -1,7 +1,7 @@
 import type { DatabaseStore } from './database-store.ts';
 import { applyPackingCommand, initialPackingState, normalizePackingOrder, type PackingCommand, type PackingState } from '../../src/lib/packing.ts';
 
-export async function packingResponse(request: Request, store: DatabaseStore, key: string, actor: string, loadOrders: () => Promise<Record<string, any>[]>) {
+export async function packingResponse(request: Request, store: DatabaseStore, key: string, actor: string, loadOrders: () => Promise<Record<string, any>[]>, refreshOrder?: (id: string) => Promise<Record<string, any>>) {
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
   if (!['GET', 'POST'].includes(request.method)) return json({ error: 'Niedozwolona metoda.' }, 405);
   const saved = await store.getWithMetadata(key, { type: 'json' });
@@ -14,6 +14,15 @@ export async function packingResponse(request: Request, store: DatabaseStore, ke
   let command: PackingCommand;
   try { command = JSON.parse(raw); if (!command || typeof command !== 'object') throw new Error(); }
   catch { return json({ error: 'Nieprawidłowe dane.' }, 400); }
+  if (['claim', 'complete'].includes(command.action)) {
+    if (!command.orderId || !refreshOrder) return json({ error: 'Brak możliwości potwierdzenia aktualnego zamówienia u źródła.' }, 409);
+    try {
+      const current = normalizePackingOrder(await refreshOrder(command.orderId), state.readyStatuses);
+      const index = orders.findIndex(order => order.id === command.orderId);
+      if (index < 0 || current.id !== command.orderId || current.snapshot !== orders[index].snapshot) return json({ error: 'Zamówienie zmieniło się u źródła. Zsynchronizuj i otwórz je ponownie.' }, 409);
+      orders[index] = current;
+    } catch { return json({ error: 'Nie można potwierdzić aktualnego stanu zamówienia. Pakowanie wstrzymane.' }, 409); }
+  }
   let next: PackingState;
   try { next = applyPackingCommand(state, orders, command, actor); }
   catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie można zapisać pakowania.' }, 409); }

@@ -1,0 +1,31 @@
+"""Lint and package the exact committed connector sources; --check verifies ZIP parity."""
+import os, pathlib, subprocess, sys, zipfile, xml.etree.ElementTree as ET
+root = pathlib.Path(__file__).resolve().parents[1]
+php = os.environ.get('PHP_BIN', 'php')
+packages = [
+    ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.1.zip'),
+    ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.0.3.zip'),
+]
+for source, prefix, destination in packages:
+    files = sorted(p for p in (root / source).rglob('*') if p.is_file())
+    expected = {}
+    for path in files:
+        if path.suffix == '.php':
+            subprocess.run([php, '-l', str(path)], check=True, capture_output=True)
+        if path.suffix == '.xml': ET.parse(path)
+        content = path.read_bytes().replace(b'\r\n', b'\n')
+        if any(marker in content for marker in (b'<<<<<<<', b'>>>>>>>')):
+            raise RuntimeError(f'Merge conflict: {path}')
+        expected[prefix + '/' + path.relative_to(root / source).as_posix()] = content
+    target = root / destination
+    if '--check' in sys.argv:
+        with zipfile.ZipFile(target) as archive:
+            actual = {name: archive.read(name) for name in archive.namelist() if not name.endswith('/')}
+        assert actual == expected, f'ZIP differs from source: {target}'
+    else:
+        with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+            for name, content in expected.items():
+                info = zipfile.ZipInfo(name, (2026, 12, 20, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, content)
+    print(f'PHP/XML and ZIP source parity: {destination}')

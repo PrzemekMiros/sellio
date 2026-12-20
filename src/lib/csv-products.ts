@@ -74,6 +74,7 @@ export function parseProductCSV(source: string, format: CSVFormat = 'custom', ma
   const indices = Object.values(selected);
   if (indices.some(index => !Number.isInteger(index) || index < 0 || index >= header.length) || new Set(indices).size !== indices.length) throw new Error('Każde pole musi wskazywać inną, istniejącą kolumnę.');
   const rows: CSVRow[] = [], errors: CSVResult[] = [], seen = new Map<string, number>();
+  const identities = new Map<string, string>();
   const headerKeys = header.map(headerKey), primaryImageIndex = format === 'prestashop' ? headerKeys.indexOf('zdjecie_glowne') : -1;
   for (const record of records) {
     try {
@@ -87,12 +88,22 @@ export function parseProductCSV(source: string, format: CSVFormat = 'custom', ma
       const product = normalizeCSVProduct(input);
       const existing = seen.get(product.sku);
       if (existing !== undefined && format === 'prestashop') {
+        const identity = idIndex >= 0 ? record.cells[idIndex].trim() : '';
+        const variationIndex = headerKeys.findIndex(key => ['id_product_attribute', 'variation_id', 'id_combination'].includes(key));
+        const sourceKey = JSON.stringify([identity, variationIndex >= 0 ? record.cells[variationIndex].trim() : '']);
+        const priorProduct = rows[existing].product;
+        const comparable = ({ image, images, ...fields }: CSVProduct) => JSON.stringify(fields);
+        if (!identity || identities.get(product.sku) !== sourceKey || comparable(priorProduct) !== comparable(product)) {
+          throw new Error(`Konflikt SKU z wierszem ${rows[existing].row}: różne produkty lub dane. Nie połączono rekordów.`);
+        }
         const prior = rows[existing].product, merged = [...new Set([...prior.images, ...product.images])];
         const primary = primaryImageIndex >= 0 && /^(1|true|yes|tak)$/i.test(record.cells[primaryImageIndex]?.trim() || '');
         prior.images = primary && product.image ? [product.image, ...merged.filter(url => url !== product.image)] : merged;
         prior.image = prior.images[0] || ''; continue;
       }
       if (existing !== undefined) { errors.push({ row: record.row, sku: product.sku, status: 'skipped', message: 'Duplicate SKU in file.' }); continue; }
+      const variationIndex = headerKeys.findIndex(key => ['id_product_attribute', 'variation_id', 'id_combination'].includes(key));
+      identities.set(product.sku, JSON.stringify([idIndex >= 0 ? record.cells[idIndex].trim() : '', variationIndex >= 0 ? record.cells[variationIndex].trim() : '']));
       seen.set(product.sku, rows.length); rows.push({ row: record.row, product });
     } catch (error) { errors.push({ row: record.row, status: 'error', message: (error as Error).message }); }
   }

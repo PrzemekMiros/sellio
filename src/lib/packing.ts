@@ -15,12 +15,18 @@ export function normalizePackingOrder(raw: Record<string, any>, readyStatuses = 
     variant: typeof item.variation_attributes === 'object' && item.variation_attributes ? Object.values(item.variation_attributes).map(text).join(' / ') : text(item.variant),
   }));
   const status = text(raw.status).toLowerCase();
+  const allegro = raw.allegro;
+  const sourceReady = !allegro && raw.source !== 'Allegro' || Boolean(allegro
+    && allegro.status === 'READY_FOR_PROCESSING'
+    && allegro.fulfillment?.provider?.id === 'SELLER'
+    && ['NEW', 'PROCESSING', 'READY_FOR_SHIPMENT', 'READY_FOR_PICKUP'].includes(allegro.fulfillment?.status));
   // Unknown shop statuses require an explicit mapping before entering the queue.
   const eligible = !['__proto__', 'constructor', 'prototype', ''].includes(text(raw.id)) && readyStatuses.includes(status) && !blockedPackingStatuses.includes(status)
-    && items.length > 0 && items.every((item: PackingItem) => Number.isInteger(item.quantity) && item.quantity > 0);
+    && sourceReady && !raw.source_conflict && items.length > 0 && items.every((item: PackingItem) => Number.isInteger(item.quantity) && item.quantity > 0);
   const value = { id: text(raw.id), number: text(raw.number || raw.id), carrier: text(raw.shipping_method || 'Bez przewoźnika'), createdAt: text(raw.created_at),
     note: text(raw.customer_note || raw.note || raw.allegro?.messageToSeller), items, eligible, sourceStatus: status, sourceStatusLabel: text(raw.status_name || raw.status) };
-  return { ...value, snapshot: JSON.stringify({ status, items, note: value.note }) };
+  return { ...value, snapshot: JSON.stringify({ status, items, note: value.note, sourceVersion: raw.modified_at,
+    checkoutStatus: allegro?.status, fulfillment: allegro?.fulfillment, revision: allegro?.revision }) };
 }
 export const basketFor = (state: PackingState, id: string) => Object.keys(state.baskets).find(name => state.baskets[name] === id);
 export function applyPackingCommand(state: PackingState, orders: PackingOrder[], command: PackingCommand, actor: string, now = Date.now()): PackingState {

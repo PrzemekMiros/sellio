@@ -52,6 +52,10 @@ printf '%s\n' "$registry_token" | docker login ghcr.io -u PrzemekMiros --passwor
 unset registry_token
 printf 'RELEASE=%s\n' "$sha" > "$release/release.env"
 ln -sfn "$root/shared/runtime.env" "$release/deploy/hostinger/runtime.env"
+# Literal env files: never source or evaluate secret values as shell code.
+umask 077
+awk -F= '$1 ~ /^(PUBLIC_SUPABASE_URL|SUPABASE_URL|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|ALLEGRO_CLIENT_ID|ALLEGRO_CLIENT_SECRET|ALLEGRO_USER_AGENT|ALLEGRO_TOKEN_ENCRYPTION_KEY|SELLIO_INTEGRATION_ENCRYPTION_KEY)$/ {print}' "$root/shared/runtime.env" > "$release/deploy/hostinger/worker.env"
+awk -F= '$1 ~ /^(PUBLIC_SUPABASE_URL|SUPABASE_URL|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|ALLEGRO_CLIENT_ID|ALLEGRO_CLIENT_SECRET|ALLEGRO_USER_AGENT|ALLEGRO_TOKEN_ENCRYPTION_KEY)$/ {print}' "$root/shared/runtime.env" > "$release/deploy/hostinger/maintenance.env"
 stage=compose-validation
 compose "$release" config --quiet
 stage=image-pull

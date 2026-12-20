@@ -29,7 +29,7 @@ export default function AllegroCatalogFilters() {
     const updateStores = (event: Event) => {
       const options = (event as CustomEvent<{ stores?: StoreOption[] }>).detail.stores || [];
       setStores(options);
-      setStore(storeRef.current?.value || '');
+      setStore((event as CustomEvent<{ selected?: string }>).detail.selected || '');
     };
     const updateLock = (event: Event) => setLocked((event as CustomEvent<{ locked: boolean }>).detail.locked);
     window.addEventListener('allegro:filters-stores', updateStores);
@@ -50,7 +50,7 @@ export default function AllegroCatalogFilters() {
       <Input data-filter-selected={!!query.trim()} classNames={{ input: 'focus:!outline-none focus:!shadow-none' }} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU"
         prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
         allowClear disabled={locked} value={query} onChange={event => setQuery(event.target.value)} />
-      <Select data-products-store data-filter-selected={Boolean(store)}  aria-label="Wybierz magazyn" disabled={locked || !stores.length} value={store} options={[{ value: '', label: stores.length ? 'Wszystkie magazyny' : 'Wszystkie magazyny' }, ...stores]} onChange={value => {
+      <Select data-products-store data-filter-selected={Boolean(store)}  aria-label="Wybierz magazyn" disabled={locked || !stores.length} value={store} options={[{ value: '', label: stores.length ? 'Wybierz magazyn' : 'Wybierz magazyn' }, ...stores]} onChange={value => {
         setStore(value);
         if (storeRef.current) { storeRef.current.value = value; notify(storeRef.current, 'change'); }
       }} />
@@ -62,8 +62,8 @@ export default function AllegroCatalogFilters() {
         setStatus(value || '');
         if (statusRef.current) { statusRef.current.value = value || ''; notify(statusRef.current, 'change'); }
       }} />
-      <select hidden ref={statusRef} data-products-status-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie statusy</option>{statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
-      <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} defaultValue=""><option value="">Wszystkie magazyny</option>{stores.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+      <select hidden ref={statusRef} data-products-status-native aria-hidden="true" tabIndex={-1} value={status} onChange={() => {}}><option value="">Wszystkie statusy</option>{statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+      <select hidden ref={storeRef} data-products-store-native aria-hidden="true" tabIndex={-1} value={store} onChange={() => {}}><option value="">Wybierz magazyn</option>{stores.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       <select hidden ref={stockRef} data-products-stock-native aria-hidden="true" tabIndex={-1} defaultValue={stock}><option value="">Każda dostępność</option>{stockOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
     </CatalogFiltersLayout>
   </AdminAntProvider>;

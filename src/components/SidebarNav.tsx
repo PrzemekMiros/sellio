@@ -124,9 +124,10 @@ function SidebarMenuContent({ module, basePath = '/admin' }: Props) {
       },
     },
     token: {
-      motion: !reducedMotion,
-      motionDurationSlow: '0.28s',
-      motionDurationMid: '0.28s',
+      // Keep brief structural feedback even when decorative motion is reduced.
+      motion: true,
+      motionDurationSlow: reducedMotion ? '0.18s' : '0.34s',
+      motionDurationMid: reducedMotion ? '0.18s' : '0.34s',
       colorPrimary: 'var(--accent)', colorText: 'var(--text)', colorTextSecondary: 'var(--muted)',
       colorBgContainer: 'transparent', colorBgElevated: 'var(--surface)', fontFamily: 'inherit', fontSize: 14,
     },

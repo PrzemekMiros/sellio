@@ -22,11 +22,16 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $this->context->language = new Language($language);
         $action = (string) Tools::getValue('action', 'connection');
         if ($action === 'stock') { $this->stock(); }
-        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => '1.1.0', 'language' => 'pl', 'capabilities' => array('categories', 'variants', 'stock_compare_and_set', 'order_status'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
+        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => '1.1.1', 'language' => 'pl', 'capabilities' => array('categories', 'variants', 'stock_compare_and_set', 'order_status'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
         if ($action === 'categories') { $this->categories(); }
         if ($action === 'products') { $this->products(); }
         if ($action === 'order-statuses') { $this->orderStatuses(); }
         if ($action === 'order-status') { $this->orderStatus(); }
+        if ($action === 'order') {
+            $order = new Order((int) Tools::getValue('id'));
+            if (!Validate::isLoadedObject($order) || (int) $order->id_shop !== (int) $this->context->shop->id) { $this->respond(array('error' => 'Order not found'), 404); }
+            $this->respond($this->module->orderData($order));
+        }
         $this->respond(array('error' => 'Not found'), 404);
     }
 
@@ -37,17 +42,7 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $combination = $idAttribute ? new Combination((int) $idAttribute) : null; $cover = Product::getCover((int) $idProduct); $images = array();
         foreach ($product->getImages($lang) as $image) { $images[] = array('id' => (string) $image['id_image'], 'url' => $this->context->link->getImageLink($product->link_rewrite, $image['id_image'], ImageType::getFormattedName('large'))); }
         $price = Product::getPriceStatic((int) $idProduct, true, $idAttribute ?: null, 2); $quantity = StockAvailable::getQuantityAvailableByProduct((int) $idProduct, (int) $idAttribute);
-<<<<<<< HEAD:src/allsellio-prestashop-connector/controllers/front/api.php
         return array_merge(array('id' => $idAttribute ? ((string) $idProduct . ':' . (string) $idAttribute) : (string) $idProduct, 'product_id' => (string) $idProduct, 'variation_id' => $idAttribute ? (string) $idAttribute : null, 'type' => $idAttribute ? 'variation' : 'simple', 'supported' => true, 'status' => $product->active ? 'publish' : 'draft', 'name' => $product->name, 'slug' => $product->link_rewrite, 'sku' => $combination && $combination->reference ? $combination->reference : ($product->reference ?: null), 'ean' => $combination && $combination->ean13 ? $combination->ean13 : ($product->ean13 ?: null), 'url' => $this->context->link->getProductLink($product), 'description' => $product->description, 'short_description' => $product->description_short, 'price' => number_format((float) $price, 2, '.', ''), 'currency' => $this->context->currency->iso_code, 'stock_quantity' => (int) $quantity, 'stock_status' => $quantity > 0 ? 'instock' : 'outofstock', 'images' => $images, 'created_at' => date(DATE_ATOM, strtotime($product->date_add)), 'modified_at' => date(DATE_ATOM, strtotime($product->date_upd))), $this->productDetails($product, $idAttribute));
-=======
-        $shop = (int) $this->context->shop->id;
-        $categoryRows = Db::getInstance()->executeS('SELECT cp.id_category, cl.name FROM `' . _DB_PREFIX_ . 'category_product` cp INNER JOIN `' . _DB_PREFIX_ . 'category_lang` cl ON cl.id_category = cp.id_category AND cl.id_lang = ' . $lang . ' AND cl.id_shop = ' . $shop . ' INNER JOIN `' . _DB_PREFIX_ . 'category_shop` cs ON cs.id_category = cp.id_category AND cs.id_shop = ' . $shop . ' WHERE cp.id_product = ' . (int) $idProduct . ' AND cp.id_category > 2 ORDER BY cl.name ASC');
-        $catalogFilters = array(
-            'categories' => array_map(static function ($row) { return array('id' => (string) $row['id_category'], 'name' => (string) $row['name']); }, $categoryRows ?: array()),
-            'manufacturer' => $product->id_manufacturer ? array('id' => (string) $product->id_manufacturer, 'name' => (string) Manufacturer::getNameById((int) $product->id_manufacturer)) : null,
-        );
-        return $catalogFilters + array('id' => $idAttribute ? ((string) $idProduct . ':' . (string) $idAttribute) : (string) $idProduct, 'product_id' => (string) $idProduct, 'variation_id' => $idAttribute ? (string) $idAttribute : null, 'type' => $idAttribute ? 'variation' : 'simple', 'supported' => true, 'status' => $product->active ? 'publish' : 'draft', 'name' => $product->name, 'slug' => $product->link_rewrite, 'sku' => $combination && $combination->reference ? $combination->reference : ($product->reference ?: null), 'ean' => $combination && $combination->ean13 ? $combination->ean13 : ($product->ean13 ?: null), 'url' => $this->context->link->getProductLink($product), 'description' => $product->description, 'short_description' => $product->description_short, 'price' => number_format((float) $price, 2, '.', ''), 'currency' => $this->context->currency->iso_code, 'stock_quantity' => (int) $quantity, 'stock_status' => $quantity > 0 ? 'instock' : 'outofstock', 'images' => $images, 'created_at' => date(DATE_ATOM, strtotime($product->date_add)), 'modified_at' => date(DATE_ATOM, strtotime($product->date_upd)));
->>>>>>> 60b402a0618562581ebbb88dcb72d523d9c6fd91:connectors/prestashop/allsellio-prestashop-connector/controllers/front/api.php
     }
 
     private function products()

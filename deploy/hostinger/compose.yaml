@@ -87,7 +87,7 @@ services:
     image: ghcr.io/przemekmiros/sellio-runtime:${RELEASE:-local}
     command: [node, worker.mjs]
     env_file:
-      - path: runtime.env
+      - path: worker.env
         format: raw
     environment:
       APP_ORIGIN: https://app.sellnexo.pl
@@ -105,7 +105,7 @@ services:
     image: ghcr.io/przemekmiros/sellio-runtime:${RELEASE:-local}
     command: [node, maintenance.mjs]
     env_file:
-      - path: runtime.env
+      - path: maintenance.env
         format: raw
     environment: { APP_ORIGIN: "https://app.sellnexo.pl" }
     mem_limit: 256m

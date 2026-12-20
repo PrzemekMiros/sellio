@@ -280,14 +280,17 @@ svg {
   flex-direction: column;
 }
 @media (min-width: 901px) {
+  .sidebar-collapse-toggle svg {
+    transition: transform .34s cubic-bezier(.22, .61, .36, 1);
+  }
   html[data-sidebar-animating] .sidebar {
-    transition: width .28s cubic-bezier(.2, 0, 0, 1);
+    transition: width .34s cubic-bezier(.22, .61, .36, 1);
   }
   html[data-sidebar-animating] .page-shell {
-    transition: margin-left .28s cubic-bezier(.2, 0, 0, 1);
+    transition: margin-left .34s cubic-bezier(.22, .61, .36, 1);
   }
   .sidebar :is(.brand-row, nav, .sidebar-bottom, .sidebar-users-link) {
-    transition: padding .28s cubic-bezier(.2, 0, 0, 1), gap .28s cubic-bezier(.2, 0, 0, 1);
+    transition: padding .34s cubic-bezier(.22, .61, .36, 1), gap .34s cubic-bezier(.22, .61, .36, 1);
   }
   .sidebar .brand {
     min-width: 0;
@@ -296,14 +299,14 @@ svg {
   }
   .sidebar .brand-symbol {
     flex-shrink: 0;
-    transition: margin .28s cubic-bezier(.2, 0, 0, 1), width .28s ease, height .28s ease, font-size .28s ease, line-height .28s ease;
+    transition: margin .34s cubic-bezier(.22, .61, .36, 1), width .34s ease, height .34s ease, font-size .34s ease, line-height .34s ease;
   }
   .sidebar :is(.brand-word, .sidebar-users-link > div, .sidebar-users-arrow) {
     white-space: nowrap;
-    transition: opacity .16s ease, visibility .16s;
+    transition: opacity .18s ease .1s, visibility .18s;
   }
   .sidebar .sidebar-ant-menu :is(.ant-menu-item, .ant-menu-submenu-title) {
-    transition: padding .28s cubic-bezier(.2, 0, 0, 1), background-color .16s ease, color .16s ease;
+    transition: padding .34s cubic-bezier(.22, .61, .36, 1), background-color .16s ease, color .16s ease;
   }
   html[data-sidebar="collapsed"] body {
     --sidebar-width: 80px;
@@ -329,6 +332,7 @@ svg {
   html[data-sidebar="collapsed"] .sidebar :is(.brand-word, .sidebar-users-link > div, .sidebar-users-arrow) {
     opacity: 0;
     visibility: hidden;
+    transition-delay: 0s;
   }
   html[data-sidebar="collapsed"] .sidebar-collapse-toggle svg {
     transform: none;
@@ -1746,6 +1750,34 @@ main:has(.wordpress-setup) .module-placeholder {
   *::after {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  /* Sidebar controls retain short structural feedback, without staggered rows. */
+  @media (min-width: 901px) {
+    html[data-sidebar-animating] .sidebar {
+      transition: width .18s ease-out !important;
+    }
+    html[data-sidebar-animating] .page-shell {
+      transition: margin-left .18s ease-out !important;
+    }
+    .sidebar :is(.brand-row, nav, .sidebar-bottom, .sidebar-users-link) {
+      transition: padding .18s ease-out, gap .18s ease-out !important;
+    }
+    .sidebar .brand-symbol {
+      transition: margin .18s ease-out, width .18s ease-out, height .18s ease-out, font-size .18s ease-out, line-height .18s ease-out !important;
+    }
+    .sidebar .sidebar-ant-menu :is(.ant-menu-item, .ant-menu-submenu-title) {
+      transition: padding .18s ease-out !important;
+    }
+    .sidebar-collapse-toggle svg {
+      transition: transform .18s ease-out !important;
+    }
+    .sidebar :is(.brand-word, .sidebar-users-link > div, .sidebar-users-arrow) {
+      transition: opacity .12s ease-out, visibility .12s !important;
+    }
+    .sidebar .sidebar-ant-menu :is(.ant-menu-title-content, .ant-menu-item-group-title, .ant-menu-submenu-arrow) {
+      transition: opacity .12s ease-out !important;
+      transform: none !important;
+    }
   }
 }
 

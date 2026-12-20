@@ -40,12 +40,14 @@ export default function AdminTopbarActions() {
       if (error && (await client.auth.getSession()).data.session) throw error;
       localStorage.removeItem('sellio-product-view');
       localStorage.removeItem('sellio-inventory-sync');
+      sessionStorage.removeItem('sellnexo-active-organization');
       location.replace('/logowanie');
     } catch { setLoggingOut(false); }
   };
 
   const accountItems = [
     { key: 'settings', icon: <SettingOutlined />, label: <a href="/admin/ustawienia/dane-konta">Ustawienia konta</a> },
+    ...(!isLocalPreview() ? [{ key: 'organization', label: 'Zmień firmę', onClick: () => { sessionStorage.removeItem('sellnexo-active-organization'); location.reload(); } }] : []),
     { type: 'divider' as const },
     { key: 'logout', icon: <LogoutOutlined />, danger: true, label: loggingOut ? 'Wylogowywanie…' : isLocalPreview() ? 'Zakończ podgląd' : 'Wyloguj się', onClick: () => void logout() },
   ];

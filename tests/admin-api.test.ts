@@ -77,7 +77,7 @@ test('packing denies foreign stores and scopes order data and progress to the au
   const foreign = await handler(new Request('https://sellnexo.pl/v1/admin/packing?provider=woocommerce&storeId=foreign', { headers }));
   assert.equal(foreign.status, 404);
   records.set('store:own', { owner_id: 'owner-1', metadata: {} });
-  records.set('event:own', { store_id: 'own', received_at: '2026-12-19', payload: { data: { id: 'one', status: 'processing', email: 'private@example.test', items: [{ id: 'p', quantity: 1 }] } } });
+  records.set('order:own:one', { id: 'one', status: 'processing', email: 'private@example.test', items: [{ id: 'p', quantity: 1 }] });
   records.set('event:foreign', { store_id: 'foreign', payload: { data: { id: 'secret', status: 'processing', items: [{ quantity: 1 }] } } });
   const url = 'https://sellnexo.pl/v1/admin/packing?provider=woocommerce&storeId=own';
   const response = await handler(new Request(url, { headers }));
@@ -129,7 +129,7 @@ beforeEach(() => {
       return Response.json({ id: '10000000-0000-4000-8000-000000000001', kind: args.p_kind, status: 'queued', retry_safe: true, payload: args.p_input });
     }
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
-    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'organization-1' }]);
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'organization-1', user_id: 'owner-1', role: 'owner' }]);
     if (url.pathname === '/rest/v1/stores') {
       if (failDatabase) return Response.json({}, { status: 503 });
       if (init.method === 'PATCH') {
@@ -139,7 +139,11 @@ beforeEach(() => {
       }
       if (init.method === 'POST') { stores.push({ id: `store-row-${stores.length + 1}`, ...JSON.parse(String(init.body)) }); return new Response(null, { status: 201 }); }
       const externalId = url.searchParams.get('external_id'), siteUrl = url.searchParams.get('site_url');
-      if (externalId) return Response.json(stores.filter(store => `eq.${store.external_id}` === externalId));
+      if (externalId) {
+        const registered = stores.filter(store => `eq.${store.external_id}` === externalId);
+        const linked = records.get(`store:${externalId.slice(3)}`);
+        return Response.json(registered.length ? registered : !url.searchParams.has('limit') && linked?.owner_id === 'owner-1' ? [{ id: 'fixture', external_id: externalId.slice(3), organization_id: 'organization-1' }] : []);
+      }
       if (siteUrl) return Response.json(stores.filter(store => `eq.${store.site_url}` === siteUrl));
       return Response.json(stores);
     }
@@ -171,6 +175,35 @@ const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
 
+test('multiple organizations require an explicit selection and never expose another organization store', async () => {
+  records.set('store:wp_own', connection());
+  const original = globalThis.fetch;
+  mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/rest/v1/organization_members') return Response.json(url.searchParams.has('user_id')
+      ? [{ organization_id: 'a', role: 'owner' }, { organization_id: 'b', role: 'member' }]
+      : [{ user_id: 'owner-1', role: 'owner' }]);
+    if (url.pathname === '/rest/v1/stores') return Response.json(url.searchParams.get('organization_id') === 'eq.a' ? [{ id: 'store-a' }] : []);
+    return original(input, init);
+  });
+  assert.equal((await handler(request('/wp_own/products'))).status, 409);
+  const selected = (organization: string, method = 'GET') => new Request('https://panel.example.com/v1/admin/wordpress/stores/wp_own/products', { method, headers: { authorization: 'Bearer fixture', 'X-Organization-Id': organization } });
+  assert.equal((await handler(selected('a'))).status, 200);
+  assert.equal((await handler(selected('b'))).status, 404);
+  assert.equal((await handler(selected('b', 'POST'))).status, 403);
+  assert.equal((await handler(selected('foreign'))).status, 403);
+});
+
+test('PrestaShop variant IDs round-trip through draft routes', async () => {
+  records.set('store:ps_own', connection()); records.set('product:ps_own:42:7', { id: '42:7' });
+  const url = 'https://panel.example.com/v1/admin/allegro/stores/ps_own/drafts/42%3A7';
+  const headers = { authorization: 'Bearer fixture', 'content-type': 'application/json' };
+  assert.equal((await handler(new Request(url, { method: 'PUT', headers, body: JSON.stringify({ ...sampleDraft(), productId: '42:7' }) }))).status, 200);
+  assert.equal(records.get('allegro-draft:owner-1:ps_own:42:7').productId, '42:7');
+  assert.equal((await handler(new Request(url, { method: 'DELETE', headers }))).status, 200);
+  assert.equal(records.has('allegro-draft:owner-1:ps_own:42:7'), false);
+});
+
 test('active integrations exclude orphaned, unverified and foreign connections without exposing secrets', async () => {
   for (const id of ['active', 'orphan', 'unverified', 'foreign']) stores.push({ id, external_id: id, provider: 'woocommerce', name: id, site_url: 'https://shop.example.com' });
   records.set('store:active', { ...connection(), metadata: { ...connection().metadata, catalog_status: 'connected' } });
@@ -199,11 +232,11 @@ for (const scenario of ['owner', 'member', 'other-organization', 'unavailable', 
         assert.equal(url.searchParams.get('provider'), missingConnection ? 'eq.prestashop' : 'eq.woocommerce');
         if (init.method === 'DELETE') { deletes++; return new Response(null, { status: scenario === 'database-failure' ? 503 : 204 }); }
         if (scenario === 'missing-row') return Response.json([]);
-        return Response.json([{ organization_id: 'organization-1' }]);
+        return Response.json([{ organization_id: 'organization-1', user_id: 'owner-1', role: 'owner' }]);
       }
       if (url.pathname === '/rest/v1/organization_members') {
         assert.equal(url.searchParams.get('user_id'), 'eq.owner-1');
-        assert.equal(url.searchParams.get('organization_id'), 'eq.organization-1');
+        if (url.searchParams.has('organization_id')) assert.equal(url.searchParams.get('organization_id'), 'eq.organization-1');
         if (scenario === 'unavailable') return Response.json({}, { status: 503 });
         return Response.json([{ organization_id: scenario === 'other-organization' ? 'organization-2' : 'organization-1', user_id: 'owner-1', role: scenario === 'member' ? 'member' : 'owner' }]);
       }
@@ -265,8 +298,10 @@ test('AI settings accept prompts longer than the previous 5000 character limit',
 
 test('AI description generation validates structured output and does not save the product', async () => {
   await handler(aiRequest('settings', 'PUT', { apiKey: 'sk-test-secret-key-with-enough-length', model: 'gpt-test-model', prompt: 'Napisz opis.' }));
+  const originalFetch = globalThis.fetch;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
+    if (url.pathname.startsWith('/rest/')) return originalFetch(input, init);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
     if (url.pathname === '/v1/responses') {
       assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer sk-test-secret-key-with-enough-length');
@@ -368,7 +403,8 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
   const imported = await handler(prestaRequest(`/${result.store_id}/catalog/import`, 'POST', { mode: 'full' }));
   assert.equal(imported.status, 202);
   assert.equal((await imported.json()).job.kind, 'catalog.sync');
-  assert.equal(queued[0].p_input.catalogToken, 'presta-secret');
+  assert.equal(queued[0].p_input.catalogToken, undefined);
+  assert.match(queued[0].p_input.credentialVersion, /^[a-f0-9]{64}$/);
   assert.equal(records.has(`product:${result.store_id}:deleted-in-presta`), true);
   assert.equal(catalogRequests, 0, 'request must not execute a catalog import');
 });
@@ -414,7 +450,8 @@ test('import queues private credentials without exposing them or executing catal
   records.set('store:wp_own', connection());
   const response = await handler(request('/wp_own/catalog/import', 'POST', { mode: 'full' }));
   assert.equal(response.status, 202);
-  assert.equal(queued[0].p_input.catalogToken, 'stored-secret');
+  assert.equal(queued[0].p_input.catalogToken, undefined);
+  assert.match(queued[0].p_input.credentialVersion, /^[a-f0-9]{64}$/);
   assert.equal(queued[0].p_owner, 'owner-1');
   assert.equal(catalogRequests, 0);
   assert.equal(JSON.stringify(await response.json()).includes('stored-secret'), false);
@@ -443,10 +480,11 @@ test('product descriptions are stored as Sellio overrides without updating the s
   records.set('product:wp_own:product-1', { id: 'product-1', name: 'Stored product', short_description: 'Source short', description: 'Source description' });
   let sourceStoreRequests = 0;
   let savedEvent: any;
+  const originalFetch = globalThis.fetch;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
-    if (url.pathname === '/rest/v1/organization_members') return Response.json([]);
+    if (['/rest/v1/organization_members', '/rest/v1/stores'].includes(url.pathname)) return originalFetch(input, init);
     if (url.origin === 'https://database.example.com' && url.pathname === '/rest/v1/activity_events' && init.method === 'POST') {
       assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-session');
       savedEvent = JSON.parse(String(init.body));
@@ -470,7 +508,7 @@ test('product descriptions are stored as Sellio overrides without updating the s
 
 test('PrestaShop orders are listed with store statuses and status changes are proxied', async () => {
   records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop', catalog_url: 'https://presta.example.com/module/allsellioconnector/api' } });
-  records.set('event:presta-order', { store_id: 'ps_own', event_type: 'order.created', received_at: '2026-11-29T07:00:00Z', payload: { data: { id: '501', status: '2', total: '99.00' } } });
+  records.set('order:ps_own:501', { id: '501', status: '2', total: '99.00', modified_at: '2026-11-29T07:00:00Z' });
   const listed = await handler(prestaRequest('/ps_own/orders'));
   assert.equal(listed.status, 200);
   assert.equal((await listed.json()).orders[0].id, '501');
@@ -490,9 +528,10 @@ test('organization teammates can access stores and drafts created by another mem
     const url = new URL(input);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
     if (url.pathname === '/rest/v1/organization_members') {
-      if (url.searchParams.get('user_id')) return Response.json([{ organization_id: 'org-shared' }]);
+      if (url.searchParams.get('user_id')) return Response.json([{ organization_id: 'org-shared', role: 'member' }]);
       return Response.json([{ user_id: 'teammate-owner', role: 'owner' }, { user_id: 'owner-1', role: 'member' }]);
     }
+    if (url.pathname === '/rest/v1/stores') return Response.json([{ id: 'shared', organization_id: 'org-shared' }]);
     throw new Error(`Unexpected request ${url}`);
   });
   const products = await handler(request('/wp_team/products'));

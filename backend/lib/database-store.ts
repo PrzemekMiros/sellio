@@ -1,4 +1,5 @@
 /** Server-only storage. Route handlers retain responsibility for user/organization authorization. */
+import { openIntegration, sealIntegration } from './integration-secrets.ts';
 export type WriteOptions = { onlyIfNew?: boolean; onlyIfMatch?: string };
 export type RecordPage = { blobs: Array<{ key: string }> };
 
@@ -12,7 +13,12 @@ export async function databaseRequest(path: string, init: RequestInit = {}, fetc
   if (!secret.startsWith('sb_secret_')) headers.set('Authorization', `Bearer ${secret}`);
   headers.set('Content-Type', 'application/json');
   const response = await fetcher(`${base}/rest/v1/${path}`, { ...init, headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error(`Magazyn Supabase: HTTP ${response.status}. Sprawdź migrację bazy i konfigurację serwera.`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const conflicts = ['idempotency_key_conflict', 'operation_in_progress_conflict', 'ambiguous_organization', 'publication_changed'];
+    if (conflicts.includes(body?.message)) throw Object.assign(new Error('Operation conflict'), { code: body.message });
+    throw new Error(`Magazyn Supabase: HTTP ${response.status}. Sprawdź migrację bazy i konfigurację serwera.`);
+  }
   return response;
 }
 
@@ -26,7 +32,7 @@ export class DatabaseStore {
   async getWithMetadata(key: string, _options?: { type?: string }) {
     const response = await databaseRequest(this.query({ record_key: `eq.${key}`, select: 'payload,version', limit: '1' }), {}, this.fetcher);
     const rows = await response.json() as Array<{ payload: any; version: string }>;
-    return rows[0] ? { data: rows[0].payload, etag: rows[0].version, metadata: {} } : null;
+    return rows[0] ? { data: openIntegration(this.name, key, rows[0].payload), etag: rows[0].version, metadata: {} } : null;
   }
   async get(key: string, options?: { type?: string }) {
     const row = await this.getWithMetadata(key);
@@ -51,7 +57,7 @@ export class DatabaseStore {
         const rows = await response.json() as Array<{ record_key: string; payload: any }>;
         if (!Array.isArray(rows)) throw new Error('Magazyn Supabase zwrócił nieprawidłową listę rekordów.');
         if (!rows.length) break;
-        for (const row of rows) result.set(row.record_key, row.payload);
+        for (const row of rows) result.set(row.record_key, openIntegration(this.name, row.record_key, row.payload));
         offset += rows.length;
         if (offset >= batch.length) break;
       }
@@ -62,7 +68,7 @@ export class DatabaseStore {
   async setJSON(key: string, value: unknown, options: WriteOptions = {}) {
     if (options.onlyIfNew && options.onlyIfMatch) throw new Error('Sprzeczne warunki zapisu.');
     const response = await databaseRequest('rpc/write_app_record', {
-      method: 'POST', body: JSON.stringify({ p_namespace: this.name, p_key: key, p_payload: value,
+      method: 'POST', body: JSON.stringify({ p_namespace: this.name, p_key: key, p_payload: sealIntegration(this.name, key, value),
         p_only_if_new: options.onlyIfNew ?? false, p_expected_version: options.onlyIfMatch ?? null }),
     }, this.fetcher);
     return await response.json() as { modified: boolean; etag?: string };

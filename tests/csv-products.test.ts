@@ -5,7 +5,7 @@ import { parseProductCSV, csvCatalogProduct } from '../src/lib/csv-products.ts';
 test('WooCommerce maps localized export and falls back to stable product ID', () => {
   const result = parseProductCSV('Identyfikator;SKU;Nazwa;Kategoria;Cena;Stan magazynowy;Obrazki;Opis\n42;;Kubek;Akcesoria;12,90;3;"https://example.com/a.jpg, https://example.com/b.jpg";<p>Opis</p>', 'woocommerce');
   assert.equal(result.errors.length, 0);
-  assert.deepEqual([result.rows[0].product.sku, result.rows[0].product.category, result.rows[0].product.regular_price, result.rows[0].product.stock_quantity, result.rows[0].product.image, result.rows[0].product.description], ['woocommerce-42', 'Akcesoria', '12.90', 3, 'https://example.com/a.jpg', 'Opis']);
+  assert.deepEqual([result.rows[0].product.sku, result.rows[0].product.category, result.rows[0].product.regular_price, result.rows[0].product.stock_quantity, result.rows[0].product.image, result.rows[0].product.description], ['woocommerce-42', 'Akcesoria', '12.90', 3, 'https://example.com/a.jpg', '<p>Opis</p>']);
 });
 
 test('PrestaShop prioritizes gross retail price and actual stock over legacy fields', () => {
@@ -13,7 +13,8 @@ test('PrestaShop prioritizes gross retail price and actual stock over legacy fie
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].product.regular_price, '12.45');
   assert.equal(result.rows[0].product.stock_quantity, 5);
-  assert.equal(result.errors[0].status, 'skipped');
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.rows[0].product.images.length, 2);
 });
 
 test('Custom columns require explicit valid mapping and retain leading SKU zeroes', () => {
@@ -40,7 +41,7 @@ test('CSV reports invalid rows and duplicates while preserving valid products', 
 });
 test('CSV descriptions stay plain text and unsafe image schemes are rejected', () => {
   const result = parseProductCSV('sku\tname\topis\na\tProduct\t<script>alert(1)</script>');
-  assert.equal(csvCatalogProduct(result.rows[0].product, 'id').description, '&lt;script&gt;alert(1)&lt;/script&gt;');
+  assert.equal(csvCatalogProduct(result.rows[0].product, 'id').description, '');
   assert.equal(parseProductCSV('sku;name;image\na;Product;javascript:alert(1)').errors.length, 1);
 });
 test('CSV category is exposed in the catalog product', () => {

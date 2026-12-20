@@ -206,8 +206,10 @@ export function initAllegroListing() {
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
-      const selectedStore = storePicker?.value ? stores.find(item => item.id === storePicker!.value) : undefined;
+      const selectedStore = storePicker?.value ? stores.find(item => item.id === storePicker!.value) : store;
       store = selectedStore;
+      if (!stores.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
+      if (!selectedStore) { products = []; drafts = new Map(); feedback('Wybierz jeden magazyn, aby bezpiecznie przygotować i opublikować oferty.'); return; }
       const sources = selectedStore ? [selectedStore] : stores;
       if (!sources.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const collected: Product[] = [], collectedDrafts = new Map<string, AllegroDraft>();
@@ -531,6 +533,25 @@ export function initAllegroListing() {
   get('retry-batch').addEventListener('click', () => { if (retryBatch) void runBatch(retryBatch.action, [...retryBatch.ids]); });
   get('select-filtered').addEventListener('click', () => { for (const product of filtered()) selected.add(String(product.id)); render(); });
   get('clear-selection').addEventListener('click', () => { selected.clear(); render(); });
+  let productStoreId = '';
+  function syncStorePicker() {
+    storePicker = root!.querySelector<HTMLSelectElement>('[data-products-store-native]');
+      if (storePicker) {
+        const select = storePicker; select.replaceChildren();
+        select.add(new Option('Wybierz magazyn', ''));
+        if (!stores.length) select.options[0].textContent = 'Brak połączonych magazynów';
+        for (const entry of stores) {
+          const provider = entry.provider === 'subiekt' ? 'Subiekt GT' : entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
+          const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
+          const date = entry.created_at ? new Date(entry.created_at) : null;
+          const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';
+          const source = entry.id === productStoreId && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
+          select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
+        }
+        select.value = store?.id || '';
+        window.dispatchEvent(new CustomEvent('allegro:filters-stores', { detail: { selected: store?.id || '', stores: [...select.options].slice(1).map(option => ({ value: option.value, label: option.textContent || option.value })) } }));
+      }
+  }
   let filtersBound = false;
   const bindFilters = () => {
   if (filtersBound || !root.querySelector('[data-products-filters] input') || !root.querySelector('[data-products-stock-native]')) return;
@@ -546,6 +567,7 @@ export function initAllegroListing() {
       page = 1; render();
     });
     storePicker?.addEventListener('change', () => { writeTablePreference('store', storePicker!.value); store = stores.find(item => item.id === storePicker!.value); void loadCatalog(); });
+    syncStorePicker();
     render();
   };
   bindFilters();
@@ -564,6 +586,7 @@ export function initAllegroListing() {
         .filter(entry => ['woocommerce', 'prestashop', 'csv', 'subiekt'].includes(entry.provider || ''))
         .map(entry => ({ ...entry, credentials: { ...entry.credentials, backend_url: entry.credentials?.backend_url || location.origin } }));
       const productStore = savedStores.find(entry => entry.provider === 'woocommerce');
+      productStoreId = productStore?.id || '';
       const hiddenIds = new Set(['55963a29-fb18-48d6-bc74-6da746d11b92', 'cf2c43f2-b79a-400d-bca4-d8a1d521f786', '53a3eb8c-d092-48e4-bc71-6dd5d70a1bc9', 'e22339cf-5aa3-45c9-80fb-a86e9a086e2f']);
       const catalogs = new Map<string, AllegroStore>();
       for (const entry of savedStores) {
@@ -574,24 +597,9 @@ export function initAllegroListing() {
       }
       stores = [...catalogs.values()]; store = undefined;
       const requestedStore = pendingStoreId ? stores.find(item => item.id === pendingStoreId || item.external_id === pendingStoreId) : undefined;
-      storePicker = root!.querySelector<HTMLSelectElement>('[data-products-store-native]');
-      if (storePicker) {
-        const select = storePicker; select.replaceChildren();
-        select.add(new Option('Wszystkie magazyny', ''));
-        if (!stores.length) select.options[0].textContent = 'Brak połączonych magazynów';
-        for (const entry of stores) {
-          const provider = entry.provider === 'subiekt' ? 'Subiekt GT' : entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
-          const duplicateName = stores.filter(other => other.name === entry.name).length > 1;
-          const date = entry.created_at ? new Date(entry.created_at) : null;
-          const details = duplicateName ? ` · ${entry.site_url}${date && !Number.isNaN(date.getTime()) ? ` · ${date.toLocaleString('pl-PL')}` : ''}` : '';
-          const source = entry.id === productStore?.id && stores.length > 1 ? ' · katalog z zakładki Produkty' : '';
-          select.add(new Option(entry.provider === 'csv' ? 'Produkty bez sklepu' : `${provider} · ${entry.name}${details}${source}`, entry.id));
-        }
-        const savedStore = readTablePreference('store', '');
-        select.value = requestedStore?.id || (stores.some(item => item.id === savedStore) ? savedStore : '');
-        store = stores.find(item => item.id === select.value);
-        window.dispatchEvent(new CustomEvent('allegro:filters-stores', { detail: { stores: [...select.options].slice(1).map(option => ({ value: option.value, label: option.textContent || option.value })) } }));
-      }
+      const savedStore = readTablePreference('store', '');
+      store = requestedStore || stores.find(item => item.id === savedStore) || (stores.length === 1 ? stores[0] : undefined);
+      syncStorePicker();
       await loadCatalog();
       if (pendingProductId) {
         const pendingProduct = products.find(item => String(item.id) === pendingProductId && (!pendingStoreId || item.__storeId === requestedStore?.id || item.__storeId === pendingStoreId));

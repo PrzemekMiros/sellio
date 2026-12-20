@@ -6,12 +6,43 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: ({ name }
   assert.ok(['sellio-connector', 'sellio-allegro', 'sellio-ebay', 'sellio-ai', 'sellio-mailboxes'].includes(name), 'namespace must be allowed by app_records_namespace_check');
   return {
     get: async (key: string) => records.get(key) ?? null,
+    getMany: async (keys: string[]) => new Map(keys.filter(key => records.has(key)).map(key => [key, records.get(key)])),
     setJSON: async (key: string, value: any) => { records.set(key, value); },
     list: async ({ prefix }: { prefix: string }) => ({ blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }),
   };
 } } });
 const { importAllegroOrders, listAllegroOrders } = await import('../backend/lib/allegro-orders.ts');
 beforeEach(() => records.clear());
+
+test('a removed checkout form records an exception and atomically advances to the following event', async () => {
+  const commits: Record<string, any>[] = [];
+  records.set('sync:owner:seller', { eventId: 'old', snapshotAt: new Date().toISOString() });
+  const service = { status: async () => ({ connected: true, account: { id: 'seller' } }), api: async (_account: string, path: string) => {
+    if (path.includes('/events?')) return Response.json({ events: [{ id: 'removed', checkoutForm: { id: 'gone' } }, { id: 'next', checkoutForm: { id: 'present' } }] });
+    if (path.endsWith('/gone')) return Response.json({}, { status: 404 });
+    if (path.endsWith('/present')) return Response.json({ id: 'present' });
+    throw new Error(`Unexpected request ${path}`);
+  } };
+  await importAllegroOrders(service as any, 'owner', { sellerId: 'seller', strict: true, guard: () => {},
+    write: async (key, value) => { records.set(key, value); },
+    commitEvent: async batch => { commits.push(batch); for (const [key, value] of Object.entries(batch)) records.set(key, value); },
+  });
+  assert.equal(commits.length, 2);
+  assert.equal(commits[0]['exception:owner:seller:removed'].reason, 'checkout_form_removed');
+  assert.equal(commits[0]['sync:owner:seller'].eventId, 'removed');
+  assert.equal(commits[1]['order:owner:seller:present'].id, 'present');
+  assert.equal(records.get('sync:owner:seller').eventId, 'next');
+});
+
+test('incremental imports do not move the periodic snapshot timestamp', async () => {
+  const snapshotAt = new Date(Date.now() - 3_600_000).toISOString();
+  records.set('sync:owner:seller', { snapshotAt });
+  const service = { status: async () => ({ connected: true, account: { id: 'seller' } }), api: async (_account: string, path: string) => {
+    assert.ok(path.startsWith('/order/events?')); return Response.json({ events: [] });
+  } };
+  await importAllegroOrders(service as any, 'owner', { sellerId: 'seller', strict: true, guard: () => {}, write: async (key, value) => { records.set(key, value); } });
+  assert.equal(records.get('sync:owner:seller').snapshotAt, snapshotAt);
+});
 
 test('durable import resumes snapshot checkpoint and never advances a failed event', async () => {
   const paths: string[] = [];

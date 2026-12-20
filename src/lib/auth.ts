@@ -6,6 +6,23 @@ export const supabaseKey = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ''
 const storageKey = 'sellio-auth-session';
 let client: SupabaseClient | undefined;
 let refreshing: Promise<string> | undefined;
+let choosingOrganization: Promise<string | null> | undefined;
+function chooseOrganization(ids: string[]) {
+  return choosingOrganization ??= new Promise<string | null>(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'integration-picker';
+    const title = document.createElement('h2'); title.id = 'organization-picker-title'; title.textContent = 'Wybierz aktywną firmę';
+    dialog.setAttribute('aria-labelledby', title.id);
+    const select = document.createElement('select'); select.setAttribute('aria-label', 'Firma');
+    for (const id of ids) select.add(new Option(id, id));
+    const confirm = document.createElement('button'); confirm.type = 'button'; confirm.textContent = 'Wybierz firmę';
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Anuluj';
+    const finish = (id: string | null) => { if (id) sessionStorage.setItem('sellnexo-active-organization', id); dialog.close(); dialog.remove(); choosingOrganization = undefined; resolve(id); };
+    confirm.onclick = () => finish(select.value); cancel.onclick = () => finish(null);
+    dialog.oncancel = event => { event.preventDefault(); finish(null); };
+    dialog.append(title, select, confirm, cancel); document.body.append(dialog); dialog.showModal(); select.focus();
+  });
+}
 
 export function isDemo() {
   return typeof window !== 'undefined' && /^\/demo(?:\/|$)/.test(window.location.pathname);
@@ -70,13 +87,24 @@ export async function authenticatedFetch(url: string, init: RequestInit = {}) {
   if (['https://allsellio.netlify.app', 'https://sellnexo.pl'].includes(target.origin) && /^\/(?:v1|api)\//.test(target.pathname)) {
     url = `${location.origin}${target.pathname}${target.search}`;
   }
+  const commandId = crypto.randomUUID();
   const send = (token: string) => {
     const headers = new Headers(init.headers);
+    if (init.method && !['GET', 'HEAD'].includes(init.method.toUpperCase()) && !headers.has('Idempotency-Key')) headers.set('Idempotency-Key', commandId);
     headers.set('Authorization', `Bearer ${token}`);
+    const organization = sessionStorage.getItem('sellnexo-active-organization');
+    if (organization) headers.set('X-Organization-Id', organization);
     return fetch(url, { ...init, headers });
   };
   const token = await accessToken();
   const response = await send(token);
+  if (response.status === 409 || response.status === 403) {
+    const data = await response.clone().json().catch(() => null);
+    if (['organization_required', 'organization_access_denied'].includes(data?.code) && Array.isArray(data.organizations) && data.organizations.length && data.organizations.every((id: unknown) => typeof id === 'string')) {
+      sessionStorage.removeItem('sellnexo-active-organization');
+      if (await chooseOrganization(data.organizations)) return send(token);
+    }
+  }
   if (response.status !== 401) return response;
   return send(await renewedToken(token));
   }).finally(() => {

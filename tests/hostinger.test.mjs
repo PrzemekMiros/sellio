@@ -56,9 +56,13 @@ test('separate built artifacts enforce public/panel ownership and preserve CSP, 
   assert.match(await md.text(), /^Source:/);
   const html = await fetch(`${panel}/admin/zadania`);
   assert.equal(html.status, 200); assert.equal(html.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert.match(html.headers.get('cache-control'), /no-store/);
   const text = await html.text(); assert.match(text, /Centrum zadań/);
   const asset = text.match(/src="([^" ]+\.js)"/);
-  assert.ok(asset); assert.equal((await fetch(`${panel}${asset[1]}`)).status, 200);
+  assert.ok(asset);
+  const assetResponse = await fetch(`${panel}${asset[1]}`);
+  assert.equal(assetResponse.status, 200);
+  assert.match(assetResponse.headers.get('cache-control'), /immutable/);
   assert.match(await (await fetch(`${panel}/robots.txt`)).text(), /Disallow: \//);
   assert.equal((await fetch(`${panel}/sitemap.xml`)).status, 404);
   assert.equal((await fetch(`${site}/.env`)).status, 404);

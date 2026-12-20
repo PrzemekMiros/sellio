@@ -9,13 +9,14 @@ let role = 'member';
 let mutations: string[];
 beforeEach(() => {
   actor = 'member'; role = 'member'; mutations = [];
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
   process.env.PUBLIC_SUPABASE_URL = 'https://database.example.invalid';
   process.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'test-publishable-key';
   mock.method(globalThis, 'fetch', async (input: string | URL) => {
     const url = new URL(input);
     if (url.pathname === '/auth/v1/user') return Response.json({ id: actor });
     if (url.pathname === '/rest/v1/organization_members') return Response.json(url.searchParams.has('user_id')
-      ? [{ organization_id: 'team' }]
+      ? [{ organization_id: 'team', role: actor === 'owner' ? 'owner' : role }]
       : [{ user_id: 'owner', role: 'owner' }, { user_id: 'member', role }]);
     throw new Error('Unexpected network request');
   });

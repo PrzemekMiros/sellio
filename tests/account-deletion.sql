@@ -13,6 +13,9 @@ insert into public.stores(organization_id,provider,name,external_id) values
  ('10000000-0000-0000-0000-000000000011','woocommerce','Delete','delete-store'),
  ('20000000-0000-0000-0000-000000000022','woocommerce','Keep','keep-store');
 insert into public.app_records(namespace,record_key,payload) values
+ ('sellio-ai','responder:10000000-0000-0000-0000-000000000001','{}'),
+ ('sellio-connector','packing:store:delete-store','{}'),
+ ('sellio-connector','packing:allegro:10000000-0000-0000-0000-000000000001:seller-A','{}'),
  ('sellio-connector','store:delete-store','{}'),
  ('sellio-connector','product:delete-store:1','{}'),
  ('sellio-connector','event:test-delete','{"store_id":"delete-store"}'),
@@ -49,7 +52,7 @@ do $$ begin
   exception when raise_exception then
     if sqlerrm <> 'Remove other organization members before deleting the owner' then raise; end if;
   end;
-  if (select count(*) from public.app_records) <> 23 then raise exception 'TEST: data changed after blocked deletion'; end if;
+  if (select count(*) from public.app_records) <> 26 then raise exception 'TEST: data changed after blocked deletion'; end if;
 end $$;
 delete from public.organization_members where organization_id='10000000-0000-0000-0000-000000000011' and role='member';
 
@@ -62,7 +65,7 @@ do $$ begin
     raise exception 'TEST: foreign key should block deletion';
   exception when foreign_key_violation then null;
   end;
-  if (select count(*) from public.app_records) <> 23 then raise exception 'TEST: cleanup was not rolled back'; end if;
+  if (select count(*) from public.app_records) <> 26 then raise exception 'TEST: cleanup was not rolled back'; end if;
   if not exists(select 1 from public.organizations where name='Delete') then raise exception 'TEST: organization lost after rollback'; end if;
 end $$;
 drop table public.test_account_dependency;
