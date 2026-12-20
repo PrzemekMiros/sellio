@@ -117,9 +117,9 @@ function AIDescriptionModalContent() {
           </Form>
           {notice && <Alert style={{ marginTop: token.margin }} type="success" message={notice} role="status" />}
           {result && <Row gutter={[token.margin, token.margin]} style={{ marginTop: token.margin }} data-ai-preview>
-            {result.shortDescription !== undefined && <Col xs={24} md={9}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
-            <Col xs={24} md={15}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
-            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col xs={24} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
+            {result.shortDescription !== undefined && <Col xs={24} md={12} lg={6}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
+            <Col xs={24} md={12} lg={6}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
+            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col xs={24} md={12} lg={6} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
           </Row>}
         </Card>
       </>}

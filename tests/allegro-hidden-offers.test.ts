@@ -4,27 +4,37 @@ import { hideEndedOffer, listVisibleOffers } from '../backend/lib/allegro-hidden
 import type { DatabaseStore } from '../backend/lib/database-store.ts';
 import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
-function fixture() {
+function fixture(size = 105) {
   const records = new Map<string, any>();
-  const rows = Array.from({ length: 105 }, (_, index) => ({ id: String(index + 1), name: `Oferta ${index + 1}`, publication: { status: 'ENDED' } }));
+  const rows = Array.from({ length: size }, (_, index) => ({ id: String(index + 1), name: `Oferta ${index + 1}`, external: { id: `SKU-${index + 1}` }, publication: { status: 'ENDED' } }));
+  const calls: string[] = [], lists: string[] = [];
   const store = {
     setJSON: async (key: string, value: any) => { records.set(key, value); },
-    list: async ({ prefix }: { prefix: string }) => ({ blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }),
+    get: async (key: string) => records.get(key),
+    delete: async (key: string) => { records.delete(key); },
+    list: async ({ prefix }: { prefix: string }) => {
+      lists.push(prefix);
+      return { blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) };
+    },
   } as unknown as DatabaseStore;
   const service = { api: async (_account: string, path: string, init?: RequestInit) => {
+    calls.push(path);
     assert.ok(!init?.method || init.method === 'GET', 'Must never write to Allegro');
+    const url = new URL(path, 'https://provider.test'), query = url.searchParams;
+    if (url.pathname === '/sale/offers') {
+      const ids = query.getAll('offer.id'), signatures = query.getAll('external.id');
+      const filtered = rows.filter(row => (!query.get('publication.status') || row.publication.status === query.get('publication.status'))
+        && (!ids.length || ids.includes(row.id))
+        && (!signatures.length || signatures.includes(row.external.id))
+        && (!query.get('name') || row.name === query.get('name')));
+      const offset = Number(query.get('offset')) || 0, limit = Number(query.get('limit')) || 50;
+      return Response.json({ offers: filtered.slice(offset, offset + limit), totalCount: filtered.length });
+    }
     const row = rows.find(row => path.endsWith(`/${row.id}`));
     return Response.json(row || {}, { status: row ? 200 : 404 });
   } } as unknown as AllegroOAuth;
-  const load = async (_store: DatabaseStore, _service: AllegroOAuth, _account: string, request: Request) => {
-    const query = new URL(request.url).searchParams;
-    const filtered = rows.filter(row => (!query.get('status') || row.publication.status === query.get('status')) && (!query.get('phrase') || row.name === query.get('phrase')));
-    const offset = Number(query.get('offset')) || 0, limit = Number(query.get('limit')) || 50;
-    return { offers: filtered.slice(offset, offset + limit), totalCount: filtered.length,
-      ...(query.get('counts') === 'true' ? { statusCounts: { ENDED: rows.filter(row => row.publication.status === 'ENDED').length } } : {}) };
-  };
-  const list = (params = '', account = 'owner') => listVisibleOffers(store, service, account, new Request(`https://example.test/offers?counts=true&status=ENDED&${params}`), load);
-  return { rows, records, store, service, list };
+  const list = (params = '', account = 'owner') => listVisibleOffers(store, service, account, new Request(`https://example.test/offers?counts=true&status=ENDED&${params}`));
+  return { rows, records, store, service, list, calls, lists };
 }
 
 test('ended removal persists, is idempotent and only affects the owning account', async () => {
@@ -61,7 +71,7 @@ test('active or missing offers cannot be removed; reactivated offers are visible
   await assert.rejects(hideEndedOffer(f.store, f.service, 'owner', '999'), { status: 404 });
   const all = await f.list();
   assert.equal(all.statusCounts?.ENDED, 104);
-  const visible = await listVisibleOffers(f.store, f.service, 'owner', new Request('https://example.test/offers?status=ACTIVE'), async () => ({ offers: [f.rows[0]], totalCount: 1 }));
+  const visible = await listVisibleOffers(f.store, f.service, 'owner', new Request('https://example.test/offers?status=ACTIVE'));
   assert.equal(visible.offers[0].id, '1');
 });
 
@@ -70,4 +80,138 @@ test('failed persistence is reported instead of pretending the offer was removed
   f.store.setJSON = async () => { throw new Error('Storage unavailable'); };
   await assert.rejects(hideEndedOffer(f.store, f.service, 'owner', '1'), /Storage unavailable/);
   assert.equal((await f.list()).totalCount, 105);
+});
+
+for (const size of [1000, 10000]) {
+  for (const [hidden, pending] of [[false, false], [true, false], [true, true]]) {
+    test(`bounded first page: ${size} offers, hidden=${hidden}, pending=${pending}`, async () => {
+      const f = fixture(size);
+      if (hidden) f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+      if (pending) f.records.set('allegro-pending:owner:1010101', { id: '1010101', offer: { id: '1010101' } });
+      const request = new Request('https://example.test/offers?status=ENDED&limit=50');
+      const result = await listVisibleOffers(f.store, f.service, 'owner', request);
+      assert.equal(result.offers.length, 50);
+      assert.equal(result.offers[0].id, hidden ? '2' : '1');
+      assert.equal(result.totalCount, size - Number(hidden));
+      assert.equal(f.lists.filter(prefix => prefix.startsWith('allegro-pending:')).length, 1);
+      assert.ok(f.calls.length <= 1 + Number(hidden) + Number(pending), f.calls.join('\n'));
+      console.log(JSON.stringify({ size, hidden, pending, apiReads: f.calls.length }));
+      f.calls.length = 0;
+      await listVisibleOffers(f.store, f.service, 'owner', request);
+      assert.ok(f.calls.length <= 1 + Number(pending), 'hidden count read is cached separately');
+    });
+  }
+}
+
+test('hidden and queued rows share one pagination pass and do not subtract twice', async () => {
+  const f = fixture(1000);
+  for (const id of ['1', '50', '51', '100', '999']) f.records.set(`allegro-hidden-ended:owner:${id}`, { id });
+  f.records.set('allegro-pending:owner:50', { id: '50', offer: f.rows[49] });
+  const all: string[] = [];
+  for (let offset = 0; offset < 1000; offset += 50) {
+    const page = await listVisibleOffers(f.store, f.service, 'owner', new Request(`https://example.test/offers?status=ENDED&offset=${offset}&limit=50`));
+    assert.equal(page.totalCount, 995);
+    all.push(...page.offers.map((row: any) => row.id));
+  }
+  assert.equal(new Set(all).size, 995);
+  assert.equal(all.length, 995);
+  assert.deepEqual(all, f.rows.filter(row => !['1', '50', '51', '100', '999'].includes(row.id)).map(row => row.id));
+  const ended = await f.list();
+  assert.equal(ended.statusCounts.ENDED, 995);
+  assert.equal(ended.statusCounts.ACTIVATING, 1);
+});
+
+test('a hidden offer outside the first page adjusts totals without a catalog scan', async () => {
+  const f = fixture(10000);
+  f.records.set('allegro-hidden-ended:owner:9999', { id: '9999' });
+  const page = await listVisibleOffers(f.store, f.service, 'owner', new Request('https://example.test/offers?status=ENDED'));
+  assert.equal(page.totalCount, 9999);
+  assert.equal(page.offers[0].id, '1');
+  assert.equal(f.calls.length, 2);
+});
+
+test('hidden counters honor phrase, exact SKU filters, missing and reactivated offers', async () => {
+  const f = fixture();
+  for (const id of ['1', '2', '99999']) f.records.set(`allegro-hidden-ended:owner:${id}`, { id });
+  f.rows[1].publication.status = 'ACTIVE';
+  assert.equal((await f.list('phrase=Oferta%201')).totalCount, 0);
+  assert.equal((await f.list('external.id=SKU-1')).totalCount, 0);
+  assert.equal((await f.list('external.id=SKU-3')).totalCount, 1);
+  const page = await f.list();
+  assert.equal(page.totalCount, 103);
+  assert.equal(page.statusCounts.ENDED, 103);
+  f.calls.length = 0;
+  await f.list();
+  assert.equal(f.calls.length, 1, 'warm badges and hidden counts do not rescan the seller catalog');
+});
+
+test('hidden count failures do not cache a false count or reveal hidden rows', async () => {
+  const f = fixture();
+  f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+  const api = f.service.api.bind(f.service);
+  f.service.api = async () => Response.json({}, { status: 503 });
+  await assert.rejects(f.list());
+  f.service.api = api;
+  assert.equal((await f.list()).totalCount, 104);
+});
+
+test('a small search matching both title and SKU counts each offer once', async () => {
+  const f = fixture();
+  f.rows[0].name = 'SKU-1';
+  f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+  const result = await f.list('phrase=SKU-1');
+  assert.equal(result.offers.length, 0);
+  assert.equal(result.totalCount, 0);
+  assert.equal((await f.list('phrase=1')).totalCount, 0);
+});
+
+test('many hidden IDs are batched and the reader stops after filling the page', async () => {
+  const f = fixture(1000);
+  for (let id = 1; id <= 250; id++) f.records.set(`allegro-hidden-ended:owner:${id}`, { id: String(id) });
+  const page = await listVisibleOffers(f.store, f.service, 'owner', new Request('https://example.test/offers?status=ENDED&limit=50'));
+  assert.equal(page.totalCount, 750);
+  assert.deepEqual(page.offers.map((row: any) => row.id), Array.from({ length: 50 }, (_, i) => String(i + 251)));
+  assert.equal(f.calls.filter(path => path.includes('offer.id=')).length, 3);
+  assert.equal(f.calls.filter(path => !path.includes('offer.id=')).length, 3);
+});
+
+test('queue additions and native offers keep stable pagination in the all-status view', async () => {
+  const f = fixture(105);
+  f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+  f.records.set('allegro-pending:owner:2', { id: '2', offer: f.rows[1] });
+  const ids: string[] = [];
+  for (let offset = 0; offset < 150; offset += 50) {
+    const page = await listVisibleOffers(f.store, f.service, 'owner', new Request(`https://example.test/offers?offset=${offset}&limit=50`));
+    assert.equal(page.totalCount, 104);
+    ids.push(...page.offers.map((row: any) => row.id));
+  }
+  assert.deepEqual(ids, f.rows.slice(1).map(row => row.id));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('new hidden IDs invalidate count keys and simultaneous requests share count reads', async () => {
+  const f = fixture(1000);
+  f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+  const request = new Request('https://example.test/offers?status=ENDED');
+  await Promise.all(Array.from({ length: 5 }, () => listVisibleOffers(f.store, f.service, 'owner', request)));
+  assert.equal(f.calls.filter(path => path.includes('offer.id=')).length, 1);
+  f.calls.length = 0;
+  f.records.set('allegro-hidden-ended:owner:2', { id: '2' });
+  const page = await listVisibleOffers(f.store, f.service, 'owner', request);
+  assert.equal(page.totalCount, 998);
+  assert.equal(page.offers[0].id, '3');
+  assert.equal(f.calls.filter(path => path.includes('offer.id=')).length, 1);
+});
+
+test('hidden count cache expires and refreshes reactivated offers', async () => {
+  const f = fixture();
+  f.records.set('allegro-hidden-ended:owner:1', { id: '1' });
+  const request = new Request('https://example.test/offers?status=ENDED');
+  assert.equal((await listVisibleOffers(f.store, f.service, 'owner', request)).totalCount, 104);
+  f.rows[0].publication.status = 'ACTIVE';
+  const now = Date.now;
+  try {
+    const time = now(); Date.now = () => time + 31_000;
+    assert.equal((await listVisibleOffers(f.store, f.service, 'owner', request)).totalCount, 104);
+  } finally { Date.now = now; }
 });

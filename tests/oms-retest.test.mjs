@@ -539,3 +539,21 @@ test('N5 / disconnect API delegates atomic order and packing cleanup to the data
   assert.equal(response.status,200,await response.text());
   assert.equal((await sql("select record_key from app_records where record_key like '%disconnect%'")).length,0);
 }));
+
+// Regression supplied with Sellnexo-weryfikacja-10ec0bce.zip, extended for tenant isolation.
+test('hidden offer records are removed with their account and preserved for other owners',()=>isolate(async()=>{
+  const {hideEndedOffer}=await import('../backend/lib/allegro-hidden-offers.ts');
+  const other='00000000-0000-4000-8000-000000000099';
+  await sql('insert into auth.users(id,email) values ($1,$2)',[other,'hidden-other@example.invalid']);
+  const sink={setJSON:async(k,v)=>sql("select write_app_record('sellio-connector',$1,$2::jsonb)",[k,JSON.stringify(v)])};
+  const provider={api:async()=>Response.json({publication:{status:'ENDED'}})};
+  await hideEndedOffer(sink,provider,user,'987');
+  await hideEndedOffer(sink,provider,other,'987');
+  await sql('delete from auth.users where id=$1',[user]);
+  const rows=await sql("select record_key from app_records where namespace='sellio-connector' and record_key like 'allegro-hidden-ended:%'");
+  assert.deepEqual(rows,[{record_key:`allegro-hidden-ended:${other}:987`}]);
+  const audit=await sql("select * from audit_orphan_records() where kind='hidden_offer_account_missing'");
+  assert.equal(Number(audit[0].records),0);
+  await sql("select write_app_record('sellio-connector',$1,'{}')",[`allegro-hidden-ended:${user}:988`]);
+  assert.equal(Number((await sql("select * from audit_orphan_records() where kind='hidden_offer_account_missing'"))[0].records),1);
+}));

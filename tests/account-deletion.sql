@@ -34,6 +34,8 @@ insert into public.app_records(namespace,record_key,payload) values
  ('sellio-allegro','sync:10000000-0000-0000-0000-000000000001','{}'),
  ('sellio-allegro','sync:10000000-0000-0000-0000-000000000001:seller-B','{}'),
  ('sellio-connector','allegro-offer-source:10000000-0000-0000-0000-000000000001:offer-1','{}'),
+ ('sellio-connector','allegro-hidden-ended:10000000-0000-0000-0000-000000000001:987','{"id":"987","hiddenAt":"2026-12-20"}'),
+ ('sellio-connector','allegro-hidden-ended:20000000-0000-0000-0000-000000000002:987','{"id":"987"}'),
  ('sellio-connector','allegro-pending:10000000-0000-0000-0000-000000000001:offer-1','{}'),
  ('sellio-mailboxes','mailbox:10000000-0000-0000-0000-000000000001','{}'),
  ('sellio-mailboxes','mailbox:20000000-0000-0000-0000-000000000002','{}'),
@@ -52,7 +54,7 @@ do $$ begin
   exception when raise_exception then
     if sqlerrm <> 'Remove other organization members before deleting the owner' then raise; end if;
   end;
-  if (select count(*) from public.app_records) <> 26 then raise exception 'TEST: data changed after blocked deletion'; end if;
+  if (select count(*) from public.app_records) <> 28 then raise exception 'TEST: data changed after blocked deletion'; end if;
 end $$;
 delete from public.organization_members where organization_id='10000000-0000-0000-0000-000000000011' and role='member';
 
@@ -65,14 +67,14 @@ do $$ begin
     raise exception 'TEST: foreign key should block deletion';
   exception when foreign_key_violation then null;
   end;
-  if (select count(*) from public.app_records) <> 26 then raise exception 'TEST: cleanup was not rolled back'; end if;
+  if (select count(*) from public.app_records) <> 28 then raise exception 'TEST: cleanup was not rolled back'; end if;
   if not exists(select 1 from public.organizations where name='Delete') then raise exception 'TEST: organization lost after rollback'; end if;
 end $$;
 drop table public.test_account_dependency;
 delete from auth.users where id='10000000-0000-0000-0000-000000000001';
 do $$ begin
   if not public.account_deletion_ready_v2() then raise exception 'TEST: migration not ready'; end if;
-  if (select count(*) from public.app_records) <> 6 then raise exception 'TEST: incorrect record cleanup'; end if;
+  if (select count(*) from public.app_records) <> 7 then raise exception 'TEST: incorrect record cleanup'; end if;
   if exists(select 1 from public.organizations where name='Delete') then raise exception 'TEST: organization remains'; end if;
   if not exists(select 1 from auth.users where email='keep@example.com') then raise exception 'TEST: other account deleted'; end if;
   if not exists(select 1 from public.stores where external_id='keep-store') then raise exception 'TEST: other store deleted'; end if;

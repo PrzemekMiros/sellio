@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
+import { offerReadCaches } from './allegro-offer-cache.ts';
 import { normalizeAllegroDescription } from '../../src/lib/allegro-description.ts';
 
 export const contentVersion = (offer: any) => createHash('sha256').update(JSON.stringify([offer.images, offer.description, offer.productSet, offer.name, offer.sellingMode, offer.parameters])).digest('hex');
@@ -167,7 +168,6 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
     const query = new URLSearchParams({ limit: String(limit), offset: String(Math.floor(Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0)))) });
     const phrase = (url.searchParams.get('phrase') || '').trim().slice(0, 100);
     const signatures = url.searchParams.getAll('external.id').map(value => value.trim()).filter(value => value && value.length <= 100).slice(0, 100);
-    if (phrase && /^\d+$/.test(phrase)) query.set('offer.id', phrase);
     for (const signature of signatures) query.append('external.id', signature);
     const status = url.searchParams.get('status') || '';
     if (status === 'ERROR') {
@@ -180,27 +180,8 @@ export async function manageOffers(service: AllegroOAuth, account: string, reque
       return result;
     }
     if (['ACTIVE', 'INACTIVE', 'ENDED', 'ACTIVATING'].includes(status)) query.set('publication.status', status);
-    let result: any;
-    if (phrase) {
-      // Allegro searches title/offer ID and seller signature (external.id) separately.
-      const byName = new URLSearchParams(query);
-      if (!/^\d+$/.test(phrase)) byName.set('name', phrase);
-      const bySignature = new URLSearchParams(query); bySignature.set('external.id', phrase);
-      const [named, signed] = await Promise.all([
-        service.api(account, `/sale/offers?${byName}`).then(read),
-        service.api(account, `/sale/offers?${bySignature}`).then(read),
-      ]);
-      const offers = new Map<string, any>();
-      for (const offer of [...(named.offers || []), ...(signed.offers || [])]) offers.set(String(offer.id), offer);
-      result = { ...named, offers: [...offers.values()], totalCount: (named.totalCount || 0) + (signed.totalCount || 0) };
-    } else result = await read(await service.api(account, `/sale/offers?${query}`));
-    if (url.searchParams.get('counts') === 'true') {
-      const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
-        try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
-        catch { return [status, null]; }
-      }));
-      result.statusCounts = { ...Object.fromEntries(counts), ERROR: await listOffersWithValidationErrors(service, account).then(offers => offers.length).catch(() => null) };
-    }
+    const result = await readOfferPage(service, account, query, phrase);
+    if (url.searchParams.get('counts') === 'true') result.statusCounts = await getOfferStatusCounts(service, account);
     return result;
   }
   const path = `/sale/product-offers/${id}`;
@@ -254,10 +235,41 @@ export async function listOffersWithValidationErrors(service: AllegroOAuth, acco
   return errored;
 }
 
-async function getOfferStatusCounts(service: AllegroOAuth, account: string, errorCount: number) {
-  const counts = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
-    try { const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`)); return [status, typeof data.totalCount === 'number' ? data.totalCount : null]; }
-    catch { return [status, null]; }
-  }));
-  return { ...Object.fromEntries(counts), ERROR: errorCount };
+const statusCountCaches = offerReadCaches<Record<string, number | null>>();
+async function getOfferStatusCounts(service: AllegroOAuth, account: string, errorCount?: number) {
+  const counts = await statusCountCaches(service).get(account, async () => {
+    const values = await Promise.all(['ACTIVE', 'ENDED', 'ACTIVATING', 'INACTIVE'].map(async status => {
+      const data = await read(await service.api(account, `/sale/offers?limit=1&publication.status=${status}`));
+      return [status, typeof data.totalCount === 'number' ? data.totalCount : null];
+    }));
+    return Object.fromEntries(values);
+  }).catch(() => ({ ACTIVE: null, ENDED: null, ACTIVATING: null, INACTIVE: null }));
+  return { ...counts, ERROR: errorCount ?? await listOffersWithValidationErrors(service, account).then(offers => offers.length).catch(() => null) };
+}
+
+/** Shared native search semantics for normal pages and small ID-restricted count reads. */
+export async function readOfferPage(service: AllegroOAuth, account: string, query: URLSearchParams, phrase = ''): Promise<any> {
+  if (!phrase) return read(await service.api(account, `/sale/offers?${query}`));
+  const byName = new URLSearchParams(query);
+  let nameAllowed = true;
+  if (/^\d+$/.test(phrase)) {
+    const allowed = byName.getAll('offer.id');
+    nameAllowed = !allowed.length || allowed.includes(phrase);
+    byName.set('offer.id', phrase);
+  } else byName.set('name', phrase);
+  const bySignature = new URLSearchParams(query);
+  bySignature.delete('name');
+  const signatures = bySignature.getAll('external.id');
+  // Respect an explicit signature filter rather than replacing it with a different one.
+  const signatureAllowed = !signatures.length || signatures.includes(phrase);
+  bySignature.set('external.id', phrase);
+  const [named, signed] = await Promise.all([
+    nameAllowed ? service.api(account, `/sale/offers?${byName}`).then(read) : Promise.resolve({ offers: [], totalCount: 0 }),
+    signatureAllowed ? service.api(account, `/sale/offers?${bySignature}`).then(read) : Promise.resolve({ offers: [], totalCount: 0 }),
+  ]);
+  const offers = new Map<string, any>();
+  for (const offer of [...(named.offers || []), ...(signed.offers || [])]) offers.set(String(offer.id), offer);
+  const complete = Number(query.get('offset') || 0) === 0
+    && named.offers.length >= named.totalCount && signed.offers.length >= signed.totalCount;
+  return { ...named, offers: [...offers.values()], totalCount: complete ? offers.size : (named.totalCount || 0) + (signed.totalCount || 0) };
 }

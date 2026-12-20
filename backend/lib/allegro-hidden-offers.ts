@@ -14,37 +14,8 @@ export async function hideEndedOffer(store: DatabaseStore, service: AllegroOAuth
   return { pending: false };
 }
 
-export async function listVisibleOffers(store: DatabaseStore, service: AllegroOAuth, account: string, request: Request, load = listOffersWithQueue) {
+export async function listVisibleOffers(store: DatabaseStore, service: AllegroOAuth, account: string, request: Request) {
   const { blobs } = await store.list({ prefix: prefix(account) });
   const hidden = new Set(blobs.map(row => row.key.slice(prefix(account).length)));
-  if (!hidden.size) return load(store, service, account, request);
-  const url = new URL(request.url);
-  const status = url.searchParams.get('status');
-  const visible = (row: any) => row.publication?.status !== 'ENDED' || !hidden.has(String(row.id));
-  const all = async (query: URL) => {
-    const offers: any[] = [];
-    for (let offset = 0; offset < 100000; offset += 100) {
-      const page = new URL(query);
-      page.searchParams.set('offset', String(offset)); page.searchParams.set('limit', '100'); page.searchParams.delete('counts');
-      const data = await load(store, service, account, new Request(page));
-      offers.push(...data.offers);
-      if (data.offers.length < 100 || offset + 100 >= data.totalCount) return [...new Map(offers.map(row => [String(row.id), row])).values()];
-    }
-    throw new AllegroError('Zbyt wiele ofert do odczytu. Zawęź wyszukiwanie.', 422);
-  };
-  const result = await load(store, service, account, request);
-  let ended: any[] | undefined;
-  if (!status || status === 'ENDED') {
-    const rows = (await all(url)).filter(visible);
-    const offset = Math.max(0, Math.min(100000, Math.floor(Number(url.searchParams.get('offset')) || 0)));
-    const limit = Math.max(1, Math.min(100, Math.floor(Number(url.searchParams.get('limit')) || 50)));
-    result.offers = rows.slice(offset, offset + limit); result.totalCount = rows.length;
-    if (status === 'ENDED' && !url.searchParams.get('phrase') && !url.searchParams.has('external.id')) ended = rows;
-  }
-  if (typeof result.statusCounts?.ENDED === 'number') {
-    const query = new URL(url);
-    query.searchParams.set('status', 'ENDED'); query.searchParams.delete('phrase'); query.searchParams.delete('external.id');
-    result.statusCounts.ENDED = (ended ?? (await all(query)).filter(visible)).length;
-  }
-  return result;
+  return listOffersWithQueue(store, service, account, request, hidden);
 }
