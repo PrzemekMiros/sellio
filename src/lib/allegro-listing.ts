@@ -206,7 +206,8 @@ export function initAllegroListing() {
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
-      const selectedStore = storePicker ? stores.find(item => item.id === storePicker.value) : store;
+      const selectedStoreId = storePicker?.value;
+      const selectedStore = selectedStoreId !== undefined ? stores.find(item => item.id === selectedStoreId) : store;
       store = selectedStore;
       if (!stores.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const sources = selectedStore ? [selectedStore] : stores;
