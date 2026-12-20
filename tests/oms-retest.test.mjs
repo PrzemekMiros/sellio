@@ -370,7 +370,7 @@ test('N1 / pakowanie PrestaShop odczytuje EAN wariantu 42:7 mimo istnienia produ
 test('N2 / oferta o zmienionej liczbie zdjęć wymaga weryfikacji po odczycie starej galerii',()=>isolate(async()=>{
   const {contentPatch}=await import('../backend/lib/allegro-management.ts');
   const description={sections:[{items:[{type:'TEXT',content:'<p>Opis produktu</p>'}]}]};
-  const body=contentPatch({images:['https://store.invalid/nowe.png','https://store.invalid/nowe2.png'],description});
+  const body=contentPatch({images:['https://a.allegroimg.com/nowe.png','https://a.allegroimg.com/nowe2.png'],description});
   const old={id:'123',description:body.description,images:['https://store.invalid/stare.png']};
   const {job}=await enqueueOperation(user,user,'allegro.offer.sync','offer:123',{offerId:'123',version:contentVersion(old),body},'seller');
   let patches=0,reads=0;
@@ -400,7 +400,7 @@ test('N3 / brak potwierdzenia listy wariantów nie powinien usuwać wariantu pro
 
 test('N2 / delayed gallery verification reads again without repeating the write',()=>isolate(async()=>{
   const old={id:'123',images:['https://shop.invalid/old.jpg']};
-  const images=['https://shop.invalid/new.jpg','https://shop.invalid/second.jpg'];
+  const images=['https://a.allegroimg.com/new.jpg','https://a.allegroimg.com/second.jpg'];
   const {job}=await enqueueOperation(user,user,'allegro.offer.sync','offer:123',{offerId:'123',version:contentVersion(old),body:{images}},'seller');
   let patches=0, updated=false;
   const provider={status:async()=>({connected:true,account:{id:'seller'}}),api:async(_a,_p,opts={})=>{
@@ -414,6 +414,54 @@ test('N2 / delayed gallery verification reads again without repeating the write'
   await runOperation(await claim(job.id,'allegro.offer.sync'),()=>{},provider);
   assert.equal((await getJob(job.id)).result.verified,true);
   assert.equal(patches,1);
+}));
+
+for (const legacy of [false, true]) test(`image mapping / ${legacy ? 'legacy reconciliation' : 'new update'} verifies gallery and description without replay`,()=>isolate(async()=>{
+  const source='https://shop.invalid/photo.jpg', location='https://a.allegroimg.com/photo';
+  const body={images:[source],description:{sections:[{items:[{type:'TEXT',content:'<p>Opis</p>'},{type:'IMAGE',url:source}]}]}};
+  const expected={images:[location],description:{sections:[{items:[{type:'TEXT',content:'<p>Opis</p>'},{type:'IMAGE',url:location}]}]}};
+  const old={id:'123',images:['https://a.allegroimg.com/old']};
+  const {job}=await enqueueOperation(user,user,'allegro.offer.sync','offer:123',{offerId:'123',version:contentVersion(old),body},'seller');
+  if(legacy) await sql('update jobs set checkpoint=$2::jsonb where id=$1',[job.id,JSON.stringify({sent:true,accepted:true,completed:true,offerId:'123'})]);
+  let uploads=0,patches=0,updated=legacy;
+  const provider={status:async()=>({connected:true,account:{id:'seller'}}),api:async(_a,path,opts={})=>{
+    if(path==='/sale/images') { uploads++;assert.deepEqual(JSON.parse(opts.body),{url:source});return Response.json({location},{status:201}); }
+    if(opts.method==='PATCH') { patches++;assert.deepEqual(JSON.parse(opts.body),expected);return Response.json({id:'123'}); }
+    assert.equal(opts.method,undefined);return Response.json(updated?{id:'123',...expected}:old);
+  }};
+  await runOperation(await claim(job.id,'allegro.offer.sync'),()=>{},provider);
+  if(!legacy) {
+    assert.equal((await getJob(job.id)).status,'retry_wait');
+    updated=true;
+    await sql("update jobs set next_attempt_at=clock_timestamp()-interval '1 second' where id=$1",[job.id]);
+    await runOperation(await claim(job.id,'allegro.offer.sync'),()=>{},provider);
+  }
+  assert.equal((await getJob(job.id)).result.verified,true);
+  assert.equal(uploads,1,'gallery and description share a durable mapping');
+  assert.equal(patches,legacy?0:1);
+  assert.deepEqual((await sql('select input from job_inputs where job_id=$1',[job.id]))[0].input.body,body);
+}));
+
+test('image mapping / partial upload resumes and checks offer version after upload',()=>isolate(async()=>{
+  const old={id:'123',name:'Old'};
+  const {job}=await enqueueOperation(user,user,'allegro.offer.sync','offer:123',{offerId:'123',version:contentVersion(old),body:{images:['https://shop.invalid/a','https://shop.invalid/b']}},'seller');
+  const uploads=[];let failure=true,patches=0;
+  const provider={status:async()=>({connected:true,account:{id:'seller'}}),api:async(_a,path,opts={})=>{
+    if(path==='/sale/images') {
+      const source=JSON.parse(opts.body).url;uploads.push(source);
+      if(source.endsWith('/b')&&failure) return Response.json({}, {status:503});
+      return Response.json({location:'https://a.allegroimg.com/'+source.split('/').at(-1)},{status:201});
+    }
+    if(opts.method==='PATCH') patches++;
+    return Response.json({id:'123',name:'Changed while uploading'});
+  }};
+  await runOperation(await claim(job.id,'allegro.offer.sync'),()=>{},provider);
+  assert.equal((await getJob(job.id)).status,'retry_wait');assert.equal(patches,0);
+  failure=false;
+  await sql("update jobs set next_attempt_at=clock_timestamp()-interval '1 second' where id=$1",[job.id]);
+  await runOperation(await claim(job.id,'allegro.offer.sync'),()=>{},provider);
+  assert.deepEqual(uploads,['https://shop.invalid/a','https://shop.invalid/b','https://shop.invalid/b']);
+  assert.equal((await getJob(job.id)).status,'failed');assert.equal(patches,0);
 }));
 
 for (const hasVariant of [true,false]) test(`N3 / complete manifest with ${hasVariant ? 'one' : 'zero'} combinations`,()=>isolate(async()=>{

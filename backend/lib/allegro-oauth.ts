@@ -175,7 +175,9 @@ export class AllegroOAuth {
       throw new AllegroError('Nie można potwierdzić limitu konta Allegro.', 503, 'storage_read');
     }
     let token = await this.activeToken(userId, undefined, expectedAccountId);
-    const request = async (accessToken: string) => this.restRequest(`https://api.allegro.pl${path}`, {
+    // Image uploads use a dedicated Allegro host; never accept an arbitrary host.
+    const origin = path === '/sale/images' ? 'https://upload.allegro.pl' : 'https://api.allegro.pl';
+    const request = async (accessToken: string) => this.restRequest(`${origin}${path}`, {
       ...init,
       redirect: init.redirect === 'manual' ? 'manual' : 'error',
       signal: init.signal ?? AbortSignal.timeout(20000),

@@ -215,3 +215,95 @@ test('hidden count cache expires and refreshes reactivated offers', async () => 
     assert.equal((await listVisibleOffers(f.store, f.service, 'owner', request)).totalCount, 104);
   } finally { Date.now = now; }
 });
+
+for(const variant of ['overlap','separate','hidden']){
+ test('Retest / wyszukiwanie Allegro / '+variant, async()=>{
+  const f=fixture(140);
+  f.rows.slice(0,120).forEach(r=>r.name='lampy');
+  const start=variant==='separate'?120:0;
+  f.rows.slice(start,start+20).forEach(r=>r.external.id='lampy');
+  if(variant==='hidden')await hideEndedOffer(f.store,f.service,'owner','1');
+  const expected=variant==='separate'?140:variant==='hidden'?119:120;
+  const ids:string[]=[], totals:number[]=[], sizes:number[]=[];
+  for(const offset of [0,50,100]){
+   const page=await listVisibleOffers(f.store,f.service,'owner',new Request('https://example.test/offers?status=ENDED&phrase=lampy&limit=50&offset='+offset));
+   ids.push(...page.offers.map((r:{id:string})=>r.id));
+   totals.push(page.totalCount);
+   sizes.push(page.offers.length);
+  }
+  assert.deepEqual({totals,sizes,unique:new Set(ids).size},{totals:[expected,expected,expected],sizes:[50,50,expected-100],unique:expected});
+ });
+}
+test('Retest / koszt dalszych stron z pustym cache',async()=>{
+ for(const offset of [0,5000,9900]){
+  const f=fixture(10000);
+  await hideEndedOffer(f.store,f.service,'owner','1');
+  f.calls.length=0;
+  const page=await listVisibleOffers(f.store,f.service,'owner',new Request('https://example.test/offers?status=ENDED&limit=50&offset='+offset));
+  console.log({offset,calls:f.calls.length});
+  assert.equal(page.offers[0].id,String(offset+2));
+ }
+});
+
+test('deep navigation reuses native pages, remains complete and keeps first-page cost bounded', async () => {
+  const f=fixture(10000);
+  f.records.set('allegro-hidden-ended:owner:1',{id:'1'});
+  const ids:string[]=[];
+  for(let offset=0;offset<10000;offset+=50) {
+    f.calls.length=0;
+    const page=await listVisibleOffers(f.store,f.service,'owner',new Request(`https://example.test/offers?status=ENDED&limit=50&offset=${offset}`));
+    assert.equal(page.totalCount,9999);
+    assert.ok(f.calls.length<=2,`offset=${offset}: ${f.calls.length} API calls`);
+    ids.push(...page.offers.map((row:any)=>row.id));
+    if([0,5000,9900].includes(offset)) console.log({navigationOffset:offset,calls:f.calls.length});
+  }
+  assert.deepEqual(ids,f.rows.slice(1).map(row=>row.id));
+  f.calls.length=0;
+  const page=await listVisibleOffers(f.store,f.service,'owner',new Request('https://example.test/offers?status=ENDED&limit=50&offset=9900'));
+  assert.equal(page.offers[0].id,'9902');assert.equal(f.calls.length,1);
+});
+
+test('cached pagination resets when the head order or total changes and expires', async () => {
+  const f=fixture(1000);
+  f.records.set('allegro-hidden-ended:owner:1',{id:'1'});
+  const request=new Request('https://example.test/offers?status=ENDED&limit=50&offset=500');
+  const expected=()=>f.rows.filter(row=>row.id!=='1'&&row.publication.status==='ENDED').slice(500,550).map(row=>row.id);
+  await listVisibleOffers(f.store,f.service,'owner',request);
+  // Same count, different order. The changed head invalidates cached later pages.
+  f.rows.unshift(f.rows.pop()!);
+  assert.deepEqual((await listVisibleOffers(f.store,f.service,'owner',request)).offers.map((row:any)=>row.id),expected());
+  f.rows[200].publication.status='ACTIVE';
+  assert.deepEqual((await listVisibleOffers(f.store,f.service,'owner',request)).offers.map((row:any)=>row.id),expected());
+  // A change entirely outside the head is refreshed after the short TTL.
+  [f.rows[520],f.rows[521]]=[f.rows[521],f.rows[520]];
+  const now=Date.now;
+  try {
+    const time=now();Date.now=()=>time+31_000;
+    assert.deepEqual((await listVisibleOffers(f.store,f.service,'owner',request)).offers.map((row:any)=>row.id),expected());
+  } finally {Date.now=now;}
+});
+
+test('search union handles multiple SKU pages, partial overlap, deep offsets and cache scope', async () => {
+  const f=fixture(500);
+  f.rows.slice(0,300).forEach(row=>row.name='lampy');
+  f.rows.slice(200,450).forEach(row=>row.external.id='lampy');
+  const ids:string[]=[];
+  for(let offset=0;offset<500;offset+=50) {
+    const page=await listVisibleOffers(f.store,f.service,'owner',new Request(`https://example.test/offers?status=ENDED&phrase=lampy&limit=50&offset=${offset}`));
+    assert.equal(page.totalCount,450);assert.ok(page.offers.length<=50);
+    ids.push(...page.offers.map((row:any)=>row.id));
+  }
+  assert.deepEqual(ids,f.rows.slice(0,450).map(row=>row.id));
+  // Exact SKU filter excludes the signature branch, even with its cache warm.
+  assert.equal((await f.list('phrase=lampy&external.id=SKU-1')).totalCount,1);
+  f.calls.length=0;
+  await f.list('phrase=lampy','other-owner');
+  assert.ok(f.calls.some(path=>path.includes('external.id=lampy')),'seller scopes must not share search entries');
+});
+
+test('a hidden ID that does not match the query does not force scanning from offset zero',async()=>{
+  const f=fixture(10000);
+  f.records.set('allegro-hidden-ended:owner:missing',{id:'missing'});
+  const page=await listVisibleOffers(f.store,f.service,'owner',new Request('https://example.test/offers?status=ENDED&limit=50&offset=9900'));
+  assert.equal(page.offers[0].id,'9901');assert.equal(f.calls.length,2);
+});

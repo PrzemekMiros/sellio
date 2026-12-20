@@ -62,6 +62,7 @@ export async function publicationQueue(store: DatabaseStore, service: AllegroOAu
 }
 
 const hiddenCountCaches = offerReadCaches<any[]>();
+const nativePageCaches = offerReadCaches<any>();
 
 /** Read only hidden IDs, not every seller offer. Counts have their own bounded cache. */
 async function hiddenEndedMatches(service: AllegroOAuth, account: string, hidden: Set<string>, url: URL) {
@@ -111,8 +112,9 @@ export async function listOffersWithQueue(store: DatabaseStore, service: Allegro
   const offers: any[] = [];
   const seen = new Set<string>();
   let base: any;
+  let pageScope = '';
   // With no exclusions the provider can seek directly to the desired native offset.
-  const direct = !removed.length && !removedHidden && !affectsHidden;
+  const direct = !removed.length && !removedHidden;
   const remoteStart = direct ? Math.max(0, offset - additions.length) : 0;
   const needed = direct ? Math.max(0, limit - Math.max(0, additions.length - offset)) : Math.max(0, offset + limit - additions.length);
   for (let remoteOffset = remoteStart; ; remoteOffset += 100) {
@@ -120,7 +122,13 @@ export async function listOffersWithQueue(store: DatabaseStore, service: Allegro
     pageUrl.searchParams.set('offset', String(remoteOffset));
     pageUrl.searchParams.set('limit', '100');
     if (base) pageUrl.searchParams.delete('counts');
-    const page = await manageOffers(service, account, new Request(pageUrl));
+    // Always read the first page used by this request. A changed head or total
+    // changes the cache scope; subsequent pages share bounded, 30-second reads.
+    // This avoids rereading the prefix while navigating without hiding it indefinitely.
+    const page = !base || direct ? await manageOffers(service, account, new Request(pageUrl))
+      : await nativePageCaches(service).get(JSON.stringify([account, pageScope, pageUrl.search]),
+        () => manageOffers(service, account, new Request(pageUrl)));
+    if (!base) pageScope = JSON.stringify([page.totalCount, page.offers.map((row: any) => [row.id, row.publication?.status])]);
     base ||= page;
     for (const row of page.offers) {
       const id = String(row.id);

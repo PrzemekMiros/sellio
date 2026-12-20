@@ -6,6 +6,7 @@ import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
 import { contentVersion } from './allegro-management.ts';
 import { inspectPreviousOffer } from './allegro-republication.ts';
 import { completePrestaShopPage } from './prestashop-catalog.ts';
+import { isAllegroImage, prepareOperationImages } from './allegro-operation-images.ts';
 
 export async function enqueueOperation(user: string, owner: string, kind: string, target: string, input: Record<string, any>, seller = '', commandId: string = randomUUID()) {
   if (!/^[\w.:-]{1,200}$/.test(commandId)) throw new AllegroError('Nieprawidłowy identyfikator polecenia.', 400);
@@ -129,6 +130,27 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       await jobRPC('operation_job_guard', args);
       return service.api(job.payload.accountId, path, init, job.payload.sellerId);
     };
+    // Persist each upload before continuing, so a restart reuses known CDN URLs.
+    // Legacy sent jobs may upload assets to establish identity, but never resend an offer.
+    const imageLocations = new Map<string, string>(checkpoint.imageLocations || []);
+    const preparedBody = await prepareOperationImages(input.body, async source => {
+      const known = imageLocations.get(source);
+      if (known && isAllegroImage(known)) return known;
+      const uploaded = await api('/sale/images', { method: 'POST', body: JSON.stringify({ url: source }) });
+      if (!uploaded.ok) {
+        const error = new AllegroError('Image upload failed', uploaded.status);
+        if (uploaded.status === 429) {
+          const value = uploaded.headers.get('retry-after');
+          error.retryAfter = value && /^\d+$/.test(value) ? Number(value) : Math.max(60, Math.ceil((Date.parse(value || '') - Date.now()) / 1000) || 60);
+        }
+        throw error;
+      }
+      const location = (await uploaded.json()).location;
+      if (!isAllegroImage(location)) throw new AllegroError('Invalid uploaded image URL', 502);
+      imageLocations.set(source, location);
+      await save({ ...checkpoint, imageLocations: [...imageLocations] });
+      return location;
+    });
     if (!checkpoint.sent) {
       if (job.kind === 'allegro.offer.publish' && input.previousPublication?.offerId) {
         guard();
@@ -146,7 +168,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       let response: Response;
       try {
         response = await api(job.kind === 'allegro.offer.publish' ? '/sale/product-offers' : `/sale/product-offers/${input.offerId}`,
-          { method: job.kind === 'allegro.offer.publish' ? 'POST' : 'PATCH', body: JSON.stringify(input.body) });
+          { method: job.kind === 'allegro.offer.publish' ? 'POST' : 'PATCH', body: JSON.stringify(preparedBody) });
       } catch (error) {
         // The shared limiter rejects before making an HTTP request.
         if (error instanceof AllegroError && error.code === 'rate_limited') await save({ ...checkpoint, sent: false });
@@ -185,8 +207,8 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
     }
     // A manually supplied candidate must match more than a reused SKU.
     const expected = job.kind === 'allegro.offer.publish' && checkpoint.offerId
-      ? Object.fromEntries(['name', 'external', 'sellingMode', 'images'].filter(key => key in input.body).map(key => [key, input.body[key]]))
-      : input.body;
+      ? Object.fromEntries(['name', 'external', 'sellingMode', 'images'].filter(key => key in preparedBody).map(key => [key, preparedBody[key]]))
+      : preparedBody;
     // A receipt does not prove that the read model already contains the new gallery.
     // Unknown image mappings remain unverified; retries below only read, never resend.
     const confirmed = matchesOperation(expected, remote);
@@ -198,7 +220,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
   } catch (error) {
     const status = error instanceof AllegroError ? (error.upstreamStatus || error.status) : 0;
     if (checkpoint.sent) { await finish('unknown', 'provider_result_unknown'); return; }
-    const terminal = [400, 401, 403, 404, 409, 422].includes(status);
+    const terminal = [400, 401, 403, 404, 409, 413, 415, 422].includes(status);
     await finish(terminal ? 'failed' : 'retry_wait', terminal ? 'integration_requires_attention' : status === 429 ? 'rate_limited' : 'temporary_failure',
       Math.max(error instanceof AllegroError ? error.retryAfter || 0 : 0, Math.min(3600, 5 * 2 ** job.attempts)));
   }

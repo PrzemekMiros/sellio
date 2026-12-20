@@ -81,22 +81,26 @@ export async function testOperations(sql, user, otherUser) {
     assert.equal(read(sync.id).status, 'succeeded');
 
     const pending = enqueue('allegro.offer.sync', 'offer:888', 'sync-pending', { offerId: '888', version: contentVersion(remote), body: { images: ['https://source.test/image.jpg'] } });
+    let uploads = 0;
     let patched = 0, polls = 0;
     const asyncProvider = { ...provider, api: async (_account, path, init = {}) => {
-      if (init.method === 'PATCH') { patched++; return new Response(null, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/888/operations/op-1' } }); }
+      if (path === '/sale/images') { uploads++; return Response.json({ location: 'https://a.allegroimg.com/uploaded.jpg' }, { status: 201 }); }
+      if (init.method === 'PATCH') { assert.deepEqual(JSON.parse(init.body).images, ['https://a.allegroimg.com/uploaded.jpg']); patched++; return new Response(null, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/888/operations/op-1' } }); }
       if (path.endsWith('/operations/op-1')) return ++polls === 1 ? Response.json({}, { status: 202 }) : new Response(null, { status: 303 });
-      return Response.json(patched ? { id: '888', images: [{ url: 'https://source.test/image.jpg' }] } : remote);
+      return Response.json(patched ? { id: '888', images: [{ url: 'https://a.allegroimg.com/uploaded.jpg' }] } : remote);
     } };
     await runOperation(claim(), () => {}, asyncProvider);
     assert.equal(read(pending.id).status, 'retry_wait'); assert.equal(read(pending.id).retry_safe, false);
     sql(`update jobs set next_attempt_at=now() where id='${pending.id}';`);
     await runOperation(claim(), () => {}, asyncProvider);
     assert.equal(read(pending.id).status, 'succeeded'); assert.equal(patched, 1, 'polling resumes without PATCH');
+    assert.equal(uploads, 1, 'polling reuses the saved upload');
 
     // A completed provider operation does not prove that a different gallery is correct.
     const gallery = enqueue('allegro.offer.sync', 'offer:887', 'sync-unconfirmed-gallery', { offerId: '887', version: contentVersion(remote), body: { images: ['https://source.test/image.jpg'] } });
     let galleryWrites = 0;
     const staleGalleryProvider = { ...provider, api: async (_account, path, init = {}) => {
+      if (path === '/sale/images') return Response.json({ location: 'https://a.allegroimg.com/uploaded.jpg' }, { status: 201 });
       if (init.method === 'PATCH') { galleryWrites++; return new Response(null, { status: 202, headers: { location: '/sale/product-offers/887/operations/gallery' } }); }
       if (path.endsWith('/operations/gallery')) return new Response(null, { status: 303 });
       return Response.json(galleryWrites ? { id: '887', images: ['https://allegro.test/normalized.jpg'] } : remote);

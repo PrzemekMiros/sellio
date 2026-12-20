@@ -247,7 +247,9 @@ async function getOfferStatusCounts(service: AllegroOAuth, account: string, erro
   return { ...counts, ERROR: errorCount ?? await listOffersWithValidationErrors(service, account).then(offers => offers.length).catch(() => null) };
 }
 
-/** Shared native search semantics for normal pages and small ID-restricted count reads. */
+const signatureTailCaches = offerReadCaches<any[]>();
+
+/** Name/ID results first, then SKU-only results. Apply offset/limit to this union. */
 export async function readOfferPage(service: AllegroOAuth, account: string, query: URLSearchParams, phrase = ''): Promise<any> {
   if (!phrase) return read(await service.api(account, `/sale/offers?${query}`));
   const byName = new URLSearchParams(query);
@@ -263,13 +265,39 @@ export async function readOfferPage(service: AllegroOAuth, account: string, quer
   // Respect an explicit signature filter rather than replacing it with a different one.
   const signatureAllowed = !signatures.length || signatures.includes(phrase);
   bySignature.set('external.id', phrase);
-  const [named, signed] = await Promise.all([
+  const signatureKey = new URLSearchParams(bySignature);
+  signatureKey.delete('offset'); signatureKey.delete('limit'); signatureKey.sort();
+  const nameKey = new URLSearchParams(byName);
+  nameKey.delete('offset'); nameKey.delete('limit'); nameKey.sort();
+  const [named, tail] = await Promise.all([
     nameAllowed ? service.api(account, `/sale/offers?${byName}`).then(read) : Promise.resolve({ offers: [], totalCount: 0 }),
-    signatureAllowed ? service.api(account, `/sale/offers?${bySignature}`).then(read) : Promise.resolve({ offers: [], totalCount: 0 }),
+    signatureAllowed ? signatureTailCaches(service).get(JSON.stringify([account, nameAllowed, nameKey.toString(), signatureKey.toString()]), async () => {
+      // Scan only exact SKU matches, never the entire name result set. Ask Allegro
+      // which of their IDs also match the name instead of approximating its search locally.
+      const signed = new Map<string, any>();
+      for (let offset = 0; ; offset += 100) {
+        const pageQuery = new URLSearchParams(bySignature);
+        pageQuery.set('offset', String(offset)); pageQuery.set('limit', '100');
+        const page = await read(await service.api(account, `/sale/offers?${pageQuery}`));
+        for (const offer of page.offers || []) signed.set(String(offer.id), offer);
+        if (!page.offers?.length || offset + page.offers.length >= page.totalCount) break;
+        if (offset + 100 >= 100000) throw new AllegroError('Zbyt wiele ofert z tą sygnaturą. Zawęź wyszukiwanie.', 422);
+      }
+      if (!nameAllowed) return [...signed.values()];
+      if (/^\d+$/.test(phrase)) { signed.delete(phrase); return [...signed.values()]; }
+      const ids = [...signed.keys()];
+      for (let start = 0; start < ids.length; start += 100) {
+        const intersection = new URLSearchParams(byName);
+        intersection.delete('offer.id');
+        intersection.set('offset', '0'); intersection.set('limit', '100');
+        for (const id of ids.slice(start, start + 100)) intersection.append('offer.id', id);
+        const page = await read(await service.api(account, `/sale/offers?${intersection}`));
+        for (const offer of page.offers || []) signed.delete(String(offer.id));
+      }
+      return [...signed.values()];
+    }) : Promise.resolve([]),
   ]);
-  const offers = new Map<string, any>();
-  for (const offer of [...(named.offers || []), ...(signed.offers || [])]) offers.set(String(offer.id), offer);
-  const complete = Number(query.get('offset') || 0) === 0
-    && named.offers.length >= named.totalCount && signed.offers.length >= signed.totalCount;
-  return { ...named, offers: [...offers.values()], totalCount: complete ? offers.size : (named.totalCount || 0) + (signed.totalCount || 0) };
+  const offset = Number(query.get('offset') || 0), limit = Number(query.get('limit') || 50);
+  const tailOffset = Math.max(0, offset - named.totalCount);
+  return { ...named, offers: [...named.offers, ...tail.slice(tailOffset)].slice(0, limit), totalCount: named.totalCount + tail.length };
 }

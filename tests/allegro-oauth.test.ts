@@ -40,6 +40,21 @@ async function begin(client: InstanceType<typeof AllegroOAuth>, owner = 'owner-1
   const start = await client.start(owner), url = new URL(start.url);
   return { start, url, request: new Request(`https://sellnexo.pl/api/allegro/callback?state=${url.searchParams.get('state')}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } }) };
 }
+test('image upload uses the dedicated Allegro host with seller-pinned authorization', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  response = async url => {
+    assert.equal(url, 'https://upload.allegro.pl/sale/images');
+    return Response.json({ location: 'https://a.allegroimg.com/photo' }, { status: 201 });
+  };
+  const count = requests.length;
+  await assert.rejects(client.api('owner-1', '/sale/images', { method: 'POST' }, 'other-seller'), { status: 409 });
+  assert.equal(requests.length, count);
+  await client.api('owner-1', '/sale/images', { method: 'POST', body: JSON.stringify({ url: 'https://shop.invalid/photo.jpg' }) }, 'allegro-user');
+  assert.equal(new Headers(requests.at(-1)?.init?.headers).get('Authorization'), 'Bearer access-secret');
+  assert.equal(requests.at(-1)?.init?.redirect, 'error');
+});
+
 test('missing application configuration disables connect without leaking credentials', async () => {
   delete process.env.ALLEGRO_CLIENT_SECRET;
   const client = service();
