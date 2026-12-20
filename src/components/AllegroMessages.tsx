@@ -49,7 +49,7 @@ const ebayExamples = [
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 export type MessageActions = { openList: () => void; openCompose: () => void };
-export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; toolbarTarget?: HTMLElement | null }) {
+export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onUnreadChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onUnreadChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
   const ebayDemo = marketplace === 'ebay';
   const marketplaceName = ebayDemo ? 'eBay' : 'Allegro';
   const replyId = ebayDemo ? 'ebay-reply' : 'am-reply';
@@ -112,6 +112,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       if (thread) { scrollRestore.current = null; setMessages(data.messages); setMessageOffset(page + data.messages.length); setHasOlder(data.messages.length === 20); select(thread); }
       else {
         setThreads(data.threads); setOffset(page); setLoaded(true);
+        onUnreadChange?.(data.threads.filter((item: Thread) => !item.read).length);
         if (openFirst && data.threads.length) {
           const matches = data.threads.filter((item: Thread) => (filter === 'all' || (filter === 'unread' ? !item.read : !!drafts[item.id]?.trim())) && item.interlocutor.login.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
           const first = direction === 'last' ? matches.at(-1) : direction === 'unread' ? matches.find((item: Thread) => !item.read) || matches[0] : matches[0];
@@ -122,7 +123,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         }
       }
       return true;
-    } catch (error) { setNotice({ type: 'error', text: (error as Error).message }); return false; }
+    } catch (error) { if (!thread) onUnreadChange?.(null); setNotice({ type: 'error', text: (error as Error).message }); return false; }
     finally { setBusy(false); }
   }
   useEffect(() => { setPreview(ebayDemo || isLocalPreview()); void load(0, null, true, 'unread'); }, []);

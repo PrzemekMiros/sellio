@@ -13,7 +13,7 @@ async function read(query: URLSearchParams, signal: AbortSignal): Promise<EbayMe
   return data;
 }
 
-export default function EbayMessages() {
+export default function EbayMessages({ onUnreadChange }: { onUnreadChange?: (count: number | null) => void }) {
   const [type, setType] = useState('FROM_MEMBERS'), [status, setStatus] = useState('ACTIVE');
   const [page, setPage] = useState(1), [messagePage, setMessagePage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -25,13 +25,14 @@ export default function EbayMessages() {
 
   useEffect(() => {
     const controller = new AbortController(); let active = true;
+    onUnreadChange?.(null);
     setLoading(true); setError(''); setList(null); setSelected(null); setDetail(null); setMessagePage(1);
     void read(new URLSearchParams({ type, status, offset: String((page - 1) * 25) }), controller.signal)
-      .then(data => { if (active) setList(data); })
+      .then(data => { if (active) { setList(data); onUnreadChange?.((data.conversations || []).filter(item => item.unread > 0).length); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Nie udało się pobrać rozmów.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [type, status, page, revision]);
+  }, [type, status, page, revision, onUnreadChange]);
 
   useEffect(() => {
     setDetail(null); setDetailError('');

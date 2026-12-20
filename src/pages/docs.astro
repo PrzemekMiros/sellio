@@ -2,6 +2,7 @@
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
+import '../styles/admin-utilities.css';
 const connectorEvents = [
   ['order.created', 'Nowe zamówienie zostało utworzone w sklepie.'],
   ['order.updated', 'Dane lub status istniejącego zamówienia zostały zmienione.'],
@@ -44,59 +45,61 @@ const orderExample = `{
 }`;
 ---
 <!doctype html>
-<html lang="pl">
+<html lang="pl" class="scroll-pt-36 bg-[var(--surface-deep)] md:scroll-pt-24">
   <head><ConsentHead /><link rel="canonical" href={new URL('/docs/', Astro.site)} />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Dokumentacja integracji · Sellnexo</title>
-    <meta name="description" content="Dokumentacja implementacji integracji sklepów, zamówień, produktów i marketplace z Sellnexo." />
+    <title>Dokumentacja systemu i integracji · Sellnexo</title>
+    <meta name="description" content="Dokumentacja Sellnexo: integracje, synchronizacja produktów, wiadomości Allegro i eBay, AI, pakowanie oraz zadania w tle." />
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
-  <body>
-    <a class="skip-link" href="#documentation">Przejdź do treści</a>
-    <header class="docs-header">
-      <a class="brand" href="/" aria-label="Sellnexo - strona główna"><span>s</span>sellnexo<b>.</b><em>Docs</em></a>
-      <div class="search-container"><label class="docs-search"><span aria-hidden="true">⌕</span><input id="docs-search" type="search" placeholder="Szukaj w dokumentacji…" aria-label="Szukaj w dokumentacji" aria-controls="search-results" /><kbd>/</kbd></label><div id="search-results" hidden><p role="status" id="search-status"></p><ul></ul></div></div>
-      <button class="toc-toggle" aria-expanded="false" aria-controls="docs-sidebar" type="button">Spis treści</button>
-      <nav aria-label="Nawigacja dokumentacji"><a href="https://app.sellnexo.pl/admin/integracje">Panel Sellnexo</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt">Pomoc</a><a href="/">PL</a></nav>
+  <body class="m-0 bg-[var(--surface-deep)] font-sans text-base leading-7 text-[var(--text)] antialiased [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-4 [&_:focus-visible]:outline-[var(--accent)]">
+    <a class="skip-link fixed -top-24 left-4 z-50 bg-[var(--surface)] p-3 focus:top-3" href="#documentation">Przejdź do treści</a>
+    <header class="docs-header sticky top-0 z-30 grid grid-cols-[1fr_auto] items-center gap-3 border-b border-white/10 bg-[var(--surface-deep)] px-5 py-4 md:h-[72px] md:grid-cols-[auto_1fr_auto] md:gap-8 md:px-8">
+      <a class="brand inline-flex w-fit items-center gap-4 whitespace-nowrap text-white" href="/" aria-label="Sellnexo - strona główna"><span class="text-3xl font-bold leading-none tracking-tight">sellnexo<span class="text-[var(--accent)]">.</span></span><span class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium leading-4 text-[var(--muted)]">Docs</span></a>
+      <div class="search-container relative col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-2 md:row-start-1 md:ml-auto md:w-72"><label class="docs-search flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-sm text-[var(--muted)] [&_input]:w-full [&_input]:min-w-0 [&_input]:bg-transparent [&_input]:outline-none [&_kbd]:text-xs"><span aria-hidden="true">⌕</span><input id="docs-search" type="search" placeholder="Szukaj w dokumentacji…" aria-label="Szukaj w dokumentacji" aria-controls="search-results" /><kbd>/</kbd></label><div id="search-results" class="absolute inset-x-0 top-full z-40 mt-2 max-h-80 overflow-y-auto rounded-xl border border-white/15 bg-[var(--surface)] p-4 text-sm shadow-xl [&_a]:block [&_a]:py-2 [&_a:hover]:text-white" hidden><p role="status" id="search-status"></p><ul></ul></div></div>
+      <button class="toc-toggle rounded-lg border border-white/15 px-3 py-1 text-xs md:hidden" aria-expanded="false" aria-controls="docs-sidebar" type="button">Spis treści</button>
+      <nav class="hidden items-center gap-6 text-sm lg:flex [&_a:last-child]:hidden" aria-label="Nawigacja dokumentacji"><a href="https://app.sellnexo.pl/admin/integracje">Panel Sellnexo</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt">Pomoc</a><a href="/">PL</a></nav>
     </header>
 
-    <div class="docs-layout">
-      <aside id="docs-sidebar" class="docs-sidebar" aria-label="Spis treści">
-        <div class="sidebar-tabs"><a class="active" href="#start"><span>◫</span>Przewodnik</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt"><span>ⓘ</span>Pomoc</a></div>
-        <div class="sidebar-group"><strong>Wprowadzenie <span>⌄</span></strong><a href="#start">O dokumentacji</a><a href="#architektura">Architektura integracji</a></div>
-        <div class="sidebar-group"><strong>Rozpocznij integrację <span>⌄</span></strong><a href="#connector">Uwierzytelnianie</a><a href="#rejestracja">Rejestracja połączenia</a></div>
-        <div class="sidebar-group"><strong>Connector API <span>⌄</span></strong><a href="#produkty">API produktów</a><a href="#zamowienia">Zdarzenia zamówień</a><a href="#statusy">Zmiana statusu</a></div>
-        <div class="sidebar-group"><strong>Obsługa integracji <span>⌄</span></strong><a href="#zadania">Zadania i ponowienia</a><a href="#bezpieczenstwo">Bezpieczeństwo</a><a href="#testy">Testowanie integracji</a></div>
-        <div class="sidebar-group"><strong>Marketplace <span>⌄</span></strong><a href="#allegro">Integracja Allegro</a><a href="#ebay">Integracja eBay</a></div>
+    <div class="docs-layout grid min-w-0 md:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
+      <aside id="docs-sidebar" class="docs-sidebar fixed inset-x-0 bottom-0 top-[132px] z-20 hidden overflow-y-auto border-r border-white/10 bg-[var(--surface-deep)] p-6 [&.is-open]:block md:sticky md:top-[72px] md:block md:h-[calc(100dvh-72px)] md:p-8" aria-label="Spis treści">
+        <div class="sidebar-tabs mb-8 flex gap-5 border-b border-white/10 pb-4 text-sm text-[var(--muted)] [&_span]:mr-2"><a class="active" href="#start"><span>◫</span>Przewodnik</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Wprowadzenie <span>⌄</span></strong><a href="#start">O dokumentacji</a><a href="#architektura">Architektura integracji</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Rozpocznij integrację <span>⌄</span></strong><a href="#connector">Uwierzytelnianie</a><a href="#rejestracja">Rejestracja połączenia</a><a href="#synchronizacja-produktow">Synchronizacja i Base.com</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Connector API <span>⌄</span></strong><a href="#produkty">API produktów</a><a href="#zamowienia">Zdarzenia zamówień</a><a href="#statusy">Zmiana statusu</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Obsługa integracji <span>⌄</span></strong><a href="#zadania">Zadania i ponowienia</a><a href="#bezpieczenstwo">Bezpieczeństwo</a><a href="#testy">Testowanie integracji</a><a href="#wdrozenie">Aktualizacja systemu</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Praca w panelu <span>⌄</span></strong><a href="#wiadomosci">Wiadomości</a><a href="#ai">Opisy i odpowiedzi AI</a><a href="#pakowanie">Pakowanie</a></div>
+        <div class="sidebar-group mb-9 grid [&_strong]:mb-4 [&_strong]:font-mono [&_strong]:text-xs [&_strong]:font-normal [&_strong]:uppercase [&_strong]:tracking-widest [&_strong]:text-[var(--muted)] [&_strong_span]:hidden [&_a]:border-l [&_a]:border-white/10 [&_a]:px-4 [&_a]:py-1.5 [&_a]:text-sm [&_a]:text-[var(--muted)] [&_a:hover]:text-white [&_a[aria-current]]:border-white [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-white"><strong>Marketplace <span>⌄</span></strong><a href="#allegro">Integracja Allegro</a><a href="#ebay">Integracja eBay</a></div>
       </aside>
 
-      <main id="documentation" tabindex="-1">
-        <section class="docs-hero" id="start">
-          <p class="kicker">SELLNEXO DEVELOPER DOCS · API V1</p>
-          <h1>Połącz swój sklep<br />z Sellnexo</h1>
-          <p class="lead">Przewodnik dla twórców modułów sklepów internetowych i usług zewnętrznych. Opisuje sposób bezpiecznego łączenia systemu, import katalogu, przekazywanie zamówień i obsługę statusów.</p>
-          <div class="status-note"><strong>Aktualny zakres</strong><span>Kontrakt Connector API v1 jest używany przez moduły WooCommerce i PrestaShop. Integracje marketplace wykorzystują osobne mechanizmy OAuth.</span></div>
+      <main id="documentation" tabindex="-1" class="mx-auto min-w-0 w-full max-w-[1300px] px-5 py-10 md:px-12 md:py-14 xl:px-20 [&_section]:scroll-mt-36 md:[&_section]:scroll-mt-24 [&_section]:border-b [&_section]:border-white/10 [&_section]:py-12 [&_h1]:mb-8 [&_h1]:text-4xl [&_h1]:font-semibold [&_h1]:leading-tight [&_h1]:tracking-tight [&_h2]:mb-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h3]:mb-3 [&_h3]:mt-7 [&_h3]:text-lg [&_h3]:font-semibold [&_p]:my-4 [&_p]:text-[var(--muted)] [&_li]:my-3 [&_li]:text-[var(--muted)] [&_li_strong]:text-white [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:font-mono [&_code]:text-sm [&_code]:text-cyan-300 [&_code]:[overflow-wrap:anywhere] [&_pre]:m-0 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:bg-white/5 [&_pre]:p-5 [&_pre_code]:[overflow-wrap:normal] [&_a:hover]:text-white">
+        <section class="docs-hero !pt-0" id="start">
+          <p class="kicker !mb-4 font-mono !text-xs uppercase tracking-widest">SELLNEXO DEVELOPER DOCS · API V1</p>
+          <h1>System i integracje<br />Sellnexo</h1>
+          <p class="lead text-lg leading-8">Przewodnik po konfiguracji i codziennej pracy w panelu oraz kontrakcie Connector API. Obejmuje produkty, zamówienia, wiadomości, pakowanie i bezpieczne wykonywanie operacji w tle.</p>
+          <div class="status-note my-8 grid gap-2 border-l-2 border-[var(--accent)] bg-white/[0.03] p-5 [&_span]:text-sm [&_span]:text-[var(--muted)]"><strong>Aktualny zakres</strong><span>Kontrakt Connector API v1 jest używany przez moduły WooCommerce i PrestaShop. Integracje marketplace wykorzystują osobne mechanizmy OAuth.</span></div>
+          <p><strong>Aktualizacja: 20 grudnia 2026.</strong> Zakres opisuje bieżącą implementację; dostępność na serwerze zależy od wdrożonej wersji, migracji i uprawnień dostawcy.</p>
           <p>Dokumentacja opisuje publiczny kontrakt integracji. Wszystkie identyfikatory, dane zamówień i adresy sklepu w przykładach są fikcyjne. Wartości w nawiasach ostrych zastąp danymi swojego połączenia wyłącznie w jego bezpiecznej konfiguracji.</p>
         </section>
 
-        <div class="docs-cards" aria-label="Najważniejsze działy dokumentacji">
-          <a href="#connector"><span class="card-icon">↗</span><div><strong>Zacznij integrację</strong><small>Autoryzacja, rejestracja sklepu i pierwszy test połączenia.</small></div><b>→</b></a>
-          <a href="#produkty"><span class="card-icon">▣</span><div><strong>Connector API</strong><small>Produkty, zamówienia, statusy i format wymiany danych.</small></div><b>→</b></a>
-          <a href="#allegro"><span class="card-icon">A</span><div><strong>Allegro</strong><small>OAuth, zakresy uprawnień i wymagania integracji marketplace.</small></div><b>→</b></a>
+        <div class="docs-cards my-8 grid gap-4 lg:grid-cols-3 [&_a]:grid [&_a]:grid-cols-[1fr_auto] [&_a]:gap-3 [&_a]:rounded-xl [&_a]:border [&_a]:border-white/10 [&_a]:p-5 [&_a]:no-underline [&_a:hover]:bg-white/5 [&_a_div]:col-span-2 [&_strong]:mb-2 [&_strong]:block [&_small]:block [&_small]:leading-6 [&_small]:text-[var(--muted)] [&_b]:col-start-2 [&_b]:row-start-1" aria-label="Najważniejsze działy dokumentacji">
+          <a href="#connector"><span class="card-icon text-[var(--accent)]">↗</span><div><strong>Zacznij integrację</strong><small>Autoryzacja, rejestracja sklepu i pierwszy test połączenia.</small></div><b>→</b></a>
+          <a href="#produkty"><span class="card-icon text-[var(--accent)]">▣</span><div><strong>Connector API</strong><small>Produkty, zamówienia, statusy i format wymiany danych.</small></div><b>→</b></a>
+          <a href="#allegro"><span class="card-icon text-[var(--accent)]">A</span><div><strong>Allegro</strong><small>OAuth, zakresy uprawnień i wymagania integracji marketplace.</small></div><b>→</b></a>
         </div>
 
         <section id="architektura">
-          <p class="section-label">PODSTAWY</p><h2>Architektura integracji</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">PODSTAWY</p><h2>Architektura integracji</h2>
           <p>Integracja sklepu jest dwukierunkowa. Sellnexo pobiera katalog produktów z zabezpieczonego endpointu sklepu, natomiast moduł sklepu przesyła do Sellnexo zdarzenia dotyczące zamówień. Każde połączenie jest przypisane do konkretnego użytkownika i organizacji.</p>
-          <div class="flow" aria-label="Przepływ danych"><article><small>SKLEP → SELLNEXO</small><h3>Zdarzenia</h3><p>Nowe zamówienia, aktualizacje i pełne migawki.</p></article><span>⇄</span><article><small>SELLNEXO → SKLEP</small><h3>Katalog i statusy</h3><p>Produkty, warianty oraz zmiana statusu zamówienia.</p></article></div>
-          <div class="callout"><strong>Ważne</strong><p>Adresy endpointów po stronie sklepu zależą od platformy. WooCommerce używa WordPress REST API, a PrestaShop kontrolera modułu z parametrem <code>action</code>. Format danych i zasady bezpieczeństwa pozostają wspólne.</p></div>
+          <div class="flow my-6 grid items-center gap-4 lg:grid-cols-[1fr_auto_1fr] [&_article]:min-w-0 [&_article]:rounded-xl [&_article]:border [&_article]:border-white/10 [&_article]:p-5 [&_span]:text-center [&_small]:font-mono [&_small]:text-xs" aria-label="Przepływ danych"><article><small>SKLEP → SELLNEXO</small><h3>Zdarzenia</h3><p>Nowe zamówienia, aktualizacje i pełne migawki.</p></article><span>⇄</span><article><small>SELLNEXO → SKLEP</small><h3>Katalog i statusy</h3><p>Produkty, warianty oraz zmiana statusu zamówienia.</p></article></div>
+          <div class="callout my-6 border-l-2 border-[var(--accent)] bg-white/[0.03] p-5"><strong>Ważne</strong><p>Adresy endpointów po stronie sklepu zależą od platformy. WooCommerce używa WordPress REST API, a PrestaShop kontrolera modułu z parametrem <code>action</code>. Format danych i zasady bezpieczeństwa pozostają wspólne.</p></div>
         </section>
 
         <section id="connector">
-          <p class="section-label">AUTORYZACJA</p><h2>Dwa niezależne sekrety</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">AUTORYZACJA</p><h2>Dwa niezależne sekrety</h2>
           <p>Integracja wykorzystuje dwa tokeny o różnych zastosowaniach. Wprowadzaj je wyłącznie w uwierzytelnionym formularzu konfiguracji. Żądania integracji wykonuj po stronie serwera; nie osadzaj tokenów w publicznym kodzie strony.</p>
-          <div class="comparison"><article><h3>Token API Sellnexo</h3><p>Generowany podczas tworzenia połączenia. Moduł przechowuje go po swojej stronie i używa do wysyłania zdarzeń do Sellnexo.</p><code>Authorization: Bearer &lt;API_TOKEN&gt;</code></article><article><h3>Token katalogu</h3><p>Generowany w module sklepu. Sellnexo używa go do odczytu produktów i wywołań zwrotnych.</p><code>X-Sellio-Catalog-Token: &lt;TOKEN&gt;</code></article></div>
+          <div class="comparison my-6 grid gap-4 lg:grid-cols-2 [&_article]:min-w-0 [&_article]:rounded-xl [&_article]:border [&_article]:border-white/10 [&_article]:p-5"><article><h3>Token API Sellnexo</h3><p>Generowany podczas tworzenia połączenia. Moduł przechowuje go po swojej stronie i używa do wysyłania zdarzeń do Sellnexo.</p><code>Authorization: Bearer &lt;API_TOKEN&gt;</code></article><article><h3>Token katalogu</h3><p>Generowany w module sklepu. Sellnexo używa go do odczytu produktów i wywołań zwrotnych.</p><code>X-Sellio-Catalog-Token: &lt;TOKEN&gt;</code></article></div>
           <h3>Sprawdzenie połączenia z Sellnexo</h3>
           <pre><code>GET https://app.sellnexo.pl/v1/connector/connection
 Authorization: Bearer &lt;API_TOKEN&gt;
@@ -107,7 +110,7 @@ X-Sellio-Store-Id: &lt;STORE_ID&gt;</code></pre>
         </section>
 
         <section id="rejestracja">
-          <p class="section-label">KONFIGURACJA</p><h2>Rejestracja połączenia</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">KONFIGURACJA</p><h2>Rejestracja połączenia</h2>
           <ol>
             <li>Użytkownik wybiera platformę w sekcji <a href="https://app.sellnexo.pl/admin/integracje">Integracje</a> i podaje adres sklepu oraz token katalogu.</li>
             <li>Sellnexo wywołuje endpoint kontrolny modułu i sprawdza wersję kontraktu oraz platformę.</li>
@@ -118,20 +121,35 @@ X-Sellio-Store-Id: &lt;STORE_ID&gt;</code></pre>
           <p>Konfiguracja musi przetrwać restart, wylogowanie i odświeżenie strony. Sekrety przechowuj zaszyfrowane lub w systemowym magazynie sekretów platformy.</p>
         </section>
 
+        <section id="synchronizacja-produktow">
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">KONFIGURACJA</p><h2>Synchronizacja produktów i praca z Base.com</h2>
+          <p>W Ustawieniach → Integracje otwórz konfigurację Allegro, eBay, WooCommerce lub PrestaShop. Przełącznik „Synchronizacja produktów” zapisuje zmianę od razu, niezależnie od przycisku zapisu formularza. Zmienia go właściciel połączenia w aktywnej firmie.</p>
+          <div class="callout my-6 border-l-2 border-[var(--accent)] bg-white/[0.03] p-5"><strong>Produktami zarządza Base.com?</strong><p>Pozostaw synchronizację wyłączoną. Nowe połączenia mają ją domyślnie wyłączoną; dla wcześniejszych połączeń sprawdź zapisany stan. Samo połączenie konta ani włączenie przełącznika nie uruchamia importu.</p></div>
+          <ul>
+            <li>Wyłączenie blokuje import katalogów WooCommerce i PrestaShop, odczyt i zapis stanów PrestaShop, odczyt inwentarza eBay oraz wysyłanie zmian ofert i zdjęć do Allegro.</li>
+            <li>Istniejący katalog lokalny, lokalne opisy, wiadomości, zamówienia i samo połączenie pozostają dostępne. Przełącznik nie zmienia ustawień Base.com, Subiekta, Fakturowni ani kurierów.</li>
+            <li>Import sprawdza ustawienie między partiami i przed zapisem. Oczekujące operacje produktowe są blokowane; żądanie już wysłane do dostawcy może się zakończyć.</li>
+            <li>Ponowne włączenie nie wznawia zatrzymanych zadań automatycznie. Sprawdź ich stan w Centrum zadań i uruchom właściwą operację ręcznie.</li>
+          </ul>
+          <p>W demo przełącznik jest nieaktywny. Błąd odczytu ustawień w panelu rzeczywistym blokuje operacje produktowe zamiast domyślnie je dopuszczać.</p>
+        </section>
+
         <section id="produkty">
-          <p class="section-label">KATALOG</p><h2>Udostępnianie produktów</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">KATALOG</p><h2>Udostępnianie produktów</h2>
           <p>Endpoint katalogu powinien obsługiwać stronicowanie, maksymalnie 100 rekordów na stronę oraz opcjonalne pobieranie produktów zmienionych po wskazanej dacie ISO 8601.</p>
-          <div class="endpoint-list"><div><span>WooCommerce</span><code>GET /wp-json/sellio/v1/products?page=1&amp;per_page=100</code></div><div><span>PrestaShop</span><code>GET /module/allsellioconnector/api?action=products&amp;page=1&amp;per_page=100</code></div></div>
+          <div class="endpoint-list my-6 grid gap-3 [&_div]:grid [&_div]:gap-2 [&_div]:rounded-lg [&_div]:border [&_div]:border-white/10 [&_div]:p-4 [&_span]:text-sm"><div><span>WooCommerce</span><code>GET /wp-json/sellio/v1/products?page=1&amp;per_page=100</code></div><div><span>PrestaShop</span><code>GET /module/allsellioconnector/api?action=products&amp;page=1&amp;per_page=100</code></div></div>
           <p>Podstawowy rekord produktu może zawierać pola:</p>
-          <div class="field-list">{catalogFields.map(field => <code>{field}</code>)}</div>
+          <div class="field-list flex flex-wrap gap-2 [&_code]:rounded [&_code]:bg-white/5 [&_code]:px-2 [&_code]:py-1">{catalogFields.map(field => <code>{field}</code>)}</div>
           <pre><code>{productExample}</code></pre>
+          <p>Import katalogu uruchom po świadomym włączeniu synchronizacji. Dla PrestaShop używaj konektora 1.1.2 lub zgodnego z jego kontraktem: rodzic przekazuje kompletną listę <code>combination_ids</code>, a wariant zachowuje identyfikator produktu i kombinacji. Niepełna migawka nie uprawnia do usunięcia wcześniejszych wariantów.</p>
+          <p>Produkty bez sklepu można dodać przez CSV: wybierz format, dopasuj kolumny i sprawdź podgląd przed importem. Zatrzymanie importu następuje po bieżącej partii.</p>
           <p>Kwoty przekazuj jako stringi dziesiętne. Wartość <code>null</code> oznacza brak danych i nie jest tym samym co <code>"0"</code>. Obrazy pozostają w sklepie - integracja przekazuje ich bezwzględne adresy HTTPS.</p>
         </section>
 
         <section id="zamowienia">
-          <p class="section-label">ZDARZENIA</p><h2>Przesyłanie zamówień</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">ZDARZENIA</p><h2>Przesyłanie zamówień</h2>
           <p>Moduł wysyła zdarzenie natychmiast po utworzeniu zamówienia oraz po istotnej zmianie jego danych lub statusu.</p>
-          <div class="table-wrap"><table><thead><tr><th>Typ</th><th>Zastosowanie</th></tr></thead><tbody>{connectorEvents.map(([type, description]) => <tr><td><code>{type}</code></td><td>{description}</td></tr>)}</tbody></table></div>
+          <div class="table-wrap my-6 overflow-x-auto rounded-xl border border-white/10 [&_table]:w-full [&_th]:bg-white/5 [&_th]:text-white [&_th]:font-medium [&_td]:text-[var(--muted)] [&_th]:p-4 [&_td]:p-4 [&_th]:text-left [&_td]:border-t [&_td]:border-white/10"><table><thead><tr><th>Typ</th><th>Zastosowanie</th></tr></thead><tbody>{connectorEvents.map(([type, description]) => <tr><td><code>{type}</code></td><td>{description}</td></tr>)}</tbody></table></div>
           <pre><code>POST https://app.sellnexo.pl/v1/connector/events
 Authorization: Bearer &lt;API_TOKEN&gt;
 X-Sellio-Store-Id: &lt;STORE_ID&gt;
@@ -142,14 +160,14 @@ Content-Type: application/json</code></pre>
         </section>
 
         <section id="statusy">
-          <p class="section-label">SYNCHRONIZACJA</p><h2>Statusy zamówień</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">SYNCHRONIZACJA</p><h2>Statusy zamówień</h2>
           <p>Sellnexo pobiera listę statusów dostępnych w danym systemie i przekazuje wybraną wartość do sklepu. Moduł powinien odrzucić nieistniejący status oraz zwrócić aktualny identyfikator zamówienia i zapisany status.</p>
-          <div class="endpoint-list"><div><span>WooCommerce</span><code>POST /wp-json/sellio/v1/orders/&#123;id&#125;/status</code></div><div><span>PrestaShop - lista</span><code>GET ?action=order-statuses</code></div><div><span>PrestaShop - zapis</span><code>POST ?action=order-status&amp;id=&#123;id&#125;</code></div></div>
+          <div class="endpoint-list my-6 grid gap-3 [&_div]:grid [&_div]:gap-2 [&_div]:rounded-lg [&_div]:border [&_div]:border-white/10 [&_div]:p-4 [&_span]:text-sm"><div><span>WooCommerce</span><code>POST /wp-json/sellio/v1/orders/&#123;id&#125;/status</code></div><div><span>PrestaShop - lista</span><code>GET ?action=order-statuses</code></div><div><span>PrestaShop - zapis</span><code>POST ?action=order-status&amp;id=&#123;id&#125;</code></div></div>
           <pre><code>{'{ "status": "4" }'}</code></pre>
         </section>
 
         <section id="zadania">
-          <p class="section-label">PRACA W TLE</p><h2>Zadania, postęp i niepewny wynik</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">PRACA W TLE</p><h2>Zadania, postęp i niepewny wynik</h2>
           <p>Import zamówień Allegro, publikacja i aktualizacja ofert Allegro oraz import katalogów WooCommerce i PrestaShop korzystają z kolejki zadań. Po przyjęciu operacji sprawdzaj jej wynik w <a href="https://app.sellnexo.pl/admin/zadania">Centrum zadań</a>. Zamknięcie panelu nie anuluje przyjętego zadania. Pozostałe operacje nie muszą korzystać z tego samego mechanizmu.</p>
           <ul>
             <li><strong>W kolejce / W trakcie</strong> — zadanie oczekuje lub jest wykonywane. Nie zlecaj ponownie tej samej operacji.</li>
@@ -162,7 +180,7 @@ Content-Type: application/json</code></pre>
         </section>
 
         <section id="bezpieczenstwo">
-          <p class="section-label">BEZPIECZEŃSTWO</p><h2>Wymagania bezpieczeństwa</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">BEZPIECZEŃSTWO</p><h2>Wymagania bezpieczeństwa</h2>
           <ul>
             <li>W środowisku produkcyjnym wszystkie adresy integracji muszą używać HTTPS.</li>
             <li>Porównuj tokeny w sposób odporny na ataki czasowe; token katalogu może być przechowywany jako SHA-256.</li>
@@ -176,10 +194,10 @@ Content-Type: application/json</code></pre>
         </section>
 
         <section id="testy">
-          <p class="section-label">ODBIÓR INTEGRACJI</p><h2>Minimalny scenariusz testowy</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">ODBIÓR INTEGRACJI</p><h2>Minimalny scenariusz testowy</h2>
           <ol>
             <li>Utwórz połączenie i potwierdź je przez endpoint <code>/connection</code>.</li>
-            <li>Pobierz pierwszą i kolejną stronę produktów; sprawdź brak duplikatów.</li>
+            <li>Włącz synchronizację produktów na testowym połączeniu. Pobierz pierwszą i kolejną stronę produktów; sprawdź brak duplikatów.</li>
             <li>Zmień produkt w sklepie i sprawdź import przyrostowy z <code>modified_after</code>.</li>
             <li>Utwórz zamówienie i potwierdź pojawienie się go w panelu Sellnexo.</li>
             <li>Wyślij to samo zdarzenie ponownie z identycznym UUID - nie może powstać drugi rekord.</li>
@@ -192,23 +210,58 @@ Content-Type: application/json</code></pre>
         </section>
 
         <section id="allegro" class="allegro-section">
-          <p class="section-label">MARKETPLACE</p><h2>Integracja z Allegro</h2>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">MARKETPLACE</p><h2>Integracja z Allegro</h2>
           <p>Allegro nie korzysta z kontraktu sklepowego Connector API. Konto sprzedawcy jest łączone przez OAuth 2.0 Authorization Code z PKCE, a tokeny są przechowywane wyłącznie po stronie serwera. Szczegółowa strona opisuje zakresy uprawnień, proces autoryzacji, bezpieczeństwo i procedurę weryfikacji.</p>
-          <a class="docs-button" href="/integracja-allegro/">Otwórz dokumentację integracji Allegro <span>→</span></a>
+          <p>Panel obsługuje wystawianie i aktualizacje ofert, import zamówień oraz rozmowy z klientami. Aktualizacja opisu i zdjęć wymaga istniejącego powiązania z produktem Sellnexo. Po usunięciu powiązanego produktu przypisz ofertę do właściwego produktu przez „Powiąż z produktem Sellnexo”; SKU musi jednoznacznie wskazywać produkt.</p>
+          <p>Ukrycie zakończonej oferty usuwa ją z lokalnego widoku, a nie z konta Allegro. Aktualizacje ofert są zadaniami w tle; potwierdzenie przyjęcia zadania nie jest potwierdzeniem zapisu galerii lub opisu.</p>
+          <a class="docs-button mt-4 inline-flex items-center gap-4 rounded-lg border border-white/20 px-5 py-3 hover:bg-white/5" href="/integracja-allegro/">Otwórz dokumentację integracji Allegro <span>→</span></a>
         </section>
         <section id="ebay">
-          <p class="section-label">MARKETPLACE</p><h2>Integracja z eBay</h2>
-          <p>Obecny zakres obejmuje połączenie konta przez OAuth, odczyt profilu, sprawdzenie połączenia i jego odłączenie. Import ofert i zamówień oraz synchronizacja stanów eBay nie są jeszcze dostępne w tym przepływie.</p>
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">MARKETPLACE</p><h2>Integracja z eBay</h2>
+          <p>Obecny zakres obejmuje OAuth, odczyt profilu, sprawdzenie i odłączenie konta oraz odczyt rozmów i wiadomości. Moduł wiadomości eBay działa w trybie odczytu: wysyłanie odpowiedzi i zmiana statusu przeczytania nie są jeszcze dostępne. Połączenie OAuth nie oznacza uruchomienia pełnej synchronizacji ofert i zamówień.</p>
           <ol>
             <li>Administrator konfiguruje aplikację eBay dla wybranego środowiska. Klucze aplikacji i identyfikator przekierowania muszą pochodzić z tego samego środowiska.</li>
             <li>W sekcji Integracje wybierz eBay i rozpocznij łączenie konta. Zgodę nadajesz na stronie eBay; nie podawaj hasła marketplace w Sellnexo.</li>
             <li>Po powrocie do panelu sprawdź nazwę połączonego konta i wykonaj sprawdzenie połączenia.</li>
+            <li>Dla wiadomości aplikacja wymaga zakresu <code>https://api.ebay.com/oauth/api_scope/commerce.message</code>. Wcześniej połączone konto połącz ponownie i zatwierdź nową zgodę; odświeżenie starego tokena nie dodaje uprawnień.</li>
+            <li>Otwórz Wiadomości → eBay. Rozmowy pobierają się automatycznie, a „Odśwież wiadomości” uruchamia kolejny odczyt. Brak uprawnień wymaga sprawdzenia dostępu aplikacji po stronie eBay.</li>
           </ol>
+          <p>W Production skonfiguruj powiadomienia Marketplace Account Deletion pod adresem <code>https://app.sellnexo.pl/api/ebay/account-deletion</code>. Walidacja endpointu i test powiadomienia wymagają działającego API, zgodnego tokena w konfiguracji serwera oraz migracji bazy.</p>
           <p>Sandbox służy do testów i wymaga konta testowego. Połączenie testowe nie zapewnia dostępu do rzeczywistych ofert. Nie traktuj poprawnej autoryzacji aplikacji jako potwierdzenia połączenia konta sprzedawcy.</p>
+        </section>
+        <section id="wiadomosci">
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">OBSŁUGA KLIENTA</p><h2>Wiadomości Allegro i eBay</h2>
+          <p>Przełączaj kanały w zakładkach nad rozmową. Allegro udostępnia wybór rozmowy, nawigację, odświeżenie i nową wiadomość. Szkic odpowiedzi sprawdź przed wysłaniem.</p>
+          <p>W eBay lista rozmów i historia są stronicowane po 25 pozycji. Dostępne są filtry źródła wiadomości i statusu. Otwarcie rozmowy nie oznacza jej jako przeczytanej u dostawcy. Załączniki są dostępne jako odnośniki HTTPS; treść wiadomości nie wykonuje HTML.</p>
+          <p>Liczniki przy zakładkach pokazują nieodczytane rozmowy na wczytanej stronie, nie sumę całej skrzynki. „—” oznacza brak wczytanego wyniku. Nie traktuj go jako zera.</p>
+          <p>Publiczne demo korzysta z przykładowych rozmów. Dodana odpowiedź pozostaje w demo i nie trafia do klienta. Możliwość przygotowania odpowiedzi w demo eBay nie oznacza dostępności wysyłania w panelu rzeczywistym.</p>
+        </section>
+        <section id="ai">
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">POMOC W PISANIU</p><h2>Opisy produktów i odpowiedzi AI</h2>
+          <p>Ustawienia generatora opisów produktów i Email respondera są niezależne. Dla każdego narzędzia zapisz właściwy klucz API, model i instrukcje. Klucz pozostaje po stronie serwera; przy edycji pozostaw pole puste, aby zachować zapisany sekret.</p>
+          <p>Opisy produktów sprawdzaj w podglądzie pól używanego szablonu przed zapisaniem. Dopasowanie, parametry, ilości i numery katalogowe muszą wynikać z danych produktu. Zapis lokalnego opisu nie jest potwierdzeniem jego publikacji na marketplace.</p>
+          <p>Email responder przygotowuje szkice; narzędzia tłumaczenia korzystają z jego konfiguracji. Zweryfikuj treść i tłumaczenie przed wysłaniem. Błąd tłumaczenia nie powinien być obchodzony przez wysłanie niesprawdzonego tekstu. Dostępność odpowiedzi zależy od kanału — rzeczywisty eBay pozostaje w trybie odczytu.</p>
+        </section>
+        <section id="pakowanie">
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">REALIZACJA ZAMÓWIEŃ</p><h2>Pakowanie i granice automatyzacji</h2>
+          <p>Pakowanie korzysta z odebranych zamówień wybranego źródła. Udostępnia kolejkę, listę zbierania, koszyki oraz sprawdzanie pozycji przez EAN lub SKU. Samo otwarcie modułu nie uruchamia importu zamówień.</p>
+          <p>Zamówienie jest rezerwowane dla stanowiska na 15 minut. Zmiana pozycji, uwag lub statusu wymaga ponownego sprawdzenia. Braki można odłożyć do wyjaśnienia; anulowane zamówienie nie powinno zostać ukończone.</p>
+          <div class="callout my-6 border-l-2 border-[var(--accent)] bg-white/[0.03] p-5"><strong>„Spakowano” zapisuje etap w Sellnexo</strong><p>Nie wystawia faktury ani etykiety, nie zamawia kuriera i nie zmienia automatycznie stanów magazynowych lub statusu w sklepie. Pakowanie i Przesyłki są osobnymi obszarami.</p></div>
+        </section>
+        <section id="wdrozenie">
+          <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">DLA ADMINISTRATORA</p><h2>Aktualizacja systemu</h2>
+          <p>Push do GitHub i poprawne wdrożenie kontenerów nie zastępują migracji Supabase ani aktualizacji modułu sklepowego. Utrzymuj zgodną wersję panelu, API i workera. Sprawdź wykonane migracje, zamiast zakładać ich uruchomienie na podstawie wyniku CI.</p>
+          <ul>
+            <li><code>20261220120000_retest_integrity.sql</code> — poprawki integralności operacji i danych.</li>
+            <li><code>20261220160000_hidden_offers_cleanup.sql</code> — czyszczenie ukrytych ofert przy usuwaniu konta.</li>
+            <li><code>20261220200000_ebay_account_deletion.sql</code> — obsługa usuwania kont eBay.</li>
+            <li><code>20261220220000_integration_product_sync.sql</code> — zapis ustawień synchronizacji produktów; wykonaj przed wdrożeniem wersji korzystającej z przełącznika.</li>
+          </ul>
+          <p>Po aktualizacji sprawdź stan połączenia, zapis ustawienia synchronizacji, pojedynczy import testowy oraz wynik zadania. Testy lokalne i atrapy API nie potwierdzają działania na koncie klienta. Dostęp do wiadomości eBay wymaga również właściwej zgody OAuth.</p>
         </section>
       </main>
     </div>
-    <footer><span>© {new Date().getFullYear()} Sellnexo</span><a href="/">Strona główna</a><a href="https://app.sellnexo.pl/admin/pomoc-i-kontakt">Pomoc i kontakt</a></footer>
+    <footer class="flex flex-wrap justify-center gap-6 border-t border-white/10 p-8 text-sm text-[var(--muted)]"><span>© {new Date().getFullYear()} Sellnexo</span><a href="/">Strona główna</a></footer>
   <ConsentBanner />
 
 <script>
@@ -247,39 +300,13 @@ Content-Type: application/json</code></pre>
   }, { rootMargin: '-15% 0px -65% 0px' });
   sections.forEach(section => observer.observe(section));
   document.querySelectorAll('pre').forEach((pre, index) => {
-    const wrapper = document.createElement('div'); wrapper.className = 'code-example';
+    const wrapper = document.createElement('div'); wrapper.className = 'code-example relative my-6 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] pt-12';
     pre.before(wrapper); wrapper.append(pre); pre.tabIndex = 0;
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code'; button.textContent = 'Kopiuj'; button.setAttribute('aria-label', `Kopiuj przykład ${index + 1}`);
-    const feedback = document.createElement('span'); feedback.className = 'copy-feedback'; feedback.setAttribute('role', 'status');
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code absolute right-3 top-2 rounded-md px-3 py-1 text-xs text-[var(--muted)] hover:bg-white/10 hover:text-white'; button.textContent = 'Kopiuj'; button.setAttribute('aria-label', `Kopiuj przykład ${index + 1}`);
+    const feedback = document.createElement('span'); feedback.className = 'copy-feedback block px-5 text-xs text-[var(--muted)]'; feedback.setAttribute('role', 'status');
     button.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.querySelector('code')?.textContent || ''); feedback.textContent = 'Skopiowano'; } catch { feedback.textContent = 'Zaznacz i skopiuj kod ręcznie.'; } });
     wrapper.prepend(button, feedback);
   });
 </script>
 </body>
 </html>
-
-<style>
-  :global(*) { box-sizing: border-box; }
-  :global(html) { scroll-behavior: smooth; scroll-padding-top: 100px; background: var(--surface-deep); }
-  :global(body) { margin: 0; color: var(--text); background: var(--surface-deep); font: 15px/1.75 Inter, ui-sans-serif, system-ui, sans-serif; }
-  :global(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
-  a { color: color-mix(in srgb, var(--accent) 70%, var(--paper)); text-underline-offset: 4px; }
-  button,input { font: inherit; }
-  .skip-link { position: fixed; top: -100px; left: 16px; z-index: 30; padding: 12px; background: var(--surface); }.skip-link:focus { top: 12px; }
-  .docs-header { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: 248px minmax(200px, 480px) 1fr; gap: 32px; align-items: center; min-height: 80px; padding: 16px 32px; background: var(--surface-deep); border-bottom: 1px solid var(--border); }
-  .brand { display: flex; align-items: center; color: var(--text); font-size: 25px; font-weight: 850; letter-spacing: -1px; text-decoration: none; }.brand span { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 10px; border-radius: 11px; background: var(--accent); color: var(--paper); }.brand b { color: var(--accent); }.brand em { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--border); color: var(--muted); font-size: 13px; font-style: normal; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
-  .search-container { position: relative; min-width: 0; }.docs-search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--page-background); color: var(--muted); }.docs-search:focus-within { border-color: var(--accent); }.docs-search input { width: 100%; min-width: 0; background: transparent; color: var(--text); border: 0; outline: none; }.docs-search input::placeholder { color: var(--muted); }kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 12px; }
-  #search-results { position: absolute; top: calc(100% + 8px); width: 100%; max-height: 60vh; overflow: auto; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 16px 40px color-mix(in srgb, var(--black) 40%, transparent); }#search-status { margin: 0; font-size: 13px; }#search-results ul { list-style: none; padding: 0; margin: 8px 0 0; }#search-results :global(a) { display: block; padding: 10px 0; }
-  .docs-header nav { display: flex; justify-content: flex-end; gap: 20px; }.docs-header nav a { color: var(--muted); text-decoration: none; font-size: 13px; }.docs-header nav a:last-child { display: none; }.toc-toggle { display: none; }
-  .docs-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); max-width: 1560px; margin: auto; }.docs-sidebar { position: sticky; top: 80px; height: calc(100dvh - 80px); overflow: auto; padding: 28px 24px; border-right: 1px solid var(--border); }.sidebar-tabs { display: flex; gap: 20px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }.sidebar-tabs a { text-decoration: none; color: var(--muted); font-size: 13px; }.sidebar-tabs .active { color: var(--text); }.sidebar-tabs span { margin-right: 6px; }.sidebar-group { display: grid; gap: 2px; margin-bottom: 22px; }.sidebar-group strong { font-size: 12px; color: var(--muted); margin: 0 10px 6px; }.sidebar-group strong span { display: none; }.sidebar-group a { text-decoration: none; padding: 7px 10px; color: var(--muted); border-radius: 6px; font-size: 13px; }.sidebar-group a:hover { background: var(--surface); color: var(--text); }.sidebar-group a[aria-current] { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 2px 0 var(--accent); }
-  main { min-width: 0; width: min(100% - 96px, 920px); margin: auto; padding: 56px 0 80px; }main > section { padding: 48px 0; border-bottom: 1px solid var(--border); }.docs-hero { padding: 0 0 28px; border: 0; }.kicker,.section-label { color: color-mix(in srgb, var(--accent) 75%, var(--paper)); font-size: 11px; font-weight: 700; letter-spacing: .12em; margin: 0 0 12px; }h1 { margin: 16px 0 24px; font-size: clamp(36px, 4vw, 56px); letter-spacing: -.045em; line-height: 1.12; }h2 { font-size: 28px; line-height: 1.3; letter-spacing: -.025em; margin: 0 0 20px; }h3 { font-size: 17px; line-height: 1.45; margin: 26px 0 12px; }p,li { color: var(--muted); }p { margin: 12px 0; }li { margin: 10px 0; }li strong { color: var(--text); }ul,ol { padding-left: 22px; }.lead { font-size: 18px; max-width: 720px; }.status-note { display: grid; gap: 5px; margin: 24px 0 20px; padding: 16px 20px; background: var(--page-background); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; }.status-note span { color: var(--muted); font-size: 14px; }
-  .docs-cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 16px 0; }.docs-cards a { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 10px; background: var(--page-background); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }.docs-cards a:hover { border-color: var(--accent); background: var(--surface); }.docs-cards a div { grid-column: 1/-1; }.docs-cards strong { display: block; margin-bottom: 8px; font-size: 15px; }.docs-cards small { color: var(--muted); line-height: 1.6; display: block; }.docs-cards b { grid-column: 2; grid-row: 1; color: var(--muted); }.card-icon { color: var(--accent); font-size: 20px; }
-  .flow,.comparison { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; margin: 24px 0; align-items: stretch; }.comparison { grid-template-columns: repeat(2,minmax(0,1fr)); }.flow article,.comparison article { min-width: 0; padding: 20px; background: var(--page-background); border: 1px solid var(--border); border-radius: 8px; }.flow > span { align-self: center; color: var(--accent); }.flow small { color: var(--muted); font-size: 11px; }.flow h3,.comparison h3 { margin-top: 6px; }.comparison code { display: block; margin-top: 16px; }.callout { padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--page-background); margin: 24px 0; }.callout p { margin-bottom: 0; }
-  code { color: color-mix(in srgb, var(--accent) 65%, var(--paper)); font: .88em/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }pre { max-width: 100%; margin: 0; padding: 20px; overflow: auto; font-size: 14px; }pre code { color: var(--text); overflow-wrap: normal; }
-  :global(.code-example) { position: relative; margin: 20px 0; padding-top: 42px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--black) 25%, var(--ink)); overflow: hidden; }:global(.copy-code) { position: absolute; right: 12px; top: 10px; border: 1px solid var(--border); border-radius: 5px; padding: 3px 10px; background: var(--surface); color: var(--text); font-family: inherit; font-size: 12px; line-height: 1.8; cursor: pointer; }:global(.copy-feedback) { display: block; color: var(--muted); font-size: 12px; padding: 0 20px; }
-  .endpoint-list { display: grid; gap: 8px; margin: 20px 0; }.endpoint-list div { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 7px; background: var(--page-background); }.endpoint-list span { font-size: 13px; }.field-list { display: flex; flex-wrap: wrap; gap: 7px; }.field-list code { padding: 4px 8px; background: var(--surface); border-radius: 5px; color: var(--muted); }.table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; }table { width: 100%; border-collapse: collapse; }th,td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }th { background: var(--surface); font-size: 13px; }td { color: var(--muted); }tr:last-child td { border-bottom: 0; }.docs-button { display: inline-flex; gap: 12px; padding: 12px 18px; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; text-decoration: none; }.docs-button:hover { border-color: var(--accent); }
-  footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; padding: 28px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }footer a { color: inherit; }
-  @media(max-width:1100px) { .docs-header { grid-template-columns: 220px 1fr; gap: 24px; }.docs-header nav { display: none; }.docs-layout { grid-template-columns: 240px minmax(0,1fr); }main { width: calc(100% - 56px); }.docs-cards { grid-template-columns: 1fr; }.docs-cards a { grid-template-columns: auto 1fr auto; align-items: center; }.docs-cards a div { grid-column: auto; }.docs-cards b { grid-column: 3; }.comparison { grid-template-columns: 1fr; } }
-  @media(max-width:760px) { :global(html) { scroll-padding-top: 150px; }.docs-header { grid-template-columns: 1fr auto; gap: 12px; padding: 14px 18px; }.brand { font-size: 23px; }.brand em { font-size: 12px; }.search-container { grid-row: 2; grid-column: 1/-1; }.toc-toggle { display: block; border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; color: var(--text); background: var(--surface); font-size: 12px; }.docs-layout { display: block; }.docs-sidebar { display: none; position: fixed; top: 132px; left: 0; right: 0; height: calc(100dvh - 132px); z-index: 15; background: var(--surface-deep); padding: 24px; }.docs-sidebar.is-open { display: block; }.sidebar-group a { padding: 10px; }.sidebar-tabs { display: none; }main { width: calc(100% - 36px); padding: 32px 0 48px; }main > section { padding: 36px 0; }.docs-hero { padding-top: 0; }h1 { font-size: 38px; }h2 { font-size: 25px; }.lead { font-size: 16px; }.flow { grid-template-columns: 1fr; }.flow > span { justify-self: center; transform: rotate(90deg); }.endpoint-list div { grid-template-columns: 1fr; gap: 6px; }pre { padding: 16px; }.docs-cards a { padding: 16px; }.status-note { padding: 14px 16px; } }
-  @media(prefers-reduced-motion:reduce) { :global(html) { scroll-behavior: auto; }.docs-cards a { transition: none; } }
-</style>
