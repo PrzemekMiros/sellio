@@ -80,8 +80,8 @@ function DashboardHomeContent() {
     {error && <Alert type="error" showIcon message="Nie udało się pobrać danych pulpitu" description={error} />}
     <Row gutter={[token.marginLG, token.marginLG]}>
       {metricConfig.map(([key, title, detail]) => <Col key={key} xs={24} md={8}>
-        <Card data-metric={key} variant="borderless" style={loading ? { minHeight: token.controlHeight * 4 + token.paddingLG } : undefined} styles={{ body: { padding: token.paddingLG } }}>
-          <Statistic title={title} value={loading ? undefined : values[key as keyof typeof values]} loading={loading} valueStyle={{ color: key === 'errors' && values.errors ? token.colorError : token.colorPrimary }} />
+        <Card data-metric={key} variant="borderless" styles={{ body: { padding: token.paddingLG } }}>
+          <Statistic title={title} value={values[key as keyof typeof values]} formatter={loading ? () => <span className="relative inline-block" aria-hidden="true"><span className="invisible">00</span><span className="absolute inset-x-0 inset-y-1 flex items-center"><Skeleton.Input active className="!h-full !min-w-0 !w-full [&_.ant-skeleton-input]:!h-full [&_.ant-skeleton-input]:!min-w-0" block /></span></span> : undefined} valueStyle={{ color: key === 'errors' && values.errors ? token.colorError : token.colorPrimary }} />
           <Typography.Text type="secondary">{detail}</Typography.Text>
           <div style={{ marginTop: token.marginSM }}><Tag color={key === 'errors' && values.errors ? 'error' : loading ? 'processing' : 'success'}>{loading ? 'Pobieranie danych' : key === 'errors' && values.errors ? `${values.errors} sklep wymaga uwagi` : loading ? 'Pobieranie danych' : 'Aktualne dane'}</Tag></div>
         </Card>

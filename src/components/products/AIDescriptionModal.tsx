@@ -68,6 +68,7 @@ function AIDescriptionModalContent() {
   const [mode, setMode] = useState<string>('edit');
   const [result, setResult] = useState<Descriptions | null>(null);
   const [notice, setNotice] = useState('');
+  const previewColumns = context?.additionalFields?.length ? { xs: 24, md: 12, lg: 6 } : { span: 24 };
   const revision = useRef(0);
   const close = () => { revision.current++; setContext(null); };
   useEffect(() => {
@@ -105,24 +106,25 @@ function AIDescriptionModalContent() {
   ]}>
     <div data-ai-description-dialog aria-busy={loading || generating}>
       {error && <Alert type="error" showIcon message={error} role="alert" style={{ marginBottom: token.margin }} />}
-      {loading ? <Skeleton active paragraph={{ rows: 5 }} /> : <>
-        {settings && <Typography.Paragraph type="secondary">{!settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.'}</Typography.Paragraph>}
+      {loading && <span role="status" className="sr-only">Ładowanie konfiguracji generatora opisów AI</span>}
+      <>
+        {loading ? <div aria-hidden="true" style={{ height: token.fontSize * token.lineHeight, marginBottom: token.margin }}><Skeleton.Input active size="small" style={{ width: 260, maxWidth: '100%', height: token.fontSize * token.lineHeight }} /></div> : settings && <Typography.Paragraph type="secondary">{!settings.serverReady ? 'Serwer wymaga konfiguracji szyfrowania.' : settings.configured ? `Model ${settings.model} · klucz ${settings.keyHint}` : 'Skonfiguruj model opisów AI, aby rozpocząć.'}</Typography.Paragraph>}
         <Card title={`Opis dla: ${context?.product.name || 'Produkt'}`} extra={<Button type="primary" loading={generating} disabled={!settings?.configured || !settings.serverReady} onClick={() => void generate()}>Generuj</Button>}>
           <Typography.Paragraph>Możesz zmienić prompt tylko dla tego generowania. <Typography.Link href="/admin/model-opisow-ai">Konfiguracja modelu</Typography.Link></Typography.Paragraph>
-          <Form layout="vertical" disabled={generating}>
-            <Form.Item label="Wybierz zapisany prompt" htmlFor="ai-prompt-select"><Select size="middle" id="ai-prompt-select" value={selected} disabled={!settings || generating} options={[{ value: '', label: 'Domyślny prompt' }, ...(settings?.prompts || []).map(item => ({ value: item.id, label: item.name }))]} onChange={value => { setSelected(value); setPrompt(value ? settings?.prompts?.find(item => item.id === value)?.prompt || '' : settings?.prompt || ''); }} /></Form.Item>
-            <Space wrap size={token.marginXS} style={{ width: '100%', justifyContent: 'space-between', marginBottom: token.marginSM }}><Typography.Text strong>Prompt dla tego produktu</Typography.Text><Segmented aria-label="Widok promptu" value={mode} options={[{ value: 'edit', label: 'Edycja' }, { value: 'preview', label: 'Podgląd Markdown' }]} onChange={setMode} /></Space>
+          <Form layout="vertical" disabled={loading || generating}>
+            <Form.Item label="Wybierz zapisany prompt" htmlFor="ai-prompt-select"><div className="relative"><div className={loading ? 'invisible' : undefined}><Select size="middle" id="ai-prompt-select" value={selected} disabled={!settings || generating} options={[{ value: '', label: 'Domyślny prompt' }, ...(settings?.prompts || []).map(item => ({ value: item.id, label: item.name }))]} onChange={value => { setSelected(value); setPrompt(value ? settings?.prompts?.find(item => item.id === value)?.prompt || '' : settings?.prompt || ''); }} /></div>{loading && <div aria-hidden="true" className="absolute inset-0"><Skeleton.Input active block className="!h-full [&_.ant-skeleton-input]:!h-full" /></div>}</div></Form.Item>
+            <Space wrap size={token.marginXS} style={{ width: '100%', justifyContent: 'space-between', marginBottom: token.marginSM }}><Typography.Text strong>Prompt dla tego produktu</Typography.Text><Segmented disabled={loading || generating} aria-label="Widok promptu" value={mode} options={[{ value: 'edit', label: 'Edycja' }, { value: 'preview', label: 'Podgląd Markdown' }]} onChange={setMode} /></Space>
             <Typography.Paragraph type="secondary">Nagłówki, listy, pogrubienia i bloki kodu w Markdown. Podgląd nie zmienia treści wysyłanej do AI.</Typography.Paragraph>
-            {mode === 'edit' ? <Input.TextArea aria-label="Prompt dla tego produktu" placeholder="Wpisz własny prompt lub wybierz zapisany powyżej i dostosuj jego treść…" value={prompt} maxLength={20000} rows={10} onChange={event => setPrompt(event.target.value)} /> : <MarkdownPreview value={prompt} />}
+            {mode === 'edit' ? <div className="relative"><div className={loading ? 'invisible' : undefined}><Input.TextArea aria-label="Prompt dla tego produktu" placeholder="Wpisz własny prompt lub wybierz zapisany powyżej i dostosuj jego treść…" value={prompt} maxLength={20000} rows={10} onChange={event => setPrompt(event.target.value)} /></div>{loading && <div aria-hidden="true" data-ai-prompt-skeleton className="absolute inset-0"><Skeleton.Input active block className="!h-full [&_.ant-skeleton-input]:!h-full" /></div>}</div> : <MarkdownPreview value={prompt} />}
           </Form>
           {notice && <Alert style={{ marginTop: token.margin }} type="success" message={notice} role="status" />}
           {result && <Row gutter={[token.margin, token.margin]} style={{ marginTop: token.margin }} data-ai-preview>
-            {result.shortDescription !== undefined && <Col xs={24} md={12} lg={6}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
-            <Col xs={24} md={12} lg={6}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
-            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col xs={24} md={12} lg={6} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
+            {result.shortDescription !== undefined && <Col {...previewColumns}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
+            <Col {...previewColumns}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
+            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col {...previewColumns} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
           </Row>}
         </Card>
-      </>}
+      </>
     </div>
   </Modal>;
 }

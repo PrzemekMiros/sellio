@@ -33,7 +33,7 @@ const integrations: Integration[] = [
   { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep WordPress', logo: '/brands/woocommerce.svg', ready: true },
   { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', logo: '/brands/prestashop.svg', ready: true },
   { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
-  { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay.ico', ready: true },
+  { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay-logo.svg', ready: true },
   { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI' },
   { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost' },
   { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka.svg' },
@@ -48,7 +48,7 @@ function uniqueStores(stores: Store[]) {
 }
 
 function ProviderTag({ label, logo }: { label: string; logo?: string }) {
-  return <Tag className="m-0 whitespace-nowrap px-3 py-1 text-sm font-medium" bordered><Space align="center" size="small">{logo && <img src={logo} alt="" width={20} height={20} className="h-5 w-5 object-contain" />}<span>{label}</span></Space></Tag>;
+  return <Tag className="!m-0 inline-flex min-h-10 items-center whitespace-nowrap !px-3 !py-1.5 !text-base font-medium" bordered><Space align="center" size="small">{logo && <img src={logo} alt="" width={24} height={24} className="h-6 w-6 object-contain" />}<span>{label}</span></Space></Tag>;
 }
 
 function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, token, onQuery, onChoose, onClose }: { open: boolean; visible: Integration[]; query: string; feedback: string; visualTokens: React.CSSProperties; token: any; onQuery: (value: string) => void; onChoose: (item: Integration) => void; onClose: () => void }) {
@@ -116,7 +116,7 @@ function IntegrationsOverviewContent() {
   const rows = useMemo<Row[]>(() => {
     const next: Row[] = [];
     if (allegro.connected) next.push({ key: 'allegro', type: 'Allegro', typeClass: 'allegro-type', logo: '/brands/allegro.ico', name: allegro.account?.login || 'Konto Allegro', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' });
-    if (ebay.connected) next.push({ key: 'ebay', type: 'eBay', typeClass: 'ebay-type', logo: '/brands/ebay.ico', name: ebay.account?.username || 'Konto eBay', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' });
+    if (ebay.connected) next.push({ key: 'ebay', type: 'eBay', typeClass: 'ebay-type', logo: '/brands/ebay-logo.svg', name: ebay.account?.username || 'Konto eBay', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' });
     stores.forEach(store => {
       const meta = store.provider === 'subiekt' ? ['Subiekt GT', 'GT', 'csv-type'] : store.provider === 'csv' ? ['Produkty bez sklepu', 'CSV', 'csv-type'] : store.provider === 'fakturownia' ? ['Fakturownia', 'F', 'fakturownia-type'] : store.provider === 'prestashop' ? ['PrestaShop', 'PS', 'prestashop-type'] : ['WooCommerce', 'WOO', 'woo-type'];
       const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce.svg', prestashop: '/brands/prestashop.svg', fakturownia: '/brands/fakturownia.png' };
@@ -126,7 +126,7 @@ function IntegrationsOverviewContent() {
   }, [allegro, ebay, stores]);
 
   const columns: TableColumnsType<Row> = [
-    { title: 'Typ', dataIndex: 'type', render: (value: string, row) => <ProviderTag label={value} logo={row.configure === 'ebay' ? '/brands/ebay-logo.svg' : row.logo} /> },
+    { title: 'Typ', dataIndex: 'type', render: (value: string, row) => <ProviderTag label={value} logo={row.logo} /> },
     { title: 'Nazwa', dataIndex: 'name', render: (value: string) => <Typography.Text strong>{value}</Typography.Text> },
     { title: 'Pobierane dane', dataIndex: 'read', render: (values: string[]) => <Space wrap size={[4, 4]}>{values.map(value => <Tag key={value} color="success">{value}</Tag>)}</Space> },
     { title: 'Wysyłane dane', dataIndex: 'write', render: (values: string[]) => <Space wrap size={[4, 4]}>{values.map(value => <Tag key={value} color={value.startsWith('Brak') ? undefined : 'processing'}>{value}</Tag>)}</Space> },

@@ -162,8 +162,8 @@ export function initAllegroListing() {
     currentTab.textContent = String(page);
     get<HTMLButtonElement>('prev').disabled = busy || page <= 1; get<HTMLButtonElement>('next').disabled = busy || page >= pages;
     get('empty').hidden = !get('data-skeleton').hidden || busy || items.length > 0;
-    get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !store ? 'Wybierz magazyn produktów' : !products.length ? 'Ten magazyn jest pusty' : 'Nie znaleziono produktów';
-    get('empty-description').textContent = loadFailed ? 'Sprawdź komunikat powyżej i kliknij „Odśwież”. Błąd odczytu nie oznacza braku zaimportowanych produktów.' : !store ? 'Dodaj połączenie WooCommerce w Integracjach, aby przygotowywać oferty.' : !products.length ? (stores.length > 1 ? 'Wybierz inne połączenie w polu „Magazyn”. Produkty mogą być zapisane pod innym połączeniem tego samego sklepu.' : 'Zaimportuj produkty ze sklepu, a następnie wróć do wystawiania.') : 'Zmień filtry lub przygotuj nowy szkic z listy produktów.';
+    get('empty-title').textContent = loadFailed ? 'Nie udało się wczytać magazynu' : !stores.length ? 'Brak magazynów produktów' : !products.length ? (store ? 'Ten magazyn jest pusty' : 'Brak produktów w magazynach') : 'Nie znaleziono produktów';
+    get('empty-description').textContent = loadFailed ? 'Sprawdź komunikat powyżej i kliknij „Odśwież”. Błąd odczytu nie oznacza braku zaimportowanych produktów.' : !stores.length ? 'Dodaj magazyn w Integracjach, aby przygotowywać oferty.' : !products.length ? (stores.length > 1 ? 'Wybierz inne połączenie w polu „Magazyn”. Produkty mogą być zapisane pod innym połączeniem tego samego sklepu.' : 'Zaimportuj produkty ze sklepu, a następnie wróć do wystawiania.') : 'Zmień filtry lub przygotuj nowy szkic z listy produktów.';
     get<HTMLAnchorElement>('empty-import').hidden = loadFailed || products.length > 0;
     updateSelection();
     return;
@@ -206,10 +206,9 @@ export function initAllegroListing() {
     products = []; drafts.clear(); selected.clear(); listedProductIds.clear(); activatingProductIds.clear(); draftProductIds.clear(); checkedSignatures.clear(); checkingSignatures.clear(); page = 1; loadFailed = false; render(); feedback('');
     retryBatch = null; get('batch-report').hidden = true;
     try {
-      const selectedStore = storePicker?.value ? stores.find(item => item.id === storePicker!.value) : store;
+      const selectedStore = storePicker ? stores.find(item => item.id === storePicker.value) : store;
       store = selectedStore;
       if (!stores.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
-      if (!selectedStore) { products = []; drafts = new Map(); feedback('Wybierz jeden magazyn, aby bezpiecznie przygotować i opublikować oferty.'); return; }
       const sources = selectedStore ? [selectedStore] : stores;
       if (!sources.length) { feedback('Dodaj magazyn w zakładce Integracje.'); return; }
       const collected: Product[] = [], collectedDrafts = new Map<string, AllegroDraft>();
@@ -538,7 +537,7 @@ export function initAllegroListing() {
     storePicker = root!.querySelector<HTMLSelectElement>('[data-products-store-native]');
       if (storePicker) {
         const select = storePicker; select.replaceChildren();
-        select.add(new Option('Wybierz magazyn', ''));
+        select.add(new Option('Wszystkie magazyny', ''));
         if (!stores.length) select.options[0].textContent = 'Brak połączonych magazynów';
         for (const entry of stores) {
           const provider = entry.provider === 'subiekt' ? 'Subiekt GT' : entry.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce';
@@ -597,8 +596,7 @@ export function initAllegroListing() {
       }
       stores = [...catalogs.values()]; store = undefined;
       const requestedStore = pendingStoreId ? stores.find(item => item.id === pendingStoreId || item.external_id === pendingStoreId) : undefined;
-      const savedStore = readTablePreference('store', '');
-      store = requestedStore || stores.find(item => item.id === savedStore) || (stores.length === 1 ? stores[0] : undefined);
+      store = requestedStore;
       syncStorePicker();
       await loadCatalog();
       if (pendingProductId) {

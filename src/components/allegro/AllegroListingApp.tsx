@@ -89,7 +89,7 @@ function ListingContents() {
     </Form.Item>
   );
   return (
-    <div data-allegro-listing className="grid min-w-0 gap-5">
+    <div data-allegro-listing className="grid min-w-0 grid-cols-1 gap-5">
       {contextHolder}
       <div hidden>
         <span data-step="catalog" />
@@ -101,7 +101,7 @@ function ListingContents() {
         aria-live="polite"
         className="empty:hidden text-sm data-[error=true]:text-[var(--danger)]"
       />
-      <section data-catalog>
+      <section data-catalog className="min-w-0">
         <Card styles={{ body: { padding: 0 } }}>
           <AllegroCatalogFilters />
           <div hidden aria-hidden="true">

@@ -7,7 +7,7 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
     const response = await route.fetch();
     const source = await response.text();
     const patched = source.replace(/(async function previewRequest\([^)]*\)\s*\{)/, `$1
-      if (String(input).endsWith('/ai/settings')) return Response.json({configured:true,serverReady:true,model:'test',keyHint:'test',prompt:'# Domyślny',prompts:[{id:'p1',name:'Zapisany testowy',prompt:'# Wybrany prompt'}]});
+      if (String(input).endsWith('/ai/settings')) { await new Promise(resolve => window.addEventListener('test:ai-settings-ready', resolve, {once:true})); return Response.json({configured:true,serverReady:true,model:'test',keyHint:'test',prompt:'# Domyślny',prompts:[{id:'p1',name:'Zapisany testowy',prompt:'# Wybrany prompt'}]}); }
       if (String(input).endsWith('/ai/product-descriptions')) {
         if (JSON.parse(init.body).prompt !== '# Własny prompt') return Response.json({error:'Nie wysłano własnego promptu'}, {status:400});
         return Response.json({shortDescription:'<p>Nowy krótki opis</p>',description:'<p>Nowy pełny opis</p>'});
@@ -17,11 +17,27 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
     await route.fulfill({ response, body: patched });
   });
   await page.goto('/admin/produkty/lista');
-  await page.getByRole('button', { name: 'Produkt testowy - lampa LED', exact: true }).click();
+  await page.getByRole('button', { name: 'Zestaw mebli ogrodowych Verona', exact: true }).click();
   await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
   await page.getByRole('button', { name: 'Generuj opis z AI', exact: true }).click();
   const modal = page.locator('.product-ai-modal');
   await expect(modal).toBeVisible();
+  await expect(modal.getByRole('status')).toHaveText('Ładowanie konfiguracji generatora opisów AI');
+  await expect(modal.getByRole('button', { name: 'Generuj', exact: true })).toBeDisabled();
+  const skeleton = modal.locator('[data-ai-prompt-skeleton]');
+  await expect(skeleton).toBeVisible();
+  await expect.poll(() => modal.evaluate(node => getComputedStyle(node).transform)).toBe('none');
+  const loadingBounds = await skeleton.boundingBox();
+  const loadingCard = await modal.locator('.ant-card').first().boundingBox();
+  await page.screenshot({ path: 'test-results/ai-generator-skeleton.png' });
+  await page.evaluate(() => window.dispatchEvent(new Event('test:ai-settings-ready')));
+  await expect(skeleton).toHaveCount(0);
+  const loadedBounds = await modal.getByRole('textbox', { name: 'Prompt dla tego produktu' }).boundingBox();
+  const loadedCard = await modal.locator('.ant-card').first().boundingBox();
+  for (const dimension of ['width', 'height'] as const) {
+    expect(Math.abs(loadingBounds![dimension] - loadedBounds![dimension])).toBeLessThanOrEqual(1);
+    expect(Math.abs(loadingCard![dimension] - loadedCard![dimension])).toBeLessThanOrEqual(1);
+  }
   await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toHaveValue('# Domyślny');
   await modal.locator('.ant-select-selector').click();
   await page.getByText('Zapisany testowy', { exact: true }).last().click();
@@ -46,6 +62,15 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
   await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toHaveValue('# Własny prompt');
   await modal.getByRole('button', { name: 'Generuj', exact: true }).click();
   await expect(modal.locator('[data-ai-long-preview]')).toHaveText('Nowy pełny opis');
+  const shortCard = modal.locator('[data-ai-short-preview]').locator('..').locator('..');
+  const longCard = modal.locator('[data-ai-long-preview]').locator('..').locator('..');
+  const shortBox = await shortCard.boundingBox();
+  const longBox = await longCard.boundingBox();
+  const previewBox = await modal.locator('[data-ai-preview]').boundingBox();
+  expect(longBox!.y).toBeGreaterThanOrEqual(shortBox!.y + shortBox!.height);
+  expect(Math.abs(shortBox!.width - longBox!.width)).toBeLessThanOrEqual(1);
+  expect(longBox!.width).toBeGreaterThan(previewBox!.width * 0.9);
+
   await modal.getByRole('button', { name: 'Zastosuj w edytorze' }).click();
   await expect(modal).not.toBeVisible();
   await expect(page.locator('[data-rich-editor="description"] [data-editor-visual]')).toHaveText('Nowy pełny opis');
@@ -54,12 +79,20 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
 });
 
 test('AI settings failure disables generation and permits closing', async ({ page }) => {
+  await page.route('**/src/lib/local-preview.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const patched = source.replace(/(async function previewRequest\([^)]*\)\s*\{)/,
+      `$1 if (String(input).endsWith('/ai/settings')) return Response.json({error:'Nie udało się pobrać konfiguracji'}, {status:503});`);
+    expect(patched).not.toBe(source);
+    await route.fulfill({ response, body: patched });
+  });
   await page.goto('/admin/produkty/lista');
-  await page.getByRole('button', { name: 'Produkt testowy - lampa LED', exact: true }).click();
+  await page.getByRole('button', { name: 'Zestaw mebli ogrodowych Verona', exact: true }).click();
   await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
   await page.getByRole('button', { name: 'Generuj opis z AI', exact: true }).click();
   const modal = page.locator('.product-ai-modal');
-  await expect(modal.getByRole('alert')).toContainText('podgląd lokalny');
+  await expect(modal.getByRole('alert')).toContainText('Nie udało się pobrać konfiguracji');
   await modal.getByRole('textbox', { name: 'Prompt dla tego produktu' }).fill('Własny prompt bez zapisanego szablonu');
   await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toHaveValue('Własny prompt bez zapisanego szablonu');
   await expect(modal.getByRole('button', { name: 'Generuj', exact: true })).toBeDisabled();
