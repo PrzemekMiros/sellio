@@ -224,7 +224,7 @@ Content-Type: application/json</code></pre>
             <li>W sekcji Integracje wybierz eBay i rozpocznij łączenie konta. Zgodę nadajesz na stronie eBay; nie podawaj hasła marketplace w Sellnexo.</li>
             <li>Po powrocie do panelu sprawdź nazwę połączonego konta i wykonaj sprawdzenie połączenia.</li>
             <li>Dla wiadomości aplikacja wymaga zakresu <code>https://api.ebay.com/oauth/api_scope/commerce.message</code>. Wcześniej połączone konto połącz ponownie i zatwierdź nową zgodę; odświeżenie starego tokena nie dodaje uprawnień.</li>
-            <li>Otwórz Wiadomości → eBay. Rozmowy pobierają się automatycznie, a „Odśwież wiadomości” uruchamia kolejny odczyt. Brak uprawnień wymaga sprawdzenia dostępu aplikacji po stronie eBay.</li>
+            <li>Otwórz Wiadomości → eBay. Rozmowy pobierają się automatycznie, a „Odśwież rozmowę” uruchamia kolejny odczyt. Brak uprawnień wymaga sprawdzenia dostępu aplikacji po stronie eBay.</li>
           </ol>
           <p>W Production skonfiguruj powiadomienia Marketplace Account Deletion pod adresem <code>https://app.sellnexo.pl/api/ebay/account-deletion</code>. Walidacja endpointu i test powiadomienia wymagają działającego API, zgodnego tokena w konfiguracji serwera oraz migracji bazy.</p>
           <p>Sandbox służy do testów i wymaga konta testowego. Połączenie testowe nie zapewnia dostępu do rzeczywistych ofert. Nie traktuj poprawnej autoryzacji aplikacji jako potwierdzenia połączenia konta sprzedawcy.</p>
@@ -232,7 +232,7 @@ Content-Type: application/json</code></pre>
         <section id="wiadomosci">
           <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">OBSŁUGA KLIENTA</p><h2>Wiadomości Allegro i eBay</h2>
           <p>Przełączaj kanały w zakładkach nad rozmową. Allegro udostępnia wybór rozmowy, nawigację, odświeżenie i nową wiadomość. Szkic odpowiedzi sprawdź przed wysłaniem.</p>
-          <p>W eBay lista rozmów i historia są stronicowane po 25 pozycji. Dostępne są filtry źródła wiadomości i statusu. Otwarcie rozmowy nie oznacza jej jako przeczytanej u dostawcy. Załączniki są dostępne jako odnośniki HTTPS; treść wiadomości nie wykonuje HTML.</p>
+          <p>W eBay lista rozmów i historia są stronicowane po 25 pozycji. Panel pokazuje aktywne rozmowy od użytkowników. Wybór rozmowy, przechodzenie do poprzedniej i następnej oraz odświeżanie znajdują się w górnym pasku. Otwarcie rozmowy nie oznacza jej jako przeczytanej u dostawcy. Załączniki są dostępne jako odnośniki HTTPS; treść wiadomości nie wykonuje HTML.</p>
           <p>Liczniki przy zakładkach pokazują nieodczytane rozmowy na wczytanej stronie, nie sumę całej skrzynki. „—” oznacza brak wczytanego wyniku. Nie traktuj go jako zera.</p>
           <p>Publiczne demo korzysta z przykładowych rozmów. Dodana odpowiedź pozostaje w demo i nie trafia do klienta. Możliwość przygotowania odpowiedzi w demo eBay nie oznacza dostępności wysyłania w panelu rzeczywistym.</p>
         </section>
@@ -300,12 +300,13 @@ Content-Type: application/json</code></pre>
   }, { rootMargin: '-15% 0px -65% 0px' });
   sections.forEach(section => observer.observe(section));
   document.querySelectorAll('pre').forEach((pre, index) => {
-    const wrapper = document.createElement('div'); wrapper.className = 'code-example relative my-6 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] pt-12';
+    const wrapper = document.createElement('div'); wrapper.className = 'code-example my-6 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02]';
     pre.before(wrapper); wrapper.append(pre); pre.tabIndex = 0;
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code absolute right-3 top-2 rounded-md px-3 py-1 text-xs text-[var(--muted)] hover:bg-white/10 hover:text-white'; button.textContent = 'Kopiuj'; button.setAttribute('aria-label', `Kopiuj przykład ${index + 1}`);
-    const feedback = document.createElement('span'); feedback.className = 'copy-feedback block px-5 text-xs text-[var(--muted)]'; feedback.setAttribute('role', 'status');
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'copy-code shrink-0 rounded-md px-3 py-1 text-xs text-[var(--muted)] hover:bg-white/10 hover:text-white'; button.textContent = 'Kopiuj'; button.setAttribute('aria-label', `Kopiuj przykład ${index + 1}`);
+    const feedback = document.createElement('span'); feedback.className = 'copy-feedback min-w-0 text-right text-xs leading-4 text-[var(--muted)]'; feedback.setAttribute('role', 'status');
     button.addEventListener('click', async () => { try { await navigator.clipboard.writeText(pre.querySelector('code')?.textContent || ''); feedback.textContent = 'Skopiowano'; } catch { feedback.textContent = 'Zaznacz i skopiuj kod ręcznie.'; } });
-    wrapper.prepend(button, feedback);
+    const toolbar = document.createElement('div'); toolbar.className = 'flex min-h-12 items-center justify-end gap-3 border-b border-white/10 px-3 py-2';
+    toolbar.append(feedback, button); wrapper.prepend(toolbar);
   });
 </script>
 </body>

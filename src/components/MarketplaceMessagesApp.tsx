@@ -68,12 +68,12 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
         colorBgContainerDisabled: 'color-mix(in srgb,var(--text) 4%,var(--surface))',
         defaultShadow: 'none',
       } } }}><Flex className={`am-channel-actions ${messageLayout["am-channel-actions"]} shrink-0 !ml-auto [@media(max-width:700px)]:w-full`} gap={8} align="center" justify="flex-end" wrap>
-      {(initialPreview || activeMarketplace !== 'ebay') && <Button size="middle" icon={<UnorderedListOutlined aria-hidden="true" />} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openList()}>Wybierz rozmowę</Button>}
+      {<Button size="middle" icon={<UnorderedListOutlined aria-hidden="true" />} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openList()}>Wybierz rozmowę</Button>}
       <div className={`am-channel-navigation ${messageLayout["am-channel-navigation"]}`} ref={setNavigationHost} />
-      {(initialPreview || activeMarketplace !== 'ebay') && <Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={activeMarketplace === 'ebay' ? ebayBusy : allegroBusy} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openCompose()}>Nowa</Button>}
+      {<Tooltip title={!initialPreview && activeMarketplace === 'ebay' ? 'Wysyłanie wiadomości eBay nie jest jeszcze dostępne.' : undefined}><Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={activeMarketplace === 'ebay' ? !initialPreview || ebayBusy : allegroBusy} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openCompose()}>Nowa</Button></Tooltip>}
     </Flex></ConfigProvider></div>} items={[
       { key: 'allegro', label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroUnread), children: <AllegroMessages initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onUnreadChange={setAllegroUnread} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
-      { key: 'ebay', label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayUnread), children: initialPreview ? <AllegroMessages marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onUnreadChange={setEbayUnread} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages onUnreadChange={setEbayUnread} /> },
+      { key: 'ebay', label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayUnread), children: initialPreview ? <AllegroMessages marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onUnreadChange={setEbayUnread} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages onUnreadChange={setEbayUnread} actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
     ]} />
   </section></ConfigProvider>;
 }

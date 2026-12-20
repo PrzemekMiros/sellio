@@ -1,6 +1,8 @@
-import { Alert, Badge, Button, Card, Empty, List, Pagination, Select, Space, Spin, Typography } from 'antd';
-import { PaperClipOutlined, ReloadOutlined } from '@ant-design/icons';
-import { useEffect, useState } from 'react';
+import { Alert, Badge, Button, Card, Drawer, Empty, Flex, List, Pagination, Space, Spin, Tooltip, Typography } from 'antd';
+import { LeftOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { createPortal } from 'react-dom';
+import type { MessageActions } from './AllegroMessages';
 import { authenticatedFetch } from '../lib/auth';
 import type { EbayConversation, EbayMessagePage } from '../lib/ebay-messages';
 
@@ -13,8 +15,11 @@ async function read(query: URLSearchParams, signal: AbortSignal): Promise<EbayMe
   return data;
 }
 
-export default function EbayMessages({ onUnreadChange }: { onUnreadChange?: (count: number | null) => void }) {
-  const [type, setType] = useState('FROM_MEMBERS'), [status, setStatus] = useState('ACTIVE');
+export default function EbayMessages({ onUnreadChange, actionsRef, toolbarTarget }: { onUnreadChange?: (count: number | null) => void; actionsRef?: Ref<MessageActions>; toolbarTarget?: HTMLElement | null }) {
+  const type = 'FROM_MEMBERS', status = 'ACTIVE';
+  const [listOpen, setListOpen] = useState(false);
+  const pendingSelection = useRef<string | 'first' | 'last'>('first');
+  useImperativeHandle(actionsRef, () => ({ openList: () => setListOpen(true), openCompose: () => {} }), []);
   const [page, setPage] = useState(1), [messagePage, setMessagePage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [list, setList] = useState<EbayMessagePage | null>(null);
@@ -28,7 +33,7 @@ export default function EbayMessages({ onUnreadChange }: { onUnreadChange?: (cou
     onUnreadChange?.(null);
     setLoading(true); setError(''); setList(null); setSelected(null); setDetail(null); setMessagePage(1);
     void read(new URLSearchParams({ type, status, offset: String((page - 1) * 25) }), controller.signal)
-      .then(data => { if (active) { setList(data); onUnreadChange?.((data.conversations || []).filter(item => item.unread > 0).length); } })
+      .then(data => { if (active) { setList(data); const rows = data.conversations || []; setSelected(pendingSelection.current === 'last' ? rows.at(-1) || null : rows.find(item => item.id === pendingSelection.current) || rows[0] || null); pendingSelection.current = 'first'; onUnreadChange?.((data.conversations || []).filter(item => item.unread > 0).length); } })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Nie udało się pobrać rozmów.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; controller.abort(); };
@@ -46,27 +51,33 @@ export default function EbayMessages({ onUnreadChange }: { onUnreadChange?: (cou
     return () => { active = false; controller.abort(); };
   }, [selected, type, messagePage]);
 
+  const selectedIndex = list?.conversations?.findIndex(item => item.id === selected?.id) ?? -1;
+  const navigate = (direction: -1 | 1) => {
+    const rows = list?.conversations || [];
+    const next = rows[selectedIndex + direction];
+    if (next) { setMessagePage(1); setSelected(next); }
+    else if (direction === -1 && page > 1) { pendingSelection.current = 'last'; setPage(value => value - 1); }
+    else if (direction === 1 && list && page * 25 < list.total) { pendingSelection.current = 'first'; setPage(value => value + 1); }
+  };
   return <section aria-label="Wiadomości eBay" className="flex min-w-0 flex-col gap-4">
-    <Space wrap>
-      <Select aria-label="Źródło rozmów eBay" value={type} onChange={value => { setType(value); setPage(1); }} options={[{ value: 'FROM_MEMBERS', label: 'Wiadomości od użytkowników' }, { value: 'FROM_EBAY', label: 'Wiadomości od eBay' }]} />
-      <Select aria-label="Status rozmów eBay" value={status} onChange={value => { setStatus(value); setPage(1); }} options={[{ value: 'ACTIVE', label: 'Aktywne' }, { value: 'UNREAD', label: 'Nieprzeczytane' }, { value: 'READ', label: 'Przeczytane' }, { value: 'ARCHIVED', label: 'Archiwum' }]} />
-      <Button icon={<ReloadOutlined />} loading={loading} onClick={() => setRevision(value => value + 1)}>Odśwież wiadomości</Button>
-      {list && <Typography.Text type="secondary">Konto: {list.account.username || list.account.id}</Typography.Text>}
-    </Space>
+    {toolbarTarget && createPortal(<Flex gap={8} align="center">
+      <Tooltip title="Poprzednia rozmowa"><Button aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={loading || reading || !list || (selectedIndex <= 0 && page === 1)} onClick={() => navigate(-1)} /></Tooltip>
+      <Button icon={<RightOutlined aria-hidden="true" />} disabled={loading || reading || !list?.conversations?.length || (selectedIndex >= list.conversations.length - 1 && page * 25 >= list.total)} onClick={() => navigate(1)}>Następna rozmowa</Button>
+      <Tooltip title="Odśwież rozmowę"><Button type="text" aria-label="Odśwież rozmowę" icon={<ReloadOutlined />} loading={loading || reading} onClick={() => { pendingSelection.current = selected?.id || 'first'; setRevision(value => value + 1); }} /></Tooltip>
+    </Flex>, toolbarTarget)}
     {error && <Alert type="error" showIcon message={error} action={<Button href="/admin/integracje#ebay-connection">Integracje eBay</Button>} />}
-    <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3">
-      <Card title="Rozmowy" className="min-w-0">
+    <Drawer title="Wybierz rozmowę eBay" open={listOpen} onClose={() => setListOpen(false)} width={420} styles={{ wrapper: { maxWidth: '100vw' } }}>
         <List loading={loading} dataSource={list?.conversations || []} rowKey="id" locale={{ emptyText: error ? 'Lista rozmów jest niedostępna.' : 'Brak rozmów dla wybranych filtrów.' }} renderItem={conversation => <List.Item>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Button type={selected?.id === conversation.id ? 'primary' : 'text'} block className="h-auto whitespace-normal text-left" aria-pressed={selected?.id === conversation.id} onClick={() => { setMessagePage(1); setSelected(conversation); }}><span className="min-w-0 break-words">{conversation.title}</span></Button>
+            <Button type={selected?.id === conversation.id ? 'primary' : 'text'} block className="h-auto whitespace-normal text-left" aria-pressed={selected?.id === conversation.id} onClick={() => { setMessagePage(1); setSelected(conversation); setListOpen(false); }}><span className="min-w-0 break-words">{conversation.title}</span></Button>
             <Space wrap><Typography.Text type="secondary">{conversation.latest.sender}</Typography.Text>{conversation.unread > 0 && <Badge count={conversation.unread} title={`${conversation.unread} nieprzeczytanych`} />}</Space>
             <Typography.Paragraph ellipsis={{ rows: 2 }} className="m-0 break-words">{conversation.latest.text}</Typography.Paragraph>
             <Typography.Text type="secondary">{date(conversation.latest.createdAt)}</Typography.Text>
           </div>
         </List.Item>} />
-        {list && list.total > 25 && <Pagination simple current={page} pageSize={25} total={list.total} showSizeChanger={false} onChange={setPage} />}
-      </Card>
-      <Card title={<span className="whitespace-normal break-words">{selected?.title || 'Treść rozmowy'}</span>} className="min-w-0 lg:col-span-2">
+        {list && list.total > 25 && <Pagination simple current={page} pageSize={25} total={list.total} showSizeChanger={false} onChange={value => { pendingSelection.current = 'first'; setPage(value); }} />}
+    </Drawer>
+      <Card title={<span className="whitespace-normal break-words">{selected?.title || 'Treść rozmowy'}</span>} className="min-w-0">
         {detailError && <Alert type="error" showIcon message={detailError} action={<Button onClick={() => setSelected(value => value ? { ...value } : null)}>Ponów</Button>} />}
         {reading ? <div className="flex justify-center p-8"><Spin aria-label="Pobieranie wiadomości" /></div> : !selected ? <Empty description="Wybierz rozmowę z listy" /> : detail && <>
           <List dataSource={detail.messages || []} rowKey="id" locale={{ emptyText: 'Brak wiadomości w tej rozmowie.' }} renderItem={message => <List.Item>
@@ -80,6 +91,5 @@ export default function EbayMessages({ onUnreadChange }: { onUnreadChange?: (cou
         </>}
         <Typography.Paragraph type="secondary" className="mb-0 mt-4">Tryb odczytu. Otwarcie rozmowy nie zmienia jej statusu w eBay. Wysyłanie odpowiedzi nie jest jeszcze dostępne.</Typography.Paragraph>
       </Card>
-    </div>
   </section>;
 }

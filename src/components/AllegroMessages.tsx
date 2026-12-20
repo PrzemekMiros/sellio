@@ -1,4 +1,5 @@
 import ReplyInput from './messages/ReplyInput';
+import { decodeMessageText } from '../lib/message-text';
 import { messageLayout } from './ui/allegro-messages-layout';
 import { createPortal } from 'react-dom';
 import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
@@ -102,7 +103,9 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     const response = await authenticatedFetch('/v1/admin/allegro/messaging/' + (path === 'new' ? 'messages' : 'threads' + path), { ...init, signal: AbortSignal.timeout(30000) });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.');
-    return data;
+    return Array.isArray(data.messages)
+      ? { ...data, messages: data.messages.map((message: Message) => ({ ...message, text: decodeMessageText(message.text) })) }
+      : data;
   }
   async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first') {
     setBusy(true); setNotice(null);

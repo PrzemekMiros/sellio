@@ -12,15 +12,16 @@ uprawnionych członków firmy. Parametr klienta nie może wskazać innego właś
 3. W SellNexo przejdź do Integracji i połącz konto eBay ponownie, zatwierdzając
    nową zgodę OAuth. Dotychczasowy refresh token nie rozszerza uprawnień samodzielnie.
 4. Otwórz zakładkę wiadomości eBay. Rozmowy pobierają się automatycznie.
-   Przycisk „Odśwież wiadomości” ponawia odczyt na żądanie.
+   Przycisk „Odśwież rozmowę” w górnym pasku ponawia odczyt na żądanie.
 
 Brak nowej zgody daje 409 z instrukcją ponownego połączenia. Odmowa API daje 403
 z informacją o sprawdzeniu uprawnień aplikacji; nie jest zamieniana na pustą listę.
 Jeżeli eBay nie udostępnia zakresu tej aplikacji, potrzebna jest aktywacja dostępu
 po stronie eBay. Samo wdrożenie nie potwierdza dostępności produkcyjnego API.
 
-Lista rozmów i treść są stronicowane po 25 pozycji. Obsługiwane są wiadomości
-od użytkowników i od eBay oraz filtry statusu. Wyświetlamy tekst bez wykonywania
+Lista rozmów i treść są stronicowane po 25 pozycji. Panel pokazuje aktywne rozmowy od użytkowników. Górny pasek udostępnia wybór
+rozmowy w szufladzie oraz poprzednią/następną rozmowę, również między stronami.
+API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wykonywania
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
 przeczytanej. Wysyłanie i zmiana statusów pozostają poza tym etapem.
 
