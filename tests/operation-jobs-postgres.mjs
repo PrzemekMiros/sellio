@@ -23,11 +23,15 @@ export async function testOperations(sql, user, otherUser) {
       const page = Number(parsed.searchParams.get('page')); catalogPages.push(page);
       catalogCategories = parsed.searchParams.getAll('category_ids[]');
       if (catalogMode === 'missing') return Response.json([{ id: 'bad' }]);
-      if (catalogMode === 'variants') return Response.json([{ id: '42:7', product_id: '42' }, { id: '42:8', product_id: '42' }], { headers: { 'x-wp-totalpages': '1', 'x-wp-total': '1' } });
+      if (catalogMode === 'variants') return Response.json([
+        { id: '42', type: 'variable', combination_ids: ['7', '8'] },
+        { id: '42:7', product_id: '42', variation_id: '7', type: 'variation' },
+        { id: '42:8', product_id: '42', variation_id: '8', type: 'variation' },
+      ], { headers: { 'x-wp-totalpages': '1', 'x-wp-total': '1' } });
       if (catalogMode === '101') return Response.json([{ id: '10001' }], { headers: { 'x-wp-totalpages': '101', 'x-wp-total': '10001' } });
       if (catalogMode === 'empty') return Response.json([], { headers: { 'x-wp-totalpages': '0', 'x-wp-total': '0' } });
       if (catalogMode === 'truncated') return Response.json([], { headers: { 'x-wp-totalpages': '2', 'x-wp-total': '101' } });
-      return Response.json(Array.from({length: page === 1 ? 100 : 1}, (_,i) => ({ id: String((page-1)*100+i+1), name: `Product ${page}-${i}` })), { headers: { 'x-wp-totalpages': '2', 'x-wp-total': '101' } });
+      return Response.json(Array.from({length: page === 1 ? 100 : 1}, (_,i) => ({ id: String((page-1)*100+i+1), name: `Product ${page}-${i}`, type: 'simple', combination_ids: [] })), { headers: { 'x-wp-totalpages': '2', 'x-wp-total': '101' } });
     }
     if (parsed.pathname.endsWith('/app_records')) {
       const key = parsed.searchParams.get('record_key').slice(3);
@@ -81,13 +85,29 @@ export async function testOperations(sql, user, otherUser) {
     const asyncProvider = { ...provider, api: async (_account, path, init = {}) => {
       if (init.method === 'PATCH') { patched++; return new Response(null, { status: 202, headers: { location: 'https://api.allegro.pl/sale/product-offers/888/operations/op-1' } }); }
       if (path.endsWith('/operations/op-1')) return ++polls === 1 ? Response.json({}, { status: 202 }) : new Response(null, { status: 303 });
-      return Response.json(patched ? { id: '888', images: ['https://allegro.test/normalized.jpg'] } : remote);
+      return Response.json(patched ? { id: '888', images: [{ url: 'https://source.test/image.jpg' }] } : remote);
     } };
     await runOperation(claim(), () => {}, asyncProvider);
     assert.equal(read(pending.id).status, 'retry_wait'); assert.equal(read(pending.id).retry_safe, false);
     sql(`update jobs set next_attempt_at=now() where id='${pending.id}';`);
     await runOperation(claim(), () => {}, asyncProvider);
     assert.equal(read(pending.id).status, 'succeeded'); assert.equal(patched, 1, 'polling resumes without PATCH');
+
+    // A completed provider operation does not prove that a different gallery is correct.
+    const gallery = enqueue('allegro.offer.sync', 'offer:887', 'sync-unconfirmed-gallery', { offerId: '887', version: contentVersion(remote), body: { images: ['https://source.test/image.jpg'] } });
+    let galleryWrites = 0;
+    const staleGalleryProvider = { ...provider, api: async (_account, path, init = {}) => {
+      if (init.method === 'PATCH') { galleryWrites++; return new Response(null, { status: 202, headers: { location: '/sale/product-offers/887/operations/gallery' } }); }
+      if (path.endsWith('/operations/gallery')) return new Response(null, { status: 303 });
+      return Response.json(galleryWrites ? { id: '887', images: ['https://allegro.test/normalized.jpg'] } : remote);
+    } };
+    await runOperation(claim(), () => {}, staleGalleryProvider);
+    assert.equal(read(gallery.id).status, 'retry_wait');
+    assert.equal(read(gallery.id).retry_safe, false);
+    sql(`update jobs set next_attempt_at=now(), attempts=max_attempts-1 where id='${gallery.id}';`);
+    await runOperation(claim(), () => {}, staleGalleryProvider);
+    assert.equal(read(gallery.id).status, 'unknown', 'unproven image mapping must not succeed after the read budget');
+    assert.equal(galleryWrites, 1, 'gallery verification must never repeat PATCH');
 
     const stale = enqueue('allegro.offer.sync', 'offer:889', 'sync-stale', { offerId: '889', version: contentVersion(remote), body: { name: 'New name' } });
     await runOperation(claim(), () => {}, { ...provider, api: async (_account, _path, init = {}) => {
@@ -136,7 +156,7 @@ export async function testOperations(sql, user, otherUser) {
     const variantsInput = { storeId: 'fixture', platform: 'prestashop', credentialVersion: createHash('sha256').update('private-token').digest('hex'), catalogUrl: 'https://catalog.test/products', categoryIds: [], scope: '*', incremental: false, startedAt: new Date().toISOString() };
     const variants = enqueue('catalog.sync', 'catalog:fixture', 'catalog-variants', variantsInput);
     await runOperation(claim(), () => {}, provider);
-    assert.equal(read(variants.id).status, 'succeeded'); assert.equal(read(variants.id).progress, 2);
+    assert.equal(read(variants.id).status, 'succeeded'); assert.equal(read(variants.id).progress, 3);
     catalogMode = '101';
     const large = enqueue('catalog.sync', 'catalog:fixture', 'catalog-101', { ...variantsInput, platform: 'woocommerce' });
     sql(`insert into catalog_import_items(job_id,product_id,payload) select '${large.id}',n::text,jsonb_build_object('id',n::text) from generate_series(1,10000) n;

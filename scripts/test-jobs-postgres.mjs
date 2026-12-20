@@ -66,7 +66,7 @@ try {
     insert into auth.users values('${userA}'),('${userB}');
     insert into organizations values('${orgA}'),('${orgB}');
     insert into organization_members values('${orgA}','${userA}','owner'),('${orgB}','${userB}','owner');`);
-  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql', '20261217190000_operation_jobs.sql', '20261220010000_audit_operation_integrity.sql', '20261220040000_order_event_checkpoint.sql', '20261220060000_tenant_roles.sql']) {
+  for (const migration of ['20261203190000_app_records.sql', '20261217120000_durable_jobs.sql', '20261217190000_operation_jobs.sql', '20261220010000_audit_operation_integrity.sql', '20261220040000_order_event_checkpoint.sql', '20261220060000_tenant_roles.sql', '20261220120000_retest_integrity.sql']) {
     sql(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
   }
   const first = enqueue(userA, 'operation-1');
