@@ -7,7 +7,12 @@ packages = [
     ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.1.0.zip'),
 ]
 for source, prefix, destination in packages:
-    files = sorted(p for p in (root / source).rglob('*') if p.is_file())
+    source_dir = root / source
+    if not source_dir.is_dir():
+        raise RuntimeError(f'Connector source directory is missing: {source_dir}. Keep connector sources in the repository alongside the ZIP.')
+    files = sorted(p for p in source_dir.rglob('*') if p.is_file())
+    if not files:
+        raise RuntimeError(f'Connector source directory is empty: {source_dir}')
     expected = {}
     for path in files:
         if path.suffix == '.php':
