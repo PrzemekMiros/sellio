@@ -26,10 +26,11 @@ export function ebayConfiguration() {
   const runame = process.env.EBAY_RUNAME?.trim() || '';
   const environment = process.env.EBAY_ENVIRONMENT?.trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
   const apiHost = environment === 'sandbox' ? 'https://api.sandbox.ebay.com' : 'https://api.ebay.com';
+  const identityHost = environment === 'sandbox' ? 'https://apiz.sandbox.ebay.com' : 'https://apiz.ebay.com';
   const authHost = environment === 'sandbox' ? 'https://auth.sandbox.ebay.com' : 'https://auth.ebay.com';
   const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY || process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
   const origin = appOrigin();
-  return { clientId, clientSecret, runame, key, origin, apiHost, authHost, environment, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
+  return { clientId, clientSecret, runame, key, origin, apiHost, identityHost, authHost, environment, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
 }
 
 export class EbayOAuth {
@@ -98,7 +99,7 @@ export class EbayOAuth {
     return { accessToken: data.access_token as string, refreshToken: String(data.refresh_token || params.refresh_token || ''), expiresAt: Date.now() + Number(data.expires_in) * 1000 };
   }
   private async profile(accessToken: string): Promise<Account> {
-    const response = await this.fetcher(`${this.config.apiHost}/commerce/identity/v1/user/`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    const response = await this.fetcher(`${this.config.identityHost}/commerce/identity/v1/user/`, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }).catch(() => null);
     if (!response) throw new EbayError('Nie udało się połączyć z API eBay.');
     if (!response.ok) throw new EbayError(`Nie udało się odczytać konta eBay (HTTP ${response.status}).`, response.status === 401 ? 401 : 502);
     const data = await response.json().catch(() => null);

@@ -101,7 +101,7 @@ test('sandbox uses separate OAuth and API hosts', async () => {
   assert.equal((await service().status('owner-1')).environment, 'sandbox');
   await service().callback(flow.request);
   assert.ok(requests.some(item => item.url === 'https://api.sandbox.ebay.com/identity/v1/oauth2/token'));
-  assert.ok(requests.some(item => item.url === 'https://api.sandbox.ebay.com/commerce/identity/v1/user/'));
+  assert.ok(requests.some(item => item.url === 'https://apiz.sandbox.ebay.com/commerce/identity/v1/user/'));
 });
 
 test('callback validates browser state, exchanges the code and stores tokens encrypted per owner', async () => {
@@ -109,6 +109,10 @@ test('callback validates browser state, exchanges the code and stores tokens enc
   await assert.rejects(client.callback(new Request(flow.request.url)));
   await client.callback(flow.request);
   const tokenRequest = requests.find(item => item.url.endsWith('/identity/v1/oauth2/token'))!;
+  assert.equal(tokenRequest.url, 'https://api.ebay.com/identity/v1/oauth2/token');
+  const profileRequest = requests.find(item => item.url.includes('/commerce/identity/'))!;
+  assert.equal(profileRequest.url, 'https://apiz.ebay.com/commerce/identity/v1/user/');
+  assert.equal(new Headers(profileRequest.init?.headers).get('Authorization'), 'Bearer access-secret');
   const tokenBody = new URLSearchParams(String(tokenRequest.init?.body));
   assert.equal(tokenBody.get('grant_type'), 'authorization_code');
   assert.equal(tokenBody.get('redirect_uri'), 'Sellio-SellioProd-PRD-abcdef');
