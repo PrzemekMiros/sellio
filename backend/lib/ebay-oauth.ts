@@ -45,10 +45,14 @@ export class EbayOAuth {
   private seal(userId: string, record: EbayRecord) {
     const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', this.config.key, iv); cipher.setAAD(Buffer.from(userId));
     const body = Buffer.concat([cipher.update(JSON.stringify(record), 'utf8'), cipher.final()]);
-    return { sealed: Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64') };
+    return { sealed: Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64'),
+      ...(record.account ? { subjectHash: createHash('sha256').update(JSON.stringify([this.config.environment, this.config.clientId, record.account.id])).digest('hex') } : {}) };
   }
   private async read(userId: string): Promise<EbayRecord | null> {
     const value = await this.storage.get(`account:${userId}`, { type: 'json' }) as { sealed?: string } | null;
+    return this.openRecord(userId, value);
+  }
+  private openRecord(userId: string, value: { sealed?: string } | null): EbayRecord | null {
     if (!value?.sealed) return null;
     try {
       const data = Buffer.from(value.sealed, 'base64'), decipher = createDecipheriv('aes-256-gcm', this.config.key, data.subarray(0, 12));
@@ -58,6 +62,19 @@ export class EbayOAuth {
     } catch { throw new EbayError('Nie można odczytać zapisanego połączenia eBay.', 503); }
   }
   private write(userId: string, record: EbayRecord) { return this.storage.setJSON(`account:${userId}`, this.seal(userId, record)); }
+  async deletionTargets(ebayUserId: string) {
+    if (!this.config.clientId || this.config.key.length !== 32) throw new EbayError('Missing deletion configuration', 503);
+    const targets: { key: string; version: string }[] = [];
+    // Legacy profiles are encrypted and have no subject index. Read through the
+    // existing encryption layer, and fence deletion by the version we inspected.
+    for await (const page of this.storage.list({ prefix: 'account:', paginate: true })) {
+      for (const { key } of page.blobs) {
+        const row = await this.storage.getWithMetadata(key, { type: 'json' });
+        if (row && this.openRecord(key.slice('account:'.length), row.data)?.account?.id === ebayUserId) targets.push({ key, version: row.etag });
+      }
+    }
+    return targets;
+  }
   async status(userId: string) {
     if (!this.config.ready) return { configured: false, connected: false, account: null, redirectUri: this.config.redirectUri };
     const record = await this.read(userId);

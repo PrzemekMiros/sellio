@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 const records = new Map<string, unknown>();
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key) ?? null),
+  getWithMetadata: async (key: string) => records.has(key) ? { data: structuredClone(records.get(key)), etag: 'inspected-version' } : null,
+  list: async function* ({ prefix }: { prefix: string }) { yield { blobs: [...records.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) }; },
   setJSON: async (key: string, data: unknown) => { records.set(key, structuredClone(data)); },
   delete: async (key: string) => { records.delete(key); },
 }) } });
@@ -28,6 +30,20 @@ beforeEach(() => {
 const service = () => new EbayOAuth((async (url: string, init?: RequestInit) => {
   requests.push({ url, init }); return response(url, init);
 }) as typeof fetch);
+
+test('deletion identifies all matching encrypted profiles, not another seller, and includes inspected versions', async () => {
+  const client=service();
+  await client.callback((await begin(client,'owner-1')).request);
+  await client.callback((await begin(client,'owner-2')).request);
+  response=async url=>url.includes('/token')?Response.json({access_token:'other',refresh_token:'other',expires_in:7200}):Response.json({userId:'different-seller',username:'other'});
+  await client.callback((await begin(client,'owner-3')).request);
+  assert.deepEqual(await client.deletionTargets('ebay-user-id'),[
+    {key:'account:owner-1',version:'inspected-version'}, {key:'account:owner-2',version:'inspected-version'},
+  ]);
+  assert.deepEqual(await client.deletionTargets('not-connected'),[]);
+  assert.match((records.get('account:owner-1') as any).subjectHash,/^[a-f0-9]{64}$/);
+  assert.equal(JSON.stringify(records.get('account:owner-1')).includes('ebay-user-id'),false);
+});
 
 test('inventory offers require the connected owner and preserve currency and environment', async () => {
   process.env.EBAY_ENVIRONMENT = 'sandbox';
