@@ -171,12 +171,12 @@ async function importCatalog(request: Request, id: string, input: Record<string,
   if (!catalogToken) return json({ error: 'Token katalogu jest wymagany.' }, 400);
   if (catalogToken !== current.metadata.catalog_token || siteUrl !== current.metadata.site_url) return json({ error: 'Zapisz nowe połączenie przed uruchomieniem importu.' }, 409);
   const rawCategoryIds = input.category_ids === undefined ? [] : input.category_ids;
-  if (!Array.isArray(rawCategoryIds) || rawCategoryIds.length > 100 || rawCategoryIds.some(id => typeof id !== 'string' || !/^\d{1,12}$/.test(id) || Number(id) <= 2)) return json({ error: 'Wybierz prawidłowe kategorie PrestaShop.' }, 400);
-  const categoryIds = [...new Set(rawCategoryIds as string[])].sort((a, b) => Number(a) - Number(b));
+  if (!Array.isArray(rawCategoryIds) || rawCategoryIds.length > 100 || rawCategoryIds.some(id => typeof id !== 'string' || !/^\d{1,9}$/.test(id) || Number(id) < (current.metadata.platform === 'prestashop' ? 3 : 1))) return json({ error: 'Wybierz prawidłowe kategorie produktów.' }, 400);
+  const categoryIds = [...new Set((rawCategoryIds as string[]).map(id => String(Number(id))))].sort((a, b) => Number(a) - Number(b));
   const scope = categoryIds.length ? categoryIds.join(',') : '*';
   const scopedImports = (current.metadata.catalog_imported_at_by_scope && typeof current.metadata.catalog_imported_at_by_scope === 'object' && !Array.isArray(current.metadata.catalog_imported_at_by_scope) ? current.metadata.catalog_imported_at_by_scope : {}) as Record<string, string>;
   const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
-  const incremental = current.metadata.platform !== 'prestashop' && input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
+  const incremental = !categoryIds.length && current.metadata.platform !== 'prestashop' && input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
   const modifiedAfter = incremental ? String(scopeImportedAt) : '';
   try {
     return json(await enqueueOperation(userId, current.owner_id || userId, 'catalog.sync', `catalog:${id}`, {
@@ -1162,17 +1162,19 @@ export default async (request: Request) => {
       return json({ store_id: id, api_token: token }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid request' }, 400); }
   }
-  const prestaCategoriesMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/categories$/);
-  if (request.method === 'GET' && prestaCategoriesMatch) {
-    const connection = await findOwned(prestaCategoriesMatch[1], user.id, getMembers);
-    if (!connection || connection.metadata.platform !== 'prestashop') return json({ error: 'Nie znaleziono połączenia PrestaShop.' }, 404);
+  const categoriesMatch = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/categories$/);
+  if (request.method === 'GET' && categoriesMatch) {
+    const presta = categoriesMatch[1] === 'prestashop';
+    const connection = await findOwned(categoriesMatch[2], user.id, getMembers);
+    if (!connection || (connection.metadata.platform === 'prestashop') !== presta) return json({ error: 'Nie znaleziono połączenia sklepu.' }, 404);
     try {
-      const categoriesUrl = new URL(String(connection.metadata.catalog_url)); categoriesUrl.searchParams.set('action', 'categories');
-      const response = await fetch(categoriesUrl, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token || '') }, signal: AbortSignal.timeout(15_000) });
+      const categoriesUrl = presta ? new URL(String(connection.metadata.catalog_url)) : new URL(`${String(connection.metadata.site_url).replace(/\/$/, '')}/wp-json/sellio/v1/categories`);
+      if (presta) categoriesUrl.searchParams.set('action', 'categories');
+      const response = await fetch(categoriesUrl, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token || '') }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
       const categories = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(categories) || categories.some((item: any) => !/^\d+$/.test(String(item?.id)) || typeof item?.name !== 'string')) throw new Error(`Nie udało się pobrać kategorii PrestaShop (HTTP ${response.status}).`);
+      if (!response.ok || !Array.isArray(categories) || categories.some((item: any) => !/^\d+$/.test(String(item?.id)) || typeof item?.name !== 'string')) throw new Error(`Nie udało się pobrać kategorii (HTTP ${response.status}). Sprawdź aktualność wtyczki sklepu.`);
       return json({ categories });
-    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kategorii PrestaShop.' }, 502); }
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kategorii.' }, 502); }
   }
   const prestaImportMatch = url.pathname.match(/^\/v1\/admin\/prestashop\/stores\/([\w-]+)\/catalog\/import$/);
   if (request.method === 'POST' && prestaImportMatch) {

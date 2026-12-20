@@ -1,5 +1,34 @@
 import { test, expect } from '@playwright/test';
 
+for (const provider of ['woocommerce', 'prestashop']) {
+  test(`${provider}: all products or selected categories`, async ({ page }) => {
+    await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+      const store={id:'category-store',external_id:'shop',provider:'${provider}',name:'Category shop',credentials:{}};
+      export async function previewDatabase(){return Response.json([store]);}
+      export async function previewRequest(input,init){
+        if(String(input).endsWith('/categories')) return Response.json({categories:[{id:'7',name:'Parts'}]});
+        if(String(input).endsWith('/catalog/import')) {window.importPayload=JSON.parse(init.body);return Response.json({imported:1,pages:1});}
+        return Response.json([store]);
+      }
+    ` }));
+    await page.goto('/admin/produkty/import-eksport');
+    await page.getByRole('button').filter({ hasText: 'Ustawienia importu' }).click();
+    const form=page.locator('form').first();
+    await expect(form.getByText('Wszystkie produkty', {exact:true})).toBeVisible();
+    await form.getByRole('button', {name:/Importuj produkty/}).click();
+    await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:'full',category_ids:[]});
+    await form.getByText('Wszystkie produkty', {exact:true}).click();
+    await page.getByText('Produkty z wybranych kategorii',{exact:true}).click();
+    await form.getByRole('button', {name:/Importuj produkty/}).click();
+    await expect(form.getByText('Wybierz od 1 do 100 kategorii.')).toBeVisible();
+    await form.getByLabel('Kategorie do importu').click();
+    await page.getByTitle('Parts',{exact:true}).click();
+    await form.getByLabel('Kategorie do importu').press('Escape');
+    await form.getByRole('button', {name:/Importuj produkty/}).click();
+    await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:'full',category_ids:['7']});
+  });
+}
+
 test('stary Offroad nie pojawia się w imporcie ani synchronizacji', async ({ page }) => {
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
     const active = {id:'active',external_id:'wp_active',provider:'woocommerce',name:'Nowy sklep',credentials:{}};

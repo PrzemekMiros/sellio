@@ -97,6 +97,7 @@ final class Admin {
 		?>
 		<div class="wrap">
 			<h1>Sellio Connector</h1>
+			<p><?php esc_html_e( 'Import produktów uruchom w Sellnexo: Produkty → Import/Eksport. Wybierz wszystkie produkty albo wybrane kategorie. Podkategorie zaznacz osobno. Import odczytuje dane i nie zmienia produktów w sklepie.', 'sellio-connector' ); ?></p>
 			<?php if ( isset( $_GET['sellio_message'] ) ) : ?>
 				<div class="notice notice-info"><p><?php echo esc_html( rawurldecode( $_GET['sellio_message'] ) ); ?></p></div>
 			<?php endif; ?>

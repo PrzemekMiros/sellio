@@ -83,8 +83,8 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
         const url = new URL(input.catalogUrl);
         if (input.platform === 'prestashop') {
           url.searchParams.set('action', 'products');
-          for (const id of input.categoryIds) url.searchParams.append('category_ids[]', id);
         } else if (input.modifiedAfter) url.searchParams.set('modified_after', input.modifiedAfter);
+        for (const id of input.categoryIds || []) url.searchParams.append('category_ids[]', id);
         url.searchParams.set('page', String(page)); url.searchParams.set('per_page', '100');
         const response = await fetch(url, { headers: { 'X-Sellio-Catalog-Token': token }, redirect: 'error', signal: AbortSignal.timeout(15000) });
         if (!response.ok) {
@@ -95,6 +95,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
           }
           throw error;
         }
+        if (input.platform !== 'prestashop' && input.categoryIds?.length && response.headers.get('x-sellio-category-scope') !== input.categoryIds.join(',')) throw new AllegroError('Zaktualizuj wtyczkę WooCommerce: brak potwierdzenia filtrowania kategorii.', 422);
         const products = await response.json();
         if (!Array.isArray(products) || products.some(p => !p || typeof p.id !== 'string' || !p.id)) throw new AllegroError('Invalid catalog', 422);
         if (input.platform === 'prestashop' && !completePrestaShopPage(products)) {

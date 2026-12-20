@@ -8,7 +8,7 @@ type Provider = 'woocommerce' | 'prestashop';
 type InventorySettings = { inventory_source?: string; sync_stock?: boolean; sync_prices?: boolean; protect_source?: boolean };
 type Store = { id: string; external_id: string; provider: Provider; name: string; site_url: string; credentials: { backend_url?: string; inventory_sync?: InventorySettings } };
 type Category = { id: string | number; name: string };
-type ImportValues = { mode: 'incremental' | 'full'; categories?: string[] };
+type ImportValues = { scope: 'all' | 'categories'; mode: 'incremental' | 'full'; categories?: string[] };
 type SyncValues = { inventory_source: string; sync_stock: boolean; sync_prices: boolean; protect_source: boolean };
 
 const providerMeta = (provider: Provider) => provider === 'prestashop' ? { name: 'PrestaShop', short: 'PS' } : { name: 'WooCommerce', short: 'WOO' };
@@ -33,12 +33,11 @@ function ProductImportExportContent() {
   const [syncFeedback, setSyncFeedback] = useState('');
 
   const loadCategories = async (store: Store) => {
-    if (store.provider !== 'prestashop') return;
     setCategoryLoading(current => ({ ...current, [store.id]: true }));
     setCategoryErrors(current => ({ ...current, [store.id]: '' }));
     try {
       const backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
-      const response = await authenticatedFetch(`${backend}/v1/admin/prestashop/stores/${encodeURIComponent(store.external_id)}/categories`);
+      const response = await authenticatedFetch(`${backend}/v1/admin/${store.provider === 'prestashop' ? 'prestashop' : 'wordpress'}/stores/${encodeURIComponent(store.external_id)}/categories`);
       const data = await readJson(response);
       if (!Array.isArray(data?.categories)) throw new Error('Nieprawidłowa odpowiedź listy kategorii.');
       setCategories(current => ({ ...current, [store.id]: data.categories.map((item: Category) => ({ id: String(item.id), name: String(item.name) })) }));
@@ -60,7 +59,7 @@ function ProductImportExportContent() {
       const seen = new Set<string>();
       const nextStores = records.filter((store: Store) => store?.id && activeIds.has(store.id) && store.external_id && (store.provider === 'woocommerce' || store.provider === 'prestashop') && !seen.has(store.id) && seen.add(store.id));
       setStores(nextStores);
-      nextStores.filter(store => store.provider === 'prestashop').forEach(store => void loadCategories(store));
+      nextStores.forEach(store => void loadCategories(store));
     } catch (reason) { setError(errorMessage(reason, 'Nie udało się pobrać zapisanych integracji.')); }
     finally { setLoading(false); }
   };
@@ -80,14 +79,14 @@ function ProductImportExportContent() {
     try {
       const backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
       const path = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-      const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: values.mode, category_ids: values.categories || [] }) });
+      const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: store.provider === 'prestashop' || values.scope === 'categories' ? 'full' : values.mode || 'full', category_ids: values.scope === 'categories' ? values.categories || [] : [] }) });
       const data = await readJson(response);
       if (data.job) {
         setFeedback(current => ({ ...current, [store.id]: { type: 'info', text: `Import dodano do kolejki. Postęp i wynik znajdziesz w Centrum zadań. Zadanie: ${data.job.id}.` } }));
         return;
       }
       const message = data.mode === 'incremental' ? `Gotowe. Pobrano ${data.imported} nowych lub zmienionych produktów.` : `Gotowe. Pobrano ${data.imported} produktów w ${data.pages} partiach${data.removed ? ` i usunięto ${data.removed} nieaktualnych pozycji.` : ''}`;
-      setFeedback(current => ({ ...current, [store.id]: { type: 'success', text: values.categories?.length ? `${message} Zakres: ${values.categories.length} kategorii.` : message } }));
+      setFeedback(current => ({ ...current, [store.id]: { type: 'success', text: values.scope === 'categories' && values.categories?.length ? `${message} Zakres: ${values.categories.length} kategorii.` : message } }));
     } catch (reason) { setFeedback(current => ({ ...current, [store.id]: { type: 'error', text: errorMessage(reason, 'Nie udało się zaimportować katalogu.') } })); }
     finally { setImporting(current => ({ ...current, [store.id]: false })); }
   };
@@ -131,10 +130,17 @@ function ProductImportExportContent() {
       {stores.map(store => {
         const meta = providerMeta(store.provider); const isImporting = Boolean(importing[store.id]); const categoryOptions = (categories[store.id] || []).map(category => ({ value: String(category.id), label: category.name }));
         return <Card key={store.id} data-store-id={store.id} title={<Space size={token.marginSM} align="center"><Tag color={store.provider === 'prestashop' ? 'blue' : 'purple'} style={{ fontSize: token.fontSizeSM, paddingInline: token.paddingSM }}>{meta.short}</Tag><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>{store.name}</Typography.Title></Space>} extra={<Typography.Text type="secondary" ellipsis={{ tooltip: `${meta.name} · ${store.site_url}` }} style={{ maxWidth: 360 }}>{meta.name} · {store.site_url}</Typography.Text>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
-          <Collapse defaultActiveKey={[]} expandIconPosition="start" ghost items={[{ key: store.id, label: <Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Ustawienia importu</Typography.Text></Space>, children: <Form layout="vertical" initialValues={{ mode: 'incremental', categories: [] }} onFinish={values => void importStore(store, values)}>
+          <Collapse defaultActiveKey={[]} expandIconPosition="start" ghost items={[{ key: store.id, label: <Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Ustawienia importu</Typography.Text></Space>, children: <Form layout="vertical" initialValues={{ mode: 'full', scope: 'all', categories: [] }} onFinish={values => void importStore(store, values)}>
             <Descriptions size="small" column={{ xs: 1, sm: 3 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
-            <Form.Item name="mode" label="Zakres importu" style={{ marginTop: token.marginLG }}><Select size="middle" options={store.provider === 'prestashop' ? [{ value: 'incremental', label: 'Odczytaj cały wybrany zakres, w tym aktualne stany' }, { value: 'full', label: 'Pełny import wybranego zakresu' }] : [{ value: 'incremental', label: 'Tylko nowe i zmienione produkty' }, { value: 'full', label: 'Cały katalog produktów' }]} /></Form.Item>
-            {store.provider === 'prestashop' && <Form.Item name="categories" label="Kategorie do synchronizacji" extra="Brak zaznaczeń oznacza wszystkie kategorie."><Select size="middle" mode="multiple" allowClear placeholder={categoryLoading[store.id] ? 'Pobieranie kategorii…' : categoryErrors[store.id] ? 'Nie udało się pobrać kategorii' : categoryOptions.length ? 'Wszystkie kategorie' : 'Brak kategorii do wyboru'} loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} /></Form.Item>}
+            <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>
+              {({ getFieldValue }) => store.provider !== 'prestashop' && getFieldValue('scope') !== 'categories' ? <Form.Item name="mode" label="Sposób odczytu"><Select options={[{ value: 'full', label: 'Pełny odczyt produktów' }, { value: 'incremental', label: 'Tylko nowe i zmienione produkty' }]} /></Form.Item> : null}
+            </Form.Item>
+            <Form.Item name="scope" label="Produkty do pobrania"><Select options={[{ value: 'all', label: 'Wszystkie produkty' }, { value: 'categories', label: 'Produkty z wybranych kategorii' }]} /></Form.Item>
+            <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>
+              {({ getFieldValue }) => getFieldValue('scope') === 'categories' ? <Form.Item name="categories" label="Kategorie do importu" rules={[{ required: true, type: 'array', min: 1, max: 100, message: 'Wybierz od 1 do 100 kategorii.' }]} extra="Pobierz produkty przypisane do przynajmniej jednej wybranej kategorii. Podkategorie wybierz osobno. Ten zakres jest odczytywany w całości, także po zmianie przypisania produktu.">
+                <Select mode="multiple" allowClear optionFilterProp="label" placeholder="Wybierz kategorie" loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} />
+              </Form.Item> : null}
+            </Form.Item>
             {categoryErrors[store.id] && <Alert type="warning" showIcon message={categoryErrors[store.id]} action={<Button size="small" icon={<ReloadOutlined />} onClick={() => void loadCategories(store)}>Ponów</Button>} />}
             <Button type="primary" htmlType="submit" loading={isImporting} disabled={categoryLoading[store.id]} icon={<CloudDownloadOutlined />} style={{ marginTop: token.marginSM, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Importuj produkty</Button>
             {feedback[store.id] && <Alert type={feedback[store.id].type} showIcon message={feedback[store.id].text} style={{ marginTop: token.marginLG }} />}

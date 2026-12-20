@@ -3,8 +3,8 @@ import os, pathlib, subprocess, sys, zipfile, xml.etree.ElementTree as ET
 root = pathlib.Path(__file__).resolve().parents[1]
 php = os.environ.get('PHP_BIN', 'php')
 packages = [
-    ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.2.zip'),
-    ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.0.3.zip'),
+    ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.3.zip'),
+    ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.1.0.zip'),
 ]
 for source, prefix, destination in packages:
     files = sorted(p for p in (root / source).rglob('*') if p.is_file())

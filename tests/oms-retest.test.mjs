@@ -233,11 +233,11 @@ test('05 / kolejna zmiana 80 na 100 po przywróceniu 80 wymaga nowej operacji',(
   const b=await queuePrice('42','100.00',contentVersion(remote));
   assert.notEqual(a.job.id,b.job.id,'Zwrócono wynik zakończonego zadania mimo powrotu do 80 PLN');
 }));
-async function importCatalog({incremental=false,headers={},rows=[{id:'one',type:'simple',combination_ids:[]}]}={}){
+async function importCatalog({platform='prestashop',categoryIds=[],incremental=false,headers={},rows=[{id:'one',type:'simple',combination_ids:[]}]}={}){
   const key='product:s1:two';
   const write=async(k,v)=>sql("select write_app_record('sellio-connector',$1,$2::jsonb)",[k,JSON.stringify(v)]);
-  await register('s1','prestashop');
-  const connection={owner_id:user,metadata:{platform:'prestashop',catalog_token:'test'}};
+  await register('s1',platform);
+  const connection={owner_id:user,metadata:{platform,catalog_token:'test'}};
   records.set('store:s1',connection);
   await write('store:s1',connection);
   await sql("insert into integration_product_sync(namespace,record_key,enabled) values('sellio-connector','store:s1',true)");
@@ -245,7 +245,7 @@ async function importCatalog({incremental=false,headers={},rows=[{id:'one',type:
   let requested;
   catalog=url=>{requested=url;return Response.json(rows,{headers});};
   const modifiedAfter=incremental?'2026-01-02T00:00:00Z':'';
-  const init={storeId:'s1',platform:'prestashop',categoryIds:[],scope:'*',incremental,modifiedAfter,
+  const init={storeId:'s1',platform,categoryIds,scope:categoryIds.length ? categoryIds.join(',') : '*',incremental,modifiedAfter,
     catalogUrl:'https://shop.invalid/catalog',credentialVersion:createHash('sha256').update('test').digest('hex'),startedAt:'2026-01-03T00:00:00Z'};
   const {job}=await enqueueOperation(user,user,'catalog.sync','catalog:s1',init);
   await runOperation(await claim(job.id,'catalog.sync'),()=>{},{});
@@ -627,3 +627,15 @@ test('hidden offer records are removed with their account and preserved for othe
   await sql("select write_app_record('sellio-connector',$1,'{}')",[`allegro-hidden-ended:${user}:988`]);
   assert.equal(Number((await sql("select * from audit_orphan_records() where kind='hidden_offer_account_missing'"))[0].records),1);
 }));
+
+for (const confirmed of [false, true]) {
+  test(`WooCommerce category import / confirmed scope ${confirmed}`, () => isolate(async () => {
+    const headers = { 'X-WP-TotalPages': '1', 'X-WP-Total': '1', ...(confirmed ? { 'X-Sellio-Category-Scope': '1,7' } : {}) };
+    const { requested, job, product } = await importCatalog({ platform: 'woocommerce', categoryIds: ['1','7'], headers });
+    assert.deepEqual(requested.searchParams.getAll('category_ids[]'), ['1','7']);
+    assert.equal(job.status, confirmed ? 'succeeded' : 'failed');
+    assert.ok(product, 'A category import preserves products outside its scope');
+    const written = await sql("select record_key from app_records where namespace='sellio-connector' and record_key='product:s1:one'");
+    assert.equal(written.length, confirmed ? 1 : 0);
+  }));
+}

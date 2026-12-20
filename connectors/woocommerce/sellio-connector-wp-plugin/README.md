@@ -24,3 +24,11 @@ curl -H "Authorization: Bearer <TOKEN_SELLIO>" -H "X-Sellio-Store-Id: <ID_SKLEPU
 ```
 
 Backend Sellio musi jeszcze zapewnić trwałą deduplikację `event_id`, walidację kontraktu, chronioną rejestrację sklepu poza wtyczką, kolejkę konsumenta, obserwowalność oraz polityki retencji/RODO.
+
+## Import całego katalogu lub kategorii
+
+W Sellnexo: **Produkty → Import/Eksport → Ustawienia importu** wybranego sklepu. W polu **Produkty do pobrania** wybierz **Wszystkie produkty** albo **Produkty z wybranych kategorii**. Drugi tryb wymaga od 1 do 100 kategorii. Podkategorie zaznacz osobno; wystarczy przypisanie produktu do jednej z wybranych kategorii. Produkt należący do kilku wybranych kategorii jest pobierany raz.
+
+Import przechodzi przez wszystkie strony wyników. Kategorie są zawsze odczytywane w całości. Produkty już zapisane w Sellnexo poza wybranym zakresem pozostają w katalogu. Import nie zmienia produktów w sklepie. Wyłączona synchronizacja produktów w integracji blokuje także import.
+
+Zaktualizuj równocześnie panel i API Sellnexo. WooCommerce wymaga wtyczki 1.1.0 dla importu kategorii; starsza wersja nie potwierdzi zakresu i zadanie zostanie zatrzymane przed zapisem produktów.

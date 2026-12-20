@@ -175,6 +175,7 @@ beforeEach(() => {
       if (siteUrl) return Response.json(stores.filter(store => `eq.${store.site_url}` === siteUrl));
       return Response.json(stores);
     }
+    if (url.pathname === '/wp-json/sellio/v1/categories') return Response.json([{ id: '1', parent_id: '0', name: 'Akcesoria' }]);
     if (url.pathname === '/wp-json/sellio/v1/connection') return Response.json({ contract_version: '1' });
     if (url.pathname === '/wp-json/sellio/v1/products') {
       catalogRequests++;
@@ -889,4 +890,24 @@ test('disabled PrestaShop sync blocks stock reads and writes but not order reads
   assert.equal((await handler(prestaRequest('/ps_own/products/1', 'PATCH', { stock_quantity: 8, expected_stock_quantity: 3 }))).status, 409);
   assert.equal(records.get('product:ps_own:1').stock_quantity, 3);
   assert.equal((await handler(prestaRequest('/ps_own/orders'))).status, 200);
+});
+
+
+test('WooCommerce categories are owned and filtered imports accept category 1 and read the complete scope', async () => {
+  records.set('store:wp_own', connection());
+  const categories = await handler(request('/wp_own/categories'));
+  assert.equal(categories.status, 200);
+  assert.equal((await categories.json()).categories[0].id, '1');
+  assert.equal((await handler(request('/wp_other/categories'))).status, 404);
+  const savedConnection = records.get('store:wp_own');
+  savedConnection.metadata.catalog_imported_at_by_scope = { '1,7': new Date().toISOString() };
+  const response = await handler(request('/wp_own/catalog/import', 'POST', { mode: 'incremental', category_ids: ['7', '1', '7'] }));
+  assert.equal(response.status, 202);
+  assert.deepEqual(queued[0].p_input.categoryIds, ['1', '7']);
+  assert.equal(queued[0].p_input.scope, '1,7');
+  assert.equal(queued[0].p_input.incremental, false);
+  assert.equal(queued[0].p_input.modifiedAfter, '');
+  for (const ids of [['0'], ['bad'], '1', Array(101).fill('1')]) {
+    assert.equal((await handler(request('/wp_own/catalog/import', 'POST', { category_ids: ids }))).status, 400);
+  }
 });
