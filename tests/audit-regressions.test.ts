@@ -72,3 +72,20 @@ test('shop current state uses source versions and refuses conflicting duplicate 
     assert.equal((await current()).source_conflict, true);
   } finally { await db.close(); }
 });
+
+test('retention preserves unknown and active operations while expiring terminal private inputs', async () => {
+  const db = await PGlite.create();
+  try {
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create table jobs(id int primary key,status text,updated_at timestamptz,retry_safe boolean,error_code text);
+      create table job_inputs(job_id int,input jsonb);
+      create table catalog_import_items(job_id int);
+      insert into jobs values (1,'succeeded',now()-interval '100 days',true,null),(2,'unknown',now()-interval '100 days',false,null),(3,'running',now()-interval '100 days',true,null),(4,'failed',now()-interval '8 days',true,null);
+      insert into job_inputs select id,'{}' from jobs;
+      insert into catalog_import_items values(4);`);
+    await db.exec(await readFile(new URL('../supabase/migrations/20261220070000_operation_input_retention.sql', import.meta.url), 'utf8'));
+    await db.exec('select prune_operation_inputs()');
+    assert.deepEqual((await db.query('select job_id from job_inputs order by job_id')).rows, [{ job_id: 2 }, { job_id: 3 }, { job_id: 4 }]);
+    assert.deepEqual((await db.query('select retry_safe,error_code from jobs where id=4')).rows, [{ retry_safe: false, error_code: 'input_expired' }]);
+  } finally { await db.close(); }
+});

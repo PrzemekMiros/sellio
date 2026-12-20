@@ -457,6 +457,18 @@ test('import queues private credentials without exposing them or executing catal
   assert.equal(JSON.stringify(await response.json()).includes('stored-secret'), false);
 });
 
+test('a different active import reports an HTTP conflict instead of returning the wrong job', async () => {
+  records.set('store:wp_own', connection());
+  const previous = globalThis.fetch;
+  mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+    if (new URL(input).pathname.endsWith('/rpc/enqueue_operation')) return Response.json({ message: 'operation_in_progress_conflict' }, { status: 400 });
+    return previous(input, init);
+  });
+  const response = await handler(request('/wp_own/catalog/import', 'POST', { mode: 'full' }));
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).job, undefined);
+});
+
 test('stored catalog secrets are never forwarded to a different URL or used by another owner', async () => {
   records.set('store:wp_own', connection()); records.set('store:wp_other', connection('other-user'));
   assert.equal((await handler(request('/wp_own/catalog/import', 'POST', { catalog_url: 'https://other.example.com' }))).status, 400);

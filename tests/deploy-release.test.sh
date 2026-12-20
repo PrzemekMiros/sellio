@@ -5,6 +5,12 @@ trap 'rm -rf -- "$fixture"' EXIT
 export TEST_ROOT="$fixture" TEST_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 mkdir -p "$fixture/bin" "$fixture/shared" "$fixture/releases/previous/deploy/hostinger"
 touch "$fixture/shared/runtime.env" "$fixture/releases/previous/deploy/hostinger/compose.yaml"
+cat > "$fixture/shared/runtime.env" <<'ENV'
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=test_public_key
+SUPABASE_ANON_KEY=test_legacy_public_key
+SELLIO_INTEGRATION_ENCRYPTION_KEY=test_integration_key
+MAILBOX_ENCRYPTION_KEY=test_mailbox_key
+ENV
 echo RELEASE=previous > "$fixture/releases/previous/release.env"
 ln -s "$fixture/releases/previous" "$fixture/current"
 sed "s|^root=/opt/sellnexo$|root=$fixture|" deploy/hostinger/deploy-release.sh > "$fixture/deploy.sh"
@@ -31,5 +37,13 @@ if printf 'test_token\n' | FAIL_DEPLOY=1 SSH_ORIGINAL_COMMAND="deploy $TEST_SHA"
 grep -q 'previous/release.env.* up ' "$fixture/docker.log"
 printf 'test_token.part-with-hyphen.signature' | SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh"
 [[ $(readlink -f "$fixture/current") == "$fixture/releases/$TEST_SHA" ]]
+maintenance_env="$fixture/releases/$TEST_SHA/deploy/hostinger/maintenance.env"
+worker_env="$fixture/releases/$TEST_SHA/deploy/hostinger/worker.env"
+grep -qx 'PUBLIC_SUPABASE_PUBLISHABLE_KEY=test_public_key' "$maintenance_env"
+grep -qx 'SUPABASE_ANON_KEY=test_legacy_public_key' "$maintenance_env"
+! grep -q '^SELLIO_INTEGRATION_ENCRYPTION_KEY=' "$maintenance_env"
+! grep -q '^MAILBOX_ENCRYPTION_KEY=' "$maintenance_env"
+grep -qx 'SELLIO_INTEGRATION_ENCRYPTION_KEY=test_integration_key' "$worker_env"
+! grep -q '^MAILBOX_ENCRYPTION_KEY=' "$worker_env"
 SSH_ORIGINAL_COMMAND="deploy $TEST_SHA" bash "$fixture/deploy.sh" </dev/null
 echo 'PASS: rejected arbitrary command, restored failed deployment, promoted healthy release, skipped duplicate.'
