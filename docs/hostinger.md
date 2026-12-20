@@ -1,5 +1,22 @@
 # Sellnexo na VPS Hostinger
 
+## Stan wdrożenia 2026-12-20
+
+Aktywne wydanie: `354ce665bbde3c38e6e456e954873fe544df84cf`. Testy i publikacja
+obrazów w Actions przeszły; połączenie runnera do portu SSH 22 zakończyło się
+timeoutem przed uruchomieniem skryptu. Wdrożenie tych samych obrazów dokończono
+przez administracyjne SSH, z blokadą wdrożenia, kontrolą zdrowia i możliwością
+przywrócenia poprzedniego wydania. Wszystkie pięć kontenerów jest zdrowych;
+produkcyjny test przeglądarkowy demo i logowania przeszedł. Przy przełączeniu
+proxy kontrola HTTP raz zwróciła 404; ponowienie zakończyło się sukcesem.
+
+SSH z komputera administratora działa. Sprawdzone reguły INPUT dopuszczają ruch,
+UFW jest nieaktywne, a fail2ban nie jest zainstalowany. Nie ustalono przyczyny
+timeoutu z sieci runnera ani stanu zapory po stronie dostawcy. Lokalna poprawka
+workflow dodaje `ConnectTimeout=15` i `ConnectionAttempts=3`: ponawia zestawianie
+połączenia, nie wykonanie zdalnego polecenia. Nie jest to dowód usunięcia przyczyny
+problemu sieciowego. Historyczny run Actions nadal ma status failure.
+
 ## Stan wdrożenia 2026-12-17
 
 Pierwsze wdrożenie przesłano bezpośrednio przez SCP z lokalnego buildu (bez

@@ -93,6 +93,7 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           printf '%s\n' "$GH_TOKEN" | ssh -i ~/.ssh/hostinger \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 -o ConnectionAttempts=3 \
             -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
             root@2.24.172.229 "deploy $RELEASE_SHA"
       - name: Remove deployment credentials
