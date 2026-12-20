@@ -65,6 +65,12 @@ before(async ()=>{
       return Response.json(await sql('select id,organization_id from stores where organization_id=$1 and external_id=$2',params));
     }
     if(url.pathname.endsWith('/job_inputs')) return Response.json(await sql('select input from job_inputs where job_id=$1',[url.searchParams.get('job_id').slice(3)]));
+    if(url.pathname.endsWith('/integration_product_sync')) {
+      assert.equal(init.method || 'GET', 'GET');
+      assert.equal(url.searchParams.get('select'), 'enabled');
+      return Response.json(await sql('select enabled from integration_product_sync where namespace=$1 and record_key=$2',
+        [url.searchParams.get('namespace').slice(3), url.searchParams.get('record_key').slice(3)]));
+    }
     const rpc=url.pathname.split('/').at(-1);
     assert.ok(['enqueue_operation','operation_job_guard','operation_checkpoint','complete_operation','finish_operation','catalog_job_page'].includes(rpc),rpc);
     const args=JSON.parse(init.body);
@@ -170,8 +176,23 @@ const queuePrice=async (id,amount,version=contentVersion(price('80.00')))=>enque
   {offerId:id,version,body:price(amount)},'seller');
 async function isolate(fn){
   await db.exec('begin');
-  try {await fn();} finally {await db.exec('rollback');}
+  try {
+    // These scenarios exercise an existing account with product synchronization enabled.
+    await sql("select write_app_record('sellio-allegro',$1,$2::jsonb)", ['account:'+user, JSON.stringify({owner_id:user})]);
+    await sql("insert into integration_product_sync(namespace,record_key,enabled) values('sellio-allegro',$1,true)", ['account:'+user]);
+    await fn();
+  } finally {await db.exec('rollback');}
 }
+for (const state of ['disabled', 'missing']) {
+  test(`product sync / ${state} setting blocks enqueue without creating a job`,()=>isolate(async()=>{
+    if (state === 'disabled') await sql("update integration_product_sync set enabled=false where namespace='sellio-allegro' and record_key=$1", ['account:'+user]);
+    else await sql("delete from integration_product_sync where namespace='sellio-allegro' and record_key=$1", ['account:'+user]);
+    const before = await sql('select id from jobs order by id');
+    await assert.rejects(() => queuePrice('42','100.00'), error => error.status === 409 && error.code === 'product_sync_disabled');
+    assert.deepEqual(await sql('select id from jobs order by id'), before);
+  }));
+}
+
 test('Kontrola / identyczna szybka powtórka żądania zwraca jedno zadanie',()=>isolate(async()=>{
   const a=await queuePrice('42','100.00'),b=await queuePrice('42','100.00');
   assert.equal(a.job.id,b.job.id);
@@ -219,6 +240,7 @@ async function importCatalog({incremental=false,headers={},rows=[{id:'one',type:
   const connection={owner_id:user,metadata:{platform:'prestashop',catalog_token:'test'}};
   records.set('store:s1',connection);
   await write('store:s1',connection);
+  await sql("insert into integration_product_sync(namespace,record_key,enabled) values('sellio-connector','store:s1',true)");
   await write(key,{id:'two',name:'Wcześniejszy produkt'});
   let requested;
   catalog=url=>{requested=url;return Response.json(rows,{headers});};
