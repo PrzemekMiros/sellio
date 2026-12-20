@@ -8,6 +8,7 @@ type Job = { id: string; kind: string; status: string; progress: number; attempt
 const kinds: Record<string, string> = { 'orders.allegro.import': 'Import zamówień Allegro', 'allegro.offer.publish': 'Publikacja oferty Allegro', 'allegro.offer.sync': 'Aktualizacja oferty Allegro', 'catalog.sync': 'Import katalogu sklepu' };
 const labels: Record<string, string> = { queued: 'W kolejce', running: 'W trakcie', retry_wait: 'Oczekuje na ponowienie', succeeded: 'Ukończone', failed: 'Błąd', unknown: 'Wymaga rozstrzygnięcia' };
 const errors: Record<string, string> = { worker_lease_expired: 'Praca przerwana. Zadanie odzyskano po zatrzymaniu workera.', integration_requires_attention: 'Sprawdź połączenie i uprawnienia integracji.', rate_limited: 'Limit API. Ponowienie po wymaganej przerwie.', temporary_failure: 'Przejściowy błąd połączenia.', provider_result_unknown: 'Wynik u dostawcy jest nieznany. Przed kolejną operacją trzeba go zweryfikować.' };
+errors.catalog_variants_unverified = 'Import przerwany: brak potwierdzenia pełnej listy wariantów. Zaktualizuj moduł PrestaShop do wersji 1.1.2 i ponów import. Poprzedni katalog został zachowany.';
 export default function JobsCenter() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState('');

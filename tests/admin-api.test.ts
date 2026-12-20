@@ -230,7 +230,13 @@ for (const scenario of ['owner', 'member', 'other-organization', 'unavailable', 
       if (url.pathname === '/rest/v1/stores') {
         assert.equal(url.searchParams.get('external_id'), 'eq.wp_team');
         assert.equal(url.searchParams.get('provider'), missingConnection ? 'eq.prestashop' : 'eq.woocommerce');
-        if (init.method === 'DELETE') { deletes++; return new Response(null, { status: scenario === 'database-failure' ? 503 : 204 }); }
+        if (init.method === 'DELETE') {
+          assert.equal(url.searchParams.get('organization_id'), 'eq.organization-1');
+          deletes++;
+          // The database trigger deletes these records atomically with the registration.
+          if (scenario !== 'database-failure') { records.delete('store:wp_team'); records.delete('product:wp_team:1'); }
+          return new Response(null, { status: scenario === 'database-failure' ? 503 : 204 });
+        }
         if (scenario === 'missing-row') return Response.json([]);
         return Response.json([{ organization_id: 'organization-1', user_id: 'owner-1', role: 'owner' }]);
       }
@@ -731,7 +737,10 @@ for (const failure of [false, true]) {
       if (url.pathname === '/rest/v1/stores' && init.method === 'DELETE') {
         assert.equal(url.searchParams.get('provider'), 'eq.csv');
         assert.equal(url.searchParams.get('external_id'), 'eq.csv_own');
+        assert.ok(url.searchParams.get('organization_id')?.startsWith('eq.'));
         deletes++;
+        // Simulate the transactional stores_cleanup_app_records trigger.
+        if (!failure) for (const key of ['store:csv_own','product:csv_own:1','product-override:csv_own:1']) records.delete(key);
         return new Response(null, { status: failure ? 503 : 204 });
       }
       return originalFetch(input, init);

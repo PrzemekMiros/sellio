@@ -223,11 +223,18 @@ export default async (request: Request) => {
       if (!/^[\w-]{1,100}$/.test(storeId)) return json({ error: 'Nieprawidłowy sklep.' }, 400);
       const connection = await findOwned(storeId, user.id, getMembers);
       if (!connection) return json({ error: 'Nie znaleziono sklepu.' }, 404);
+      const productKey = (item: any) => {
+        const product = String(item.product_id || '');
+        const variant = String(item.variation_id || '');
+        return connection.metadata.platform === 'prestashop'
+          ? (product && variant && variant !== '0' ? `${product}:${variant}` : product)
+          : (variant && variant !== '0' ? variant : product);
+      };
       const enrich = async (orders: Record<string, any>[]) => {
-      const productIds = [...new Set(orders.flatMap(order => (Array.isArray(order.items) ? order.items : []).map((item: any) => String(item.variation_id || item.product_id || '')).filter(Boolean)))];
+      const productIds = [...new Set(orders.flatMap(order => (Array.isArray(order.items) ? order.items : []).map(productKey).filter(Boolean)))];
       const products = await blobs.getMany(productIds.flatMap(id => [`product:${storeId}:${id}`, `product-override:${storeId}:${id}`]));
       return orders.map(order => ({ ...order, items: (Array.isArray(order.items) ? order.items : []).map((item: any) => {
-        const id = String(item.variation_id || item.product_id || '');
+        const id = productKey(item);
         const product = { ...products.get(`product:${storeId}:${id}`), ...products.get(`product-override:${storeId}:${id}`) };
         return { ...item, ean: item.ean || product.ean || product.global_unique_id || '', shelf: item.shelf || product.shelf || product.location || '', image_url: item.image_url || product.images?.[0]?.url || product.images?.[0]?.src || '' };
       }) }));
@@ -1137,7 +1144,7 @@ export default async (request: Request) => {
     // An orphaned registry row still belongs to its organization. Missing Blob
     // data must not prevent its owner from disconnecting it, or bypass ownership.
     {
-      const storeResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&select=organization_id`, { headers, signal: AbortSignal.timeout(10_000) });
+      const storeResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&organization_id=eq.${encodeURIComponent(tenant.organization_id)}&select=organization_id`, { headers, signal: AbortSignal.timeout(10_000) });
       if (!storeResponse.ok) return json({ error: 'Nie udało się sprawdzić uprawnień.' }, 503);
       const storeRows = await storeResponse.json() as Array<{ organization_id?: string }>;
       if (storeRows.length !== 1 || !storeRows[0].organization_id) return json({ error: 'Brak dostępu do połączenia.' }, 403);
@@ -1148,11 +1155,9 @@ export default async (request: Request) => {
       const memberships = await membershipResponse.json() as Array<{ organization_id: string; user_id: string; role: string }>;
       if (!memberships.some(row => row.organization_id === organizationId && row.user_id === user.id && row.role === 'owner')) return json({ error: 'Tylko właściciel połączenia lub jego organizacji może je usunąć.' }, 403);
     }
-    const databaseResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10_000) });
+    const databaseResponse = await fetch(`${base}/rest/v1/stores?provider=eq.${provider}&external_id=eq.${encodeURIComponent(storeId)}&organization_id=eq.${encodeURIComponent(tenant.organization_id)}`, { method: 'DELETE', headers, signal: AbortSignal.timeout(10_000) });
     if (!databaseResponse.ok) return json({ error: 'Nie udało się usunąć połączenia z bazy danych.' }, 503);
-    const prefixes = [`product:${storeId}:`, `product-override:${storeId}:`, `allegro-draft:${storeId}:`];
-    const entries = (await Promise.all(prefixes.map(prefix => listBlobEntries(prefix)))).flat();
-    await Promise.all([...entries.map(entry => blobs.delete(entry.key)), blobs.delete(`store:${storeId}`)]);
+    // The database trigger owns cleanup in this transaction and preserves shared registrations.
     return json({ deleted: true, store_id: storeId });
   }
   const match = url.pathname.match(/^\/v1\/admin\/wordpress\/stores\/([\w-]+)\/catalog\/check$/);

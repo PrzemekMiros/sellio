@@ -12,7 +12,7 @@ export function normalizePackingOrder(raw: Record<string, any>, readyStatuses = 
   const items = (Array.isArray(raw.items) ? raw.items : []).filter((item: any) => !item.virtual && !item.is_virtual).map((item: any, index: number) => ({
     id: `${text(item.id || item.product_id || 'item')}:${index}`, name: text(item.name || 'Produkt'), sku: text(item.sku), ean: text(item.ean || item.barcode),
     shelf: text(item.shelf || item.location), quantity: Number(item.quantity), image: text(item.image?.src || item.image_url),
-    variant: typeof item.variation_attributes === 'object' && item.variation_attributes ? Object.values(item.variation_attributes).map(text).join(' / ') : text(item.variant),
+    variant: typeof item.variation_attributes === 'object' && item.variation_attributes ? Object.keys(item.variation_attributes).sort().map(key => text(item.variation_attributes[key])).join(' / ') : text(item.variant),
   }));
   const status = text(raw.status).toLowerCase();
   const allegro = raw.allegro;
@@ -26,7 +26,7 @@ export function normalizePackingOrder(raw: Record<string, any>, readyStatuses = 
   const value = { id: text(raw.id), number: text(raw.number || raw.id), carrier: text(raw.shipping_method || 'Bez przewoźnika'), createdAt: text(raw.created_at),
     note: text(raw.customer_note || raw.note || raw.allegro?.messageToSeller), items, eligible, sourceStatus: status, sourceStatusLabel: text(raw.status_name || raw.status) };
   return { ...value, snapshot: JSON.stringify({ status, items, note: value.note, sourceVersion: raw.modified_at,
-    checkoutStatus: allegro?.status, fulfillment: allegro?.fulfillment, revision: allegro?.revision }) };
+    checkoutStatus: allegro?.status, fulfillment: { status: allegro?.fulfillment?.status, providerId: allegro?.fulfillment?.provider?.id }, revision: allegro?.revision }) };
 }
 export const basketFor = (state: PackingState, id: string) => Object.keys(state.baskets).find(name => state.baskets[name] === id);
 export function applyPackingCommand(state: PackingState, orders: PackingOrder[], command: PackingCommand, actor: string, now = Date.now()): PackingState {

@@ -22,7 +22,7 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $this->context->language = new Language($language);
         $action = (string) Tools::getValue('action', 'connection');
         if ($action === 'stock') { $this->stock(); }
-        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => '1.1.1', 'language' => 'pl', 'capabilities' => array('categories', 'variants', 'stock_compare_and_set', 'order_status'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
+        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => '1.1.2', 'language' => 'pl', 'capabilities' => array('categories', 'variants', 'stock_compare_and_set', 'order_status'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
         if ($action === 'categories') { $this->categories(); }
         if ($action === 'products') { $this->products(); }
         if ($action === 'order-statuses') { $this->orderStatuses(); }
@@ -69,10 +69,14 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $rows = Db::getInstance()->executeS('SELECT p.id_product' . $from . ' WHERE 1' . $where . ' ORDER BY p.id_product ASC LIMIT ' . (int) $offset . ',' . (int) $limit);
         $items = array(); foreach ($rows as $row) {
             $id = (int) $row['id_product']; $data = $this->productData($id);
-            if ($data) { $items[] = $data; }
             $product = new Product($id, false, (int) $this->context->language->id, $shop);
             $variants = array();
-            foreach ($product->getAttributeCombinations((int) $this->context->language->id) as $attribute) { $variants[(int) $attribute['id_product_attribute']] = true; }
+            $attributes = $product->getAttributeCombinations((int) $this->context->language->id);
+            if (!$data || !is_array($attributes)) { $this->respond(array('error' => 'Nie udało się potwierdzić kompletności wariantów.'), 503); }
+            foreach ($attributes as $attribute) { $variants[(int) $attribute['id_product_attribute']] = true; }
+            $data['combination_ids'] = array_map('strval', array_keys($variants));
+            $data['type'] = $variants ? 'variable' : 'simple';
+            $items[] = $data;
             foreach (array_keys($variants) as $attributeId) { $variant = $this->productData($id, $attributeId); if ($variant) { $items[] = $variant; } }
         }
         header('X-WP-Total: ' . $total); header('X-WP-TotalPages: ' . (int) ceil($total / $limit));

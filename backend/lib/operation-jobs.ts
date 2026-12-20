@@ -5,6 +5,7 @@ import { jobRPC, publicJob, type Job } from './jobs.ts';
 import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
 import { contentVersion } from './allegro-management.ts';
 import { inspectPreviousOffer } from './allegro-republication.ts';
+import { completePrestaShopPage } from './prestashop-catalog.ts';
 
 export async function enqueueOperation(user: string, owner: string, kind: string, target: string, input: Record<string, any>, seller = '', commandId: string = randomUUID()) {
   if (!/^[\w.:-]{1,200}$/.test(commandId)) throw new AllegroError('Nieprawidłowy identyfikator polecenia.', 400);
@@ -24,6 +25,14 @@ export function matchesOperation(expected: any, actual: any): boolean {
   if (expected === null || typeof expected !== 'object') return expected === actual;
   if (Array.isArray(expected)) return Array.isArray(actual) && expected.length === actual.length && expected.every((v, i) => matchesOperation(v, actual[i]));
   return actual != null && typeof actual === 'object' && Object.entries(expected).every(([key, value]) => {
+    if (key === 'images' && Array.isArray(value)) {
+      const identity = (image: any) => {
+        try { const url = new URL(typeof image === 'string' ? image : image?.url); url.hash = ''; return url.href; }
+        catch { return null; }
+      };
+      return Array.isArray(actual.images) && value.length === actual.images.length
+        && value.every((image, index) => identity(image) !== null && identity(image) === identity(actual.images[index]));
+    }
     if (key === 'amount' && typeof expected.currency === 'string') {
       const decimal = (input: unknown) => {
         const text = String(input);
@@ -84,6 +93,9 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
         }
         const products = await response.json();
         if (!Array.isArray(products) || products.some(p => !p || typeof p.id !== 'string' || !p.id)) throw new AllegroError('Invalid catalog', 422);
+        if (input.platform === 'prestashop' && !completePrestaShopPage(products)) {
+          await finish('failed', 'catalog_variants_unverified'); return;
+        }
         const totalHeader = response.headers.get('x-wp-total'), pagesHeader = response.headers.get('x-wp-totalpages');
         if (!/^\d+$/.test(totalHeader || '') || !/^\d+$/.test(pagesHeader || '')) throw new AllegroError('Missing catalog counters', 422);
         const total = Number(totalHeader), declaredPages = Number(pagesHeader);
@@ -173,13 +185,11 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
     }
     // A manually supplied candidate must match more than a reused SKU.
     const expected = job.kind === 'allegro.offer.publish' && checkpoint.offerId
-      ? Object.fromEntries(['name', 'external', 'sellingMode'].filter(key => key in input.body).map(key => [key, input.body[key]]))
+      ? Object.fromEntries(['name', 'external', 'sellingMode', 'images'].filter(key => key in input.body).map(key => [key, input.body[key]]))
       : input.body;
-    // A provider receipt proves completion even if Allegro normalizes image URLs.
-    // Without a receipt, all submitted fields must match; a reused SKU is insufficient.
-    const receipt = checkpoint.offerId && checkpoint.completed;
-    const verifiedFields = receipt ? Object.fromEntries(Object.entries(expected).filter(([key]) => key !== 'images')) : expected;
-    const confirmed = matchesOperation(verifiedFields, remote);
+    // A receipt does not prove that the read model already contains the new gallery.
+    // Unknown image mappings remain unverified; retries below only read, never resend.
+    const confirmed = matchesOperation(expected, remote);
     const desiredStatus = job.kind === 'allegro.offer.publish' ? 'ACTIVE' : input.body.publication?.status;
     if (confirmed && (!desiredStatus || remote.publication?.status === desiredStatus)) {
       await complete({ offerId: id, status: remote.publication?.status, pending: false, verified: true, createdAt: new Date().toISOString() }); return;

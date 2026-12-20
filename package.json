@@ -38,7 +38,7 @@
     "test:security:browser": "playwright test --config playwright.security.config.ts",
     "test:allegro": "node --experimental-strip-types --experimental-test-module-mocks --test tests/allegro-oauth.test.ts tests/allegro-offers.test.ts tests/allegro-settings.test.ts tests/allegro-management.test.ts tests/allegro-publication-queue.test.ts tests/allegro-connection-permissions.test.ts tests/allegro-orders.test.ts tests/allegro-orders-import.test.ts tests/allegro-documentation.test.ts",
     "test:ebay": "node --experimental-strip-types --experimental-test-module-mocks --test tests/ebay-oauth.test.ts",
-    "test:audit": "node --experimental-strip-types --experimental-test-module-mocks --test tests/audit-regressions.test.ts tests/csv-products.test.ts",
+    "test:audit": "node --experimental-strip-types --experimental-test-module-mocks --test tests/audit-regressions.test.ts tests/csv-products.test.ts tests/retest-integrity.test.ts tests/oms-retest.test.mjs",
     "pretest:audit": "npm run build:function-deps"
   },
   "dependencies": {

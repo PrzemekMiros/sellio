@@ -5,6 +5,15 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => key === 'store:owned' ? { owner_id:'user', metadata:{} } : { owner_id:'other', metadata:{} },
 }) } });
 mock.module('../backend/lib/database-store.ts', { namedExports: { databaseRequest: async (path:string, init:RequestInit) => {
+  const query = new URL(path, 'https://db.example.invalid');
+  if (query.pathname === '/organization_members') {
+    if (query.searchParams.get('user_id') === 'eq.user') return Response.json([{organization_id:'org',role:'owner'}]);
+    if (query.searchParams.get('organization_id') === 'eq.org') return Response.json([{user_id:'user',role:'owner'}]);
+    return Response.json([]);
+  }
+  if (query.pathname === '/stores') {
+    return Response.json(query.searchParams.get('organization_id') === 'eq.org' && query.searchParams.get('external_id') === 'eq.owned' ? [{id:'owned'}] : []);
+  }
   calls.push({path,body:JSON.parse(String(init.body))});
   return Response.json(path.endsWith('catalog_page') ? {products:[],total:120,facets:{}} : {product:{id:'1',description:'Full'}});
 } } });
