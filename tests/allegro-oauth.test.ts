@@ -2,6 +2,8 @@ import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
+let syncEnabled = true;
+mock.module('../backend/lib/product-sync.ts', { namedExports: { productSyncEnabled: async () => syncEnabled, productSyncMessage: 'Synchronizacja produktów jest wyłączona.' } });
 const records = new Map<string, { data: any; etag: string }>();
 let revision = 0;
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
@@ -20,6 +22,7 @@ const { default: callbackHandler } = await import('../backend/handlers/allegro-c
 let requests: { url: string; init?: RequestInit }[];
 let response: (url: string, init?: RequestInit) => Promise<Response>;
 beforeEach(() => {
+  syncEnabled = true;
   records.clear(); revision = 0; requests = [];
   process.env.ALLEGRO_CLIENT_ID = 'test-application'; process.env.ALLEGRO_CLIENT_SECRET = 'test-client-secret';
   process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -248,4 +251,13 @@ test('unexpected storage failure returns a safe diagnostic instead of exposing a
   const result = await callbackHandler(flow.request), location = result.headers.get('location')!;
   assert.equal(new URL(location).searchParams.get('allegro_error'), 'internal');
   assert.ok(!JSON.stringify({ location, logs }).includes('private-storage-url-and-token'));
+});
+
+
+test('disabled product sync rejects offer and image writes before contacting Allegro', async () => {
+  syncEnabled = false;
+  const client = new AllegroOAuth((async () => { throw new Error('Provider must not be contacted'); }) as typeof fetch);
+  for (const path of ['/sale/product-offers', '/sale/product-offers/123', '/sale/images']) {
+    await assert.rejects(client.api('owner-1', path, { method: 'POST' }), /Synchronizacja/);
+  }
 });

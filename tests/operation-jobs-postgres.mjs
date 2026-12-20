@@ -33,6 +33,7 @@ export async function testOperations(sql, user, otherUser) {
       if (catalogMode === 'truncated') return Response.json([], { headers: { 'x-wp-totalpages': '2', 'x-wp-total': '101' } });
       return Response.json(Array.from({length: page === 1 ? 100 : 1}, (_,i) => ({ id: String((page-1)*100+i+1), name: `Product ${page}-${i}`, type: 'simple', combination_ids: [] })), { headers: { 'x-wp-totalpages': '2', 'x-wp-total': '101' } });
     }
+    if (parsed.pathname.endsWith('/integration_product_sync')) return Response.json([{ enabled: catalogMode !== 'disabled' }]);
     if (parsed.pathname.endsWith('/app_records')) {
       const key = parsed.searchParams.get('record_key').slice(3);
       return Response.json(JSON.parse(sql(`select coalesce(json_agg(t),'[]') from (select payload,version from app_records where record_key='${key}') t;`)));
@@ -137,6 +138,21 @@ export async function testOperations(sql, user, otherUser) {
     assert.equal(read(catalog.id).status, 'succeeded'); assert.equal(read(catalog.id).progress, 101);
     assert.equal(sql("select count(*) from app_records where record_key='product:fixture:stale';"), '0');
     assert.equal(read(catalog.id).result.removed, 1);
+
+    const stopped = enqueue('catalog.sync', 'catalog:fixture', 'catalog-disabled-midway', { storeId: 'fixture', platform: 'woocommerce', credentialVersion: createHash('sha256').update('private-token').digest('hex'), catalogUrl: 'https://catalog.test/products', categoryIds: [], scope: '*', incremental: false, startedAt: new Date().toISOString() });
+    await runOperation(claim(), () => {}, provider);
+    const readsBeforeStop = catalogPages.length;
+    catalogMode = 'disabled';
+    await runOperation(claim(), () => {}, provider);
+    assert.equal(read(stopped.id).status, 'failed');
+    assert.equal(read(stopped.id).error_code, 'product_sync_disabled');
+    assert.equal(catalogPages.length, readsBeforeStop, 'disabled import never fetches the next page');
+    assert.equal(sql("select count(*) from app_records where record_key like 'product:fixture:%';"), '101', 'existing complete catalog is preserved');
+    const blockedOffer = enqueue('allegro.offer.sync', 'offer:999', 'disabled-offer', { offerId: '999', body: { name: 'Blocked' } });
+    await runOperation(claim(), () => {}, { ...provider, api: async () => { throw new Error('disabled offer must not reach provider'); } });
+    assert.equal(read(blockedOffer.id).status, 'failed');
+    assert.equal(read(blockedOffer.id).error_code, 'product_sync_disabled');
+    catalogMode = 'valid';
 
     sql("select write_app_record('sellio-connector','product:fixture:outside','{\"id\":\"outside\"}');");
     const filtered = enqueue('catalog.sync', 'catalog:fixture', 'catalog-filtered', { storeId: 'fixture', platform: 'prestashop', credentialVersion: createHash('sha256').update('private-token').digest('hex'), catalogUrl: 'https://catalog.test/products', categoryIds: ['3', '7'], scope: '3,7', incremental: false, startedAt: new Date().toISOString() });

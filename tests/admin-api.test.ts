@@ -7,6 +7,8 @@ const stores: any[] = [];
 const singleReads: string[] = [];
 const batchReads: string[][] = [];
 let failDatabase = false;
+let syncEnabled = true;
+let failSync = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 let lastPrestaCategories: string[] = [];
@@ -28,6 +30,26 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role';
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
+const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
+
+test('eBay message reads require authentication, tenant access and the resolved account owner', async () => {
+  const calls: string[] = [];
+  const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const pageMock = mock.method(EbayOAuth.prototype, 'messagePage', async (owner: string) => {
+    calls.push(owner); return { data: { conversations: [], total: 0 }, account: { id: 'seller', username: 'shop' }, offset: 0 };
+  });
+  const endpoint = 'https://panel.example.com/v1/admin/ebay/messages?accountId=foreign';
+  try {
+    assert.equal((await handler(new Request(endpoint))).status, 401);
+    assert.equal((await handler(new Request(endpoint, { headers: { authorization: 'Bearer fixture', 'X-Organization-Id': 'foreign' } }))).status, 403);
+    assert.equal(calls.length, 0);
+    const result = await handler(new Request(endpoint, { headers: { authorization: 'Bearer fixture' } }));
+    assert.equal(result.status, 200); assert.equal(result.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(calls, ['owner-1']);
+    assert.equal((await handler(new Request(endpoint, { method: 'POST', headers: { authorization: 'Bearer fixture' } }))).status, 405);
+    assert.equal(calls.length, 1);
+  } finally { statusMock.mock.restore(); pageMock.mock.restore(); }
+});
 
 test('product images upload for every catalog provider without contacting a shop', async () => {
   const previous = globalThis.fetch;
@@ -120,10 +142,16 @@ test('order import requires an operation key before enqueueing', async () => {
 });
 
 beforeEach(() => {
+  syncEnabled = true; failSync = false;
   singleReads.length = 0; batchReads.length = 0;
   queued.length = 0; records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(input);
+    if (url.pathname === '/rest/v1/integration_product_sync') {
+      if (failSync) return Response.json({}, { status: 503 });
+      if (init.method === 'POST') { syncEnabled = JSON.parse(String(init.body)).enabled; return new Response(null, { status: 201 }); }
+      return Response.json([{ enabled: syncEnabled }]);
+    }
     if (url.pathname === '/rest/v1/rpc/enqueue_operation') {
       const args = JSON.parse(String(init.body)); queued.push(args);
       return Response.json({ id: '10000000-0000-4000-8000-000000000001', kind: args.p_kind, status: 'queued', retry_safe: true, payload: args.p_input });
@@ -824,3 +852,41 @@ for (const constraint of ['stores_provider_check', 'another_check']) {
     assert.equal(stores.length, 0);
   });
 }
+
+
+test('product sync settings persist, reject foreign stores and block both product directions without deleting data', async () => {
+  records.set('store:own', connection());
+  records.set('store:foreign', connection('other'));
+  records.set('product:own:p1', { id: 'p1', name: 'Preserved' });
+  assert.equal((await handler(request('/foreign/product-sync', 'PUT', { enabled: false }))).status, 404);
+  assert.equal(syncEnabled, true);
+  assert.equal((await handler(request('/own/product-sync', 'PUT', { enabled: 'false' }))).status, 400);
+  assert.equal((await handler(request('/own/product-sync', 'PUT', { enabled: false }))).status, 200);
+  assert.equal((await (await handler(request('/own/product-sync'))).json()).enabled, false);
+  for (const [path, method] of [['/own/catalog/import', 'POST']]) {
+    const result = await handler(request(path, method, {}));
+    assert.equal(result.status, 409); assert.equal((await result.json()).code, 'product_sync_disabled');
+  }
+  assert.equal(queued.length, 0); assert.equal(catalogRequests, 0);
+  assert.equal(records.get('product:own:p1').name, 'Preserved');
+  assert.equal((await handler(request('/own/orders'))).status, 200);
+  assert.equal((await handler(request('/own/product-sync', 'PUT', { enabled: true }))).status, 200);
+  assert.equal(queued.length, 0, 'enabling does not enqueue a full import');
+});
+
+test('unavailable sync settings fail closed before catalog requests', async () => {
+  records.set('store:own', connection()); failSync = true;
+  assert.equal((await handler(request('/own/catalog/import', 'POST', {}))).status, 503);
+  assert.equal(queued.length, 0); assert.equal(catalogRequests, 0);
+});
+
+
+test('disabled PrestaShop sync blocks stock reads and writes but not order reads', async () => {
+  records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop' } });
+  records.set('product:ps_own:1', { id: '1', stock_quantity: 3 });
+  syncEnabled = false;
+  assert.equal((await handler(prestaRequest('/ps_own/products/1/stock'))).status, 409);
+  assert.equal((await handler(prestaRequest('/ps_own/products/1', 'PATCH', { stock_quantity: 8, expected_stock_quantity: 3 }))).status, 409);
+  assert.equal(records.get('product:ps_own:1').stock_quantity, 3);
+  assert.equal((await handler(prestaRequest('/ps_own/orders'))).status, 200);
+});

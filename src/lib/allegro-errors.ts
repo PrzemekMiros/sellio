@@ -1,5 +1,6 @@
 // Only these fixed messages/codes may cross the OAuth redirect boundary.
 export const allegroErrors = {
+  product_sync_disabled: 'Synchronizacja produktów jest wyłączona w konfiguracji integracji.',
   rate_limited: 'Osiągnięto limit zapytań Allegro. Odczekaj przed ponowną próbą; operacje nie są ponawiane automatycznie.',
   configuration: 'Brakuje poprawnej konfiguracji aplikacji Allegro na serwerze Sellio. Administrator musi sprawdzić ustawienia serwera.',
   browser_session: 'Nie potwierdzono sesji łączenia w tej przeglądarce. Wróć do Sellio i rozpocznij połączenie ponownie w tej samej przeglądarce.',

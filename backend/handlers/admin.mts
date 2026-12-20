@@ -1,3 +1,4 @@
+import { productSyncEnabled, saveProductSync, productSyncMessage, type SyncProvider } from '../lib/product-sync.ts';
 import { getStore } from '../lib/app-store.ts';
 import { uploadProductImage } from '../lib/product-media.ts';
 import { productUpdate } from '../lib/product-update.ts';
@@ -10,6 +11,7 @@ import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.
 import { normalizeAllegroTemplate, templateForProduct, type AllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
+import { ebayMessagePage } from '../lib/ebay-message-page.ts';
 import { offerContentForProduct, offerPayload } from '../lib/allegro-offers.ts';
 import { inspectPreviousOffer } from '../lib/allegro-republication.ts';
 import { rememberPublication } from '../lib/allegro-publication-queue.ts';
@@ -202,6 +204,40 @@ export default async (request: Request) => {
     return rows.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map(row => row.user_id);
   })()), { organizationId: tenant.organization_id });
   const url = new URL(request.url);
+  const syncSettings = url.pathname.match(/^\/v1\/admin\/(allegro|ebay)\/product-sync$/)
+    || url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/product-sync$/);
+  if (syncSettings) {
+    try {
+      const provider = (syncSettings[1] === 'wordpress' ? 'woocommerce' : syncSettings[1]) as SyncProvider;
+      let id = syncSettings[2];
+      if (provider === 'allegro' || provider === 'ebay') {
+        const service = provider === 'allegro' ? new AllegroOAuth() : new EbayOAuth();
+        id = await resolveSharedAccountId(service, user.id, getMembers);
+        if (!(await service.status(id)).connected) return json({ error: 'Najpierw połącz konto.' }, 409);
+        if (request.method === 'PUT' && id !== user.id) return json({ error: 'Tylko właściciel połączenia może zmienić synchronizację.' }, 403);
+      } else {
+        const connection = await findOwned(id, user.id, getMembers);
+        if (!connection || (connection.metadata.platform || 'woocommerce') !== provider) return json({ error: 'Nie znaleziono połączenia.' }, 404);
+        if (request.method === 'PUT' && connection.owner_id !== user.id) return json({ error: 'Tylko właściciel połączenia może zmienić synchronizację.' }, 403);
+      }
+      if (request.method === 'GET') return json({ enabled: await productSyncEnabled(provider, id) });
+      if (request.method !== 'PUT') return json({ error: 'Niedozwolona metoda.' }, 405);
+      const input = await request.json().catch(() => null);
+      if (typeof input?.enabled !== 'boolean') return json({ error: 'Podaj włączoną lub wyłączoną synchronizację.' }, 400);
+      await saveProductSync(provider, id, input.enabled);
+      return json({ enabled: input.enabled });
+    } catch { return json({ error: 'Nie udało się odczytać lub zapisać ustawienia. Sprawdź migrację synchronizacji produktów i spróbuj ponownie.' }, 503); }
+  }
+  // Product transfers only: orders, messages and the existing local catalog remain available.
+  const storeTransfer = url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/(catalog\/import|products\/[^/]+(?:\/stock)?)$/);
+  if (storeTransfer && (storeTransfer[3] === 'catalog/import' || storeTransfer[3].endsWith('/stock'))) {
+    const connection = await findOwned(storeTransfer[2], user.id, getMembers);
+    if (!connection) return json({ error: 'Nie znaleziono połączenia.' }, 404);
+    try {
+      if (!await productSyncEnabled(storeTransfer[1] === 'wordpress' ? 'woocommerce' : 'prestashop', storeTransfer[2])) return json({ error: productSyncMessage, code: 'product_sync_disabled' }, 409);
+    } catch { return json({ error: 'Nie można potwierdzić ustawień synchronizacji produktów.' }, 503); }
+  }
+
   if (url.pathname === '/v1/admin/packing') {
     try {
       const provider = url.searchParams.get('provider');
@@ -842,6 +878,16 @@ export default async (request: Request) => {
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch { return json({ error: 'Nie udało się obsłużyć szkiców eBay.' }, 503); }
   }
+  if (url.pathname === '/v1/admin/ebay/messages') {
+    if (request.method !== 'GET') return json({ error: 'Dozwolony jest tylko odczyt wiadomości.' }, 405);
+    try {
+      const service = new EbayOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(ebayMessagePage(await service.messagePage(accountId, url.searchParams)));
+    } catch (error) {
+      return json({ error: error instanceof EbayError || error instanceof AllegroError ? error.message : 'Nie udało się pobrać wiadomości eBay.' }, error instanceof EbayError || error instanceof AllegroError ? error.status : 503);
+    }
+  }
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
     try {
       const service = new EbayOAuth();
@@ -1317,6 +1363,7 @@ export default async (request: Request) => {
       const overrides: Record<string, unknown> = { ...currentOverrides, ...productUpdate(input), sellio_modified_at: new Date().toISOString() };
       if (current.metadata.platform === 'prestashop') {
         if ('stock_quantity' in input && input.stock_quantity !== existing.stock_quantity) {
+          if (!await productSyncEnabled('prestashop', productMatch[1])) return json({ error: productSyncMessage, code: 'product_sync_disabled' }, 409);
           const result = await prestaStock(current.metadata, productId, { quantity: input.stock_quantity as number, expected_quantity: input.expected_stock_quantity as number });
           if (result.conflict) return json(result, 409);
           existing.stock_quantity = result.quantity; existing.stock_status = result.quantity > 0 ? 'instock' : 'outofstock';

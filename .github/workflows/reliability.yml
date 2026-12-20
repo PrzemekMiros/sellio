@@ -23,6 +23,7 @@ jobs:
       - run: python3 scripts/build-connectors.py --check
       - run: npm run test:audit
       - run: npm run check
+      - run: node --experimental-strip-types --experimental-test-module-mocks --test tests/product-sync.test.ts
       - run: npm run test:admin-api
       - run: npm run test:security
       - run: npm run test:allegro
@@ -30,6 +31,7 @@ jobs:
       - run: npm run test:jobs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config playwright.ebay-messages.config.ts
       - run: npx playwright test tests/jobs-center.spec.ts tests/jobs-first-paint.spec.ts tests/product-ai-persistence.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()

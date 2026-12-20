@@ -1,3 +1,4 @@
+import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { databaseRequest } from './database-store.ts';
 import { getStore } from './app-store.ts';
@@ -9,6 +10,7 @@ import { completePrestaShopPage } from './prestashop-catalog.ts';
 import { isAllegroImage, prepareOperationImages } from './allegro-operation-images.ts';
 
 export async function enqueueOperation(user: string, owner: string, kind: string, target: string, input: Record<string, any>, seller = '', commandId: string = randomUUID()) {
+  if (kind.startsWith('allegro.offer.') && !await productSyncEnabled('allegro', owner)) throw new AllegroError(productSyncMessage, 409, 'product_sync_disabled');
   if (!/^[\w.:-]{1,200}$/.test(commandId)) throw new AllegroError('Nieprawidłowy identyfikator polecenia.', 400);
   const operation = createHash('sha256').update(JSON.stringify([kind, owner, seller, target, commandId])).digest('hex');
   try {
@@ -75,6 +77,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
         await jobRPC('operation_job_guard', args);
         const connection = await getStore('sellio-connector').get(`store:${input.storeId}`, { type: 'json' });
         const token = connection?.metadata?.catalog_token;
+        if (!await productSyncEnabled(input.platform === 'prestashop' ? 'prestashop' : 'woocommerce', input.storeId)) { await finish('failed', 'product_sync_disabled'); return; }
         if (connection?.owner_id !== job.payload.accountId || typeof token !== 'string'
           || createHash('sha256').update(token).digest('hex') !== input.credentialVersion) throw new AllegroError('Store credentials changed', 409);
         const url = new URL(input.catalogUrl);
@@ -114,6 +117,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
         }
         imported += products.length;
         checkpoint = { page: page + 1, pages, total, imported, seen: [...seen], parents: [...seenParents], complete: page === pages };
+        if (!await productSyncEnabled(input.platform === 'prestashop' ? 'prestashop' : 'woocommerce', input.storeId)) { await finish('failed', 'product_sync_disabled'); return; }
         guard(); await jobRPC('catalog_job_page', { ...args, p_products: products, p_checkpoint: checkpoint });
         page++;
         // Yield after each committed page so a large catalog cannot monopolize a worker.
@@ -122,6 +126,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       await complete({ imported, pages, mode: input.platform === 'prestashop' ? 'full_scope' : input.incremental ? 'incremental' : 'full' });
       return;
     }
+    if (!checkpoint.sent && !await productSyncEnabled('allegro', job.payload.accountId)) { await finish('failed', 'product_sync_disabled'); return; }
     const account = await service.status(job.payload.accountId);
     if (!account.connected || account.account?.id !== job.payload.sellerId) throw new AllegroError('Account changed', 409);
     const api = async (path: string, init: RequestInit = {}) => {
@@ -171,7 +176,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
           { method: job.kind === 'allegro.offer.publish' ? 'POST' : 'PATCH', body: JSON.stringify(preparedBody) });
       } catch (error) {
         // The shared limiter rejects before making an HTTP request.
-        if (error instanceof AllegroError && error.code === 'rate_limited') await save({ ...checkpoint, sent: false });
+        if (error instanceof AllegroError && ['rate_limited', 'product_sync_disabled'].includes(error.code)) await save({ ...checkpoint, sent: false });
         throw error;
       }
       if (!response.ok) {
@@ -220,6 +225,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
   } catch (error) {
     const status = error instanceof AllegroError ? (error.upstreamStatus || error.status) : 0;
     if (checkpoint.sent) { await finish('unknown', 'provider_result_unknown'); return; }
+    if (error instanceof AllegroError && error.code === 'product_sync_disabled') { await finish('failed', 'product_sync_disabled'); return; }
     const terminal = [400, 401, 403, 404, 409, 413, 415, 422].includes(status);
     await finish(terminal ? 'failed' : 'retry_wait', terminal ? 'integration_requires_attention' : status === 429 ? 'rate_limited' : 'temporary_failure',
       Math.max(error instanceof AllegroError ? error.retryAfter || 0 : 0, Math.min(3600, 5 * 2 ** job.attempts)));

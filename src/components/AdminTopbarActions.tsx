@@ -59,7 +59,7 @@ export default function AdminTopbarActions() {
       <Badge dot offset={[-3, 3]}><Tooltip {...actionTooltip} title="Powiadomienia"><Button type="text" shape="circle" aria-label="Powiadomienia" icon={<BellOutlined />} /></Tooltip></Badge>
       <Tooltip {...actionTooltip} title={dark ? 'Tryb jasny' : 'Tryb ciemny'}><Button type="text" shape="circle" aria-label={dark ? 'Włącz tryb jasny' : 'Włącz tryb ciemny'} onClick={toggleTheme} icon={dark ? <SunOutlined /> : <MoonOutlined />} /></Tooltip>
       <Divider type="vertical" />
-      <Typography.Text className="admin-topbar-user-name" data-user-name>{userDisplay.name}</Typography.Text>
+      <Typography.Text className="admin-topbar-user-name text-right" data-user-name>{userDisplay.name}</Typography.Text>
       <Dropdown menu={{ items: accountItems }} trigger={['click']} placement="bottomRight">
         <Button type="text" shape="circle" aria-label="Menu konta"><Avatar size={32} gap={3} style={{ flexShrink: 0, fontSize: userDisplay.initials.length > 2 ? 10 : 12 }} className="admin-topbar-avatar" data-user-avatar aria-label={userDisplay.name} src={userDisplay.avatar ? <img src={userDisplay.avatar} alt="" referrerPolicy="no-referrer" /> : undefined}>{userDisplay.initials}</Avatar></Button>
       </Dropdown>

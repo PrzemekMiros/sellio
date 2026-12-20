@@ -1,19 +1,22 @@
+import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
 import { getStore } from './app-store.ts';
 import { appOrigin } from './app-origin.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const cookieName = '__Host-sellio-ebay-oauth';
-const scopes = [
+const legacyScopes = [
   'https://api.ebay.com/oauth/api_scope',
   'https://api.ebay.com/oauth/api_scope/commerce.identity.readonly',
   'https://api.ebay.com/oauth/api_scope/sell.account',
   'https://api.ebay.com/oauth/api_scope/sell.inventory',
   'https://api.ebay.com/oauth/api_scope/sell.fulfillment',
 ];
+export const ebayMessageScope = 'https://api.ebay.com/oauth/api_scope/commerce.message';
+const scopes = [...legacyScopes, ebayMessageScope];
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
 type Account = { id: string; username: string; accountType?: string; marketplace?: string };
-type EbayRecord = { clientId: string; account?: Account; tokens?: Tokens; connectedAt?: string; checkedAt?: string; reconnect?: boolean };
+type EbayRecord = { clientId: string; account?: Account; tokens?: Tokens; scopes?: string[]; connectedAt?: string; checkedAt?: string; reconnect?: boolean };
 
 export class EbayError extends Error {
   status: number;
@@ -117,7 +120,7 @@ export class EbayOAuth {
     const code = url.searchParams.get('code'); if (!code || code.length > 4096) throw new EbayError('Brak kodu autoryzacji eBay.', 400);
     const tokens = await this.token({ grant_type: 'authorization_code', code, redirect_uri: this.config.runame });
     const account = await this.profile(tokens.accessToken), now = new Date().toISOString();
-    await this.write(pending.userId, { clientId: this.config.clientId, account, tokens, connectedAt: now, checkedAt: now });
+    await this.write(pending.userId, { clientId: this.config.clientId, account, tokens, scopes, connectedAt: now, checkedAt: now });
     return account;
   }
   private async activeToken(userId: string) {
@@ -126,12 +129,45 @@ export class EbayOAuth {
     if (record.reconnect) throw new EbayError('Połącz konto eBay ponownie.', 409);
     if (record.tokens.expiresAt > Date.now() + 60_000) return record.tokens.accessToken;
     try {
-      const tokens = await this.token({ grant_type: 'refresh_token', refresh_token: record.tokens.refreshToken, scope: scopes.join(' ') });
+      const tokens = await this.token({ grant_type: 'refresh_token', refresh_token: record.tokens.refreshToken, scope: (record.scopes || legacyScopes).join(' ') });
       await this.write(userId, { ...record, tokens }); return tokens.accessToken;
     } catch (error) { await this.write(userId, { ...record, reconnect: true }); throw error; }
   }
+  async messagePage(userId: string, query: URLSearchParams) {
+    this.requireConfig();
+    const record = await this.read(userId);
+    if (!record?.tokens || !record.account || record.reconnect) throw new EbayError('Połącz konto eBay w Integracjach, aby pobierać wiadomości.', 409);
+    if (!record.scopes?.includes(ebayMessageScope)) throw new EbayError('Połącz ponownie konto eBay w Integracjach i zatwierdź dostęp do wiadomości.', 409);
+    const token = await this.activeToken(userId);
+    const id = query.get('conversationId');
+    const offsetText = query.get('offset') || '0';
+    const type = query.get('type') || 'FROM_MEMBERS';
+    const status = query.get('status') || 'ACTIVE';
+    if (!/^\d{1,7}$/.test(offsetText) || Number(offsetText) % 25 !== 0
+      || !['FROM_MEMBERS', 'FROM_EBAY'].includes(type)
+      || !['ACTIVE', 'ARCHIVED', 'DELETED', 'READ', 'UNREAD'].includes(status)
+      || (id !== null && (!id.trim() || id.length > 256))) throw new EbayError('Nieprawidłowe parametry listy wiadomości.', 400);
+    const params = new URLSearchParams({ conversation_type: type, limit: '25', offset: offsetText });
+    if (!id) params.set('conversation_status', status);
+    const path = id ? `conversation/${encodeURIComponent(id)}` : 'conversation';
+    let response: Response;
+    try { response = await this.fetcher(`${this.config.apiHost}/commerce/message/v1/${path}?${params}`, {
+      method: 'GET', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      redirect: 'error', signal: AbortSignal.timeout(15000),
+    }); } catch { throw new EbayError('eBay nie odpowiedział. Spróbuj odświeżyć wiadomości.', 502); }
+    if (response.status === 401) throw new EbayError('Zgoda eBay wygasła. Połącz konto ponownie w Integracjach.', 409);
+    if (response.status === 403) throw new EbayError('eBay odmówił dostępu do wiadomości. Sprawdź dostęp aplikacji do Message API i połącz konto ponownie z uprawnieniem commerce.message.', 403);
+    if (response.status === 429) throw new EbayError('Limit zapytań eBay został osiągnięty. Odczekaj przed odświeżeniem.', 429);
+    if (response.status === 404) throw new EbayError('Nie znaleziono rozmowy eBay.', 404);
+    if (!response.ok) throw new EbayError(`Nie udało się pobrać wiadomości eBay (HTTP ${response.status}).`, 502);
+    const data = await response.json().catch(() => null);
+    const items = id ? data?.messages : data?.conversations;
+    if (!Array.isArray(items) || !Number.isSafeInteger(data?.total) || data.total < 0 || items.length > 25) throw new EbayError('eBay zwrócił nieprawidłową listę wiadomości.', 502);
+    return { data, account: { id: record.account.id, username: record.account.username }, offset: Number(offsetText) };
+  }
   async inventoryOffers(userId: string, offset = 0) {
     const token = await this.activeToken(userId);
+    if (!await productSyncEnabled('ebay', userId)) throw new EbayError(productSyncMessage, 409);
     const get = async (path: string) => {
       const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
       if (response.status === 404 && path.startsWith('offer?')) {

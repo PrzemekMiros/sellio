@@ -1,6 +1,9 @@
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { createDecipheriv, createCipheriv, randomBytes } from 'node:crypto';
 
+let syncEnabled = true;
+mock.module('../backend/lib/product-sync.ts', { namedExports: { productSyncEnabled: async () => syncEnabled, productSyncMessage: 'Synchronizacja produktów jest wyłączona.' } });
 const records = new Map<string, unknown>();
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => structuredClone(records.get(key) ?? null),
@@ -11,11 +14,13 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
 }) } });
 
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
+const { ebayMessagePage } = await import('../backend/lib/ebay-message-page.ts');
 const { default: callbackHandler } = await import('../backend/handlers/ebay-callback.mts');
 let requests: { url: string; init?: RequestInit }[] = [];
 let response: (url: string, init?: RequestInit) => Promise<Response>;
 
 beforeEach(() => {
+  syncEnabled = true;
   records.clear(); requests = [];
   process.env.EBAY_CLIENT_ID = 'sellio-production-client';
   process.env.EBAY_CLIENT_SECRET = 'server-only-secret';
@@ -74,6 +79,74 @@ async function begin(client: InstanceType<typeof EbayOAuth>, owner = 'owner-1') 
   const request = new Request(`https://sellnexo.pl/api/ebay/callback?state=${state}&code=one-time-code`, { headers: { cookie: start.cookie.split(';')[0] } });
   return { start, consent, request };
 }
+
+const messageFixture = { messageId: 'message-1', messageBody: '<script>not executable</script>', senderUsername: 'buyer', recipientUsername: 'sellio_shop', createdDate: '2026-12-20T12:00:00Z', readStatus: false,
+  messageMedia: [{ mediaName: 'photo', mediaUrl: 'https://i.ebayimg.com/photo.jpg' }, { mediaUrl: 'javascript:alert(1)' }] };
+
+for (const environment of ['production', 'sandbox']) test(`messages use ${environment} account credentials, bounded pages and safe response fields`, async () => {
+  process.env.EBAY_ENVIRONMENT = environment;
+  const client = service(); const flow = await begin(client);
+  assert.ok(flow.consent.searchParams.get('scope')?.includes('/commerce.message'));
+  await client.callback(flow.request);
+  const count = records.size;
+  response = async (url, init) => {
+    assert.equal(new URL(url).hostname, environment === 'sandbox' ? 'api.sandbox.ebay.com' : 'api.ebay.com');
+    assert.equal(init?.method, 'GET');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    assert.equal(new URL(url).searchParams.get('limit'), '25');
+    return Response.json({ total: 26, next: 'https://untrusted.invalid', conversations: [{ conversationId: 'id/with/slash', conversationTitle: 'Hello', unreadCount: 1, latestMessage: messageFixture }] });
+  };
+  const list = ebayMessagePage(await client.messagePage('owner-1', new URLSearchParams({ offset: '25', status: 'UNREAD' })));
+  assert.equal(list.total, 26); assert.equal(list.offset, 25);
+  assert.equal(list.conversations?.[0].latest.attachments.length, 1);
+  assert.equal(list.conversations?.[0].latest.text, messageFixture.messageBody);
+  assert.equal('next' in list, false);
+  await assert.rejects(client.messagePage('foreign-owner', new URLSearchParams()), /Połącz konto/);
+  for (const query of ['offset=-1', 'offset=1', 'type=INVALID', 'status=INVALID', 'conversationId=']) await assert.rejects(client.messagePage('owner-1', new URLSearchParams(query)), /Nieprawidłowe/);
+  response = async (url) => {
+    assert.ok(url.includes('/conversation/id%2Fwith%2Fslash?'));
+    assert.equal(new URL(url).searchParams.get('conversation_type'), 'FROM_EBAY');
+    return Response.json({ total: 1, conversationTitle: 'Hello', messages: [messageFixture] });
+  };
+  const detail = ebayMessagePage(await client.messagePage('owner-1', new URLSearchParams({ conversationId: 'id/with/slash', type: 'FROM_EBAY' })));
+  assert.equal(detail.messages?.[0].id, 'message-1');
+  assert.equal(records.size, count, 'message bodies must not be persisted');
+});
+
+test('message API failures and invalid payloads never become an empty successful inbox', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  for (const [status, expected] of [[401,409], [403,403], [429,429], [404,404], [500,502]]) {
+    response = async () => Response.json({ errors: [{ message: 'private provider detail' }] }, { status });
+    await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), (error: any) => error.status === expected && !error.message.includes('private provider detail'));
+  }
+  response = async () => Response.json({});
+  await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), /nieprawidłową listę/);
+  response = async () => { throw Error('timeout'); };
+  await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), /nie odpowiedział/);
+});
+
+test('legacy connections require renewed consent for messages but retain their old refresh scopes', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  const stored = records.get('account:owner-1') as any;
+  const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY!, 'base64');
+  const bytes = Buffer.from(stored.sealed, 'base64');
+  const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0,12));
+  decipher.setAAD(Buffer.from('owner-1')); decipher.setAuthTag(bytes.subarray(12,28));
+  const record = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString());
+  delete record.scopes; record.tokens.expiresAt = 0;
+  const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv); cipher.setAAD(Buffer.from('owner-1'));
+  const body = Buffer.concat([cipher.update(JSON.stringify(record)), cipher.final()]);
+  records.set('account:owner-1', { ...stored, sealed: Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64') });
+  await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), /Połącz ponownie/);
+  response = async (url, init) => {
+    if (url.includes('/token')) {
+      assert.equal(new URLSearchParams(String(init?.body)).get('scope')?.includes('commerce.message'), false);
+      return Response.json({ access_token: 'refreshed', expires_in: 7200 });
+    }
+    return Response.json({ inventoryItems: [], total: 0 });
+  };
+  await client.inventoryOffers('owner-1');
+});
 
 test('configuration is required before an eBay consent flow can start', async () => {
   delete process.env.EBAY_CLIENT_SECRET;
@@ -156,4 +229,16 @@ test('public callback never redirects with authorization codes or provider detai
   assert.match(result.headers.get('set-cookie') || '', /Max-Age=0/);
   const output = JSON.stringify({ location: result.headers.get('location'), logs });
   assert.ok(!output.includes('secret-code'));
+});
+
+
+test('disabled product sync blocks inventory but leaves account and messages accessible', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  syncEnabled = false; requests = [];
+  await assert.rejects(client.inventoryOffers('owner-1'), /Synchronizacja/);
+  assert.equal(requests.length, 0);
+  assert.equal((await client.status('owner-1')).connected, true);
+  response = async () => Response.json({ conversations: [], total: 0 });
+  await client.messagePage('owner-1', new URLSearchParams());
+  assert.ok(requests.some(r => r.url.includes('/commerce/message/')));
 });

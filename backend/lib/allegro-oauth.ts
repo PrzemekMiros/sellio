@@ -1,3 +1,4 @@
+import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
 import { getStore } from './app-store.ts';
 import { appOrigin } from './app-origin.ts';
 import { AllegroRateLimit, AllegroRateLimitError, retryAfterSeconds } from './allegro-rate-limit.ts';
@@ -168,6 +169,7 @@ export class AllegroOAuth {
   }
   async api(userId: string, path: string, init: RequestInit = {}, expectedAccountId?: string) {
     if (!path.startsWith('/')) throw new AllegroError('Nieprawidłowy adres API Allegro.', 500);
+    if (path.startsWith('/sale/') && !['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase()) && !await productSyncEnabled('allegro', userId)) throw new AllegroError(productSyncMessage, 409, 'product_sync_disabled');
     // Per-account budget prevents a single importer consuming the shared client budget.
     try { await new AllegroRateLimit(this.storage, `${this.config.clientId}:account:${userId}`, Date.now, { interval: 100, burst: 20 }).take(); }
     catch (error) {

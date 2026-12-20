@@ -14,6 +14,19 @@ type EbayState = { connected: boolean; reconnect?: boolean; account?: { username
 type Integration = { id: string; name: string; type: string; mark?: string; logo?: string; ready?: boolean };
 type Row = { key: string; type: string; typeClass: string; name: string; mark?: string; logo?: string; read: string[]; write: string[]; configure: 'allegro' | 'ebay' | Store['provider']; externalId?: string };
 
+// Provider logos and their cards retain a light surface in either page theme.
+const lightTokens = theme.getDesignToken({ algorithm: theme.defaultAlgorithm });
+const lightCardTokens = {
+  '--surface': lightTokens.colorBgContainer,
+  '--paper': lightTokens.colorBgContainer,
+  '--text': lightTokens.colorText,
+  '--muted': lightTokens.colorTextSecondary,
+  '--border': lightTokens.colorBorder,
+  '--list-header': lightTokens.colorFillAlter,
+  background: lightTokens.colorBgContainer,
+  color: lightTokens.colorText,
+} as React.CSSProperties;
+
 const integrations: Integration[] = [
   { id: 'subiekt', name: 'Subiekt GT', type: 'Magazyn InsERT GT 1.89', mark: 'GT', ready: true },
   { id: 'csv', name: 'Produkty bez sklepu', type: 'Import pliku CSV', mark: 'CSV', ready: true },
@@ -34,8 +47,8 @@ function uniqueStores(stores: Store[]) {
   return stores.filter((store, index, list) => list.findIndex(item => item.id === store.id) === index);
 }
 
-function ProviderTag({ label, className, logo }: { label: string; className: string; logo?: string }) {
-  return <Tag className={`integration-type ${className}`} bordered>{logo && <img src={logo} alt="" />}{label}</Tag>;
+function ProviderTag({ label, logo }: { label: string; logo?: string }) {
+  return <Tag className="m-0 whitespace-nowrap px-3 py-1 text-sm font-medium" bordered><Space align="center" size="small">{logo && <img src={logo} alt="" width={20} height={20} className="h-5 w-5 object-contain" />}<span>{label}</span></Space></Tag>;
 }
 
 function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, token, onQuery, onChoose, onClose }: { open: boolean; visible: Integration[]; query: string; feedback: string; visualTokens: React.CSSProperties; token: any; onQuery: (value: string) => void; onChoose: (item: Integration) => void; onClose: () => void }) {
@@ -52,7 +65,7 @@ function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, 
     <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
       <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title-ant" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={onClose}>×</Button></header>
       <label className="integration-picker-search"><SearchOutlined /><Input type="search" autoFocus allowClear value={query} onChange={event => onQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
-      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={{ background: token.colorWhite, color: token.colorText }}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
+      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={lightCardTokens}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
       {feedback && <p className="integration-picker-feedback" role="status">{feedback}</p>}
     </div>
   </Modal>;
@@ -113,7 +126,7 @@ function IntegrationsOverviewContent() {
   }, [allegro, ebay, stores]);
 
   const columns: TableColumnsType<Row> = [
-    { title: 'Typ', dataIndex: 'type', render: (value: string, row) => <ProviderTag label={value} logo={row.logo} className={row.typeClass} /> },
+    { title: 'Typ', dataIndex: 'type', render: (value: string, row) => <ProviderTag label={value} logo={row.configure === 'ebay' ? '/brands/ebay-logo.svg' : row.logo} /> },
     { title: 'Nazwa', dataIndex: 'name', render: (value: string) => <Typography.Text strong>{value}</Typography.Text> },
     { title: 'Pobierane dane', dataIndex: 'read', render: (values: string[]) => <Space wrap size={[4, 4]}>{values.map(value => <Tag key={value} color="success">{value}</Tag>)}</Space> },
     { title: 'Wysyłane dane', dataIndex: 'write', render: (values: string[]) => <Space wrap size={[4, 4]}>{values.map(value => <Tag key={value} color={value.startsWith('Brak') ? undefined : 'processing'}>{value}</Tag>)}</Space> },
@@ -134,12 +147,12 @@ function IntegrationsOverviewContent() {
         <div className="integration-core p-[16px_40px]">sellnexo<span>.</span></div>
         <div className="integration-wires absolute top-[104px] w-[min(440px,_62%)] h-[66px] [@media(max-width:620px)]:w-[68%]" data-integration-wires aria-hidden="true" hidden={!connected}><i /><i /><i /></div>
         <div className="integration-nodes" data-current-integration-nodes>
-          {rows.map(row => <Card key={row.key} className={`integration-node integration-card ${row.typeClass.replace('-type', '-node')}`} size="small" variant="outlined" styles={{ body: { display: 'grid', placeItems: 'center', alignContent: 'center', gap: token.marginXS, padding: token.paddingLG } }}><span className="integration-node-brand">{row.logo ? <img src={row.logo} alt="" /> : <strong>{row.mark || row.type}</strong>}</span><span>{row.type.includes('Allegro') || row.type.includes('eBay') ? 'Marketplace' : 'Połączenie'}</span><small>{row.name}</small></Card>)}
+          {rows.map(row => <Card key={row.key} style={lightCardTokens} className={`integration-node integration-card ${row.typeClass.replace('-type', '-node')}`} size="small" variant="outlined" styles={{ body: { display: 'grid', placeItems: 'center', alignContent: 'center', gap: token.marginXS, padding: token.paddingLG } }}><span className="integration-node-brand">{row.logo ? <img src={row.logo} alt="" /> : <strong>{row.mark || row.type}</strong>}</span><span>{row.type.includes('Allegro') || row.type.includes('eBay') ? 'Marketplace' : 'Połączenie'}</span><small>{row.name}</small></Card>)}
           {!connected && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyMessage} />}
         </div>
       </div>
       <div className="integration-actions">
-        <Button className="add-integration" type="primary" icon={<PlusOutlined />} onClick={() => { setFeedback(''); setPickerOpen(true); }}>Dodaj integrację</Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setFeedback(''); setPickerOpen(true); }}>Dodaj integrację</Button>
       </div>
     </Card>
     <Card className="integration-settings" title="Ustawienia integracji" extra={loading ? <Tag>Sprawdzanie…</Tag> : <Tag color={connected ? 'success' : undefined}>{connected} aktywnych</Tag>}>
@@ -151,7 +164,7 @@ function IntegrationsOverviewContent() {
       <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, width: 'min(1040px, 100%)', maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
       <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={() => setPickerOpen(false)}>×</Button></header>
       <label className="integration-picker-search"><SearchOutlined /><Input type="search" autoFocus allowClear value={query} onChange={event => setQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
-      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => choose(item)} style={{ background: token.colorWhite, color: token.colorText }}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
+      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => choose(item)} style={lightCardTokens}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
       {feedback && <p className="integration-picker-feedback" role="status">{feedback}</p>}
       </div>
     </div>, document.body)}
