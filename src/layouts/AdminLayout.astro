@@ -13,6 +13,7 @@ import SidebarNavStyles from '../components/SidebarNavStyles.astro';
 interface Props { module: Module; }
 const { module } = Astro.props;
 const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/admin';
+const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ? 'eBay' : /^\/(?:admin|demo)\/allegro(?:\/|$)/.test(Astro.url.pathname) ? 'Allegro' : null;
 ---
 <!doctype html>
 <html lang="pl" data-theme="light">
@@ -94,7 +95,7 @@ const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/adm
       })();
     </script>
     <div class="page-shell relative">
-      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span><span>{module.name}</span></div><AdminTopbar /></header>
+      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span>{marketplace && <><span>{marketplace}</span><span class="breadcrumb-separator">/</span></>}<span>{module.name}</span></div><AdminTopbar /></header>
       <main id="main" tabindex="-1"><slot /></main>
       {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot p-[0_5px]">·</span> v1.1</span></footer>}
     </div>

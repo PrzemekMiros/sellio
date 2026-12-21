@@ -333,6 +333,34 @@ function tradingPage(items = '', total = 0, ack = 'Success', errors = '') {
   return new Response(`<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>${ack}</Ack>${errors}<ActiveList><ItemArray>${items}</ItemArray><PaginationResult><TotalNumberOfEntries>${total}</TotalNumberOfEntries><TotalNumberOfPages>${Math.ceil(total / 200)}</TotalNumberOfPages></PaginationResult></ActiveList></GetMyeBaySellingResponse>`);
 }
 
+test('offer page cache coalesces reads, expires, rejects disconnected users and does not cache failures', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  const second = new EbayOAuth(client.fetcher);
+  let reads = 0;
+  response = async url => {
+    reads++;
+    await new Promise(resolve => setImmediate(resolve));
+    return url.includes('/ws/api.dll') ? tradingPage() : Response.json({ total: 0, inventoryItems: [] });
+  };
+  await Promise.all([client.activeListings('owner-1', 0, true), second.activeListings('owner-1', 0, true)]);
+  assert.equal(reads, 1);
+  await Promise.all([client.inventoryOffers('owner-1', 0, true), second.inventoryOffers('owner-1', 0, true)]);
+  assert.equal(reads, 2);
+  await assert.rejects(client.activeListings('other-owner', 0, true), /Połącz/);
+  assert.equal(reads, 2);
+  const now = Date.now();
+  const clock = mock.method(Date, 'now', () => now + 31_000);
+  try {
+    response = async () => { reads++; return new Response(null, { status: 500 }); };
+    await assert.rejects(client.activeListings('owner-1', 0, true));
+    response = async () => { reads++; return tradingPage(); };
+    await client.activeListings('owner-1', 0, true);
+    assert.equal(reads, 4);
+  } finally { clock.mock.restore(); }
+  await client.disconnect('owner-1');
+  await assert.rejects(client.inventoryOffers('owner-1', 0, true), /Połącz/);
+});
+
 test('Inventory uses offer page numbers, omits heavy descriptions and handles no-content responses', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   requests = [];
@@ -390,6 +418,25 @@ test('Inventory reports actionable errors without echoing provider secrets', asy
   }
   response = async () => { throw new Error('network'); };
   await assert.rejects(client.inventoryOffers('owner-1'), /nie odpowiedział/);
+});
+
+test('Inventory 25709 identifies the rejected field without leaking parameter values or hiding the failure', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  response = async url => {
+    if (url.includes('/inventory_item?')) return Response.json({ total: 1, inventoryItems: [{ sku: 'A' }] });
+    return Response.json({ errors: [{ errorId: 25709, parameters: [
+      { name: 'fieldName', value: 'sku' },
+      { name: 'fieldName', value: 'secret-provider-detail' },
+      { name: 'additionalInfo', value: 'secret-provider-detail' },
+    ] }] }, { status: 400 });
+  };
+  await assert.rejects(client.inventoryOffers('owner-1'), error => {
+    assert.match((error as Error).message, /HTTP 400, kod 25709/);
+    assert.match((error as Error).message, /getOffers/);
+    assert.match((error as Error).message, /Nieprawidłowe pole: sku/);
+    assert.ok(!(error as Error).message.includes('secret-provider-detail'));
+    return true;
+  });
 });
 
 test('Inventory workers keep four requests active without waiting for the slowest SKU', async () => {

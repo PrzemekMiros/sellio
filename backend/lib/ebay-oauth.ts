@@ -1,4 +1,5 @@
 import { readActiveListings, readConversationListing } from './ebay-listings.ts';
+import { offerReadCaches } from './allegro-offer-cache.ts';
 import { contextJson, ebayContextOrders, sameBuyer } from './message-commerce-context.ts';
 import type { MessageCommerceContext } from '../../src/lib/message-commerce-context.ts';
 import { getStore } from './app-store.ts';
@@ -16,6 +17,10 @@ const legacyScopes = [
 export const ebayMessageScope = 'https://api.ebay.com/oauth/api_scope/commerce.message';
 const scopes = [...legacyScopes, ebayMessageScope];
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const offerPages = offerReadCaches<unknown>();
+function cachedOfferPage<T>(service: { fetcher: typeof fetch }, key: string, read: () => Promise<T>): Promise<T> {
+  return offerPages(service).get(key, read) as Promise<T>;
+}
 type Tokens = { accessToken: string; refreshToken: string; expiresAt: number };
 type Account = { id: string; username: string; accountType?: string; marketplace?: string };
 type EbayRecord = { clientId: string; account?: Account; tokens?: Tokens; scopes?: string[]; connectedAt?: string; checkedAt?: string; reconnect?: boolean };
@@ -197,9 +202,10 @@ export class EbayOAuth {
     } catch (error) { result.warnings.push(error instanceof Error ? error.message : 'Nie udało się pobrać zamówień eBay.'); }
     return result;
   }
-  async activeListings(userId: string, offset = 0) {
+  async activeListings(userId: string, offset = 0, cached = false) {
     const token = await this.activeToken(userId);
-    return { ...await readActiveListings(this.fetcher, this.config.apiHost, token, offset), environment: this.config.environment };
+    const read = async () => ({ ...await readActiveListings(this.fetcher, this.config.apiHost, token, offset), environment: this.config.environment });
+    return cached ? cachedOfferPage(this, JSON.stringify([userId, this.config.apiHost, digest(token), 'listings', offset]), read) : read();
   }
   async reply(userId: string, input: unknown, files: File[] = []) {
     const body = input as { conversationId?: unknown; recipient?: unknown; text?: unknown } | null;
@@ -251,8 +257,12 @@ export class EbayOAuth {
     if (typeof data?.messageId !== 'string' || !data.messageId || typeof data?.messageBody !== 'string') throw new EbayError(uncertain, 502);
     return { messageId: data.messageId as string };
   }
-  async inventoryOffers(userId: string, offset = 0) {
+  async inventoryOffers(userId: string, offset = 0, cached = false) {
     const token = await this.activeToken(userId);
+    const read = () => this.readInventoryOffers(token, offset);
+    return cached ? cachedOfferPage(this, JSON.stringify([userId, this.config.apiHost, digest(token), 'inventory', offset]), read) : read();
+  }
+  private async readInventoryOffers(token: string, offset: number) {
     const get = async (path: string) => {
       let response: Response;
       try {
@@ -266,7 +276,12 @@ export class EbayOAuth {
         if (response.status === 429) throw new EbayError('Limit eBay. Spróbuj ponownie później.', 429);
         if ([401, 403].includes(response.status)) throw new EbayError('eBay odmówił dostępu do Inventory. Połącz konto ponownie w Integracjach z uprawnieniem sell.inventory.', 409);
         const codes = (Array.isArray(body?.errors) ? body.errors : []).map((error: { errorId?: number }) => error.errorId).filter(Number.isSafeInteger).slice(0, 3);
-        throw new EbayError(`Nie udało się pobrać ofert eBay (HTTP ${response.status}${codes.length ? `, kod ${codes.join(', ')}` : ''}).`, 502);
+        const fields = [...new Set((Array.isArray(body?.errors) ? body.errors : []).flatMap((error: any) =>
+          (Array.isArray(error.parameters) ? error.parameters : [])
+            .filter((parameter: any) => parameter?.name === 'fieldName' && ['sku', 'limit', 'offset', 'marketplace_id', 'format'].includes(parameter.value))
+            .map((parameter: any) => parameter.value as string)))];
+        const operation = path.startsWith('offer?') ? 'getOffers' : 'getInventoryItems';
+        throw new EbayError(`Nie udało się pobrać ofert eBay (HTTP ${response.status}${codes.length ? `, kod ${codes.join(', ')}` : ''}). Operacja: ${operation}.${fields.length ? ` Nieprawidłowe pole: ${fields.join(', ')}.` : ''}`, 502);
       }
       if (!body || typeof body !== 'object') throw new EbayError('eBay zwrócił nieprawidłową odpowiedź Inventory.', 502);
       return body;

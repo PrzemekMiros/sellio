@@ -57,6 +57,31 @@ function Content({ mode, demo = true }: Props) {
     try {
       if (!demo) {
         setProducts([]); setOffers([]);
+        if (!listing) {
+          const failures: string[] = [];
+          await Promise.all([
+            read('/v1/admin/ebay/drafts').then(saved => {
+              controller.signal.throwIfAborted();
+              setOffers(current => [...saved.drafts, ...current.filter(row => row.remote)]);
+            }).catch(error => {
+              if (!controller.signal.aborted) failures.push(`Szkice: ${error instanceof Error ? error.message : 'Błąd pobierania.'}`);
+            }),
+            loadEbayOffers<Row>(
+              (source, offset) => read(`/v1/admin/ebay/offers?source=${source}&offset=${offset}`),
+              (remote, environment) => {
+                setEnvironment(environment);
+                setOffers(current => [...current.filter(row => !row.remote), ...remote]);
+                setLoading(false);
+              },
+              controller.signal,
+            ).then(warnings => { failures.push(...warnings); }),
+          ]);
+          if (!controller.signal.aborted) {
+            if (failures.length) setError(`Lista ofert jest niepełna. ${failures.join(' ')}`);
+            setSelected([]);
+          }
+          return;
+        }
         const saved = await read('/v1/admin/ebay/drafts');
         controller.signal.throwIfAborted();
         setOffers(saved.drafts);
@@ -77,17 +102,6 @@ function Content({ mode, demo = true }: Props) {
             }
           }
           setProducts(all); setOffers(saved.drafts);
-        } else {
-          const failures = await loadEbayOffers<Row>(
-            (source, offset) => read(`/v1/admin/ebay/offers?source=${source}&offset=${offset}`),
-            (remote, environment) => {
-              setEnvironment(environment);
-              setOffers(current => [...current.filter(row => !row.remote), ...remote]);
-              setLoading(false);
-            },
-            controller.signal,
-          );
-          if (!controller.signal.aborted && failures.length) setError(`Lista ofert jest niepełna. ${failures.join(' ')}`);
         }
         if (!controller.signal.aborted) setSelected([]);
         return;
@@ -109,7 +123,7 @@ function Content({ mode, demo = true }: Props) {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); setOffers(next); setError(''); return true; }
     catch { setError('Nie można zapisać zmian w przeglądarce. Sprawdź dostępne miejsce i ustawienia prywatności.'); return false; }
   }
-  function open(row: Row) { if (!demo && row.remote) { setError('Edycja opublikowanych ofert eBay nie jest jeszcze dostępna.'); return; } setEditing({ ...row, ...offers.find(o => o.id === row.id), imageUrl: offers.find(o => o.id === row.id)?.imageUrl || row.imageUrl }); window.scrollTo({ top: 0 }); }
+  function open(row: Row) { if (!demo && row.remote) return; setEditing({ ...row, ...offers.find(o => o.id === row.id), imageUrl: offers.find(o => o.id === row.id)?.imageUrl || row.imageUrl }); window.scrollTo({ top: 0 }); }
   async function saveDraft(row: Row) {
     setSaving(true);
     try { const result = await api('/v1/admin/ebay/drafts', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...row, status: 'draft' }) }); setOffers(current => [...current.filter(o => o.id !== row.id), result.draft]); setNotice('Szkic zapisany na serwerze.'); return true; }
@@ -147,7 +161,6 @@ function Content({ mode, demo = true }: Props) {
   ] }}><Button className={listing ? undefined : `offers-actions ${listActionLayout}`} disabled={loading}>Akcje <ListActionArrow /></Button></Dropdown>;
   return <div className={editing ? 'grid min-w-0 gap-5' : listing ? 'al-listing' : 'al-listing ao'} data-ebay-demo={demo || undefined} data-offer-manager={listing ? undefined : true}>
     {error && <Alert type="error" showIcon message={error} style={{ marginBottom: token.margin }} action={<Button disabled={refreshing} onClick={load}>Spróbuj ponownie</Button>} />}
-    {!demo && !listing && refreshing && <Alert type="info" showIcon message={`Pobieranie ofert eBay… Wczytano ${offers.length}. Możesz przeglądać pobrane oferty; liczniki i wyniki wyszukiwania będą uzupełniane.`} style={{ marginBottom: token.margin }} />}
     {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice('')} />}
     <div className="min-w-0" hidden={!!editing}>
     {listing ? <Card styles={{ body: { padding: 0 } }}>
@@ -182,10 +195,10 @@ function Content({ mode, demo = true }: Props) {
       </ListToolbar>
       <div data-offers-table><Table<Row> onHeaderRow={tableHeaderRow} tableLayout="fixed" className={offerTable} loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
         { title: 'Zdjęcie', width: offerColumnWidths.image, className: 'offer-column-image max-[991px]:!hidden', render: (_, row) => row.imageUrl ? <img className={`offer-thumbnail ${offerThumbnail}`} src={row.imageUrl} alt={`Zdjęcie produktu: ${row.name}`} loading="lazy" /> : <span className={`offer-thumbnail offer-no-image ${offerThumbnail} !grid place-items-center text-[var(--muted)]`} aria-label="Brak zdjęcia">—</span> },
-        { title: 'Tytuł oferty / identyfikatory', width: offerColumnWidths.title, render: (_, row) => <><Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button><small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
+        { title: 'Tytuł oferty / identyfikatory', width: offerColumnWidths.title, render: (_, row) => <>{!demo && row.remote ? (row.listingId && /^\d+$/.test(row.listingId) ? <Button type="link" className={`offer-title ${offerTitle}`} href={`https://www.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/itm/${row.listingId}`} target="_blank" rel="noopener noreferrer" title="Otwórz ofertę na eBay">{row.name}</Button> : <span className={`offer-title ${offerTitle}`} title="Edycja ofert Inventory nie jest jeszcze dostępna">{row.name}</span>) : <Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button>}<small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
         { title: 'Ilość w ofercie', width: offerColumnWidths.stock, className: 'offer-column-stock max-[767px]:!hidden', render: (_, row) => `${row.quantity} szt.` },
         { title: 'Cena', width: offerColumnWidths.price, align: 'right', render: (_, row) => price(row.price, row.currency) },
-        { title: 'Status', width: offerColumnWidths.status, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button onClick={() => open(row)}>Popraw szkic</Button>}</div> },
+        { title: 'Status', width: offerColumnWidths.status, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button disabled={!demo && row.remote} title={!demo && row.remote ? 'Edycja szkiców Inventory nie jest jeszcze dostępna' : undefined} onClick={() => open(row)}>Popraw szkic</Button>}</div> },
         { title: 'Czas trwania', width: offerColumnWidths.duration, className: 'offer-duration max-[767px]:!hidden', render: () => <>{demo ? 'Dane demonstracyjne' : '—'}<small>Brak dat publikacji</small></> },
       ]} /></div>
     </div>}

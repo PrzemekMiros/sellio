@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('offers remain searchable while slow Inventory is still loading', async ({ page }) => {
+test('offers remain searchable while drafts and Inventory are still loading', async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/src/lib/auth.ts*', async route => {
@@ -10,7 +10,10 @@ test('offers remain searchable while slow Inventory is still loading', async ({ 
   });
   await page.route('**/v1/admin/**', async route => {
     const url = new URL(route.request().url());
-    if (url.pathname.endsWith('/drafts')) return route.fulfill({ json: { drafts: [] } });
+    if (url.pathname.endsWith('/drafts')) {
+      await pending;
+      return route.fulfill({ status: 502, json: { error: 'Drafts unavailable' } });
+    }
     if (url.pathname.endsWith('/offers')) {
       if (url.searchParams.get('source') === 'inventory') {
         await pending;
@@ -22,12 +25,14 @@ test('offers remain searchable while slow Inventory is still loading', async ({ 
   });
   try {
     await page.goto('/admin/ebay/oferty');
+    await expect(page.locator('.breadcrumbs')).toContainText('eBay');
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Pobieranie ofert eBay/)).toBeVisible();
+    await expect(page.getByText(/Pobieranie ofert eBay/)).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Szukaj po nazwie lub SKU' }).fill('FAST');
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
     release();
     await expect(page.getByText(/Lista ofert jest niepełna/)).toBeVisible();
+    await expect(page.getByText(/Szkice: Drafts unavailable/)).toBeVisible();
     await expect(page.getByText(/Pobieranie ofert eBay/)).toHaveCount(0);
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
   } finally { release(); }
@@ -77,6 +82,10 @@ test('admin uses server drafts and real API rows, without demo storage', async (
   await expect(page.locator('.ant-table-tbody')).toContainText('EUR');
   await expect(page.getByText('Base.com auction', { exact: true })).toBeVisible();
   await expect(page.getByText('Remote offer', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Remote offer', exact: true })).toHaveAttribute('href', 'https://www.sandbox.ebay.com/itm/123');
+  await expect(page.getByRole('link', { name: 'Remote offer', exact: true })).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('button', { name: 'Remote offer', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Edycja opublikowanych ofert eBay nie jest jeszcze dostępna.')).toHaveCount(0);
   expect(offerReads).toContain('source=listings&offset=200');
   await expect(page.getByText(/działa także przy wyłączonej synchronizacji/)).toBeVisible();
   await page.reload();

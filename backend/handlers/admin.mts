@@ -883,8 +883,8 @@ export default async (request: Request) => {
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) return json({ error: 'Nieprawidłowa strona.' }, 400);
       const source = url.searchParams.get('source') || 'inventory';
       if (!['inventory', 'listings'].includes(source)) return json({ error: 'Nieprawidłowe źródło ofert.' }, 400);
-      if (source === 'listings') return json(await service.activeListings(accountId, offset));
-      return json(await service.inventoryOffers(accountId, offset));
+      if (source === 'listings') return json(await service.activeListings(accountId, offset, true));
+      return json(await service.inventoryOffers(accountId, offset, true));
     } catch (error) { return json({ error: error instanceof EbayError ? error.message : 'Nie udało się pobrać ofert eBay.' }, error instanceof EbayError ? error.status : 503); }
   }
   if (url.pathname === '/v1/admin/ebay/drafts') {
