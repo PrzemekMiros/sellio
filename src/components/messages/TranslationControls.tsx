@@ -17,7 +17,7 @@ export function LanguageControls({ state, disabled }: { state: State; disabled: 
   </Flex>;
 }
 
-export function ReplyTranslation({ state, source, demo, disabled, setSource }: { state: State; source: string; demo: boolean; disabled: boolean; setSource: (text: string) => void }) {
+export function ReplyTranslation({ state, source, disabled, setSource }: { state: State; source: string; disabled: boolean; setSource: (text: string) => void }) {
   const [expanded, setExpanded] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function ReplyTranslation({ state, source, demo, disabled, setSource }: {
     </div>
     {state.error && <Alert type="warning" showIcon message={state.error} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />}
     {expanded && !!state.outgoing && !state.pending && !state.error && <ReplyInput  aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />}
-    {demo && <>
+    <>
       <Button type="link" size="small" disabled={disabled} onClick={() => setTemplatesOpen(true)}>Wstaw odpowiedź</Button>
       <Modal title="Wybierz gotową odpowiedź" open={templatesOpen} onCancel={() => setTemplatesOpen(false)} footer={<Button onClick={() => setTemplatesOpen(false)}>Anuluj</Button>} width={640} destroyOnHidden>
         <Typography.Paragraph type="secondary">Wybierz odpowiedź i dopasuj ją przed wysłaniem.{source.trim() ? ' Wybrana odpowiedź zastąpi obecną treść.' : ''}</Typography.Paragraph>
@@ -46,6 +46,6 @@ export function ReplyTranslation({ state, source, demo, disabled, setSource }: {
           </Button>)}
         </div>
       </Modal>
-    </>}
+    </>
   </div>;
 }

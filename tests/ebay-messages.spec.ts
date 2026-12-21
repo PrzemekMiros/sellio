@@ -39,7 +39,7 @@ test('live eBay inbox reads and replies, preserves failed drafts, prevents dupli
   await page.goto('/admin/wiadomosci/ebay');
   const inbox = page.getByRole('region', { name: 'Wiadomości klientów eBay', exact: true });
   const toolbar = page.locator('.am-channel-toolbar');
-  await expect(toolbar.getByRole('button', { name: 'Nowa wiadomość' })).toBeDisabled();
+  await expect(toolbar.getByRole('button', { name: 'Nowa wiadomość', exact: true })).toBeEnabled();
   await expect(page.getByRole('combobox', { name: 'Status rozmów eBay' })).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Poprzednia rozmowa' })).toBeDisabled();
   await expect(page.getByText('Przykładowe rozmowy. Odpowiedzi nie są wysyłane do klientów.')).toHaveCount(0);
@@ -70,7 +70,7 @@ test('live eBay inbox reads and replies, preserves failed drafts, prevents dupli
   await expect(inbox.getByText('Zapytanie o dostawę', { exact: true })).toBeVisible();
   expect(offsets).toContain('25');
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   denied = true;
   await toolbar.getByRole('button', { name: 'Odśwież rozmowę' }).click();
   await expect(inbox.getByRole('alert')).toContainText('eBay odmówił dostępu');
@@ -122,6 +122,10 @@ test('live eBay retains the shared AI composer and sends only the reviewed trans
   await expect(page.getByRole('link', { name: 'photo.jpg' })).toHaveAttribute('href', 'https://i.ebayimg.com/photo.jpg');
   await page.locator('.am-message').first().getByRole('button', { name: 'Pokaż oryginał' }).click();
   await expect(page.locator('.am-history')).toContainText(incoming.text);
+  await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
+  await expect(page.locator('#ebay-reply')).toHaveValue(/Dziękuję za wiadomość/);
+  expect(sends).toEqual([]);
   await page.getByRole('button', { name: 'Przygotuj szkic AI' }).click();
   await expect(page.locator('#ebay-reply')).toHaveValue('Sprawdzę termin dostawy.');
   expect(aiRequests).toEqual([{ recipient: 'buyer', messages: [{ author: 'buyer', text: incoming.text }, { author: 'test-shop', text: own.text }] }]);
@@ -148,9 +152,70 @@ test('live eBay retains the shared AI composer and sends only the reviewed trans
   await expect(page.locator('#ebay-reply')).toHaveValue('');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   }
   expect(errors).toEqual([]);
+});
+
+test('production new-message form preserves failures, opens the sent conversation and handles delayed listing', async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  const sent: any[] = [];
+  let reject = true, available = true;
+  const account = { id: 'seller', username: 'test-shop' };
+  const latest = { id: 'new-message', text: 'Hello, your order is ready.', sender: account.username, recipient: 'new_buyer', createdAt: '2026-12-21T12:00:00Z', read: true, attachments: [] };
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname === '/v1/admin/ebay/messages') {
+      expect(request.headers().authorization).toBe(`Bearer ${token}`);
+      if (request.method() === 'POST') {
+        sent.push(request.postDataJSON());
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return route.fulfill(reject ? { status: 400, json: { error: 'eBay odrzucił wiadomość.' } } : { status: 201, json: { messageId: latest.id } });
+      }
+      if (url.searchParams.has('conversationId')) {
+        expect(url.searchParams.get('conversationId')).toBe('new-conversation');
+        return route.fulfill({ json: { account, total: 1, offset: 0, messages: [latest] } });
+      }
+      const conversations = !reject && available ? [{ id: 'new-conversation', title: 'Order', unread: 0, latest }] : [];
+      return route.fulfill({ json: { account, total: conversations.length, offset: 0, conversations } });
+    }
+    if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
+    return route.abort();
+  });
+  await page.goto('/admin/wiadomosci/ebay');
+  await page.getByRole('button', { name: 'Nowa wiadomość', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Nowa wiadomość do kupującego' });
+  await expect(modal.getByRole('button', { name: 'Wyślij wiadomość' })).toBeDisabled();
+  await modal.getByLabel('Login kupującego eBay').fill('new_buyer');
+  await modal.getByLabel('Wiadomość', { exact: true }).fill(latest.text);
+  await modal.getByRole('button', { name: 'Wyślij wiadomość' }).click();
+  await expect(modal.getByRole('alert')).toContainText('eBay odrzucił');
+  await expect(modal.getByLabel('Wiadomość', { exact: true })).toHaveValue(latest.text);
+  reject = false;
+  await modal.getByRole('button', { name: 'Wyślij wiadomość' }).dblclick();
+  await expect(modal).toBeHidden();
+  await expect(page.getByLabel('Odpowiedź do new_buyer')).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Wiadomość wysłana do eBay.');
+  expect(sent).toEqual(Array(2).fill({ recipient: 'new_buyer', text: latest.text }));
+  available = false;
+  await page.getByRole('button', { name: 'Nowa wiadomość', exact: true }).click();
+  await modal.getByLabel('Login kupującego eBay').fill('new_buyer');
+  await modal.getByLabel('Wiadomość', { exact: true }).fill('Another message');
+  await modal.getByRole('button', { name: 'Wyślij wiadomość' }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByText('Wiadomość wysłana. Rozmowa nie jest jeszcze widoczna', { exact: false })).toBeVisible();
+  const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
+  available = true;
+  await drawer.getByRole('button', { name: 'Odśwież listę rozmów' }).click();
+  await drawer.getByRole('button', { name: /new_buyer/ }).click();
+  await expect(page.getByLabel('Odpowiedź do new_buyer')).toBeVisible();
+  expect(sent).toHaveLength(3);
 });
 
 test('shared demo inbox still translates locally and never sends marketplace messages', async ({ page }) => {

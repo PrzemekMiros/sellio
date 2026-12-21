@@ -24,7 +24,8 @@ rozmowy w szufladzie oraz poprzednią/następną rozmowę, również między str
 API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wykonywania
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
 przeczytanej. Odpowiedź tekstową w istniejącej rozmowie można wysłać formularzem
-w dotychczasowym edytorze odpowiedzi. Nowe rozmowy, wysyłanie załączników i zmiana statusów nie są obsługiwane.
+w dotychczasowym edytorze odpowiedzi. Przycisk „Nowa” rozpoczyna rozmowę ze wskazanym
+użytkownikiem eBay. Wysyłanie załączników i zmiana statusów nie występują w obecnym demo ani panelu.
 
 ## Wspólny interfejs i AI
 
@@ -43,13 +44,33 @@ Tłumaczenia i szkice korzystają z istniejącej konfiguracji w **Ustawienia →
 Brak konfiguracji AI nie blokuje odczytu; odpowiedź bez AI można wysłać po wyborze
 „Bez tłumaczenia”. Szczegóły: [Tłumaczenia rozmów](message-translations.md).
 
+| Funkcja widoczna w demo | Panel produkcyjny eBay |
+| --- | --- |
+| Historia, starsze wiadomości, załączniki do odczytu | Dane z konta eBay |
+| Lista, wyszukiwanie, filtry wszystkich/nieprzeczytanych/szkiców, nawigacja | Dostępne; filtry dotyczą wczytanej strony |
+| Tłumaczenie wiadomości i przełączanie oryginału | Skonfigurowane AI |
+| Automatyczny lub ręczny język: angielski, niemiecki, francuski, polski, bez tłumaczenia | Dostępne |
+| Edycja, zwijanie i rozwijanie podglądu odpowiedzi | Dostępne |
+| „Wstaw odpowiedź” — wybór gotowego tekstu | Dostępne; tekst można poprawić przed wysłaniem |
+| „Przygotuj szkic AI” | Skonfigurowane AI; bez automatycznej wysyłki |
+| Wysyłka przyciskiem / Ctrl+Enter | Rzeczywista wysyłka do eBay |
+| „Nowa” — login odbiorcy i wiadomość | Rzeczywista nowa rozmowa w eBay |
+| Szkice i poprawki tłumaczeń przy zmianie rozmowy | Zachowane do opuszczenia panelu |
+
 ## Wysyłanie odpowiedzi
 
 `POST /v1/admin/ebay/messages` przyjmuje JSON `{ "conversationId": "…", "text": "…" }`.
+Nowa rozmowa przyjmuje `{ "recipient": "login_lub_id_użytkownika", "text": "…" }`.
+Należy podać dokładnie jedno z pól `conversationId` i `recipient`.
 Konto jest rozstrzygane przez serwer w kontekście zalogowanego użytkownika i firmy,
 tak samo jak podczas odczytu. Wymagana jest zgoda `commerce.message`.
 Backend wywołuje `POST /commerce/message/v1/send_message` z `conversationId`
-i `messageText`; nie przyjmuje od klienta odbiorcy ani tokenów eBay.
+i `messageText`, a dla nowej rozmowy z `otherPartyUsername` i `messageText`.
+Tokeny eBay i wybór konta nadawcy pozostają wyłącznie po stronie serwera.
+
+Po potwierdzeniu nowej wiadomości panel odświeża listę i otwiera rozmowę dopasowaną
+do identyfikatora wysłanej wiadomości. Jeśli eBay nie pokazuje jej jeszcze na liście,
+panel potwierdza wysłanie i prosi o odświeżenie listy. Nie ponawia wysyłki.
 
 Treść musi zawierać od 1 do 2000 znaków. Po potwierdzeniu przez eBay panel czyści
 szkic, pokazuje sukces i ponownie pobiera rozmowę. Błąd zachowuje szkic.

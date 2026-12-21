@@ -147,6 +147,27 @@ for (const environment of ['production', 'sandbox']) test(`replies use the ${env
   assert.equal(requests.length, 1, 'invalid inputs must not send requests');
 });
 
+for (const environment of ['production', 'sandbox']) test(`new eBay conversations use the authorized ${environment} account and validate recipients`, async () => {
+  process.env.EBAY_ENVIRONMENT = environment;
+  const client = service(); await client.callback((await begin(client)).request);
+  requests = [];
+  response = async (url, init) => {
+    assert.equal(url, `https://api.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/commerce/message/v1/send_message`);
+    assert.equal(init?.method, 'POST');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    assert.deepEqual(JSON.parse(String(init?.body)), { otherPartyUsername: 'buyer.new', messageText: 'Hello!' });
+    return Response.json({ messageId: 'new-1', messageBody: 'Hello!' }, { status: 201 });
+  };
+  assert.deepEqual(await client.reply('owner-1', { recipient: 'buyer.new', text: 'Hello!', accountId: 'foreign' }), { messageId: 'new-1' });
+  await assert.rejects(client.reply('foreign-owner', { recipient: 'buyer.new', text: 'Hello!' }), /Połącz konto/);
+  for (const body of [
+    { recipient: '', text: 'Hello!' }, { recipient: 'a b', text: 'Hello!' }, { recipient: 'a\nb', text: 'Hello!' },
+    { recipient: 'x'.repeat(257), text: 'Hello!' }, { recipient: 123, text: 'Hello!' },
+    { recipient: 'buyer.new', conversationId: 'c1', text: 'Hello!' }, { recipient: 'buyer.new', text: 'x'.repeat(2001) },
+  ]) await assert.rejects(client.reply('owner-1', body), (error: any) => error.status === 400);
+  assert.equal(requests.length, 1, 'invalid recipients must never reach eBay');
+});
+
 test('reply failures preserve provider status without leaking details or retrying uncertain sends', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   for (const [status, expected] of [[400,400], [401,409], [403,403], [404,404], [429,429], [500,502]]) {
