@@ -29,11 +29,10 @@ export function ReplyTranslation({ state, source, disabled, setSource }: { state
   }, []);
   if (state.languageError) return <Alert type="warning" showIcon message={state.languageError} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />;
   if (!state.needsTranslation) return null;
+  const statusText = state.pending ? 'Aktualizuję tłumaczenie…' : !source.trim() || state.error ? '' : state.outgoing.length > 2000 ? 'Tłumaczenie przekracza 2000 znaków. Skróć je przed wysłaniem.' : `Sprawdź odpowiedź ${state.targetLabel} przed wysłaniem.`;
   return <div className={`am-reply-translation ${messageLayout["am-reply-translation"]} pt-2 min-w-0`}>
     <Flex justify="space-between" gap={8} align="center" wrap><Typography.Text strong>Odpowiedź {state.targetLabel} do wysłania</Typography.Text><Button size="small" type="link" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Zwiń podgląd' : 'Pokaż podgląd'}</Button></Flex>
-    <div role="status" aria-live="polite" className={`am-translation-status ${messageLayout["am-translation-status"]} block`}>
-      {state.pending ? 'Aktualizuję tłumaczenie…' : !source.trim() ? 'Napisz odpowiedź po polsku.' : state.error ? '' : state.outgoing.length > 2000 ? 'Tłumaczenie przekracza 2000 znaków. Skróć je przed wysłaniem.' : `Sprawdź odpowiedź ${state.targetLabel} przed wysłaniem.`}
-    </div>
+    {statusText && <div role="status" aria-live="polite" className={`am-translation-status ${messageLayout["am-translation-status"]} block`}>{statusText}</div>}
     {state.error && <Alert type="warning" showIcon message={state.error} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />}
     {expanded && !!state.outgoing && !state.pending && !state.error && <ReplyInput  aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />}
     <>
