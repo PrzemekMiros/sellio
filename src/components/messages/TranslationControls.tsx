@@ -12,7 +12,7 @@ export function LanguageControls({ state, disabled }: { state: State; disabled: 
     <Flex gap={6} align="center"><LanguageBadge language="pl" />{state.needsTranslation && <><span aria-hidden="true">→</span><LanguageBadge language={state.targetLanguage!} /></>}</Flex>
     <Typography.Text type="secondary">{state.needsTranslation ? `Piszesz po polsku · Klient otrzyma ${state.targetLabel}` : state.languagePending ? 'Rozpoznawanie języka…' : 'Język odpowiedzi'}</Typography.Text>
     <Select size="small" virtual={false} aria-label="Język rozmowy" value={state.mode} disabled={disabled} onChange={(value: LanguageMode) => state.setMode(value)} options={[
-      { value: 'auto', label: 'Rozpoznaj automatycznie' }, { value: 'en', label: 'Angielski · piszę po polsku' }, { value: 'de', label: 'Niemiecki · piszę po polsku' }, { value: 'fr', label: 'Francuski · piszę po polsku' }, { value: 'pl', label: 'Polski' }, { value: 'original', label: 'Bez tłumaczenia' },
+      { value: 'auto', label: 'Rozpoznaj automatycznie' }, { value: 'en', label: 'Angielski · piszę po polsku' }, { value: 'de', label: 'Niemiecki · piszę po polsku' }, { value: 'fr', label: 'Francuski · piszę po polsku' }, { value: 'it', label: 'Włoski · piszę po polsku' }, { value: 'pl', label: 'Polski' }, { value: 'original', label: 'Bez tłumaczenia' },
     ]} />
   </Flex>;
 }

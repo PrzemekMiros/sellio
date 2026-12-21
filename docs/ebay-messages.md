@@ -49,7 +49,7 @@ Brak konfiguracji AI nie blokuje odczytu; odpowiedź bez AI można wysłać po w
 | Historia, starsze wiadomości, załączniki do odczytu | Dane z konta eBay |
 | Lista, wyszukiwanie, filtry wszystkich/nieprzeczytanych/szkiców, nawigacja | Dostępne; filtry dotyczą wczytanej strony |
 | Tłumaczenie wiadomości i przełączanie oryginału | Skonfigurowane AI |
-| Automatyczny lub ręczny język: angielski, niemiecki, francuski, polski, bez tłumaczenia | Dostępne |
+| Automatyczny lub ręczny język: angielski, niemiecki, francuski, włoski, polski, bez tłumaczenia | Dostępne |
 | Edycja, zwijanie i rozwijanie podglądu odpowiedzi | Dostępne |
 | „Wstaw odpowiedź” — wybór gotowego tekstu | Dostępne; tekst można poprawić przed wysłaniem |
 | „Przygotuj szkic AI” | Skonfigurowane AI; bez automatycznej wysyłki |

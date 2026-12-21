@@ -1,65 +1,62 @@
 import { test, expect } from '@playwright/test';
 
-test('65 conversations keep paging separate from the reply; long history retains its scroll anchor', async ({ page }) => {
-  await page.route('**/src/components/AllegroMessages.tsx*', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replaceAll('isLocalPreview()', 'false') });
-  });
-  await page.route('**/src/lib/auth.ts*', async route => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace('async function authenticatedFetch(url, init = {}) {', 'async function authenticatedFetch(url, init = {}) { return fetch(url, init);') });
-  });
+test('Allegro automatically loads all conversations and history, searches beyond 20 and preserves drafts on page failures', async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
   const threads = Array.from({ length: 65 }, (_, i) => ({ id: `t${i + 1}`, interlocutor: { login: `klient_${String(i + 1).padStart(3, '0')}` }, read: false }));
-  const offsets: number[] = [];
-  let failOlder = true;
-  await page.route('**/v1/admin/**', async route => {
-    const url = new URL(route.request().url());
-    if (url.pathname.includes('/message-translations')) return route.fulfill({ json: { text: route.request().postDataJSON().text, sourceLanguage: 'pl' } });
-    if (!url.pathname.includes('/messaging/')) return route.fulfill({ json: {} });
-    const offset = Number(url.searchParams.get('offset'));
-    const id = url.pathname.match(/threads\/(t\d+)\/messages/)?.[1];
-    if (!id) return route.fulfill({ json: { threads: threads.slice(offset, offset + 20) } });
-    if (offset > 0) {
-      offsets.push(offset);
-      if (failOlder) { failOlder = false; return route.fulfill({ status: 503, json: { error: 'Nie udało się odczytać historii.' } }); }
+  const offsets: Record<string, number[]> = {};
+  const errors: string[] = [];
+  let failHistory = true;
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname.includes('/allegro/messaging/threads')) {
+      expect(request.headers().authorization).toBe(`Bearer ${token}`);
+      const offset = Number(url.searchParams.get('offset'));
+      const id = url.pathname.match(/threads\/(t\d+)\/messages/)?.[1];
+      (offsets[id || 'threads'] ||= []).push(offset);
+      if (!id) return route.fulfill({ json: { threads: threads.slice(offset, offset + 20) } });
+      if (id === 't65' && offset === 20 && failHistory) { failHistory = false; return route.fulfill({ status: 503, json: { error: 'Nie udało się odczytać całej historii.' } }); }
+      const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
+      return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
     }
-    const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia i pytanie klienta.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
-    return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
+    return route.abort();
   });
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/admin/wiadomosci');
+  await page.goto('/admin/wiadomosci/allegro');
   await expect(page.getByLabel('Odpowiedź do klient_001')).toBeVisible();
+  await expect(page.locator('.am-message')).toHaveCount(65);
+  expect(offsets.threads).toEqual([0, 20, 40, 60]);
+  expect(offsets.t1).toEqual([0, 20, 40, 60]);
+  await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toHaveCount(0);
   await page.locator('#am-reply').fill('Niedokończona odpowiedź');
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
-  await expect(drawer.locator('.am-thread')).toHaveCount(20);
-  await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
-  await expect(drawer.getByRole('button', { name: /klient_021/ })).toBeVisible();
-  await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
-  await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
+  await expect(drawer.locator('.am-thread')).toHaveCount(65);
+  await expect(drawer.getByRole('navigation', { name: 'Strony rozmów' })).toHaveCount(0);
   await drawer.locator('.ant-segmented-item-label').filter({ hasText: 'Szkice' }).click();
   await expect(drawer.locator('.am-thread')).toHaveCount(1);
   await drawer.locator('.ant-segmented-item-label').filter({ hasText: 'Wszystkie' }).click();
-  await drawer.getByRole('button', { name: /klient_020/ }).click();
-  await expect(drawer).not.toBeVisible();
-  await page.getByRole('button', { name: 'Następna rozmowa', exact: true }).click();
-  await expect(page.getByLabel('Odpowiedź do klient_021')).toBeVisible();
-  await page.getByRole('button', { name: 'Poprzednia rozmowa', exact: true }).click();
-  await expect(page.getByLabel('Odpowiedź do klient_020')).toBeVisible();
-  await expect(page.locator('.am-message')).toHaveCount(20);
-  await page.getByRole('button', { name: 'Wczytaj starsze wiadomości' }).click();
-  await expect(page.getByRole('alert')).toContainText('Nie udało się odczytać historii.');
-  await expect(page.locator('.am-message')).toHaveCount(20);
-  const anchor = page.locator('.am-message').filter({ hasText: 'Wiadomość 46:' });
-  const anchorPosition = async () => (await anchor.boundingBox())!.y - (await page.locator('.am-history').boundingBox())!.y;
-  const before = await anchorPosition();
-  await page.getByRole('button', { name: 'Wczytaj starsze wiadomości' }).click();
-  await expect(page.locator('.am-message')).toHaveCount(40);
-  expect(Math.abs(await anchorPosition() - before)).toBeLessThan(3);
-  expect(offsets).toEqual([20, 20]);
-  await page.getByRole('button', { name: 'Do najnowszej wiadomości' }).click();
-  await expect.poll(() => page.locator('.am-history').evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(5);
+  await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy', exact: true }).fill('klient_065');
+  await expect(drawer.locator('.am-thread')).toHaveCount(1);
+  await drawer.getByRole('button', { name: /klient_065/ }).click();
+  await expect(drawer.getByRole('alert')).toContainText('Nie udało się odczytać całej historii.');
+  await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
+  await expect(page.locator('.am-message')).toHaveCount(65);
+  await drawer.getByRole('button', { name: /klient_065/ }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.getByLabel('Odpowiedź do klient_065')).toBeVisible();
+  await expect(page.locator('.am-message')).toHaveCount(65);
+  expect(offsets.t65).toEqual([0, 20, 0, 20, 40, 60]);
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy', exact: true }).fill('klient_001');
   await drawer.getByRole('button', { name: /klient_001/ }).click();
   await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
 });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { replyTemplates } from '../src/components/messages/reply-templates';
 
 test('live eBay inbox reads and replies, preserves failed drafts, prevents duplicate clicks and fits mobile', async ({ page }) => {
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
@@ -79,14 +80,18 @@ test('live eBay inbox reads and replies, preserves failed drafts, prevents dupli
   expect(errors).toEqual([]);
 });
 
-test('live eBay retains the shared AI composer and sends only the reviewed translation', async ({ page }) => {
+for (const language of ['en', 'it']) test('live eBay retains the shared AI composer and sends only the reviewed translation: ' + language, async ({ page }) => {
+  const targetLabel = language === 'it' ? 'po włosku' : 'po angielsku';
+  const translatedText = language === 'it' ? 'Verificherò la data di consegna.' : 'I will check the delivery date.';
+  const reviewedText = language === 'it' ? 'Verificherò e le risponderò oggi.' : 'I will check and get back to you today.';
+  const finalText = language === 'it' ? 'La contatterò dopo la verifica.' : 'Final reviewed reply.';
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
   const account = { id: 'seller', username: 'test-shop' };
-  const incoming = { id: 'm1', text: 'Will it arrive tomorrow?', sender: 'buyer', recipient: account.username, createdAt: '2026-12-20T12:00:00Z', read: false, attachments: [{ name: 'photo.jpg', url: 'https://i.ebayimg.com/photo.jpg' }] };
-  const own = { ...incoming, id: 'm2', text: 'I will check.', sender: account.username, recipient: 'buyer', createdAt: '2026-12-20T13:00:00Z', attachments: [] };
+  const incoming = { id: 'm1', text: language === 'it' ? 'Arriverà domani?' : 'Will it arrive tomorrow?', sender: 'buyer', recipient: account.username, createdAt: '2026-12-20T12:00:00Z', read: false, attachments: [{ name: 'photo.jpg', url: 'https://i.ebayimg.com/photo.jpg' }] };
+  const own = { ...incoming, id: 'm2', text: language === 'it' ? 'Verificherò.' : 'I will check.', sender: account.username, recipient: 'buyer', createdAt: '2026-12-20T13:00:00Z', attachments: [] };
   const aiRequests: any[] = [], sends: any[] = [], errors: string[] = [];
   let failTranslation = false;
   page.on('pageerror', error => errors.push(error.message));
@@ -107,16 +112,16 @@ test('live eBay retains the shared AI composer and sends only the reviewed trans
     if (url.pathname === '/v1/admin/ai/message-translations') {
       expect(request.headers().authorization).toBe(`Bearer ${token}`);
       const { text, target } = request.postDataJSON();
-      if (target === 'pl') return route.fulfill({ json: { text: text === incoming.text ? 'Czy dotrze jutro?' : 'Sprawdzę.', sourceLanguage: 'en' } });
+      if (target === 'pl') return route.fulfill({ json: { text: text === incoming.text ? 'Czy dotrze jutro?' : 'Sprawdzę.', sourceLanguage: language } });
       if (failTranslation) return route.fulfill({ status: 502, json: { error: 'Błąd tłumacza' } });
-      return route.fulfill({ json: { text: 'I will check the delivery date.', sourceLanguage: 'pl' } });
+      return route.fulfill({ json: { text: translatedText, sourceLanguage: 'pl' } });
     }
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();
   });
   await page.goto('/admin/wiadomosci/ebay');
-  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po angielsku')).toBeVisible();
+  await expect(page.getByText('Piszesz po polsku · Klient otrzyma ' + targetLabel)).toBeVisible();
   await expect(page.locator('.am-history')).toContainText('Czy dotrze jutro?');
   await expect(page.locator('.am-message-own')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'photo.jpg' })).toHaveAttribute('href', 'https://i.ebayimg.com/photo.jpg');
@@ -130,25 +135,25 @@ test('live eBay retains the shared AI composer and sends only the reviewed trans
   await expect(page.locator('#ebay-reply')).toHaveValue('Sprawdzę termin dostawy.');
   expect(aiRequests).toEqual([{ recipient: 'buyer', messages: [{ author: 'buyer', text: incoming.text }, { author: 'test-shop', text: own.text }] }]);
   expect(sends).toEqual([]);
-  const translated = page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' });
-  await expect(translated).toHaveValue('I will check the delivery date.');
-  await translated.fill('I will check and get back to you today.');
+  const translated = page.getByRole('textbox', { name: 'Odpowiedź ' + targetLabel + ' do wysłania' });
+  await expect(translated).toHaveValue(translatedText);
+  await translated.fill(reviewedText);
   await page.getByRole('button', { name: 'Następna rozmowa', exact: true }).click();
   await expect(page.locator('#ebay-reply')).toHaveValue('');
   await page.getByRole('button', { name: 'Poprzednia rozmowa', exact: true }).click();
-  await expect(translated).toHaveValue('I will check and get back to you today.');
+  await expect(translated).toHaveValue(reviewedText);
   failTranslation = true;
   await page.locator('#ebay-reply').fill('Nowy szkic');
   await expect(page.getByText('Błąd tłumacza', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Wyślij po angielsku', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Wyślij ' + targetLabel, exact: true })).toBeDisabled();
   await page.locator('#ebay-reply').press('Control+Enter');
   expect(sends).toEqual([]);
   failTranslation = false;
   await page.getByRole('button', { name: 'Ponów', exact: true }).click();
-  await expect(translated).toHaveValue('I will check the delivery date.');
-  await translated.fill('Final reviewed reply.');
+  await expect(translated).toHaveValue(translatedText);
+  await translated.fill(finalText);
   await page.locator('#ebay-reply').press('Control+Enter');
-  await expect.poll(() => sends).toEqual([{ conversationId: 'c/1', text: 'Final reviewed reply.' }]);
+  await expect.poll(() => sends).toEqual([{ conversationId: 'c/1', text: finalText }]);
   await expect(page.locator('#ebay-reply')).toHaveValue('');
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -216,6 +221,28 @@ test('production new-message form preserves failures, opens the sent conversatio
   await drawer.getByRole('button', { name: /new_buyer/ }).click();
   await expect(page.getByLabel('Odpowiedź do new_buyer')).toBeVisible();
   expect(sent).toHaveLength(3);
+});
+
+test('Italian selection persists and all demo templates translate locally before sending', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => { if (/\/(?:v1\/admin\/(ai|allegro|ebay)|__local\/ai)\//.test(request.url())) requests.push(request.url()); });
+  await page.goto('/demo/wiadomosci/ebay');
+  await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
+  await page.getByRole('option', { name: 'Włoski · piszę po polsku', exact: true }).click();
+  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po włosku')).toBeVisible();
+  await expect(page.locator('.am-language-controls [title="Język: Włoski"]')).toBeVisible();
+  for (const template of replyTemplates) {
+    await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Wybierz gotową odpowiedź' }).getByRole('button').filter({ hasText: template.title }).click();
+    await expect(page.getByRole('textbox', { name: 'Odpowiedź po włosku do wysłania' })).toHaveValue(template.translations.it);
+  }
+  await page.locator('#ebay-reply').press('Control+Enter');
+  await expect(page.locator('#ebay-reply')).toHaveValue('');
+  await page.locator('.am-message-own').last().getByRole('button', { name: 'Pokaż oryginał' }).click();
+  await expect(page.locator('.am-message-own').last()).toContainText(replyTemplates.at(-1)!.translations.it);
+  await page.reload();
+  await expect(page.locator('.am-language-controls .ant-select-selection-item')).toHaveText('Włoski · piszę po polsku');
+  expect(requests).toEqual([]);
 });
 
 test('shared demo inbox still translates locally and never sends marketplace messages', async ({ page }) => {

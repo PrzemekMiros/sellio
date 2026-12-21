@@ -1,6 +1,6 @@
 # Tłumaczenia rozmów
 
-Skrzynka eBay korzysta ze wspólnego widoku rozmów i pozwala czytać wiadomości klienta po polsku oraz pisać polski szkic z edytowalną wersją do wysłania po angielsku, niemiecku lub francusku. Tryb rozmowy (automatyczny, angielski, niemiecki, francuski, polski, bez tłumaczenia) jest zapamiętywany w przeglądarce per kanał i wątek. Teksty i tłumaczenia nie są zapisywane w localStorage; pamięć podręczna działa do opuszczenia widoku (maksymalnie 250 wpisów na zamontowaną skrzynkę).
+Skrzynka eBay korzysta ze wspólnego widoku rozmów i pozwala czytać wiadomości klienta po polsku oraz pisać polski szkic z edytowalną wersją do wysłania po angielsku, niemiecku, francusku lub włosku. Tryb rozmowy (automatyczny, angielski, niemiecki, francuski, włoski, polski, bez tłumaczenia) jest zapamiętywany w przeglądarce per kanał i wątek. Teksty i tłumaczenia nie są zapisywane w localStorage; pamięć podręczna działa do opuszczenia widoku (maksymalnie 250 wpisów na zamontowaną skrzynkę).
 
 ## Konfiguracja
 
@@ -15,6 +15,6 @@ Demo korzysta wyłącznie z lokalnych przykładów. Przycisk **Wstaw odpowiedź*
 - Ręcznie poprawiona wersja w języku klienta jest zachowana przy zmianie rozmowy. Zmiana polskiego źródła wymaga nowego tłumaczenia.
 - Wysyłka i Ctrl+Enter wymagają aktualnego, niepustego tekstu do 2000 znaków. Błąd tłumacza nie powoduje wysyłki polskiego tekstu. Wyłączenie tłumaczenia jest jawnym wyborem użytkownika.
 - Identyfikatory zawierające cyfry, adresy URL, adresy e-mail i wartości liczbowe/kwoty są zastępowane znacznikami i przywracane po weryfikacji. To nie zastępuje sprawdzenia znaczenia tłumaczenia przez użytkownika.
-- Język spoza polskiego, angielskiego, niemieckiego i francuskiego wymaga ręcznego wyboru sposobu odpowiedzi. Oryginał wiadomości jest zawsze dostępny.
+- Język spoza polskiego, angielskiego, niemieckiego, francuskiego i włoskiego wymaga ręcznego wyboru sposobu odpowiedzi. Oryginał wiadomości jest zawsze dostępny.
 
 Testy lokalne wykorzystują kontrolowane odpowiedzi API. Nie potwierdzają działania z produkcyjnym modelem ani wysyłki do rzeczywistego konta marketplace.

@@ -456,7 +456,7 @@ export default async (request: Request) => {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const offset = Number(url.searchParams.get('offset') || 0);
-      if (!Number.isInteger(offset) || offset < 0 || offset > 15000) return json({ error: 'Nieprawidłowa strona.' }, 400);
+      if (!Number.isSafeInteger(offset) || offset < 0) return json({ error: 'Nieprawidłowa strona.' }, 400);
       let init: RequestInit = {};
       if (request.method === 'POST') {
         const body = await request.json();

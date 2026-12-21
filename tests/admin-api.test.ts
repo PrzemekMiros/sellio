@@ -61,6 +61,18 @@ test('eBay message reads require authentication, tenant access and the resolved 
   } finally { statusMock.mock.restore(); pageMock.mock.restore(); replyMock.mock.restore(); }
 });
 
+test('Allegro message pagination accepts later offsets and rejects unsafe page numbers', async () => {
+  const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const calls: unknown[] = [];
+  const apiMock = mock.method(AllegroOAuth.prototype, 'api', async (owner: string, path: string) => { calls.push({ owner, path }); return Response.json({ threads: [] }); });
+  try {
+    const request = (offset: string) => new Request(`https://panel.example.com/v1/admin/allegro/messaging/threads?offset=${offset}`, { headers: { authorization: 'Bearer fixture' } });
+    assert.equal((await handler(request('15020'))).status, 200);
+    for (const offset of ['-1', '1.2', 'NaN', '9007199254740992']) assert.equal((await handler(request(offset))).status, 400);
+    assert.deepEqual(calls, [{ owner: 'owner-1', path: '/messaging/threads?limit=20&offset=15020' }]);
+  } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
+});
+
 test('product images upload for every catalog provider without contacting a shop', async () => {
   const previous = globalThis.fetch;
   const uploads: string[] = [];
