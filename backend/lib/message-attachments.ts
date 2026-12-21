@@ -1,0 +1,43 @@
+import { messageFileError } from '../../src/lib/message-attachments.ts';
+import { imageExtension } from './product-media.ts';
+import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
+
+export class MessageAttachmentError extends Error { status = 400; }
+export async function readMessageInput(request: Request): Promise<Record<string, unknown> & { files?: File[] }> {
+  if (!request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || body.files !== undefined || body.attachments !== undefined || body.messageMedia !== undefined) throw new MessageAttachmentError('Nieprawidłowa wiadomość. Dodaj zdjęcia za pomocą przycisku w formularzu.');
+    return body;
+  }
+  const form = await request.formData().catch(() => { throw new MessageAttachmentError('Nie udało się odczytać zdjęć. Wybierz je ponownie.'); });
+  const files = form.getAll('files');
+  if (files.some(file => typeof file === 'string')) throw new MessageAttachmentError('Nieprawidłowy załącznik.');
+  const typed = files as File[];
+  const error = messageFileError(typed);
+  if (error) throw new MessageAttachmentError(error);
+  for (const file of typed) {
+    if (!imageExtension(new Uint8Array(await file.arrayBuffer()), file.type)) throw new MessageAttachmentError('Zawartość pliku nie jest prawidłowym obrazem JPG lub PNG.');
+  }
+  const body: Record<string, unknown> & { files: File[] } = { files: typed };
+  for (const field of ['text', 'login', 'orderId', 'recipient', 'conversationId']) {
+    if (form.has(field)) {
+      const value = form.get(field);
+      if (typeof value !== 'string' || form.getAll(field).length !== 1) throw new MessageAttachmentError('Nieprawidłowe dane wiadomości.');
+      body[field] = value;
+    }
+  }
+  return body;
+}
+
+export async function uploadAllegroMessageFiles(service: Pick<AllegroOAuth, 'api'>, accountId: string, files: File[] = []) {
+  const attachments: { id: string }[] = [];
+  for (const file of files) {
+    const declaration = await service.api(accountId, '/messaging/message-attachments', { method: 'POST', body: JSON.stringify({ filename: file.name.slice(0, 100), size: file.size }) });
+    const data = await declaration.json().catch(() => null);
+    if (!declaration.ok || typeof data?.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(data.id)) throw new AllegroError('Nie udało się przygotować załącznika Allegro. Wiadomość nie została wysłana.', declaration.status === 429 ? 429 : 502);
+    const uploaded = await service.api(accountId, `/messaging/message-attachments/${data.id}`, { method: 'PUT', headers: { 'Content-Type': file.type }, body: await file.arrayBuffer() });
+    if (!uploaded.ok) throw new AllegroError('Nie udało się przesłać zdjęcia do Allegro. Wiadomość nie została wysłana.', uploaded.status === 429 ? 429 : 502);
+    attachments.push({ id: data.id });
+  }
+  return attachments;
+}

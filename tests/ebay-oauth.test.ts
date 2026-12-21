@@ -36,6 +36,31 @@ const service = () => new EbayOAuth((async (url: string, init?: RequestInit) => 
   requests.push({ url, init }); return response(url, init);
 }) as typeof fetch);
 
+test('message attachments upload to eBay before sending and stop on upload failure', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  requests = [];
+  const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'photo.png', { type: 'image/png' });
+  response = async (url, init) => {
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    if (url.endsWith('/image/create_image_from_file')) {
+      assert.equal((init?.body as FormData).get('image') instanceof File, true);
+      assert.equal(((init?.body as FormData).get('image') as File).name, 'photo.png');
+      return Response.json({ imageUrl: 'https://i.ebayimg.com/photo.png' }, { status: 201 });
+    }
+    assert.equal(url, 'https://api.ebay.com/commerce/message/v1/send_message');
+    assert.deepEqual(JSON.parse(String(init?.body)).messageMedia, [{ mediaName: 'photo.png', mediaType: 'IMAGE', mediaUrl: 'https://i.ebayimg.com/photo.png' }]);
+    return Response.json({ messageId: 'sent-image', messageBody: 'Zdjęcie' }, { status: 201 });
+  };
+  assert.deepEqual(await client.reply('owner-1', { conversationId: 'c1', text: 'Zdjęcie' }, [photo]), { messageId: 'sent-image' });
+  assert.equal(requests.length, 2);
+  requests = [];
+  response = async () => Response.json({}, { status: 403 });
+  await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Zdjęcie' }, [photo]), /nie została wysłana/);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].url.endsWith('/image/create_image_from_file'));
+});
+
 test('deletion identifies all matching encrypted profiles, not another seller, and includes inspected versions', async () => {
   const client=service();
   await client.callback((await begin(client,'owner-1')).request);
@@ -125,6 +150,64 @@ test('message API failures and invalid payloads never become an empty successful
   await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), /nie odpowiedział/);
 });
 
+for (const environment of ['production', 'sandbox']) test(`replies use the ${environment} owner token and only the existing conversation`, async () => {
+  process.env.EBAY_ENVIRONMENT = environment;
+  const client = service(); await client.callback((await begin(client)).request);
+  const count = records.size;
+  requests = [];
+  response = async (url, init) => {
+    assert.equal(url, `https://api.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/commerce/message/v1/send_message`);
+    assert.equal(init?.method, 'POST');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    assert.deepEqual(JSON.parse(String(init?.body)), { conversationId: 'c/1', messageText: 'Odpowiedź' });
+    return Response.json({ messageId: 'sent-1', messageBody: 'Odpowiedź', senderUserName: 'shop', recipientUserName: 'buyer' }, { status: 201 });
+  };
+  assert.deepEqual(await client.reply('owner-1', { conversationId: 'c/1', text: ' Odpowiedź ', accountId: 'foreign', otherPartyUsername: 'wrong' }), { messageId: 'sent-1' });
+  assert.equal(requests.length, 1);
+  assert.equal(records.size, count);
+  await assert.rejects(client.reply('foreign-owner', { conversationId: 'c/1', text: 'Hello' }), /Połącz konto/);
+  for (const body of [null, {}, { conversationId: '', text: 'Hello' }, { conversationId: 'c1', text: ' ' }, { conversationId: 'c1', text: 'x'.repeat(2001) }]) {
+    await assert.rejects(client.reply('owner-1', body), (error: any) => error.status === 400);
+  }
+  assert.equal(requests.length, 1, 'invalid inputs must not send requests');
+});
+
+for (const environment of ['production', 'sandbox']) test(`new eBay conversations use the authorized ${environment} account and validate recipients`, async () => {
+  process.env.EBAY_ENVIRONMENT = environment;
+  const client = service(); await client.callback((await begin(client)).request);
+  requests = [];
+  response = async (url, init) => {
+    assert.equal(url, `https://api.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/commerce/message/v1/send_message`);
+    assert.equal(init?.method, 'POST');
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    assert.deepEqual(JSON.parse(String(init?.body)), { otherPartyUsername: 'buyer.new', messageText: 'Hello!' });
+    return Response.json({ messageId: 'new-1', messageBody: 'Hello!' }, { status: 201 });
+  };
+  assert.deepEqual(await client.reply('owner-1', { recipient: 'buyer.new', text: 'Hello!', accountId: 'foreign' }), { messageId: 'new-1' });
+  await assert.rejects(client.reply('foreign-owner', { recipient: 'buyer.new', text: 'Hello!' }), /Połącz konto/);
+  for (const body of [
+    { recipient: '', text: 'Hello!' }, { recipient: 'a b', text: 'Hello!' }, { recipient: 'a\nb', text: 'Hello!' },
+    { recipient: 'x'.repeat(257), text: 'Hello!' }, { recipient: 123, text: 'Hello!' },
+    { recipient: 'buyer.new', conversationId: 'c1', text: 'Hello!' }, { recipient: 'buyer.new', text: 'x'.repeat(2001) },
+  ]) await assert.rejects(client.reply('owner-1', body), (error: any) => error.status === 400);
+  assert.equal(requests.length, 1, 'invalid recipients must never reach eBay');
+});
+
+test('reply failures preserve provider status without leaking details or retrying uncertain sends', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  for (const [status, expected] of [[400,400], [401,409], [403,403], [404,404], [429,429], [500,502]]) {
+    requests = [];
+    response = async () => Response.json({ errors: [{ message: 'private detail' }] }, { status });
+    await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Hello' }), (error: any) => error.status === expected && !error.message.includes('private detail'));
+    assert.equal(requests.length, 1);
+  }
+  for (const responder of [async () => { throw Error('timeout'); }, async () => Response.json({})]) {
+    requests = []; response = responder;
+    await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Hello' }), /przed ponowną próbą/);
+    assert.equal(requests.length, 1);
+  }
+});
+
 test('legacy connections require renewed consent for messages but retain their old refresh scopes', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   const stored = records.get('account:owner-1') as any;
@@ -138,6 +221,7 @@ test('legacy connections require renewed consent for messages but retain their o
   const body = Buffer.concat([cipher.update(JSON.stringify(record)), cipher.final()]);
   records.set('account:owner-1', { ...stored, sealed: Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64') });
   await assert.rejects(client.messagePage('owner-1', new URLSearchParams()), /Połącz ponownie/);
+  await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Hello' }), /Połącz ponownie/);
   response = async (url, init) => {
     if (url.includes('/token')) {
       assert.equal(new URLSearchParams(String(init?.body)).get('scope')?.includes('commerce.message'), false);

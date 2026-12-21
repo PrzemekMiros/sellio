@@ -1,4 +1,4 @@
-# Pobieranie wiadomości eBay
+# Pobieranie wiadomości eBay i odpowiadanie
 
 `/admin/wiadomosci/ebay` korzysta z autoryzowanego endpointu
 `GET /v1/admin/ebay/messages`. Konto jest wybierane po stronie serwera spośród
@@ -23,7 +23,73 @@ Lista rozmów i treść są stronicowane po 25 pozycji. Panel pokazuje aktywne r
 rozmowy w szufladzie oraz poprzednią/następną rozmowę, również między stronami.
 API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wykonywania
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
-przeczytanej. Wysyłanie i zmiana statusów pozostają poza tym etapem.
+przeczytanej. Odpowiedź tekstową w istniejącej rozmowie można wysłać formularzem
+w dotychczasowym edytorze odpowiedzi. Przycisk „Nowa” rozpoczyna rozmowę ze wskazanym
+użytkownikiem eBay. Wysyłanie załączników i zmiana statusów nie występują w obecnym demo ani panelu.
+
+## Wspólny interfejs i AI
+
+Rzeczywista skrzynka eBay korzysta z tego samego widoku rozmowy co demo i Allegro:
+historia, wybór rozmów, filtry, szkice, przycisk „Przygotuj szkic AI” oraz Ctrl+Enter.
+Adapter eBay zachowuje strony po 25 pozycji i odnośniki do załączników.
+Starsze wiadomości są dołączane przyciskiem „Wczytaj starsze wiadomości”.
+
+W eBay dostępne są tłumaczenia wiadomości na polski, wybór języka odpowiedzi
+i edytowalny podgląd tekstu do wysłania. AI przygotowuje wyłącznie szkic.
+Wysyłana jest sprawdzona wersja z podglądu; błąd lub nieaktualne tłumaczenie blokuje
+wysłanie również skrótem klawiaturowym. Szkic i ręczne poprawki tłumaczenia pozostają
+przy swojej rozmowie po przełączeniu na inną.
+
+Tłumaczenia i szkice korzystają z istniejącej konfiguracji w **Ustawienia → Email responder**.
+Brak konfiguracji AI nie blokuje odczytu; odpowiedź bez AI można wysłać po wyborze
+„Bez tłumaczenia”. Szczegóły: [Tłumaczenia rozmów](message-translations.md).
+
+| Funkcja widoczna w demo | Panel produkcyjny eBay |
+| --- | --- |
+| Historia, starsze wiadomości, załączniki do odczytu | Dane z konta eBay |
+| Lista, wyszukiwanie, filtry wszystkich/nieprzeczytanych/szkiców, nawigacja | Dostępne; filtry dotyczą wczytanej strony |
+| Tłumaczenie wiadomości i przełączanie oryginału | Skonfigurowane AI |
+| Automatyczny lub ręczny język: angielski, niemiecki, francuski, włoski, polski, bez tłumaczenia | Dostępne |
+| Edycja, zwijanie i rozwijanie podglądu odpowiedzi | Dostępne |
+| „Wstaw odpowiedź” — wybór gotowego tekstu | Dostępne; tekst można poprawić przed wysłaniem |
+| „Przygotuj szkic AI” | Skonfigurowane AI; bez automatycznej wysyłki |
+| Wysyłka przyciskiem / Ctrl+Enter | Rzeczywista wysyłka do eBay |
+| „Nowa” — login odbiorcy i wiadomość | Rzeczywista nowa rozmowa w eBay |
+| Szkice i poprawki tłumaczeń przy zmianie rozmowy | Zachowane do opuszczenia panelu |
+
+## Wysyłanie odpowiedzi
+
+`POST /v1/admin/ebay/messages` przyjmuje JSON `{ "conversationId": "…", "text": "…" }`.
+Nowa rozmowa przyjmuje `{ "recipient": "login_lub_id_użytkownika", "text": "…" }`.
+Należy podać dokładnie jedno z pól `conversationId` i `recipient`.
+Konto jest rozstrzygane przez serwer w kontekście zalogowanego użytkownika i firmy,
+tak samo jak podczas odczytu. Wymagana jest zgoda `commerce.message`.
+Backend wywołuje `POST /commerce/message/v1/send_message` z `conversationId`
+i `messageText`, a dla nowej rozmowy z `otherPartyUsername` i `messageText`.
+Tokeny eBay i wybór konta nadawcy pozostają wyłącznie po stronie serwera.
+
+Po potwierdzeniu nowej wiadomości panel odświeża listę i otwiera rozmowę dopasowaną
+do identyfikatora wysłanej wiadomości. Jeśli eBay nie pokazuje jej jeszcze na liście,
+panel potwierdza wysłanie i prosi o odświeżenie listy. Nie ponawia wysyłki.
+
+Treść musi zawierać od 1 do 2000 znaków. Po potwierdzeniu przez eBay panel czyści
+szkic, pokazuje sukces i ponownie pobiera rozmowę. Błąd zachowuje szkic.
+Szkice są osobne dla każdej rozmowy i pozostają tylko w pamięci otwartego panelu.
+Przycisk jest blokowany podczas wysyłania. Nie ma automatycznych ponowień wysyłki
+do eBay ani gwarancji deduplikacji między kartami przeglądarki.
+Po timeout lub niejednoznacznym błędzie sprawdź rozmowę w eBay przed ponowieniem.
+
+## Uruchomienie produkcyjne
+
+1. Wdróż razem backend i panel; migracja bazy nie jest potrzebna.
+2. Sprawdź konfigurację serwera: `EBAY_ENVIRONMENT=production`, `EBAY_CLIENT_ID`,
+   `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`, `EBAY_TOKEN_ENCRYPTION_KEY` oraz działającą bazę aplikacji.
+3. Jeśli konto ma już zgodę `commerce.message`, ponowne połączenie nie jest wymagane.
+   W przeciwnym razie połącz je ponownie w Integracjach.
+4. Otwórz Wiadomości → eBay, wybierz rozmowę, wpisz właściwą odpowiedź i kliknij
+   „Wyślij odpowiedź”. Sprawdź potwierdzenie oraz obecność wiadomości w eBay.
+5. HTTP 403 wymaga sprawdzenia dostępu aplikacji do Message API po stronie eBay.
+   Wdrożenie kodu nie nadaje tych uprawnień.
 
 Wiadomości nie są zapisywane w bazie, localStorage ani cache serwera. Odpowiedzi
 API mają `Cache-Control: no-store`. Po odłączeniu konta kolejne odczyty są blokowane.
@@ -31,9 +97,11 @@ Publiczne demo nadal korzysta z przykładowych rozmów, oddzielnie od panelu.
 
 ## Testy
 
-- `npm run test:ebay` — odczyt, uprawnienia, odświeżanie starszych tokenów, błędy API.
+- `npm run test:ebay` — odczyt, odpowiedzi, walidacja, uprawnienia, odświeżanie starszych tokenów, błędy API.
 - `npm run test:admin-api` — autoryzacja, firma, konto i brak publicznych zapisów.
 - `npx playwright test --config playwright.ebay-messages.config.ts` — widok panelu
-  z kontrolowanym API, paginacja, komunikaty, bezpieczeństwo renderowania i mobile.
+  z kontrolowanym API, paginacja, szkic AI, tłumaczenia, wysyłka poprawionej wersji,
+  blokada wysyłki po błędzie tłumacza, rozdzielenie demo, bezpieczeństwo renderowania i mobile.
+  Dla zainstalowanego Chrome można ustawić `PLAYWRIGHT_CHANNEL=chrome`.
 
 Specyfikacja: https://developer.ebay.com/develop/api/spec/message_api.json

@@ -218,7 +218,7 @@ Content-Type: application/json</code></pre>
         </section>
         <section id="ebay">
           <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">MARKETPLACE</p><h2>Integracja z eBay</h2>
-          <p>Obecny zakres obejmuje OAuth, odczyt profilu, sprawdzenie i odłączenie konta oraz odczyt rozmów i wiadomości. Moduł wiadomości eBay działa w trybie odczytu: wysyłanie odpowiedzi i zmiana statusu przeczytania nie są jeszcze dostępne. Połączenie OAuth nie oznacza uruchomienia pełnej synchronizacji ofert i zamówień.</p>
+          <p>Obecny zakres obejmuje OAuth, odczyt profilu, sprawdzenie i odłączenie konta oraz odczyt rozmów i wiadomości. Moduł wiadomości eBay umożliwia wysyłanie odpowiedzi tekstowych w istniejących rozmowach (do 2000 znaków). Zmiana statusu przeczytania nie jest jeszcze dostępna. Połączenie OAuth nie oznacza uruchomienia pełnej synchronizacji ofert i zamówień.</p>
           <ol>
             <li>Administrator konfiguruje aplikację eBay dla wybranego środowiska. Klucze aplikacji i identyfikator przekierowania muszą pochodzić z tego samego środowiska.</li>
             <li>W sekcji Integracje wybierz eBay i rozpocznij łączenie konta. Zgodę nadajesz na stronie eBay; nie podawaj hasła marketplace w Sellnexo.</li>
@@ -233,14 +233,14 @@ Content-Type: application/json</code></pre>
           <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">OBSŁUGA KLIENTA</p><h2>Wiadomości Allegro i eBay</h2>
           <p>Przełączaj kanały w zakładkach nad rozmową. Allegro udostępnia wybór rozmowy, nawigację, odświeżenie i nową wiadomość. Szkic odpowiedzi sprawdź przed wysłaniem.</p>
           <p>W eBay lista rozmów i historia są stronicowane po 25 pozycji. Panel pokazuje aktywne rozmowy od użytkowników. Wybór rozmowy, przechodzenie do poprzedniej i następnej oraz odświeżanie znajdują się w górnym pasku. Otwarcie rozmowy nie oznacza jej jako przeczytanej u dostawcy. Załączniki są dostępne jako odnośniki HTTPS; treść wiadomości nie wykonuje HTML.</p>
-          <p>Liczniki przy zakładkach pokazują nieodczytane rozmowy na wczytanej stronie, nie sumę całej skrzynki. „—” oznacza brak wczytanego wyniku. Nie traktuj go jako zera.</p>
-          <p>Publiczne demo korzysta z przykładowych rozmów. Dodana odpowiedź pozostaje w demo i nie trafia do klienta. Możliwość przygotowania odpowiedzi w demo eBay nie oznacza dostępności wysyłania w panelu rzeczywistym.</p>
+          <p>Allegro automatycznie pobiera wszystkie rozmowy i całą historię wybranej rozmowy. Jego wyszukiwarka, filtry i licznik obejmują pełną pobraną listę. W eBay licznik i filtry dotyczą wczytanej strony. „—” oznacza brak wczytanego wyniku. Nie traktuj go jako zera.</p>
+          <p>Publiczne demo korzysta z przykładowych rozmów. Dodana odpowiedź pozostaje w demo i nie trafia do klienta. W panelu rzeczywistym odpowiedź eBay jest wysyłana po kliknięciu „Wyślij odpowiedź”; wymagane jest połączone konto z uprawnieniami do wiadomości.</p>
         </section>
         <section id="ai">
           <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">POMOC W PISANIU</p><h2>Opisy produktów i odpowiedzi AI</h2>
           <p>Ustawienia generatora opisów produktów i Email respondera są niezależne. Dla każdego narzędzia zapisz właściwy klucz API, model i instrukcje. Klucz pozostaje po stronie serwera; przy edycji pozostaw pole puste, aby zachować zapisany sekret.</p>
           <p>Opisy produktów sprawdzaj w podglądzie pól używanego szablonu przed zapisaniem. Dopasowanie, parametry, ilości i numery katalogowe muszą wynikać z danych produktu. Zapis lokalnego opisu nie jest potwierdzeniem jego publikacji na marketplace.</p>
-          <p>Email responder przygotowuje szkice; narzędzia tłumaczenia korzystają z jego konfiguracji. Zweryfikuj treść i tłumaczenie przed wysłaniem. Błąd tłumaczenia nie powinien być obchodzony przez wysłanie niesprawdzonego tekstu. Dostępność odpowiedzi zależy od kanału — rzeczywisty eBay pozostaje w trybie odczytu.</p>
+          <p>Email responder przygotowuje szkice; narzędzia tłumaczenia korzystają z jego konfiguracji. Zweryfikuj treść i tłumaczenie przed wysłaniem. Błąd tłumaczenia nie powinien być obchodzony przez wysłanie niesprawdzonego tekstu. W eBay odpowiedzi tekstowe wpisujesz i wysyłasz formularzem pod istniejącą rozmową.</p>
         </section>
         <section id="pakowanie">
           <p class="section-label !mb-4 font-mono !text-xs uppercase tracking-widest">REALIZACJA ZAMÓWIEŃ</p><h2>Pakowanie i granice automatyzacji</h2>

@@ -169,6 +169,56 @@ export class EbayOAuth {
     const token = await this.activeToken(userId);
     return { ...await readActiveListings(this.fetcher, this.config.apiHost, token, offset), environment: this.config.environment };
   }
+  async reply(userId: string, input: unknown, files: File[] = []) {
+    const body = input as { conversationId?: unknown; recipient?: unknown; text?: unknown } | null;
+    const validId = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= 256 && !/[\s\u0000-\u001f]/u.test(value);
+    const hasConversation = body?.conversationId !== undefined;
+    const hasRecipient = body?.recipient !== undefined;
+    if (!body || hasConversation === hasRecipient || !validId(hasConversation ? body.conversationId : body.recipient)
+      || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) {
+      throw new EbayError('Wybierz rozmowę albo podaj login odbiorcy i wpisz wiadomość o długości od 1 do 2000 znaków.', 400);
+    }
+    this.requireConfig();
+    const record = await this.read(userId);
+    if (!record?.tokens || !record.account || record.reconnect) throw new EbayError('Połącz konto eBay w Integracjach, aby odpowiadać na wiadomości.', 409);
+    if (!record.scopes?.includes(ebayMessageScope)) throw new EbayError('Połącz ponownie konto eBay w Integracjach i zatwierdź dostęp do wiadomości.', 409);
+    const token = await this.activeToken(userId);
+    const messageMedia: { mediaName: string; mediaType: 'IMAGE'; mediaUrl: string }[] = [];
+    for (const file of files) {
+      const form = new FormData(); form.set('image', file, file.name);
+      let upload: Response;
+      try {
+        upload = await this.fetcher(`${this.config.apiHost}/commerce/media/v1_beta/image/create_image_from_file`, {
+          method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, body: form,
+          redirect: 'error', signal: AbortSignal.timeout(20000),
+        });
+      } catch { throw new EbayError('Nie udało się przesłać zdjęcia do eBay. Wiadomość nie została wysłana.', 502); }
+      if (!upload.ok) throw new EbayError(upload.status === 403 ? 'eBay odmówił przesłania zdjęcia. Połącz konto ponownie z uprawnieniem sell.inventory. Wiadomość nie została wysłana.' : 'eBay odrzucił zdjęcie. Sprawdź format i rozmiar. Wiadomość nie została wysłana.', upload.status === 429 ? 429 : 422);
+      const image = await upload.json().catch(() => null);
+      let imageUrl: URL;
+      try { imageUrl = new URL(image?.imageUrl); } catch { throw new EbayError('eBay nie potwierdził adresu zdjęcia. Wiadomość nie została wysłana.', 502); }
+      if (imageUrl.protocol !== 'https:' || imageUrl.username || imageUrl.password || !imageUrl.hostname.endsWith('.ebayimg.com')) throw new EbayError('eBay zwrócił nieprawidłowy adres zdjęcia. Wiadomość nie została wysłana.', 502);
+      messageMedia.push({ mediaName: file.name.slice(0, 100), mediaType: 'IMAGE', mediaUrl: imageUrl.href });
+    }
+    const uncertain = 'Nie udało się potwierdzić wysłania. Odśwież rozmowę i sprawdź wiadomości w eBay przed ponowną próbą, aby nie wysłać odpowiedzi dwukrotnie.';
+    let response: Response;
+    try {
+      response = await this.fetcher(`${this.config.apiHost}/commerce/message/v1/send_message`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(hasConversation ? { conversationId: body.conversationId } : { otherPartyUsername: body.recipient }), messageText: body.text.trim(), ...(messageMedia.length ? { messageMedia } : {}) }),
+        redirect: 'error', signal: AbortSignal.timeout(15000),
+      });
+    } catch { throw new EbayError(uncertain, 502); }
+    if (response.status === 401) throw new EbayError('Zgoda eBay wygasła. Połącz konto ponownie w Integracjach.', 409);
+    if (response.status === 403) throw new EbayError('eBay odmówił wysłania. Sprawdź dostęp aplikacji do Message API i uprawnienie commerce.message.', 403);
+    if (response.status === 429) throw new EbayError('Limit zapytań eBay został osiągnięty. Odczekaj przed ponowną próbą.', 429);
+    if (response.status === 400) throw new EbayError('eBay odrzucił wiadomość. Sprawdź treść, login odbiorcy i dostępność rozmowy.', 400);
+    if (response.status === 404) throw new EbayError('Nie znaleziono rozmowy eBay.', 404);
+    if (!response.ok) throw new EbayError(uncertain, 502);
+    const data = await response.json().catch(() => null);
+    if (typeof data?.messageId !== 'string' || !data.messageId || typeof data?.messageBody !== 'string') throw new EbayError(uncertain, 502);
+    return { messageId: data.messageId as string };
+  }
   async inventoryOffers(userId: string, offset = 0) {
     const token = await this.activeToken(userId);
     const get = async (path: string) => {

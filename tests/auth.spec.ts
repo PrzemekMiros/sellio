@@ -375,10 +375,10 @@ test('deletes a PrestaShop product from the Sellio catalog after confirmation', 
   await page.route('**/v1/admin/prestashop/stores/ps_test/products?**', route => route.fulfill({ json: { products: [{ id: '12:3', name: 'Presta variant', stock_quantity: 4 }], total: 1 } }));
   let deleted = false;
   await page.route('**/v1/admin/prestashop/stores/ps_test/products/12%3A3', route => { deleted = true; return route.fulfill({ json: { deleted: true, product_id: '12:3' } }); });
-  page.on('dialog', dialog => dialog.accept());
   await page.goto('/admin/produkty/lista');
   await page.getByRole('button', { name: 'Otwórz menu edycji produktu' }).click();
   await page.getByRole('menuitem', { name: 'Usuń' }).click();
+  await page.getByRole('dialog', { name: 'Usunąć z katalogu Sellio?', exact: true }).getByRole('button', { name: 'Usuń z katalogu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Presta variant' })).toHaveCount(0);
   await expect(page.locator('[data-products-feedback]')).toContainText('Produkt w PrestaShop nie został zmieniony');
   expect(deleted).toBe(true);

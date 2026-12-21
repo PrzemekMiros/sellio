@@ -339,7 +339,8 @@ import '../styles/product-editor.css';
   async function deleteProduct(product: Record<string, any>) {
     const saved = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection; if (!saved) { feedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
     const name = String(product.name || `ID ${product.id}`);
-    if (!confirm(`Usunąć „${name}” z katalogu Sellio?\n\nProdukt pozostanie w ${saved.label} i może zostać ponownie pobrany podczas kolejnego importu.`)) return;
+    const { confirmProductDeletion } = await import('./products/ConfirmProductDeletion');
+    if (!await confirmProductDeletion({ title: `Usunąć „${name}” z katalogu Sellio?`, description: `Produkt pozostanie w ${saved.label} i może zostać ponownie pobrany podczas kolejnego importu.` })) return;
     feedback.textContent = `Usuwanie „${name}”…`;
     try {
       const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(String(product.id))}`, { method: 'DELETE' });
@@ -352,7 +353,8 @@ import '../styles/product-editor.css';
     const selected = products.filter(product => selectedProducts.has(selectionKey(product)));
     if (!selected.length) { feedback.textContent = 'Zaznacz produkty, które chcesz usunąć.'; return; }
     const storesSummary = [...new Set(selected.map(product => ((product.__sellioConnection as CatalogConnection | undefined) || currentConnection)?.label).filter(Boolean))].join(', ');
-    if (!confirm(`Usunąć ${selected.length} ${selected.length === 1 ? 'produkt' : 'produktów'} z katalogu Sellio${storesSummary ? ` (${storesSummary})` : ''}?\n\nProdukty pozostaną w sklepach źródłowych i mogą wrócić przy kolejnym imporcie.`)) return;
+    const { confirmProductDeletion } = await import('./products/ConfirmProductDeletion');
+    if (!await confirmProductDeletion({ title: `Usunąć ${selected.length} ${selected.length === 1 ? 'produkt' : 'produktów'} z katalogu Sellio${storesSummary ? ` (${storesSummary})` : ''}?`, description: 'Produkty pozostaną w sklepach źródłowych i mogą wrócić przy kolejnym imporcie.' })) return;
     const deleted = new Set<string>(), failures: string[] = [];
     for (let start = 0; start < selected.length; start += 5) {
       const batch = selected.slice(start, start + 5);

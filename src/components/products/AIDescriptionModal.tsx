@@ -1,6 +1,6 @@
 import { panelModalWrapper, panelModalDialog, panelModalSlots } from '../ui/panel-modal-layout';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Alert, Button, Card, Col, Form, Input, Modal, Row, Segmented, Select, Skeleton, Space, Typography, theme } from 'antd';
+import { Alert, Button, Card, Form, Input, Modal, Segmented, Select, Skeleton, Space, Typography, theme } from 'antd';
 import './ai-description-modal.css';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { authenticatedFetch } from '../../lib/auth';
@@ -68,7 +68,6 @@ function AIDescriptionModalContent() {
   const [mode, setMode] = useState<string>('edit');
   const [result, setResult] = useState<Descriptions | null>(null);
   const [notice, setNotice] = useState('');
-  const previewColumns = context?.additionalFields?.length ? { xs: 24, md: 12, lg: 6 } : { span: 24 };
   const revision = useRef(0);
   const close = () => { revision.current++; setContext(null); };
   useEffect(() => {
@@ -118,11 +117,11 @@ function AIDescriptionModalContent() {
             {mode === 'edit' ? <div className="relative"><div className={loading ? 'invisible' : undefined}><Input.TextArea aria-label="Prompt dla tego produktu" placeholder="Wpisz własny prompt lub wybierz zapisany powyżej i dostosuj jego treść…" value={prompt} maxLength={20000} rows={10} onChange={event => setPrompt(event.target.value)} /></div>{loading && <div aria-hidden="true" data-ai-prompt-skeleton className="absolute inset-0"><Skeleton.Input active block className="!h-full [&_.ant-skeleton-input]:!h-full" /></div>}</div> : <MarkdownPreview value={prompt} />}
           </Form>
           {notice && <Alert style={{ marginTop: token.margin }} type="success" message={notice} role="status" />}
-          {result && <Row gutter={[token.margin, token.margin]} style={{ marginTop: token.margin }} data-ai-preview>
-            {result.shortDescription !== undefined && <Col {...previewColumns}><Card size="small" title="Krótki opis"><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card></Col>}
-            <Col {...previewColumns}><Card size="small" title="Pełny opis"><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card></Col>
-            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Col {...previewColumns} key={field}><Card size="small" title={`Opis dodatkowy ${field.split('_').pop()}`}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card></Col>)}
-          </Row>}
+          {result && <div style={{ display: 'flex', flexDirection: 'column', width: '100%', gap: token.margin, marginTop: token.margin }} data-ai-preview>
+            {result.shortDescription !== undefined && <Card size="small" title="Krótki opis" style={{ width: '100%', minWidth: 0 }}><div className="product-ai-content" data-ai-short-preview dangerouslySetInnerHTML={{ __html: result.shortDescription }} /></Card>}
+            <Card size="small" title="Pełny opis" style={{ width: '100%', minWidth: 0 }}><div className="product-ai-content" data-ai-long-preview dangerouslySetInnerHTML={{ __html: result.description }} /></Card>
+            {Object.entries(result.additionalDescriptions || {}).map(([field, html]) => <Card key={field} size="small" title={`Opis dodatkowy ${field.split('_').pop()}`} style={{ width: '100%', minWidth: 0 }}><div className="product-ai-content" data-ai-additional-preview={field} dangerouslySetInnerHTML={{ __html: html }} /></Card>)}
+          </div>}
         </Card>
       </>
     </div>

@@ -1,0 +1,17 @@
+.offer-update-ant-modal .ant-alert.offer-update-result {
+  padding: 16px 20px !important;
+  align-items: flex-start;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.offer-update-ant-modal .offer-update-result > .ant-alert-icon {
+  margin: 3px 0 0 !important;
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.offer-update-ant-modal .offer-update-result > .ant-alert-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
