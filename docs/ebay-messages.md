@@ -24,7 +24,24 @@ rozmowy w szufladzie oraz poprzednią/następną rozmowę, również między str
 API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wykonywania
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
 przeczytanej. Odpowiedź tekstową w istniejącej rozmowie można wysłać formularzem
-pod wiadomościami. Nowe rozmowy, wysyłanie załączników i zmiana statusów nie są obsługiwane.
+w dotychczasowym edytorze odpowiedzi. Nowe rozmowy, wysyłanie załączników i zmiana statusów nie są obsługiwane.
+
+## Wspólny interfejs i AI
+
+Rzeczywista skrzynka eBay korzysta z tego samego widoku rozmowy co demo i Allegro:
+historia, wybór rozmów, filtry, szkice, przycisk „Przygotuj szkic AI” oraz Ctrl+Enter.
+Adapter eBay zachowuje strony po 25 pozycji i odnośniki do załączników.
+Starsze wiadomości są dołączane przyciskiem „Wczytaj starsze wiadomości”.
+
+W eBay dostępne są tłumaczenia wiadomości na polski, wybór języka odpowiedzi
+i edytowalny podgląd tekstu do wysłania. AI przygotowuje wyłącznie szkic.
+Wysyłana jest sprawdzona wersja z podglądu; błąd lub nieaktualne tłumaczenie blokuje
+wysłanie również skrótem klawiaturowym. Szkic i ręczne poprawki tłumaczenia pozostają
+przy swojej rozmowie po przełączeniu na inną.
+
+Tłumaczenia i szkice korzystają z istniejącej konfiguracji w **Ustawienia → Email responder**.
+Brak konfiguracji AI nie blokuje odczytu; odpowiedź bez AI można wysłać po wyborze
+„Bez tłumaczenia”. Szczegóły: [Tłumaczenia rozmów](message-translations.md).
 
 ## Wysyłanie odpowiedzi
 
@@ -62,7 +79,8 @@ Publiczne demo nadal korzysta z przykładowych rozmów, oddzielnie od panelu.
 - `npm run test:ebay` — odczyt, odpowiedzi, walidacja, uprawnienia, odświeżanie starszych tokenów, błędy API.
 - `npm run test:admin-api` — autoryzacja, firma, konto i brak publicznych zapisów.
 - `npx playwright test --config playwright.ebay-messages.config.ts` — widok panelu
-  z kontrolowanym API, paginacja, komunikaty, bezpieczeństwo renderowania i mobile.
+  z kontrolowanym API, paginacja, szkic AI, tłumaczenia, wysyłka poprawionej wersji,
+  blokada wysyłki po błędzie tłumacza, rozdzielenie demo, bezpieczeństwo renderowania i mobile.
   Dla zainstalowanego Chrome można ustawić `PLAYWRIGHT_CHANNEL=chrome`.
 
 Specyfikacja: https://developer.ebay.com/develop/api/spec/message_api.json

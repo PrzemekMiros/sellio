@@ -1,4 +1,5 @@
 import ReplyInput from './messages/ReplyInput';
+import { ebayMessaging } from '../lib/ebay-messaging-adapter';
 import { decodeMessageText } from '../lib/message-text';
 import { messageLayout } from './ui/allegro-messages-layout';
 import { createPortal } from 'react-dom';
@@ -11,8 +12,8 @@ import { useTranslation } from './messages/useTranslation';
 import TranslatedMessage from './messages/TranslatedMessage';
 import { LanguageControls, ReplyTranslation } from './messages/TranslationControls';
 
-type Thread = { id: string; interlocutor: { login: string }; read: boolean };
-type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string }[] };
+type Thread = { id: string; title?: string; interlocutor: { login: string }; read: boolean };
+type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string }[] };
 const demoThreads: Thread[] = [
   { id: 'demo-1', interlocutor: { login: 'anna_kowalska' }, read: false },
   { id: 'demo-2', interlocutor: { login: 'marek_nowak' }, read: false },
@@ -51,14 +52,16 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 export type MessageActions = { openList: () => void; openCompose: () => void };
 export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onUnreadChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onUnreadChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
-  const ebayDemo = marketplace === 'ebay';
-  const marketplaceName = ebayDemo ? 'eBay' : 'Allegro';
-  const replyId = ebayDemo ? 'ebay-reply' : 'am-reply';
+  const isEbay = marketplace === 'ebay';
+  const marketplaceName = isEbay ? 'eBay' : 'Allegro';
+  const replyId = isEbay ? 'ebay-reply' : 'am-reply';
   const { token } = theme.useToken();
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
-  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview || ebayDemo);
+  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'warning'; text: string } | null>(null);
+  const pageSize = isEbay && !preview ? 25 : 20;
+  const [hasNextPage, setHasNextPage] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
   const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false), [lookupRevision, setLookupRevision] = useState(0);
@@ -70,18 +73,18 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const scrollRestore = useRef<{ height: number; top: number } | null>(null);
   const olderPending = useRef(false);
   const demoHistory = useRef<Record<string, Message[]>>({});
-  const demoList = useRef(ebayDemo ? ebayExamples.map((example, index) => ({ id: `ebay-demo-${index + 1}`, interlocutor: { login: example.login }, read: example.read })) : demoThreads.map(thread => ({ ...thread })));
+  const demoList = useRef(isEbay ? ebayExamples.map((example, index) => ({ id: `ebay-demo-${index + 1}`, interlocutor: { login: example.login }, read: example.read })) : demoThreads.map(thread => ({ ...thread })));
   const text = selected ? drafts[selected.id] || '' : '';
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
   const locked = busy || sending || aiGenerating || olderBusy;
-  useImperativeHandle(actionsRef, () => ({ openList: () => setListOpen(true), openCompose: () => { if (!locked) setCompose(true); } }), [locked, ebayDemo]);
+  useImperativeHandle(actionsRef, () => ({ openList: () => setListOpen(true), openCompose: () => { if (!locked && (!isEbay || preview)) setCompose(true); } }), [locked, isEbay, preview]);
   useEffect(() => { onBusyChange?.(locked); }, [locked, onBusyChange]);
   const latestBuyer = messages.find(message => message.author.login === selected?.interlocutor.login);
-  const translation = useTranslation({ threadId: selected?.id || '', marketplace, demo: preview, source: text, latestBuyerText: ebayDemo ? latestBuyer?.text || '' : '' });
+  const translation = useTranslation({ threadId: selected?.id || '', marketplace, demo: preview, source: text, latestBuyerText: isEbay ? latestBuyer?.text || '' : '' });
 
   async function api(path: string, init?: RequestInit) {
     // Demo messages remain in component memory; no marketplace requests or writes.
-    if (ebayDemo || isLocalPreview()) {
+    if (preview || isLocalPreview()) {
       if (path === 'new') {
         const body = JSON.parse(String(init?.body));
         const thread = { id: `demo-${Date.now()}`, interlocutor: { login: body.login }, read: true };
@@ -94,12 +97,13 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       if (!id) return { threads: demoList.current.slice(page, page + 20) };
       if (!demoHistory.current[id]) {
         const index = demoThreads.findIndex(thread => thread.id === id);
-        const example = ebayDemo ? ebayExamples[Number(id.replace('ebay-demo-', '')) - 1] : undefined;
+        const example = isEbay ? ebayExamples[Number(id.replace('ebay-demo-', '')) - 1] : undefined;
         demoHistory.current[id] = example ? example.messages.map(([author, text], itemIndex) => ({ id: `${id}-${itemIndex + 1}`, text, createdAt: `2026-12-18T${String(9 + itemIndex).padStart(2, '0')}:30:00Z`, author: { login: author === 'shop' ? 'Twój sklep' : example.login } })).reverse() : [{ id: `${id}-1`, text: demoQuestions[index] || 'Dzień dobry!', createdAt: '2026-12-18T09:30:00Z', author: { login: demoList.current.find(thread => thread.id === id)?.interlocutor.login } }];
       }
       if (init?.method === 'POST') demoHistory.current[id].unshift({ id: String(Date.now()), text: JSON.parse(String(init.body)).text, createdAt: new Date().toISOString(), author: { login: 'Twój sklep' } });
       return { messages: demoHistory.current[id].slice(page, page + 20) };
     }
+    if (isEbay) return ebayMessaging(path, init);
     const response = await authenticatedFetch('/v1/admin/allegro/messaging/' + (path === 'new' ? 'messages' : 'threads' + path), { ...init, signal: AbortSignal.timeout(30000) });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.');
@@ -111,10 +115,10 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     setBusy(true); setNotice(null);
     try {
       const data = await api(thread ? `/${encodeURIComponent(thread.id)}/messages?offset=${page}` : `?offset=${page}`);
-      if (!Array.isArray(thread ? data.messages : data.threads)) throw new Error('Nieprawidłowa odpowiedź Allegro. Spróbuj ponownie.');
-      if (thread) { scrollRestore.current = null; setMessages(data.messages); setMessageOffset(page + data.messages.length); setHasOlder(data.messages.length === 20); select(thread); }
+      if (!Array.isArray(thread ? data.messages : data.threads)) throw new Error(`Nieprawidłowa odpowiedź ${marketplaceName}. Spróbuj ponownie.`);
+      if (thread) { scrollRestore.current = null; setMessages(data.messages); setMessageOffset(data.nextOffset ?? page + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize); select(thread); }
       else {
-        setThreads(data.threads); setOffset(page); setLoaded(true);
+        setThreads(data.threads); setOffset(page); setLoaded(true); setHasNextPage(data.hasMore ?? data.threads.length === pageSize);
         onUnreadChange?.(data.threads.filter((item: Thread) => !item.read).length);
         if (openFirst && data.threads.length) {
           const matches = data.threads.filter((item: Thread) => (filter === 'all' || (filter === 'unread' ? !item.read : !!drafts[item.id]?.trim())) && item.interlocutor.login.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
@@ -122,14 +126,14 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           if (!first) { setListOpen(true); return true; }
           const conversation = await api(`/${encodeURIComponent(first.id)}/messages?offset=0`);
           if (!Array.isArray(conversation.messages)) throw new Error('Nie udało się odczytać rozmowy. Wybierz ją ponownie.');
-          scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.messages.length); setHasOlder(conversation.messages.length === 20); select(first);
+          scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.nextOffset ?? conversation.messages.length); setHasOlder(conversation.hasMore ?? conversation.messages.length === pageSize); select(first);
         }
       }
       return true;
-    } catch (error) { if (!thread) onUnreadChange?.(null); setNotice({ type: 'error', text: (error as Error).message }); return false; }
+    } catch (error) { if (!thread) onUnreadChange?.(null); if (isEbay && !preview) { select(null); setMessages([]); setThreads([]); setLoaded(false); setHasNextPage(false); } setNotice({ type: 'error', text: (error as Error).message }); return false; }
     finally { setBusy(false); }
   }
-  useEffect(() => { setPreview(ebayDemo || isLocalPreview()); void load(0, null, true, 'unread'); }, []);
+  useEffect(() => { setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); }, []);
   useEffect(() => {
     const element = history.current;
     if (!element) return;
@@ -159,12 +163,12 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       const element = history.current;
       scrollRestore.current = element ? { height: element.scrollHeight, top: element.scrollTop } : null;
       setMessages(previous => [...previous, ...data.messages.filter((item: Message) => !previous.some(existing => existing.id === item.id))]);
-      setMessageOffset(previous => previous + data.messages.length); setHasOlder(data.messages.length === 20);
+      setMessageOffset(previous => data.nextOffset ?? previous + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize);
     } catch (error) { setNotice({ type: 'error', text: (error as Error).message }); }
     finally { olderPending.current = false; setOlderBusy(false); }
   }
   useEffect(() => {
-    if (ebayDemo) return;
+    if (isEbay) return;
     setNewLogin(''); setBuyerName(''); setLookingUp(false);
     if (!uuid.test(orderId)) return;
     let active = true;
@@ -181,10 +185,11 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       finally { if (active) setLookingUp(false); }
     })();
     return () => { active = false; controller.abort(); };
-  }, [orderId, lookupRevision, ebayDemo]);
+  }, [orderId, lookupRevision, isEbay]);
 
   async function sendNew() {
-    if (sendingRef.current || lookingUp || !newLogin.trim() || (!ebayDemo && !uuid.test(orderId)) || !newText.trim()) return;
+    if (isEbay && !preview) return;
+    if (sendingRef.current || lookingUp || !newLogin.trim() || (!isEbay && !uuid.test(orderId)) || !newText.trim()) return;
     sendingRef.current = true; setSending(true); setNewError('');
     try {
       const result = await api('new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: newLogin, orderId, text: newText }) });
@@ -231,7 +236,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const navigate = (direction: -1 | 1) => {
     const target = direction === 1 ? nextThread : previousThread;
     if (target) void load(0, target);
-    else void load(Math.max(0, offset + direction * 20), null, true, direction === 1 ? 'first' : 'last');
+    else void load(Math.max(0, offset + direction * pageSize), null, true, direction === 1 ? 'first' : 'last');
   };
   const chronological = messages.slice().reverse();
   const dayLabel = (date: string) => new Date(date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
@@ -243,14 +248,14 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           <header className={`am-reader-heading ${messageLayout["am-reader-heading"]} flex shrink-0 items-center gap-3 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}>
             <Avatar className={`am-avatar ${messageLayout["am-avatar"]} am-reader-avatar`} style={{ fontSize: 14, color: 'var(--text)', backgroundColor: 'color-mix(in srgb,var(--accent) 10%,var(--surface))', border: '1px solid color-mix(in srgb,var(--accent) 20%,var(--border))' }} size={40}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
             <div className="am-reader-identity flex-1 flex flex-col gap-[5px]">
-              <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>
-              <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}><img src={ebayDemo ? '/brands/ebay-logo.svg' : '/brands/allegro.ico'} alt="" aria-hidden="true" />{marketplaceName}</div>
+              <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>{selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
+              <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}><img src={isEbay ? '/brands/ebay-logo.svg' : '/brands/allegro.ico'} alt="" aria-hidden="true" />{marketplaceName}</div>
             </div>
           </header>
           {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
           {chronological.map((message, index) => <Fragment key={message.id}>
             {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className={`am-day ${messageLayout["am-day"]} flex items-center gap-4 shrink-0`}><span>{dayLabel(message.createdAt)}</span></div>}
-            <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled={ebayDemo || (message.author.login === selected.interlocutor.login && (translation.mode === 'auto' || translation.mode === 'en'))} eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{attachment.fileName}</Tag>)}</div></div>
+            <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled={isEbay || (message.author.login === selected.interlocutor.login && (translation.mode === 'auto' || translation.mode === 'en'))} eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
           </Fragment>)}
           {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
         </div>
@@ -258,16 +263,16 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         <form className={`am-composer ${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
           <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
             <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>Odpowiedź do {selected.interlocutor.login}</label>
-            {ebayDemo && <LanguageControls state={translation} disabled={locked} />}
+            {isEbay && <LanguageControls state={translation} disabled={locked} />}
             <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId}  autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
-            {ebayDemo && <ReplyTranslation state={translation} source={text} demo={preview} disabled={locked} setSource={setText} />}
+            {isEbay && <ReplyTranslation state={translation} source={text} demo={preview} disabled={locked} setSource={setText} />}
             <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} [position:sticky] bottom-0 mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{translation.needsTranslation ? translation.outgoing.length : text.length}/2000<span className="am-keyboard-hint [@media(max-width:700px)]:hidden"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Przygotuj szkic AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
           </div>
         </form>
-        {toolbarTarget && createPortal(<Flex gap={8}><Tooltip title="Poprzednia rozmowa"><Button size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /></Tooltip><Button size="middle" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && threads.length < 20)} onClick={() => navigate(1)}>Następna rozmowa</Button><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => void load(0, selected)} /></Tooltip></Flex>, toolbarTarget)}
+        {toolbarTarget && createPortal(<Flex gap={8}><Tooltip title="Poprzednia rozmowa"><Button size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /></Tooltip><Button size="middle" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)}>Następna rozmowa</Button><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => void load(0, selected)} /></Tooltip></Flex>, toolbarTarget)}
       </article>}
     </div>
-    <Drawer title="Rozmowy" className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width={440} open={listOpen} onClose={() => setListOpen(false)} footer={<nav className={`am-pagination ${messageLayout["am-pagination"]} flex items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={locked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - 20)} /><Typography.Text>Strona {offset / 20 + 1}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={locked || threads.length < 20} onClick={() => void load(offset + 20)} /></Flex></nav>}>
+    <Drawer title="Rozmowy" className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width={440} open={listOpen} onClose={() => setListOpen(false)} footer={<nav className={`am-pagination ${messageLayout["am-pagination"]} flex items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={locked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - pageSize)} /><Typography.Text>Strona {offset / pageSize + 1}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={locked || !hasNextPage} onClick={() => void load(offset + pageSize)} /></Flex></nav>}>
       <div className={`am-filters ${messageLayout["am-filters"]} grid shrink-0 gap-3 p-4`}>
         {notice?.type === 'error' && <Alert type="error" showIcon message={notice.text} />}
         <Input data-filter-selected={!!query.trim()} size="middle" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj na tej stronie…" value={query} onChange={event => setQuery(event.target.value)} />
@@ -278,13 +283,13 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         {busy && !loaded ? <div className={`am-loading ${messageLayout["am-loading"]} p-[24px_12px] grid gap-6`} role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : visible.map(thread => <button key={thread.id} className={`am-thread ${messageLayout["am-thread"]} relative flex shrink-0 w-full items-center gap-[10px] p-3`} disabled={locked} aria-pressed={selected?.id === thread.id} onClick={async () => { if (await load(0, thread)) setListOpen(false); }}>
           <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} size={32}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1 flex-1 min-w-0`}><strong>{thread.interlocutor.login}</strong><span>{drafts[thread.id]?.trim() ? 'Szkic odpowiedzi' : thread.read ? `Rozmowa ${marketplaceName}` : 'Nieprzeczytana wiadomość'}</span></span>{!thread.read && <Badge color={token.colorPrimary} />}
         </button>)}
-        {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); setFilter('all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{threads.length >= 20 && <Button onClick={() => void load(offset + 20)}>Sprawdź kolejną stronę</Button>}</div>}
+        {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); setFilter('all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
       </div>
     </Drawer>
     <Modal title="Nowa wiadomość do kupującego" open={compose} onCancel={() => { if (!sending) setCompose(false); }} footer={null} maskClosable={!sending} closable={!sending} keyboard={!sending} width={560}>
       <Form layout="vertical" onFinish={() => void sendNew()} style={{ marginTop: token.marginLG }}>
         {preview && <Alert type="info" showIcon message="Wiadomość demonstracyjna — bez wysyłki do klienta" style={{ marginBottom: token.margin }} />}
-        {ebayDemo ? <Form.Item label="Login kupującego eBay" htmlFor="ebay-new-login" required><Input id="ebay-new-login" value={newLogin} disabled={sending} onChange={event => setNewLogin(event.target.value.trim())} placeholder="Login kupującego" /></Form.Item> : <Form.Item label="Identyfikator zamówienia Allegro" htmlFor="am-order" required extra={preview ? 'Przykładowy numer pozwoli przetestować formularz.' : 'Wklej pełny identyfikator zamówienia. Automatycznie znajdziemy kupującego.'} validateStatus={orderId && !uuid.test(orderId) ? 'error' : undefined} help={orderId && !uuid.test(orderId) ? 'Wpisz pełny identyfikator w formacie UUID.' : undefined}>
+        {isEbay ? <Form.Item label="Login kupującego eBay" htmlFor="ebay-new-login" required><Input id="ebay-new-login" value={newLogin} disabled={sending} onChange={event => setNewLogin(event.target.value.trim())} placeholder="Login kupującego" /></Form.Item> : <Form.Item label="Identyfikator zamówienia Allegro" htmlFor="am-order" required extra={preview ? 'Przykładowy numer pozwoli przetestować formularz.' : 'Wklej pełny identyfikator zamówienia. Automatycznie znajdziemy kupującego.'} validateStatus={orderId && !uuid.test(orderId) ? 'error' : undefined} help={orderId && !uuid.test(orderId) ? 'Wpisz pełny identyfikator w formacie UUID.' : undefined}>
           <Input id="am-order" size="large" value={orderId} disabled={sending} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" onChange={event => { setNewLogin(''); setOrderId(event.target.value.trim()); setNewError(''); }} />
           {preview && <Button type="link" style={{ padding: 0 }} disabled={sending} onClick={() => setOrderId('5e2a4f40-a5a6-11ef-9992-73b2635ee427')}>Użyj przykładowego zamówienia</Button>}
         </Form.Item>}
