@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, List, Modal, Space, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
+import './offer-update-modal.css';
 
 type State = { title: string; summary: string; progress: string; results: { text: string; state: string; name?: string; offerId?: string; message?: string; jobId?: string }[] };
 const initial: State = { title: 'Aktualizacja ofert', summary: '', progress: '', results: [] };
@@ -37,8 +38,8 @@ function Content() {
       {state.progress && <Typography.Text strong role="status" aria-live="polite">{state.progress}</Typography.Text>}
       {!!state.results.length && <List split={false} dataSource={state.results} renderItem={item => <List.Item style={{ padding: '6px 0', minWidth: 0 }}>
         <Alert
-          className="[&_.ant-alert-content]:min-w-0 [&_.ant-alert-icon]:!text-lg [&_.ant-alert-icon]:!mt-1"
-          style={{ width: '100%', padding: '16px 18px', alignItems: 'flex-start', borderRadius: token.borderRadiusLG, overflowWrap: 'anywhere' }}
+          className="offer-update-result"
+          style={{ width: '100%', borderRadius: token.borderRadiusLG }}
           showIcon type={item.state === 'error' ? 'error' : item.state === 'done' ? 'success' : item.state === 'unknown' ? 'warning' : 'info'}
           message={<Typography.Text strong style={{ display: 'block', fontSize: 14, lineHeight: 1.5 }}>{item.name || item.text}</Typography.Text>}
           description={item.name && <div style={{ display: 'grid', gap: 8 }}>
