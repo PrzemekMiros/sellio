@@ -1,4 +1,4 @@
-import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
+import { readActiveListings } from './ebay-listings.ts';
 import { getStore } from './app-store.ts';
 import { appOrigin } from './app-origin.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -165,9 +165,12 @@ export class EbayOAuth {
     if (!Array.isArray(items) || !Number.isSafeInteger(data?.total) || data.total < 0 || items.length > 25) throw new EbayError('eBay zwrócił nieprawidłową listę wiadomości.', 502);
     return { data, account: { id: record.account.id, username: record.account.username }, offset: Number(offsetText) };
   }
+  async activeListings(userId: string, offset = 0) {
+    const token = await this.activeToken(userId);
+    return { ...await readActiveListings(this.fetcher, this.config.apiHost, token, offset), environment: this.config.environment };
+  }
   async inventoryOffers(userId: string, offset = 0) {
     const token = await this.activeToken(userId);
-    if (!await productSyncEnabled('ebay', userId)) throw new EbayError(productSyncMessage, 409);
     const get = async (path: string) => {
       const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
       if (response.status === 404 && path.startsWith('offer?')) {
@@ -186,7 +189,7 @@ export class EbayOAuth {
         let offerOffset = 0;
         while (true) {
           const result = await get(`offer?sku=${encodeURIComponent(item.sku)}&limit=200&offset=${offerOffset}`);
-          for (const offer of result.offers || []) rows.push({ id: offer.offerId, sku: item.sku, name: item.product?.title || item.sku, description: item.product?.description || '', quantity: offer.availableQuantity ?? 0, price: Number(offer.pricingSummary?.price?.value || 0), currency: offer.pricingSummary?.price?.currency || '', status: offer.status === 'PUBLISHED' ? 'active' : 'draft', remote: true, imageUrl: item.product?.imageUrls?.[0] });
+          for (const offer of result.offers || []) rows.push({ id: offer.offerId, listingId: offer.listing?.listingId, sku: item.sku, name: item.product?.title || item.sku, description: item.product?.description || '', quantity: offer.availableQuantity ?? 0, price: Number(offer.pricingSummary?.price?.value || 0), currency: offer.pricingSummary?.price?.currency || '', status: offer.status === 'PUBLISHED' ? 'active' : 'draft', remote: true, imageUrl: item.product?.imageUrls?.[0] });
           offerOffset += result.offers?.length || 0;
           if (offerOffset >= (result.total || 0)) break;
           if (!result.offers?.length) throw new EbayError('Niekompletna lista ofert eBay.');

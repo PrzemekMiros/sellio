@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('admin uses server drafts and real API rows, without demo storage', async ({ page }) => {
   let draft: any;
+  let tradingFails = false;
+  const offerReads: string[] = [];
   await page.route('**/src/lib/auth.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
@@ -17,7 +19,16 @@ test('admin uses server drafts and real API rows, without demo storage', async (
     else if (path.endsWith('/drafts')) {
       if (route.request().method() === 'PUT') { draft = route.request().postDataJSON(); data = { draft }; }
       else data = { drafts: draft ? [draft] : [] };
-    } else if (path.endsWith('/offers')) data = { offers: [{ id: 'remote', name: 'Remote offer', sku: 'REMOTE', price: 12, currency: 'EUR', quantity: 1, status: 'active', remote: true }], total: 1, nextOffset: 1, environment: 'sandbox' };
+    } else if (path.endsWith('/offers')) {
+      expect(route.request().method()).toBe('GET');
+      const query = new URL(route.request().url()).searchParams;
+      offerReads.push(query.toString());
+      if (query.get('source') === 'listings') {
+        if (tradingFails) return route.fulfill({ status: 502, json: { error: 'Trading unavailable' } });
+        const second = query.get('offset') === '200';
+        data = { offers: [{ id: second ? 'listing:456' : 'listing:123', listingId: second ? '456' : '123', name: second ? 'Base.com auction' : 'Remote offer', sku: 'REMOTE', price: 12, currency: 'EUR', quantity: 1, status: 'active', remote: true }], total: 201, nextOffset: second ? 400 : 200, environment: 'sandbox' };
+      } else data = { offers: [{ id: 'remote', listingId: '123', name: 'Remote offer', sku: 'REMOTE', price: 12, currency: 'EUR', quantity: 1, status: 'active', remote: true }], total: 1, nextOffset: 1, environment: 'sandbox' };
+    }
     else return route.fulfill({ status: 404, json: { error: 'Unexpected endpoint' } });
     await route.fulfill({ json: data });
   });
@@ -31,7 +42,20 @@ test('admin uses server drafts and real API rows, without demo storage', async (
   await expect(page.locator('.ant-table-tbody')).toContainText('Server product');
   await expect(page.locator('.ant-table-tbody')).toContainText('Remote offer');
   await expect(page.locator('.ant-table-tbody')).toContainText('EUR');
+  await expect(page.getByText('Base.com auction', { exact: true })).toBeVisible();
+  await expect(page.getByText('Remote offer', { exact: true })).toHaveCount(1);
+  expect(offerReads).toContain('source=listings&offset=200');
+  await expect(page.getByText(/działa także przy wyłączonej synchronizacji/)).toBeVisible();
   await page.reload();
   await expect(page.locator('.ant-table-tbody')).toContainText('Server product');
   expect(await page.evaluate(() => localStorage.getItem('sellnexo:demo:ebay:v1'))).toBeNull();
+  tradingFails = true;
+  await page.reload();
+  await expect(page.getByText(/Lista ofert jest niepełna/)).toBeVisible();
+  await expect(page.getByText('Remote offer', { exact: true })).toBeVisible();
+  await expect(page.getByText('Server product', { exact: true })).toBeVisible();
+  tradingFails = false;
+  await page.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+  await expect(page.getByText('Base.com auction', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Lista ofert jest niepełna/)).toHaveCount(0);
 });

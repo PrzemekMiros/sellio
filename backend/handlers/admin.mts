@@ -855,6 +855,9 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       const offset = Number(url.searchParams.get('offset') || 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) return json({ error: 'Nieprawidłowa strona.' }, 400);
+      const source = url.searchParams.get('source') || 'inventory';
+      if (!['inventory', 'listings'].includes(source)) return json({ error: 'Nieprawidłowe źródło ofert.' }, 400);
+      if (source === 'listings') return json(await service.activeListings(accountId, offset));
       return json(await service.inventoryOffers(accountId, offset));
     } catch (error) { return json({ error: error instanceof EbayError ? error.message : 'Nie udało się pobrać ofert eBay.' }, error instanceof EbayError ? error.status : 503); }
   }

@@ -32,6 +32,31 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('eBay offer sources are read-only and use the authorized owner with product sync disabled', async () => {
+  syncEnabled = false;
+  const calls: string[] = [];
+  const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const listingMock = mock.method(EbayOAuth.prototype, 'activeListings', async (owner: string, offset = 0) => {
+    calls.push(`listings:${owner}:${offset}`); return { offers: [], total: 0, nextOffset: 200, environment: 'production' };
+  });
+  const inventoryMock = mock.method(EbayOAuth.prototype, 'inventoryOffers', async (owner: string) => {
+    calls.push(`inventory:${owner}`); return { offers: [], total: 0, nextOffset: 0, environment: 'production' };
+  });
+  const endpoint = 'https://panel.example.com/v1/admin/ebay/offers?source=listings&offset=200&accountId=foreign';
+  const headers = { authorization: 'Bearer fixture' };
+  try {
+    assert.equal((await handler(new Request(endpoint))).status, 401);
+    assert.equal((await handler(new Request(endpoint, { headers: { ...headers, 'X-Organization-Id': 'foreign' } }))).status, 403);
+    assert.equal(calls.length, 0);
+    assert.equal((await handler(new Request(endpoint, { headers }))).status, 200);
+    assert.equal((await handler(new Request('https://panel.example.com/v1/admin/ebay/offers', { headers }))).status, 200);
+    assert.deepEqual(calls, ['listings:owner-1:200', 'inventory:owner-1']);
+    assert.equal((await handler(new Request(endpoint, { headers, method: 'POST' }))).status, 405);
+    assert.equal((await handler(new Request(endpoint.replace('source=listings', 'source=unknown'), { headers }))).status, 400);
+    assert.equal(calls.length, 2);
+  } finally { statusMock.mock.restore(); listingMock.mock.restore(); inventoryMock.mock.restore(); }
+});
+
 test('eBay message reads require authentication, tenant access and the resolved account owner', async () => {
   const calls: string[] = [];
   const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));

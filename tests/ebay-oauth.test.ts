@@ -232,13 +232,76 @@ test('public callback never redirects with authorization codes or provider detai
 });
 
 
-test('disabled product sync blocks inventory but leaves account and messages accessible', async () => {
+test('disabled product sync permits read-only inventory, account and messages', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   syncEnabled = false; requests = [];
-  await assert.rejects(client.inventoryOffers('owner-1'), /Synchronizacja/);
-  assert.equal(requests.length, 0);
+  response = async () => Response.json({ inventoryItems: [], total: 0 });
+  await client.inventoryOffers('owner-1');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].init?.method || 'GET', 'GET');
   assert.equal((await client.status('owner-1')).connected, true);
   response = async () => Response.json({ conversations: [], total: 0 });
   await client.messagePage('owner-1', new URLSearchParams());
   assert.ok(requests.some(r => r.url.includes('/commerce/message/')));
+});
+
+function tradingPage(items = '', total = 0, ack = 'Success', errors = '') {
+  return new Response(`<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>${ack}</Ack>${errors}<ActiveList><ItemArray>${items}</ItemArray><PaginationResult><TotalNumberOfEntries>${total}</TotalNumberOfEntries><TotalNumberOfPages>${Math.ceil(total / 200)}</TotalNumberOfPages></PaginationResult></ActiveList></GetMyeBaySellingResponse>`);
+}
+const tradingItem = `<Item><ItemID>001234567890</ItemID><Title><![CDATA[Zestaw & akcesoria]]></Title><SKU>000ABC</SKU><QuantityAvailable>7</QuantityAvailable><SellingStatus><CurrentPrice currencyID="EUR">12.30</CurrentPrice></SellingStatus></Item>`;
+
+for (const environment of ['production', 'sandbox']) test(`read-only Trading listings work with sync disabled in ${environment}`, async () => {
+  process.env.EBAY_ENVIRONMENT = environment;
+  const client = service(); await client.callback((await begin(client)).request);
+  syncEnabled = false; requests = [];
+  response = async () => tradingPage(tradingItem, 201);
+  const result = await client.activeListings('owner-1');
+  assert.equal(result.offers[0].listingId, '001234567890');
+  assert.equal(result.offers[0].sku, '000ABC');
+  assert.equal(result.offers[0].name, 'Zestaw & akcesoria');
+  assert.equal(result.offers[0].quantity, 7);
+  assert.equal(result.offers[0].price, 12.3);
+  assert.equal(result.offers[0].currency, 'EUR');
+  assert.equal(result.nextOffset, 200);
+  assert.equal(result.environment, environment);
+  await client.activeListings('owner-1', 200);
+  assert.match(String(requests[1].init?.body), /<PageNumber>2<\/PageNumber>/);
+  for (const request of requests) {
+    assert.equal(request.url, `https://api.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/ws/api.dll`);
+    assert.equal(new Headers(request.init?.headers).get('X-EBAY-API-CALL-NAME'), 'GetMyeBaySelling');
+    assert.equal(new Headers(request.init?.headers).get('X-EBAY-API-IAF-TOKEN'), 'access-secret');
+    assert.ok(!String(request.init?.body).includes('access-secret'));
+  }
+  await assert.rejects(client.activeListings('another-owner'), /Połącz/);
+  await assert.rejects(client.activeListings('owner-1', 1), /strona/);
+  await assert.rejects(client.activeListings('owner-1', 25000), /strona/);
+});
+
+test('Trading empty pages, limits and provider failures are distinguished', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  response = async () => tradingPage();
+  assert.deepEqual((await client.activeListings('owner-1')).offers, []);
+  response = async () => tradingPage(tradingItem, 25000);
+  assert.match((await client.activeListings('owner-1')).warning || '', /25 000/);
+  for (const payload of [
+    '<html>gateway</html>', '<GetMyeBaySellingResponse>',
+    '<!DOCTYPE test [<!ENTITY x "data">]><GetMyeBaySellingResponse/>',
+  ]) {
+    response = async () => new Response(payload);
+    await assert.rejects(client.activeListings('owner-1'));
+  }
+  response = async () => tradingPage('', 1);
+  await assert.rejects(client.activeListings('owner-1'), /niekompletn?/);
+  response = async () => tradingPage(tradingItem.replace('<QuantityAvailable>7</QuantityAvailable>', ''), 1);
+  await assert.rejects(client.activeListings('owner-1'), /niekompletn?/);
+  response = async () => tradingPage('', 0, 'Failure', '<Errors><ErrorCode>931</ErrorCode></Errors>');
+  await assert.rejects(client.activeListings('owner-1'), /Połącz konto ponownie/);
+  response = async () => tradingPage('', 0, 'Warning', '<Errors><ErrorCode>999</ErrorCode></Errors>');
+  await assert.rejects(client.activeListings('owner-1'), /kompletnej/);
+  for (const status of [401, 403, 429, 500]) {
+    response = async () => new Response('', { status });
+    await assert.rejects(client.activeListings('owner-1'));
+  }
+  response = async () => { throw new Error('timeout'); };
+  await assert.rejects(client.activeListings('owner-1'), /nie odpowiedzia?/);
 });

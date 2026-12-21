@@ -10,7 +10,7 @@ import CurrentPage from './ui/CurrentPage';
 import EbayListingEditor from './EbayListingEditor';
 import { authenticatedFetch } from '../lib/auth';
 
-type Row = { remote?: boolean; storeId?: string; currency?: string; id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; category?: string; condition?: string; marketplace?: string; handlingDays?: number; imageUrl?: string };
+type Row = { listingId?: string; startTime?: string; endTime?: string; remote?: boolean; storeId?: string; currency?: string; id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; category?: string; condition?: string; marketplace?: string; handlingDays?: number; imageUrl?: string };
 type Props = { mode: 'listing' | 'offers'; demo?: boolean };
 const storageKey = 'sellnexo:demo:ebay:v1';
 const labels = { draft: 'Szkic', active: 'Aktywna', ended: 'Zakończona' };
@@ -69,16 +69,31 @@ function Content({ mode, demo = true }: Props) {
           setProducts(all); setOffers(saved.drafts);
         } else {
           const remote: Row[] = [];
-          let offset = 0;
-          while (true) {
-            const data = await api(`/v1/admin/ebay/offers?offset=${offset}`);
-            setEnvironment(data.environment);
-            remote.push(...data.offers);
-            if (data.nextOffset >= data.total) break;
-            if (data.nextOffset <= offset) throw new Error('Nie udało się pobrać całej listy ofert.');
-            offset = data.nextOffset;
+          const failures: string[] = [];
+          for (const source of ['listings', 'inventory']) {
+            let offset = 0;
+            try {
+              while (true) {
+                const data = await api(`/v1/admin/ebay/offers?source=${source}&offset=${offset}`);
+                setEnvironment(data.environment);
+                remote.push(...data.offers);
+                if (data.warning) failures.push(data.warning);
+                if (data.nextOffset >= data.total) break;
+                if (!Number.isSafeInteger(data.nextOffset) || data.nextOffset <= offset) throw new Error('Nie udało się pobrać całej listy ofert.');
+                offset = data.nextOffset;
+              }
+            } catch (e) {
+              failures.push(`${source === 'listings' ? 'Aktywne aukcje' : 'Oferty i szkice Inventory'}: ${e instanceof Error ? e.message : 'Błąd pobierania.'}`);
+            }
           }
-          setOffers([...saved.drafts, ...remote]);
+          const seen = new Set<string>();
+          const unique = remote.filter(row => {
+            const key = row.listingId ? `listing:${row.listingId}` : `inventory:${row.id}`;
+            if (seen.has(key)) return false;
+            seen.add(key); return true;
+          });
+          setOffers([...saved.drafts, ...unique]);
+          if (failures.length) setError(`Lista ofert jest niepełna. ${failures.join(' ')}`);
         }
         setSelected([]);
         return;
@@ -172,14 +187,14 @@ function Content({ mode, demo = true }: Props) {
       </div>
       <div data-offers-table><Table<Row> tableLayout="fixed" className={offerTable} loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} scroll={{ x: 920 }} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
         { title: 'Zdjęcie', width: 72, className: 'offer-column-image max-[991px]:!hidden', render: () => <span className={`offer-thumbnail offer-no-image ${offerThumbnail} !grid place-items-center text-[var(--muted)]`}>—</span> },
-        { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button><small>ID: {row.id} · Sygnatura: {row.sku}</small></> },
+        { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button><small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
         { title: 'Ilość w ofercie', width: 110, className: 'offer-column-stock max-[767px]:!hidden', render: (_, row) => `${row.quantity} szt.` },
         { title: 'Cena', width: 112, align: 'right', render: (_, row) => price(row.price, row.currency) },
         { title: 'Status', width: 132, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button onClick={() => open(row)}>Popraw szkic</Button>}</div> },
         { title: 'Czas trwania', width: 170, className: 'offer-duration max-[767px]:!whitespace-normal max-[767px]:[overflow-wrap:anywhere]', render: () => <>{demo ? 'Dane demonstracyjne' : '—'}<small>Brak dat publikacji</small></> },
       ]} /></div>
     </div>}
-    <p className="ao-source-note !mt-3 !text-xs">{demo ? 'Wersja demonstracyjna eBay. Zmiany zapisują się w tej przeglądarce; publikacja jest symulacją.' : `Szkice zapisujemy na serwerze. Oferty pochodzą z eBay Inventory API${environment ? ` (${environment})` : ''}; oferty utworzone poza tym API mogą nie być dostępne. Publikacja i zmiana ofert eBay są jeszcze niedostępne.`}</p>
+    <p className="ao-source-note !mt-3 !text-xs">{demo ? 'Wersja demonstracyjna eBay. Zmiany zapisują się w tej przeglądarce; publikacja jest symulacją.' : `Podgląd aktywnych aukcji eBay${environment === 'sandbox' ? ' — środowisko testowe' : ''} działa także przy wyłączonej synchronizacji produktów. Nie zmienia cen ani stanów i nie przejmuje obsługi od Base.com. Szkice zapisujemy na serwerze. Publikacja i zmiana ofert eBay są jeszcze niedostępne.`}</p>
     <Modal open={ending} title="Zakończyć zaznaczone oferty w demo?" okText="Zakończ oferty" cancelText="Anuluj" onCancel={() => setEnding(false)} onOk={() => { changeStatus('ended'); setEnding(false); }}><Typography.Text>Aktywne oferty zostaną oznaczone jako zakończone w tej przeglądarce.</Typography.Text></Modal>
     </div>
     {editing && <EbayListingEditor key={editing.id} demo={demo} saving={saving} offer={editing} onCancel={() => setEditing(null)} onSave={async next => {
