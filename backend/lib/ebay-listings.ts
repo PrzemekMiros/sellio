@@ -1,11 +1,31 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { EbayError } from './ebay-oauth.ts';
+import { safeImage, sameBuyer } from './message-commerce-context.ts';
+import type { ConversationProduct } from '../../src/lib/message-commerce-context.ts';
 
 const pageSize = 200;
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, removeNSPrefix: true,
   isArray: name => name === 'Item' || name === 'Errors' });
 const invalid = () => new EbayError('eBay zwrócił nieprawidłową lub niekompletną listę aktywnych aukcji.');
 const integer = (value: unknown) => typeof value === 'string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : NaN;
+
+export async function readConversationListing(fetcher: typeof fetch, apiHost: string, token: string, id: string, seller: string): Promise<ConversationProduct> {
+  if (!/^\d{1,30}$/.test(id)) throw new EbayError('Nieprawidłowy identyfikator oferty.', 400);
+  const response = await fetcher(`${apiHost}/ws/api.dll`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { 'Content-Type': 'text/xml; charset=utf-8', 'X-EBAY-API-IAF-TOKEN': token,
+      'X-EBAY-API-CALL-NAME': 'GetItem', 'X-EBAY-API-SITEID': '0', 'X-EBAY-API-COMPATIBILITY-LEVEL': '1489' },
+    body: `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${id}</ItemID></GetItemRequest>`,
+  });
+  const xml = await response.text();
+  if (!response.ok || xml.length > 2_000_000 || /<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw invalid();
+  const result = parser.parse(xml)?.GetItemResponse;
+  const item = result?.Item?.[0];
+  if (!['Success', 'Warning'].includes(result?.Ack) || item?.ItemID !== id || !sameBuyer(item?.Seller?.UserID, seller)) throw new EbayError('Oferta jest niedostępna na tym koncie.');
+  return { id, name: typeof item.Title === 'string' ? item.Title : `Oferta ${id}`, sku: typeof item.SKU === 'string' ? item.SKU : '',
+    imageUrl: safeImage(item.PictureDetails?.GalleryURL || (Array.isArray(item.PictureDetails?.PictureURL) ? item.PictureDetails.PictureURL[0] : item.PictureDetails?.PictureURL)),
+    url: `https://${apiHost.includes('sandbox') ? 'www.sandbox.ebay.com' : 'www.ebay.com'}/itm/${id}` };
+}
 
 // Trading uses HTTP POST even for read-only calls. Never migrate or revise listings here.
 export async function readActiveListings(fetcher: typeof fetch, apiHost: string, token: string, offset: number) {

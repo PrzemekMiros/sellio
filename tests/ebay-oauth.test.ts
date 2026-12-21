@@ -332,6 +332,27 @@ test('disabled product sync permits read-only inventory, account and messages', 
 function tradingPage(items = '', total = 0, ack = 'Success', errors = '') {
   return new Response(`<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>${ack}</Ack>${errors}<ActiveList><ItemArray>${items}</ItemArray><PaginationResult><TotalNumberOfEntries>${total}</TotalNumberOfEntries><TotalNumberOfPages>${Math.ceil(total / 200)}</TotalNumberOfPages></PaginationResult></ActiveList></GetMyeBaySellingResponse>`);
 }
+
+test('conversation context reads the verified buyer and listing with synchronization disabled', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  syncEnabled = false; requests = [];
+  response = async (url, init) => {
+    if (url.includes('/commerce/message/')) return Response.json({ total: 1, conversations: [{ conversationId: 'c1', referenceType: 'LISTING', referenceId: '123', latestMessage: { senderUsername: 'buyer', recipientUsername: 'sellio_shop' } }] });
+    if (url.endsWith('/ws/api.dll')) {
+      assert.equal(new Headers(init?.headers).get('X-EBAY-API-CALL-NAME'), 'GetItem');
+      return new Response('<GetItemResponse><Ack>Success</Ack><Item><ItemID>123</ItemID><Title>Product</Title><Seller><UserID>sellio_shop</UserID></Seller></Item></GetItemResponse>');
+    }
+    assert.ok(url.includes('/sell/fulfillment/v1/order?')); assert.equal(init?.method || 'GET', 'GET');
+    return Response.json({ total: 2, orders: [{ orderId: 'o1', buyer: { username: 'buyer' }, lineItems: [{ legacyItemId: '123', title: 'Bought product', quantity: 2 }] }, { orderId: 'o2', buyer: { username: 'foreign' }, lineItems: [] }] });
+  };
+  const result = await client.commerceContext('owner-1', 'c1');
+  assert.equal(result.products[0].name, 'Product');
+  assert.deepEqual(result.orders.map(order => order.id), ['o1']);
+  assert.equal(result.orders[0].related, false);
+  assert.equal(result.nextOffset, null);
+  await assert.rejects(client.commerceContext('owner-1', 'foreign'), /Rozmowa/);
+  await assert.rejects(client.commerceContext('other-owner', 'c1'), /Połącz/);
+});
 const tradingItem = `<Item><ItemID>001234567890</ItemID><Title><![CDATA[Zestaw & akcesoria]]></Title><SKU>000ABC</SKU><QuantityAvailable>7</QuantityAvailable><SellingStatus><CurrentPrice currencyID="EUR">12.30</CurrentPrice></SellingStatus></Item>`;
 
 for (const environment of ['production', 'sandbox']) test(`read-only Trading listings work with sync disabled in ${environment}`, async () => {

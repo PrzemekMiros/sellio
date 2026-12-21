@@ -32,6 +32,26 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('message purchase context rejects foreign tenants, uses resolved owner and accepts only reads', async () => {
+  const calls: string[] = [];
+  const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const contextMock = mock.method(EbayOAuth.prototype, 'commerceContext', async (owner: string, thread: string) => {
+    calls.push(`${owner}:${thread}`); return { products: [], orders: [], warnings: [], nextOffset: null, scope: '' };
+  });
+  const headers = { authorization: 'Bearer fixture' };
+  const endpoint = 'https://panel.example.com/v1/admin/ebay/messaging-context?threadId=c1&buyer=foreign&accountId=foreign';
+  try {
+    assert.equal((await handler(new Request(endpoint))).status, 401);
+    assert.equal((await handler(new Request(endpoint, { headers: { ...headers, 'X-Organization-Id': 'foreign' } }))).status, 403);
+    assert.equal(calls.length, 0);
+    assert.equal((await handler(new Request(endpoint, { headers }))).status, 200);
+    assert.deepEqual(calls, ['owner-1:c1']);
+    assert.equal((await handler(new Request(endpoint, { headers, method: 'POST' }))).status, 405);
+    assert.equal((await handler(new Request(`${endpoint}&offset=-1`, { headers }))).status, 400);
+    assert.equal(calls.length, 1);
+  } finally { statusMock.mock.restore(); contextMock.mock.restore(); }
+});
+
 test('eBay offer sources are read-only and use the authorized owner with product sync disabled', async () => {
   syncEnabled = false;
   const calls: string[] = [];

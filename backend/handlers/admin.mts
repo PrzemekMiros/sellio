@@ -1,4 +1,5 @@
 import { productSyncEnabled, saveProductSync, productSyncMessage, type SyncProvider } from '../lib/product-sync.ts';
+import { allegroCommerceContext, MessageContextError } from '../lib/message-commerce-context.ts';
 import { getStore } from '../lib/app-store.ts';
 import { uploadProductImage } from '../lib/product-media.ts';
 import { productUpdate } from '../lib/product-update.ts';
@@ -423,6 +424,25 @@ export default async (request: Request) => {
       }
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
+  }
+  const commerceContext = url.pathname.match(/^\/v1\/admin\/(allegro|ebay)\/messaging-context$/);
+  if (commerceContext) {
+    if (request.method !== 'GET') return json({ error: 'Dozwolony jest tylko odczyt.' }, 405);
+    const threadId = url.searchParams.get('threadId') || '';
+    const offset = Number(url.searchParams.get('offset') || 0);
+    const conversationOffset = Number(url.searchParams.get('conversationOffset') || 0);
+    if (!/^[\w-]{1,256}$/.test(threadId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000
+      || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) return json({ error: 'Nieprawidłowe parametry rozmowy.' }, 400);
+    try {
+      if (commerceContext[1] === 'allegro') {
+        const service = new AllegroOAuth();
+        const owner = await resolveSharedAccountId(service, user.id, getMembers);
+        return json(await allegroCommerceContext(service, owner, threadId, offset));
+      }
+      const service = new EbayOAuth();
+      const owner = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await service.commerceContext(owner, threadId, conversationOffset, offset));
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać zamówień rozmówcy.' }, error instanceof AllegroError || error instanceof EbayError || error instanceof MessageContextError ? error.status : 502); }
   }
   if (url.pathname === '/v1/admin/allegro/messaging/recipient') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);

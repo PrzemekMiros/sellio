@@ -21,7 +21,6 @@ export default function MessageAttachments({ files, onChange, disabled, inputRef
       if (invalid) setError(invalid); else onChange(next);
     }} />
     {!hideButton && <Button htmlType="button" icon={<PaperClipOutlined />} disabled={disabled || files.length >= 5} onClick={() => input.current?.click()}>Dodaj zdjęcia</Button>}
-    <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>JPG lub PNG · maks. 5 zdjęć po 2 MB. Dodaj też treść wiadomości.</Typography.Text>
     {error && <Alert type="error" showIcon message={error} />}
     <Flex wrap gap={8} style={{ marginTop: files.length ? 8 : 0 }}>
       {files.map((file, index) => <div key={`${index}-${file.name}`} style={{ width: 110, minWidth: 0 }}>

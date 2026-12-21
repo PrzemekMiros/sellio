@@ -1,4 +1,6 @@
-import { readActiveListings } from './ebay-listings.ts';
+import { readActiveListings, readConversationListing } from './ebay-listings.ts';
+import { contextJson, ebayContextOrders, sameBuyer } from './message-commerce-context.ts';
+import type { MessageCommerceContext } from '../../src/lib/message-commerce-context.ts';
 import { getStore } from './app-store.ts';
 import { appOrigin } from './app-origin.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -164,6 +166,36 @@ export class EbayOAuth {
     const items = id ? data?.messages : data?.conversations;
     if (!Array.isArray(items) || !Number.isSafeInteger(data?.total) || data.total < 0 || items.length > 25) throw new EbayError('eBay zwrócił nieprawidłową listę wiadomości.', 502);
     return { data, account: { id: record.account.id, username: record.account.username }, offset: Number(offsetText) };
+  }
+  async commerceContext(userId: string, conversationId: string, conversationOffset = 0, offset = 0): Promise<MessageCommerceContext> {
+    // Read the authorized conversation page; never trust a buyer or listing ID supplied by the browser.
+    const page = await this.messagePage(userId, new URLSearchParams({ offset: String(conversationOffset) }));
+    const conversation = page.data.conversations.find((row: any) => row.conversationId === conversationId);
+    if (!conversation) throw new EbayError('Rozmowa zmieniła pozycję lub jest niedostępna. Odśwież listę rozmów.', 404);
+    const latest = conversation.latestMessage;
+    const buyer = sameBuyer(latest?.senderUsername, page.account.username) || sameBuyer(latest?.senderUsername, page.account.id)
+      ? latest?.recipientUsername : latest?.senderUsername;
+    if (typeof buyer !== 'string' || !buyer || sameBuyer(buyer, page.account.username) || sameBuyer(buyer, page.account.id)) throw new EbayError('Nie można ustalić kupującego tej rozmowy.');
+    const token = await this.activeToken(userId);
+    const result: MessageCommerceContext = { orders: [], products: [], warnings: [], nextOffset: null,
+      scope: 'Zamówienia tego kupującego z ostatnich 90 dni. eBay wiąże rozmowę z ofertą, nie z konkretnym zamówieniem.' };
+    if (offset === 0 && conversation.referenceType === 'LISTING' && /^\d{1,30}$/.test(conversation.referenceId || '')) {
+      try { result.products.push(await readConversationListing(this.fetcher, this.config.apiHost, token, conversation.referenceId, page.account.username)); }
+      catch { result.products.push({ id: conversation.referenceId, name: `Oferta ${conversation.referenceId}` }); result.warnings.push('Szczegóły produktu z rozmowy są niedostępne.'); }
+    }
+    try {
+      const since = new Date(Date.now() - 90 * 86400000).toISOString();
+      const query = new URLSearchParams({ limit: '200', offset: String(offset), filter: `creationdate:[${since}..]` });
+      const response = await this.fetcher(`${this.config.apiHost}/sell/fulfillment/v1/order?${query}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15000),
+      });
+      const data = await contextJson(response);
+      result.orders = ebayContextOrders(data, buyer);
+      const next = offset + data.orders.length;
+      if (next < data.total && next <= offset) throw new EbayError('Niepełna lista zamówień eBay.');
+      result.nextOffset = next < data.total ? next : null;
+    } catch (error) { result.warnings.push(error instanceof Error ? error.message : 'Nie udało się pobrać zamówień eBay.'); }
+    return result;
   }
   async activeListings(userId: string, offset = 0) {
     const token = await this.activeToken(userId);

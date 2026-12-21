@@ -33,6 +33,7 @@ test('live eBay inbox reads and replies, preserves failed drafts, prevents dupli
       return route.fulfill({ json: { account, total: 26, offset, conversations: [{ id: `c-${offset}`, title: offset ? 'Druga strona rozmów' : 'Zapytanie o dostawę', unread: 1, latest: message }] } });
     }
     if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();
@@ -116,6 +117,7 @@ for (const language of ['en', 'it']) test('live eBay retains the shared AI compo
       if (failTranslation) return route.fulfill({ status: 502, json: { error: 'Błąd tłumacza' } });
       return route.fulfill({ json: { text: translatedText, sourceLanguage: 'pl' } });
     }
+    if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();
@@ -189,6 +191,7 @@ test('production new-message form preserves failures, opens the sent conversatio
       return route.fulfill({ json: { account, total: conversations.length, offset: 0, conversations } });
     }
     if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();

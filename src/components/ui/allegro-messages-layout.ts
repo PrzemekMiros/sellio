@@ -94,6 +94,10 @@ export const messageLayout = {
   "am-reader-name": [
     "[&.ant-typography]:!m-0 [&.ant-typography]:!text-[14px] [&.ant-typography]:!leading-[20px]",
   ].join(' '),
+  "am-reply-status": [
+    "!inline-flex !w-fit !max-w-full !shrink-0 !items-center !m-0 !rounded-md !px-2 !py-1 !text-[12px] !font-medium !leading-[16px]",
+    "[&_.anticon]:text-[12px]",
+  ].join(' '),
   "am-reader-subtitle": [
     "text-[12px] leading-[18px] text-[var(--muted)]",
     "[&_img]:w-5 [&_img]:h-[18px] [&_img]:p-[2px] [&_img]:object-contain [&_img]:rounded-[3px] [&_img]:bg-[#fff] [&_img]:box-border",

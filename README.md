@@ -1,4 +1,4 @@
-# SellNexo OMS - Obsługa wszystkich kanałów sprzedaży w jednym miejscu
+# Sellnexo OMS - Obsługa wszystkich kanałów sprzedaży w jednym miejscu
 
 Panel do obsługi zamówień, ofert, stanów magazynowych i wysyłek.
 Zobacz [demonstrację interfejsu](https://sellnexo.pl/demo/).

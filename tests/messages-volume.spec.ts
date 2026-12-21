@@ -31,6 +31,7 @@ test('Allegro automatically loads all conversations and history, searches beyond
       const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
       return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
     }
+    if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();

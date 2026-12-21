@@ -6,7 +6,7 @@ import { messageLayout } from './ui/allegro-messages-layout';
 import { createPortal } from 'react-dom';
 import { Fragment, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Alert, Avatar, Badge, Button, Drawer, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Tag, Tooltip, Typography, theme } from 'antd';
-import { BulbOutlined, DownOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
+import { BulbOutlined, CheckCircleOutlined, ClockCircleOutlined, DownOutlined, LeftOutlined, MailOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import { isLocalAIEnvironment } from '../lib/local-ai';
 import { useTranslation } from './messages/useTranslation';
@@ -14,10 +14,11 @@ import { useReplyStatus } from './messages/useReplyStatus';
 import { messageNeedsReply } from '../lib/message-reply-status';
 import { messageRequest } from '../lib/message-attachments';
 import MessageAttachments from './messages/MessageAttachments';
+import MessageCommerceContext from './messages/MessageCommerceContext';
 import TranslatedMessage from './messages/TranslatedMessage';
 import { LanguageControls, ReplyTranslation } from './messages/TranslationControls';
 
-type Thread = { id: string; title?: string; latestMessageId?: string; lastMessageDateTime?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
+type Thread = { id: string; conversationOffset?: number; title?: string; latestMessageId?: string; lastMessageDateTime?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
 type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string }[] };
 const demoThreads: Thread[] = [
   { id: 'demo-1', interlocutor: { login: 'anna_kowalska' }, read: false },
@@ -62,6 +63,8 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const marketplaceName = isEbay ? 'eBay' : 'Allegro';
   const replyId = isEbay ? 'ebay-reply' : 'am-reply';
   const { token } = theme.useToken();
+  const replyRequiredTag = <Tag className={`am-reply-required ${messageLayout['am-reply-status']}`} bordered={false} icon={<ClockCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--warning) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--warning) 14%, var(--surface))' }} title="Ostatnią wiadomość wysłał klient — czeka na odpowiedź">Wymaga odpowiedzi</Tag>;
+  const repliedTag = <Tag className={`am-replied ${messageLayout['am-reply-status']}`} bordered={false} icon={<CheckCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--success) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--surface))' }}>Odpowiedziano</Tag>;
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
   const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
@@ -328,9 +331,12 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           <header className={`am-reader-heading ${messageLayout["am-reader-heading"]} flex shrink-0 items-center gap-3 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}>
             <Avatar className={`am-avatar ${messageLayout["am-avatar"]} am-reader-avatar`} style={{ fontSize: 14, color: 'var(--text)', backgroundColor: 'color-mix(in srgb,var(--accent) 10%,var(--surface))', border: '1px solid color-mix(in srgb,var(--accent) 20%,var(--border))' }} size={40}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
             <div className="am-reader-identity flex-1 flex flex-col gap-[5px]">
-              <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>{selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>
+                {replyStatus.needsReply(selected) === true && replyRequiredTag}
+              </div>
+              {selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
               <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}><img src={isEbay ? '/brands/ebay-logo.svg' : '/brands/allegro.ico'} alt="" aria-hidden="true" />{marketplaceName}</div>
-              {replyStatus.needsReply(selected) === true && <Tag color="warning" title="Ostatnią wiadomość wysłał klient">Wymaga odpowiedzi</Tag>}
             </div>
           </header>
           {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
@@ -343,6 +349,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         {awayFromLatest && <div className={`am-latest ${messageLayout["am-latest"]} relative h-0 [z-index:1] flex justify-center [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:[align-self:end]`}><Button size="small" icon={<DownOutlined aria-hidden="true" />} onClick={() => history.current?.scrollTo({ top: history.current.scrollHeight, behavior: 'smooth' })}>Do najnowszej wiadomości</Button></div>}
         <form className={`am-composer ${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
           <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
+            <MessageCommerceContext key={`${marketplace}:${selected.id}`} marketplace={marketplace} threadId={selected.id} conversationOffset={selected.conversationOffset} demo={preview || isLocalPreview()} />
             <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>Odpowiedź do {selected.interlocutor.login}</label>
             {isEbay && <LanguageControls state={translation} disabled={locked} />}
             <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId}  autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
@@ -366,7 +373,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       </div>
       <div className={`am-thread-list ${messageLayout["am-thread-list"]} flex flex-1 flex-col gap-2 min-h-0 overflow-auto p-3`} aria-busy={busy}>
         {busy && !loaded ? <div className={`am-loading ${messageLayout["am-loading"]} p-[24px_12px] grid gap-6`} role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : visible.map(thread => <button key={thread.id} className={`am-thread ${messageLayout["am-thread"]} relative flex shrink-0 w-full items-center gap-[10px] p-3`} disabled={locked} aria-pressed={selected?.id === thread.id} onClick={async () => { if (await load(0, thread)) setListOpen(false); }}>
-          <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} size={32}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1 flex-1 min-w-0`}><strong>{thread.interlocutor.login}</strong><span>{drafts[thread.id]?.trim() ? 'Szkic odpowiedzi' : thread.read ? `Rozmowa ${marketplaceName}` : 'Nieprzeczytana wiadomość'}</span><span>{replyStatus.needsReply(thread) === true ? <Tag color="warning" title="Ostatnią wiadomość wysłał klient">Wymaga odpowiedzi</Tag> : replyStatus.needsReply(thread) === false ? <Tag>Odpowiedziano</Tag> : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}</span></span>{!thread.read && <Badge color={token.colorPrimary} />}
+          <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} size={32}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1 flex-1 min-w-0`}><strong>{thread.interlocutor.login}</strong><span>{drafts[thread.id]?.trim() ? 'Szkic odpowiedzi' : thread.read ? `Rozmowa ${marketplaceName}` : 'Nieprzeczytana wiadomość'}</span><span>{replyStatus.needsReply(thread) === true ? replyRequiredTag : replyStatus.needsReply(thread) === false ? repliedTag : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}</span></span>{!thread.read && <Badge color={token.colorPrimary} />}
         </button>)}
         {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? (allAllegro ? 'Brak pasujących rozmów' : 'Brak pasujących rozmów na tej stronie') : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); setFilter('all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
       </div>
