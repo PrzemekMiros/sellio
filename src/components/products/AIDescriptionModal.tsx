@@ -68,7 +68,7 @@ function AIDescriptionModalContent() {
   const [mode, setMode] = useState<string>('edit');
   const [result, setResult] = useState<Descriptions | null>(null);
   const [notice, setNotice] = useState('');
-  const previewColumns = context?.additionalFields?.length ? { xs: 24, md: 12, lg: 6 } : { span: 24 };
+  const previewColumns = { span: 24 };
   const revision = useRef(0);
   const close = () => { revision.current++; setContext(null); };
   useEffect(() => {

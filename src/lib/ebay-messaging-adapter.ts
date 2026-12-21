@@ -1,5 +1,6 @@
 import { authenticatedFetch } from './auth';
 import type { EbayMessagePage } from './ebay-messages';
+import { messageRequest } from './message-attachments';
 
 // Adapt the live API to the shared conversation UI; demo data never enters this adapter.
 export async function ebayMessaging(path: string, init?: RequestInit) {
@@ -8,12 +9,13 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
   const offset = Number(new URLSearchParams(path.split('?')[1]).get('offset') || 0);
   const sending = init?.method === 'POST';
   if ((path === 'new' && !sending) || (sending && path !== 'new' && !conversationId)) throw new Error('Wybierz rozmowę lub odbiorcę eBay.');
-  const input = sending ? JSON.parse(String(init?.body)) : null;
+  const form = init?.body instanceof FormData ? init.body : null;
+  const input = sending ? form ? Object.fromEntries(form.entries()) : JSON.parse(String(init?.body)) : null;
   const query = new URLSearchParams({ type: 'FROM_MEMBERS', status: 'ACTIVE', offset: String(offset) });
   if (conversationId) query.set('conversationId', conversationId);
   const response = await authenticatedFetch(`/v1/admin/ebay/messages${sending ? '' : `?${query}`}`, {
-    ...init, signal: AbortSignal.timeout(45000),
-    ...(sending ? { body: JSON.stringify({ ...(path === 'new' ? { recipient: input.login } : { conversationId }), text: input.text }) } : {}),
+    ...init, signal: AbortSignal.timeout(form ? 150000 : 45000),
+    ...(sending ? messageRequest({ ...(path === 'new' ? { recipient: input.login } : { conversationId: conversationId! }), text: input.text }, form ? form.getAll('files') as File[] : []) : {}),
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || 'Nie udało się połączyć z eBay.');
@@ -34,6 +36,7 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
   return {
     threads: page.conversations!.map(conversation => ({
       id: conversation.id, title: conversation.title, read: conversation.unread === 0, latestMessageId: conversation.latest.id,
+      needsReply: conversation.latest.sender ? ![page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase()) : undefined,
       interlocutor: { login: [page.account.username, page.account.id].includes(conversation.latest.sender)
         ? conversation.latest.recipient : conversation.latest.sender },
     })), hasMore,

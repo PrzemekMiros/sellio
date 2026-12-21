@@ -32,6 +32,30 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('message attachments are uploaded under the resolved Allegro account for replies and new messages', async () => {
+  const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const id = '97dc0b60-2da4-4247-92ba-b748630ba0f6';
+  const delivered: any[] = [];
+  const apiMock = mock.method(AllegroOAuth.prototype, 'api', async (owner: string, path: string, init?: RequestInit) => {
+    assert.equal(owner, 'owner-1');
+    if (path.startsWith('/order/')) return Response.json({ buyer: { login: 'buyer' } });
+    if (path.startsWith('/messaging/message-attachments')) return Response.json({ id });
+    delivered.push(JSON.parse(String(init?.body)));
+    return Response.json({ id: 'sent-message', thread: { id: 't1' } }, { status: 201 });
+  });
+  try {
+    for (const suffix of ['threads/t1/messages', 'messages']) {
+      const body = new FormData();
+      body.set('text', 'Zdjęcie'); body.set('login', 'buyer'); body.set('orderId', id);
+      body.append('files', new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'photo.png', { type: 'image/png' }));
+      const result = await handler(new Request(`https://panel.example.com/v1/admin/allegro/messaging/${suffix}`, { method: 'POST', headers: { authorization: 'Bearer fixture' }, body }));
+      assert.equal(result.status, 201);
+    }
+    assert.deepEqual(delivered.map(item => item.attachments), [[{ id }], [{ id }]]);
+    assert.equal(delivered[1].recipient.login, 'buyer');
+  } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
+});
+
 test('eBay message reads require authentication, tenant access and the resolved account owner', async () => {
   const calls: string[] = [];
   const replies: unknown[] = [];
@@ -70,6 +94,11 @@ test('Allegro message pagination accepts later offsets and rejects unsafe page n
     assert.equal((await handler(request('15020'))).status, 200);
     for (const offset of ['-1', '1.2', 'NaN', '9007199254740992']) assert.equal((await handler(request(offset))).status, 400);
     assert.deepEqual(calls, [{ owner: 'owner-1', path: '/messaging/threads?limit=20&offset=15020' }]);
+    const statusRequest = (limit: string) => new Request(`https://panel.example.com/v1/admin/allegro/messaging/threads/t1/messages?limit=${limit}`, { headers: { authorization: 'Bearer fixture' } });
+    assert.equal((await handler(statusRequest('1'))).status, 200);
+    assert.deepEqual(calls.at(-1), { owner: 'owner-1', path: '/messaging/threads/t1/messages?limit=1&offset=0' });
+    for (const limit of ['0', '21', '-1', '1.2', 'NaN']) assert.equal((await handler(statusRequest(limit))).status, 400);
+    assert.equal(calls.length, 2);
   } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
 });
 

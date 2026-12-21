@@ -33,6 +33,10 @@ export function createContentUpdates(root: HTMLElement, api: (path?: string, ini
     for (const result of items) {
       const row = document.createElement('li');
       row.dataset.state = result.state;
+      row.dataset.offerName = result.name || `Oferta ${result.id}`;
+      row.dataset.offerId = result.id;
+      row.dataset.message = result.message;
+      if (result.jobId) row.dataset.jobId = result.jobId;
       row.textContent = `${result.name || `Oferta ${result.id}`} · Allegro ID: ${result.id} — ${result.message}`;
       popupResults.append(row);
     }

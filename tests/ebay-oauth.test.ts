@@ -36,6 +36,31 @@ const service = () => new EbayOAuth((async (url: string, init?: RequestInit) => 
   requests.push({ url, init }); return response(url, init);
 }) as typeof fetch);
 
+test('message attachments upload to eBay before sending and stop on upload failure', async () => {
+  const client = service();
+  await client.callback((await begin(client)).request);
+  requests = [];
+  const photo = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'photo.png', { type: 'image/png' });
+  response = async (url, init) => {
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
+    if (url.endsWith('/image/create_image_from_file')) {
+      assert.equal((init?.body as FormData).get('image') instanceof File, true);
+      assert.equal(((init?.body as FormData).get('image') as File).name, 'photo.png');
+      return Response.json({ imageUrl: 'https://i.ebayimg.com/photo.png' }, { status: 201 });
+    }
+    assert.equal(url, 'https://api.ebay.com/commerce/message/v1/send_message');
+    assert.deepEqual(JSON.parse(String(init?.body)).messageMedia, [{ mediaName: 'photo.png', mediaType: 'IMAGE', mediaUrl: 'https://i.ebayimg.com/photo.png' }]);
+    return Response.json({ messageId: 'sent-image', messageBody: 'Zdjęcie' }, { status: 201 });
+  };
+  assert.deepEqual(await client.reply('owner-1', { conversationId: 'c1', text: 'Zdjęcie' }, [photo]), { messageId: 'sent-image' });
+  assert.equal(requests.length, 2);
+  requests = [];
+  response = async () => Response.json({}, { status: 403 });
+  await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Zdjęcie' }, [photo]), /nie została wysłana/);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].url.endsWith('/image/create_image_from_file'));
+});
+
 test('deletion identifies all matching encrypted profiles, not another seller, and includes inspected versions', async () => {
   const client=service();
   await client.callback((await begin(client,'owner-1')).request);

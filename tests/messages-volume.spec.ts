@@ -9,6 +9,9 @@ test('Allegro automatically loads all conversations and history, searches beyond
   const offsets: Record<string, number[]> = {};
   const errors: string[] = [];
   let failHistory = true;
+  let failList = false;
+  let releaseRemaining!: () => void;
+  const remaining = new Promise<void>(resolve => { releaseRemaining = resolve; });
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
@@ -17,8 +20,13 @@ test('Allegro automatically loads all conversations and history, searches beyond
       expect(request.headers().authorization).toBe(`Bearer ${token}`);
       const offset = Number(url.searchParams.get('offset'));
       const id = url.pathname.match(/threads\/(t\d+)\/messages/)?.[1];
+      if (id && url.searchParams.get('limit') === '1') return route.fulfill({ json: { messages: [{ id: `${id}-latest`, text: 'Pytanie', createdAt: '2026-12-21T12:00:00Z', author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }] } });
       (offsets[id || 'threads'] ||= []).push(offset);
-      if (!id) return route.fulfill({ json: { threads: threads.slice(offset, offset + 20) } });
+      if (!id) {
+        if (offset === 20) await remaining;
+        if (offset === 20 && failList) return route.fulfill({ status: 503, json: { error: 'Błąd pobierania kolejnej partii.' } });
+        return route.fulfill({ json: { threads: threads.slice(offset, offset + 20) } });
+      }
       if (id === 't65' && offset === 20 && failHistory) { failHistory = false; return route.fulfill({ status: 503, json: { error: 'Nie udało się odczytać całej historii.' } }); }
       const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
       return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
@@ -30,13 +38,19 @@ test('Allegro automatically loads all conversations and history, searches beyond
   await page.goto('/admin/wiadomosci/allegro');
   await expect(page.getByLabel('Odpowiedź do klient_001')).toBeVisible();
   await expect(page.locator('.am-message')).toHaveCount(65);
-  expect(offsets.threads).toEqual([0, 20, 40, 60]);
+  await expect(page.getByText('Pobrano 20 rozmów. Pozostałe pobierają się w tle — możesz już odpowiadać.')).toBeVisible();
+  expect(offsets.threads).toEqual([0, 20]);
   expect(offsets.t1).toEqual([0, 20, 40, 60]);
   await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toHaveCount(0);
   await page.locator('#am-reply').fill('Niedokończona odpowiedź');
+  await expect(page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
+  await expect(drawer.locator('.am-thread')).toHaveCount(20);
+  releaseRemaining();
   await expect(drawer.locator('.am-thread')).toHaveCount(65);
+  expect(offsets.threads).toEqual([0, 20, 40, 60]);
+  await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
   await expect(drawer.getByRole('navigation', { name: 'Strony rozmów' })).toHaveCount(0);
   await drawer.locator('.ant-segmented-item-label').filter({ hasText: 'Szkice' }).click();
   await expect(drawer.locator('.am-thread')).toHaveCount(1);
@@ -58,5 +72,15 @@ test('Allegro automatically loads all conversations and history, searches beyond
   await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  failList = true;
+  await drawer.getByRole('button', { name: 'Odśwież listę rozmów' }).click();
+  await expect(drawer.getByRole('alert')).toContainText('Nie pobrano wszystkich rozmów.');
+  await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
+  failList = false;
+  await drawer.getByRole('button', { name: 'Odśwież listę rozmów' }).click();
+  await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy', exact: true }).fill('');
+  await expect(drawer.locator('.am-thread')).toHaveCount(65);
+  await expect(drawer.getByRole('alert')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

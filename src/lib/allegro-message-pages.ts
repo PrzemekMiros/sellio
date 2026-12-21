@@ -2,10 +2,11 @@
 export async function allAllegroMessagePages<T extends { id: string }>(
   readPage: (offset: number) => Promise<unknown>,
   field: 'threads' | 'messages',
-  onProgress?: (count: number) => void,
+  onProgress?: (count: number, rows: T[]) => void,
+  initialRows: T[] = [],
 ): Promise<T[]> {
-  const rows = new Map<string, T>();
-  for (let offset = 0; ; offset += 20) {
+  const rows = new Map<string, T>(initialRows.map(item => [item.id, item]));
+  for (let offset = initialRows.length; ; offset += 20) {
     const data = await readPage(offset) as Record<string, unknown> | null;
     const page = data?.[field];
     if (!Array.isArray(page) || page.length > 20 || page.some(item => !item || typeof item.id !== 'string' || !item.id)) {
@@ -13,7 +14,7 @@ export async function allAllegroMessagePages<T extends { id: string }>(
     }
     const before = rows.size;
     for (const item of page as T[]) if (!rows.has(item.id)) rows.set(item.id, item);
-    onProgress?.(rows.size);
+    onProgress?.(rows.size, [...rows.values()]);
     if (page.length < 20) return [...rows.values()];
     if (rows.size === before) throw new Error('Allegro powtarza tę samą stronę. Nie udało się pobrać całej listy wiadomości. Spróbuj ponownie.');
   }

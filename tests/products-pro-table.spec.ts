@@ -252,9 +252,22 @@ test('bulk deletion removes only successful products', async ({page}) => {
   await page.getByLabel('Filtruj produkty', {exact:true}).fill('Kurtka');
   await page.getByLabel('Zaznacz Kurtka A', {exact:true}).check();
   await page.getByLabel('Zaznacz Kurtka B', {exact:true}).check();
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name:'Akcje',exact:true}).click();
   await page.getByRole('menuitem', {name:'Usuń zaznaczone',exact:true}).click();
+  const confirmation = page.getByRole('dialog', { name: 'Usunąć z katalogu Sellio?', exact: true });
+  await expect(confirmation).toBeVisible();
+  await expect.poll(async () => {
+    const dialog = await confirmation.boundingBox();
+    const shell = await page.locator('.page-shell').boundingBox();
+    return Math.abs((dialog!.x + dialog!.width / 2) - (shell!.x + shell!.width / 2));
+  }).toBeLessThan(2);
+  expect(await page.evaluate(() => (window as any).catalogCalls.length)).toBe(0);
+  await confirmation.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(confirmation).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).catalogCalls.length)).toBe(0);
+  await page.getByRole('button', {name:'Akcje',exact:true}).click();
+  await page.getByRole('menuitem', {name:'Usuń zaznaczone',exact:true}).click();
+  await confirmation.getByRole('button', { name: 'Usuń z katalogu', exact: true }).click();
   await expect(page.getByRole('button', {name:'Kurtka A',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button', {name:'Kurtka B',exact:true})).toBeVisible();
   await expect(page.getByLabel('Zaznacz Kurtka B', {exact:true})).toBeChecked();

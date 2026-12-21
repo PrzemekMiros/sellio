@@ -24,3 +24,20 @@ test('failed or malformed later pages and repeating full pages never become a co
   await assert.rejects(allAllegroMessagePages(async offset => offset ? {} : { messages: first }, 'messages'), /nieprawidłową/);
   await assert.rejects(allAllegroMessagePages(async () => ({ threads: first }), 'threads'), /powtarza/);
 });
+
+test('background continuation starts after the visible first page and publishes deduplicated snapshots', async () => {
+  const first = Array.from({ length: 20 }, (_, i) => ({ id: String(i) }));
+  const offsets: number[] = [];
+  const snapshots: { id: string }[][] = [];
+  const result = await allAllegroMessagePages(async offset => {
+    offsets.push(offset);
+    return { threads: [first[19], { id: '20' }] };
+  }, 'threads', (count, rows) => {
+    assert.equal(count, rows.length);
+    snapshots.push(rows);
+  }, first);
+  assert.deepEqual(offsets, [20]);
+  assert.deepEqual(result, [...first, { id: '20' }]);
+  assert.deepEqual(snapshots, [result]);
+  assert.equal(first.length, 20);
+});

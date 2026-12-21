@@ -28,6 +28,7 @@ import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../sr
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
+import { readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } from '../lib/message-attachments.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -434,7 +435,8 @@ export default async (request: Request) => {
   if (url.pathname === '/v1/admin/allegro/messaging/messages') {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let payload: ReturnType<typeof newAllegroMessage>;
-    try { payload = newAllegroMessage(await request.json()); }
+    let files: File[] = [];
+    try { const input = await readMessageInput(request); payload = newAllegroMessage(input); files = input.files || []; }
     catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowa wiadomość.' }, 400); }
     try {
       const service = new AllegroOAuth();
@@ -442,7 +444,8 @@ export default async (request: Request) => {
       const buyer = await allegroMessageRecipient(service, accountId, payload.order.id);
       if (buyer.login !== payload.recipient.login) return json({ error: 'Odbiorca zamówienia zmienił się. Pobierz kupującego ponownie.' }, 409);
       payload.recipient.login = buyer.login;
-      const response = await service.api(accountId, '/messaging/messages', { method: 'POST', body: JSON.stringify(payload) });
+      const attachments = await uploadAllegroMessageFiles(service, accountId, files);
+      const response = await service.api(accountId, '/messaging/messages', { method: 'POST', body: JSON.stringify({ ...payload, ...(attachments.length ? { attachments } : {}) }) });
       const data = await response.json().catch(() => null);
       if (!response.ok) return json({ error: response.status === 403 ? 'Połącz ponownie konto Allegro, udzielając dostępu do Centrum wiadomości.' : response.status === 422 ? 'Allegro odrzuciło wiadomość. Sprawdź login kupującego i identyfikator jego zamówienia.' : 'Nie udało się wysłać wiadomości do Allegro.' }, response.status);
       if (!data) return json({ error: 'Brak potwierdzenia wysyłki. Sprawdź rozmowy przed ponowieniem.' }, 502);
@@ -459,17 +462,20 @@ export default async (request: Request) => {
       if (!Number.isSafeInteger(offset) || offset < 0) return json({ error: 'Nieprawidłowa strona.' }, 400);
       let init: RequestInit = {};
       if (request.method === 'POST') {
-        const body = await request.json();
+        const body = await readMessageInput(request);
         if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) return json({ error: 'Wpisz odpowiedź do 2000 znaków.' }, 400);
-        init = { method: 'POST', body: JSON.stringify({ text: body.text.trim() }) };
+        const attachments = await uploadAllegroMessageFiles(service, accountId, body.files);
+        init = { method: 'POST', body: JSON.stringify({ text: body.text.trim(), ...(attachments.length ? { attachments } : {}) }) };
       }
-      const path = '/messaging/threads' + (messaging[1] ? `/${messaging[1]}/messages` : '') + (request.method === 'GET' ? `?limit=20&offset=${offset}` : '');
+      const limit = Number(url.searchParams.get('limit') || 20);
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) return json({ error: 'Nieprawidłowy limit wiadomości.' }, 400);
+      const path = '/messaging/threads' + (messaging[1] ? `/${messaging[1]}/messages` : '') + (request.method === 'GET' ? `?limit=${limit}&offset=${offset}` : '');
       const response = await service.api(accountId, path, init);
       const data = await response.json().catch(() => null);
       if (!response.ok) return json({ error: response.status === 403 ? 'Brak uprawnień do wiadomości. Połącz ponownie konto Allegro w Integracjach, udzielając dostępu do Centrum wiadomości.' : 'Nie udało się obsłużyć wiadomości Allegro.' }, response.status);
       if (!data) return json({ error: 'Nieprawidłowa odpowiedź Allegro.' }, 502);
       return json(data, response.status);
-    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Błąd wiadomości Allegro.' }, error instanceof AllegroError ? error.status : 502); }
+    } catch (error) { return json({ error: error instanceof Error ? error.message : 'Błąd wiadomości Allegro.' }, error instanceof AllegroError || error instanceof MessageAttachmentError ? error.status : 502); }
   }
   if (url.pathname === '/v1/admin/mailbox') {
     try {
@@ -883,10 +889,10 @@ export default async (request: Request) => {
     try {
       const service = new EbayOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
-      if (request.method === 'POST') return json(await service.reply(accountId, await request.json().catch(() => null)), 201);
+      if (request.method === 'POST') { const input = await readMessageInput(request); return json(await service.reply(accountId, input, input.files), 201); }
       return json(ebayMessagePage(await service.messagePage(accountId, url.searchParams)));
     } catch (error) {
-      return json({ error: error instanceof EbayError || error instanceof AllegroError ? error.message : 'Nie udało się pobrać wiadomości eBay.' }, error instanceof EbayError || error instanceof AllegroError ? error.status : 503);
+      return json({ error: error instanceof EbayError || error instanceof AllegroError || error instanceof MessageAttachmentError ? error.message : 'Nie udało się obsłużyć wiadomości eBay.' }, error instanceof EbayError || error instanceof AllegroError || error instanceof MessageAttachmentError ? error.status : 503);
     }
   }
   if (['/v1/admin/ebay/status', '/v1/admin/ebay/connect', '/v1/admin/ebay/check', '/v1/admin/ebay/connection'].includes(url.pathname)) {
