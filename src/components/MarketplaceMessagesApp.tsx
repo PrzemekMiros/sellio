@@ -1,6 +1,6 @@
 import { messageLayout } from './ui/allegro-messages-layout';
 import { Badge, Button, ConfigProvider, Flex, Tabs, Tag, Tooltip, Typography } from 'antd';
-import { PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { LoadingOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from './ui/AdminAntProvider';
 import EbayMessages from './EbayMessages';
@@ -16,6 +16,7 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
   const [allegroBusy, setAllegroBusy] = useState(true);
   const [ebayBusy, setEbayBusy] = useState(true);
   const [allegroUnread, setAllegroUnread] = useState<number | null>(null);
+  const [allegroBackgroundCount, setAllegroBackgroundCount] = useState<number | null>(null);
   const [ebayUnread, setEbayUnread] = useState<number | null>(null);
   const [navigationHost, setNavigationHost] = useState<HTMLDivElement | null>(null);
   const accent = activeMarketplace === 'ebay' ? '#3668d8' : '#e34910';
@@ -60,6 +61,12 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
   const marketplaceTab = (name: string, logo: string, className: string, count: number | null) => <span className={`marketplace-tab-label ${messageLayout["marketplace-tab-label"]} inline-flex items-center gap-2 min-h-8 p-[4px_8px]`}><img className={`marketplace-tab-logo ${messageLayout["marketplace-tab-logo"]} ${className}`} src={logo} alt="" aria-hidden="true" /><span className={`marketplace-tab-name ${messageLayout["marketplace-tab-name"]}`}>{name}</span><Tooltip title={count === null ? 'Licznik dostępny po wczytaniu rozmów tego kanału.' : 'Nieodczytane rozmowy na pobranej liście.'}><Badge showZero count={count ?? '—'} overflowCount={999} /></Tooltip></span>;
   return <ConfigProvider theme={{ token: channelTokens, components: { Button: { colorLink: link, colorLinkHover: linkHover, colorLinkActive: linkActive }, Tabs: { horizontalItemPadding: '0', horizontalItemPaddingLG: '0', horizontalItemGutter: 12 }, Avatar: { colorTextPlaceholder: 'color-mix(in srgb,var(--text) 6%,var(--surface))', colorTextLightSolid: 'var(--text)', textFontSize: 12 }, Select: { activeBorderColor: accent, hoverBorderColor: accentHover, activeOutlineColor: `color-mix(in srgb, ${accent} 15%, transparent)` }, Segmented: { trackBg: 'color-mix(in srgb, var(--text) 3%, var(--surface))', itemSelectedBg: 'var(--surface)', itemSelectedColor: 'var(--text)', itemHoverBg: 'color-mix(in srgb, var(--text) 6%, var(--surface))' } } }}><section className={`messages-center ${messageLayout["messages-center"]} mt-[-16px] [@media(max-width:700px)]:mt-[-8px]`} data-marketplace={activeMarketplace} data-marketplace-messages aria-label="Wiadomości od klientów" style={{ minWidth: 0 }}>
     <Tabs activeKey={activeMarketplace} onChange={changeMarketplace} size="large" renderTabBar={(props, DefaultTabBar) => <div className={`am-channel-toolbar ${messageLayout["am-channel-toolbar"]} flex flex-wrap items-center gap-3 mb-3 p-[8px_12px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}><DefaultTabBar {...props} className="!m-0 !min-w-0 !flex-none max-[700px]:!basis-full before:!border-0 [&_.ant-tabs-ink-bar]:!hidden" />
+      {allegroBackgroundCount !== null && <Tooltip title={`Pobrano ${allegroBackgroundCount} rozmów. Pozostałe pobierają się w tle — możesz już odpowiadać.`}>
+        <span role="status" className="inline-flex min-w-0 items-center gap-2 text-xs text-[var(--muted)]" aria-label={`Allegro: pobrano ${allegroBackgroundCount} rozmów. Pobieranie pozostałych w tle.`}>
+          <LoadingOutlined spin aria-hidden="true" />
+          <span>Allegro: pobrano {allegroBackgroundCount} · pobieranie w tle</span>
+        </span>
+      </Tooltip>}
       {initialPreview && <div className={`am-demo-note ${messageLayout["am-demo-note"]} flex flex-1 min-w-0 items-center gap-2 min-h-6 [@media(max-width:700px)]:items-start`}><Tag bordered={false}>Demo</Tag><Typography.Text type="secondary">Przykładowe rozmowy. Odpowiedzi nie są wysyłane do klientów.</Typography.Text></div>}
       <ConfigProvider theme={{ components: { Button: {
         defaultBg: 'color-mix(in srgb,var(--text) 9%,var(--surface))',
@@ -72,7 +79,7 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
       <div className={`am-channel-navigation ${messageLayout["am-channel-navigation"]}`} ref={setNavigationHost} />
       {<Tooltip title="Nowa wiadomość"><Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={activeMarketplace === 'ebay' ? ebayBusy : allegroBusy} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openCompose()}>Nowa</Button></Tooltip>}
     </Flex></ConfigProvider></div>} items={[
-      { key: 'allegro', label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroUnread), children: <AllegroMessages initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onUnreadChange={setAllegroUnread} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
+      { key: 'allegro', label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroUnread), children: <AllegroMessages initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onUnreadChange={setAllegroUnread} onBackgroundCountChange={setAllegroBackgroundCount} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
       { key: 'ebay', label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayUnread), children: initialPreview ? <AllegroMessages marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onUnreadChange={setEbayUnread} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages onBusyChange={setEbayBusy} onUnreadChange={setEbayUnread} actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
     ]} />
   </section></ConfigProvider>;

@@ -38,7 +38,7 @@ test('Allegro automatically loads all conversations and history, searches beyond
   await page.goto('/admin/wiadomosci/allegro');
   await expect(page.getByLabel('Odpowiedź do klient_001')).toBeVisible();
   await expect(page.locator('.am-message')).toHaveCount(65);
-  await expect(page.getByText('Pobrano 20 rozmów. Pozostałe pobierają się w tle — możesz już odpowiadać.')).toBeVisible();
+  await expect(page.locator('.am-channel-toolbar').getByRole('status', { name: 'Allegro: pobrano 20 rozmów. Pobieranie pozostałych w tle.' })).toBeVisible();
   expect(offsets.threads).toEqual([0, 20]);
   expect(offsets.t1).toEqual([0, 20, 40, 60]);
   await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toHaveCount(0);

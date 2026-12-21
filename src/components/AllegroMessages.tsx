@@ -57,7 +57,7 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const noFiles: File[] = [];
 
 export type MessageActions = { openList: () => void; openCompose: () => void };
-export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onUnreadChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onUnreadChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
+export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onUnreadChange, onBackgroundCountChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onUnreadChange?: (count: number | null) => void; onBackgroundCountChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
   const isEbay = marketplace === 'ebay';
   const marketplaceName = isEbay ? 'eBay' : 'Allegro';
   const replyId = isEbay ? 'ebay-reply' : 'am-reply';
@@ -73,10 +73,13 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const requestsController = useRef(new AbortController());
   const listController = useRef(new AbortController());
   const [backgroundCount, setBackgroundCount] = useState<number | null>(null);
+  useEffect(() => { onBackgroundCountChange?.(backgroundCount); }, [backgroundCount, onBackgroundCountChange]);
+  useEffect(() => () => { onBackgroundCountChange?.(null); }, [onBackgroundCountChange]);
   const [backgroundError, setBackgroundError] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [draftFiles, setDraftFiles] = useState<Record<string, File[]>>({});
   const [newFiles, setNewFiles] = useState<File[]>([]);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
   const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false), [lookupRevision, setLookupRevision] = useState(0);
   const [query, setQuery] = useState(''), [filter, setFilter] = useState('all');
@@ -317,7 +320,6 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const dayLabel = (date: string) => new Date(date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
   return <section className={`am-page ${messageLayout["am-page"]} ${selected ? 'am-reading' : ''} ${preview ? messageLayout["am-demo"] + " am-demo" : ''}`} aria-label={`Wiadomości klientów ${marketplaceName}`}>
     {busy && loadingProgress && <Typography.Text role="status">{loadingProgress}</Typography.Text>}
-    {backgroundCount !== null && <Typography.Text role="status">Pobrano {backgroundCount} rozmów. Pozostałe pobierają się w tle — możesz już odpowiadać.</Typography.Text>}
     {backgroundError && <Alert showIcon type="warning" message={backgroundError} action={<Button onClick={() => void load(0)} disabled={locked}>Ponów pobieranie</Button>} />}
     {notice && notice.type !== 'success' && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
     <div className={`am-workspace ${messageLayout["am-workspace"]} grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] h-[max(640px,calc(100dvh_-_210px))] overflow-hidden`} aria-busy={locked}>
@@ -345,8 +347,8 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
             {isEbay && <LanguageControls state={translation} disabled={locked} />}
             <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId}  autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
             {isEbay && <ReplyTranslation state={translation} source={text} disabled={locked} setSource={setText} />}
-            <MessageAttachments files={files} onChange={setFiles} disabled={locked} />
-            <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} [position:sticky] bottom-0 mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{translation.needsTranslation ? translation.outgoing.length : text.length}/2000<span className="am-keyboard-hint [@media(max-width:700px)]:hidden"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Przygotuj szkic AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
+            <MessageAttachments files={files} onChange={setFiles} disabled={locked} inputRef={attachmentInput} hideButton />
+            <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} [position:sticky] bottom-0 mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{translation.needsTranslation ? translation.outgoing.length : text.length}/2000<span className="am-keyboard-hint [@media(max-width:700px)]:hidden"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<PaperClipOutlined />} disabled={locked || files.length >= 5} onClick={() => attachmentInput.current?.click()}>Dodaj zdjęcia</Button><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Przygotuj szkic AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
           </div>
         </form>
         {toolbarTarget && createPortal(<Flex gap={8}><Tooltip title="Poprzednia rozmowa"><Button size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /></Tooltip><Button size="middle" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)}>Następna rozmowa</Button><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => void load(0, selected)} /></Tooltip></Flex>, toolbarTarget)}

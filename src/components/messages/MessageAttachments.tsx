@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Alert, Button, Flex, Image, Typography } from 'antd';
 import { PaperClipOutlined } from '@ant-design/icons';
 import { messageFileError } from '../../lib/message-attachments';
 
-export default function MessageAttachments({ files, onChange, disabled }: { files: File[]; onChange: (files: File[]) => void; disabled: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
+export default function MessageAttachments({ files, onChange, disabled, inputRef, hideButton = false }: { files: File[]; onChange: (files: File[]) => void; disabled: boolean; inputRef?: RefObject<HTMLInputElement>; hideButton?: boolean }) {
+  const localInput = useRef<HTMLInputElement>(null);
+  const input = inputRef || localInput;
   const [previews, setPreviews] = useState<string[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -19,7 +20,7 @@ export default function MessageAttachments({ files, onChange, disabled }: { file
       const invalid = messageFileError(next);
       if (invalid) setError(invalid); else onChange(next);
     }} />
-    <Button htmlType="button" icon={<PaperClipOutlined />} disabled={disabled || files.length >= 5} onClick={() => input.current?.click()}>Dodaj zdjęcia</Button>
+    {!hideButton && <Button htmlType="button" icon={<PaperClipOutlined />} disabled={disabled || files.length >= 5} onClick={() => input.current?.click()}>Dodaj zdjęcia</Button>}
     <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>JPG lub PNG · maks. 5 zdjęć po 2 MB. Dodaj też treść wiadomości.</Typography.Text>
     {error && <Alert type="error" showIcon message={error} />}
     <Flex wrap gap={8} style={{ marginTop: files.length ? 8 : 0 }}>
