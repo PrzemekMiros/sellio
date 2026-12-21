@@ -8,7 +8,7 @@
   padding-bottom: 90px;
 }
 .features-section .section-intro {
-  margin-bottom: 48px;
+  margin-bottom: 0;
 }
 .feature-section,
 .feature-section.reversed {
@@ -40,7 +40,7 @@
 @media (min-width: 761px) {
   .feature-stack { display: grid; grid-auto-rows: 1fr; }
   .feature-section,
-  .feature-section.reversed { position: sticky; top: 24px; z-index: 1; scroll-margin-top: 24px; }
+  .feature-section.reversed { position: sticky; top: 44px; z-index: 1; scroll-margin-top: 44px; }
   .feature-section:nth-of-type(2) { z-index: 2; }
   .feature-section:nth-of-type(3) { z-index: 3; }
   .feature-section:nth-of-type(4) { z-index: 4; }
