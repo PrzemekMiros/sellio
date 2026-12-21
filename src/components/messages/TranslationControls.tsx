@@ -22,7 +22,7 @@ export function ReplyTranslation({ state, source, disabled, setSource }: { state
     {statusText && <div role="status" aria-live="polite" className={`am-translation-status ${messageLayout["am-translation-status"]} block`}>{statusText}</div>}
     {state.error && <Alert type="warning" showIcon message={state.error} action={<Button size="small" onClick={state.retry}>Ponów</Button>} />}
     {!!state.outgoing && !state.pending && !state.error && <>
-      <Typography.Text strong>Odpowiedź {state.targetLabel} do wysłania</Typography.Text>
+      <Typography.Text strong className="block mb-1">Odpowiedź {state.targetLabel} do wysłania</Typography.Text>
       <ReplyInput aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />
     </>}
   </div>;
