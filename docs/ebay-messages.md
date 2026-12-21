@@ -1,4 +1,4 @@
-# Pobieranie wiadomości eBay
+# Pobieranie wiadomości eBay i odpowiadanie
 
 `/admin/wiadomosci/ebay` korzysta z autoryzowanego endpointu
 `GET /v1/admin/ebay/messages`. Konto jest wybierane po stronie serwera spośród
@@ -23,7 +23,35 @@ Lista rozmów i treść są stronicowane po 25 pozycji. Panel pokazuje aktywne r
 rozmowy w szufladzie oraz poprzednią/następną rozmowę, również między stronami.
 API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wykonywania
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
-przeczytanej. Wysyłanie i zmiana statusów pozostają poza tym etapem.
+przeczytanej. Odpowiedź tekstową w istniejącej rozmowie można wysłać formularzem
+pod wiadomościami. Nowe rozmowy, wysyłanie załączników i zmiana statusów nie są obsługiwane.
+
+## Wysyłanie odpowiedzi
+
+`POST /v1/admin/ebay/messages` przyjmuje JSON `{ "conversationId": "…", "text": "…" }`.
+Konto jest rozstrzygane przez serwer w kontekście zalogowanego użytkownika i firmy,
+tak samo jak podczas odczytu. Wymagana jest zgoda `commerce.message`.
+Backend wywołuje `POST /commerce/message/v1/send_message` z `conversationId`
+i `messageText`; nie przyjmuje od klienta odbiorcy ani tokenów eBay.
+
+Treść musi zawierać od 1 do 2000 znaków. Po potwierdzeniu przez eBay panel czyści
+szkic, pokazuje sukces i ponownie pobiera rozmowę. Błąd zachowuje szkic.
+Szkice są osobne dla każdej rozmowy i pozostają tylko w pamięci otwartego panelu.
+Przycisk jest blokowany podczas wysyłania. Nie ma automatycznych ponowień wysyłki
+do eBay ani gwarancji deduplikacji między kartami przeglądarki.
+Po timeout lub niejednoznacznym błędzie sprawdź rozmowę w eBay przed ponowieniem.
+
+## Uruchomienie produkcyjne
+
+1. Wdróż razem backend i panel; migracja bazy nie jest potrzebna.
+2. Sprawdź konfigurację serwera: `EBAY_ENVIRONMENT=production`, `EBAY_CLIENT_ID`,
+   `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`, `EBAY_TOKEN_ENCRYPTION_KEY` oraz działającą bazę aplikacji.
+3. Jeśli konto ma już zgodę `commerce.message`, ponowne połączenie nie jest wymagane.
+   W przeciwnym razie połącz je ponownie w Integracjach.
+4. Otwórz Wiadomości → eBay, wybierz rozmowę, wpisz właściwą odpowiedź i kliknij
+   „Wyślij odpowiedź”. Sprawdź potwierdzenie oraz obecność wiadomości w eBay.
+5. HTTP 403 wymaga sprawdzenia dostępu aplikacji do Message API po stronie eBay.
+   Wdrożenie kodu nie nadaje tych uprawnień.
 
 Wiadomości nie są zapisywane w bazie, localStorage ani cache serwera. Odpowiedzi
 API mają `Cache-Control: no-store`. Po odłączeniu konta kolejne odczyty są blokowane.
@@ -31,9 +59,10 @@ Publiczne demo nadal korzysta z przykładowych rozmów, oddzielnie od panelu.
 
 ## Testy
 
-- `npm run test:ebay` — odczyt, uprawnienia, odświeżanie starszych tokenów, błędy API.
+- `npm run test:ebay` — odczyt, odpowiedzi, walidacja, uprawnienia, odświeżanie starszych tokenów, błędy API.
 - `npm run test:admin-api` — autoryzacja, firma, konto i brak publicznych zapisów.
 - `npx playwright test --config playwright.ebay-messages.config.ts` — widok panelu
   z kontrolowanym API, paginacja, komunikaty, bezpieczeństwo renderowania i mobile.
+  Dla zainstalowanego Chrome można ustawić `PLAYWRIGHT_CHANNEL=chrome`.
 
 Specyfikacja: https://developer.ebay.com/develop/api/spec/message_api.json

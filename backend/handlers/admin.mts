@@ -879,10 +879,11 @@ export default async (request: Request) => {
     } catch { return json({ error: 'Nie udało się obsłużyć szkiców eBay.' }, 503); }
   }
   if (url.pathname === '/v1/admin/ebay/messages') {
-    if (request.method !== 'GET') return json({ error: 'Dozwolony jest tylko odczyt wiadomości.' }, 405);
+    if (!['GET', 'POST'].includes(request.method)) return json({ error: 'Niedozwolona metoda.' }, 405);
     try {
       const service = new EbayOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (request.method === 'POST') return json(await service.reply(accountId, await request.json().catch(() => null)), 201);
       return json(ebayMessagePage(await service.messagePage(accountId, url.searchParams)));
     } catch (error) {
       return json({ error: error instanceof EbayError || error instanceof AllegroError ? error.message : 'Nie udało się pobrać wiadomości eBay.' }, error instanceof EbayError || error instanceof AllegroError ? error.status : 503);

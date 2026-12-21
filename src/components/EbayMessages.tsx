@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Card, Drawer, Empty, Flex, List, Pagination, Space, Spin, Tooltip, Typography } from 'antd';
+import { Alert, Badge, Button, Card, Drawer, Empty, Flex, Input, List, Pagination, Space, Spin, Tooltip, Typography } from 'antd';
 import { LeftOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,6 +27,30 @@ export default function EbayMessages({ onUnreadChange, actionsRef, toolbarTarget
   const [detail, setDetail] = useState<EbayMessagePage | null>(null);
   const [loading, setLoading] = useState(true), [reading, setReading] = useState(false);
   const [error, setError] = useState(''), [detailError, setDetailError] = useState('');
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const [notice, setNotice] = useState<{ id: string; type: 'success' | 'error'; text: string } | null>(null);
+  const draft = selected ? drafts[selected.id] || '' : '';
+  const sendReply = async () => {
+    if (!selected || !detail || sendingRef.current || !draft.trim() || draft.length > 2000) return;
+    const id = selected.id;
+    sendingRef.current = true; setSending(true); setNotice(null);
+    try {
+      const response = await authenticatedFetch('/v1/admin/ebay/messages', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId: id, text: draft }), signal: AbortSignal.timeout(45000),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'Nie udało się potwierdzić wysłania. Sprawdź rozmowę w eBay przed ponowną próbą.');
+      if (!data?.messageId) throw new Error('Nie udało się potwierdzić wysłania. Sprawdź rozmowę w eBay przed ponowną próbą.');
+      setDrafts(values => { const next = { ...values }; delete next[id]; return next; });
+      setNotice({ id, type: 'success', text: 'Odpowiedź została wysłana do eBay.' });
+      setMessagePage(1); setSelected(value => value?.id === id ? { ...value } : value);
+    } catch (cause) {
+      setNotice({ id, type: 'error', text: cause instanceof Error && cause.name === 'Error' ? cause.message : 'Nie udało się potwierdzić wysłania. Odśwież rozmowę i sprawdź wiadomości w eBay przed ponowną próbą.' });
+    } finally { sendingRef.current = false; setSending(false); }
+  };
 
   useEffect(() => {
     const controller = new AbortController(); let active = true;
@@ -53,6 +77,7 @@ export default function EbayMessages({ onUnreadChange, actionsRef, toolbarTarget
 
   const selectedIndex = list?.conversations?.findIndex(item => item.id === selected?.id) ?? -1;
   const navigate = (direction: -1 | 1) => {
+    if (sendingRef.current) return;
     const rows = list?.conversations || [];
     const next = rows[selectedIndex + direction];
     if (next) { setMessagePage(1); setSelected(next); }
@@ -63,19 +88,19 @@ export default function EbayMessages({ onUnreadChange, actionsRef, toolbarTarget
     {toolbarTarget && createPortal(<Flex gap={8} align="center">
       <Tooltip title="Poprzednia rozmowa"><Button aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={loading || reading || !list || (selectedIndex <= 0 && page === 1)} onClick={() => navigate(-1)} /></Tooltip>
       <Button icon={<RightOutlined aria-hidden="true" />} disabled={loading || reading || !list?.conversations?.length || (selectedIndex >= list.conversations.length - 1 && page * 25 >= list.total)} onClick={() => navigate(1)}>Następna rozmowa</Button>
-      <Tooltip title="Odśwież rozmowę"><Button type="text" aria-label="Odśwież rozmowę" icon={<ReloadOutlined />} loading={loading || reading} onClick={() => { pendingSelection.current = selected?.id || 'first'; setRevision(value => value + 1); }} /></Tooltip>
+      <Tooltip title="Odśwież rozmowę"><Button type="text" aria-label="Odśwież rozmowę" icon={<ReloadOutlined />} disabled={sending} loading={loading || reading} onClick={() => { pendingSelection.current = selected?.id || 'first'; setRevision(value => value + 1); }} /></Tooltip>
     </Flex>, toolbarTarget)}
     {error && <Alert type="error" showIcon message={error} action={<Button href="/admin/integracje#ebay-connection">Integracje eBay</Button>} />}
     <Drawer title="Wybierz rozmowę eBay" open={listOpen} onClose={() => setListOpen(false)} width={420} styles={{ wrapper: { maxWidth: '100vw' } }}>
         <List loading={loading} dataSource={list?.conversations || []} rowKey="id" locale={{ emptyText: error ? 'Lista rozmów jest niedostępna.' : 'Brak rozmów dla wybranych filtrów.' }} renderItem={conversation => <List.Item>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <Button type={selected?.id === conversation.id ? 'primary' : 'text'} block className="h-auto whitespace-normal text-left" aria-pressed={selected?.id === conversation.id} onClick={() => { setMessagePage(1); setSelected(conversation); setListOpen(false); }}><span className="min-w-0 break-words">{conversation.title}</span></Button>
+            <Button disabled={sending} type={selected?.id === conversation.id ? 'primary' : 'text'} block className="h-auto whitespace-normal text-left" aria-pressed={selected?.id === conversation.id} onClick={() => { setMessagePage(1); setSelected(conversation); setListOpen(false); }}><span className="min-w-0 break-words">{conversation.title}</span></Button>
             <Space wrap><Typography.Text type="secondary">{conversation.latest.sender}</Typography.Text>{conversation.unread > 0 && <Badge count={conversation.unread} title={`${conversation.unread} nieprzeczytanych`} />}</Space>
             <Typography.Paragraph ellipsis={{ rows: 2 }} className="m-0 break-words">{conversation.latest.text}</Typography.Paragraph>
             <Typography.Text type="secondary">{date(conversation.latest.createdAt)}</Typography.Text>
           </div>
         </List.Item>} />
-        {list && list.total > 25 && <Pagination simple current={page} pageSize={25} total={list.total} showSizeChanger={false} onChange={value => { pendingSelection.current = 'first'; setPage(value); }} />}
+        {list && list.total > 25 && <Pagination disabled={sending} simple current={page} pageSize={25} total={list.total} showSizeChanger={false} onChange={value => { pendingSelection.current = 'first'; setPage(value); }} />}
     </Drawer>
       <Card title={<span className="whitespace-normal break-words">{selected?.title || 'Treść rozmowy'}</span>} className="min-w-0">
         {detailError && <Alert type="error" showIcon message={detailError} action={<Button onClick={() => setSelected(value => value ? { ...value } : null)}>Ponów</Button>} />}
@@ -89,7 +114,13 @@ export default function EbayMessages({ onUnreadChange, actionsRef, toolbarTarget
           </List.Item>} />
           {detail.total > 25 && <Pagination simple current={messagePage} pageSize={25} total={detail.total} showSizeChanger={false} onChange={setMessagePage} />}
         </>}
-        <Typography.Paragraph type="secondary" className="mb-0 mt-4">Tryb odczytu. Otwarcie rozmowy nie zmienia jej statusu w eBay. Wysyłanie odpowiedzi nie jest jeszcze dostępne.</Typography.Paragraph>
+        {notice?.id === selected?.id && notice && <Alert className="mt-4" type={notice.type} showIcon message={notice.text} />}
+        {selected && <form className="mt-4 flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void sendReply(); }}>
+          <label htmlFor="ebay-reply">Odpowiedź w rozmowie: {selected.title}</label>
+          <Input.TextArea id="ebay-reply" value={draft} disabled={sending} maxLength={2000} showCount autoSize={{ minRows: 3, maxRows: 10 }} placeholder="Wpisz odpowiedź do klienta…" onChange={event => { const value = event.target.value; setDrafts(values => ({ ...values, [selected.id]: value })); }} />
+          <Button className="self-start" type="primary" htmlType="submit" loading={sending} disabled={!detail || reading || !draft.trim() || draft.length > 2000}>Wyślij odpowiedź</Button>
+        </form>}
+        <Typography.Paragraph type="secondary" className="mb-0 mt-4">Otwarcie rozmowy nie zmienia jej statusu w eBay. Szkic odpowiedzi jest przechowywany tylko do zamknięcia lub przeładowania panelu.</Typography.Paragraph>
       </Card>
   </section>;
 }

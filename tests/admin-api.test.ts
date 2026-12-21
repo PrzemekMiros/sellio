@@ -34,6 +34,8 @@ const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
 test('eBay message reads require authentication, tenant access and the resolved account owner', async () => {
   const calls: string[] = [];
+  const replies: unknown[] = [];
+  const replyMock = mock.method(EbayOAuth.prototype, 'reply', async (owner: string, input: unknown) => { replies.push({ owner, input }); return { messageId: 'sent-1' }; });
   const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
   const pageMock = mock.method(EbayOAuth.prototype, 'messagePage', async (owner: string) => {
     calls.push(owner); return { data: { conversations: [], total: 0 }, account: { id: 'seller', username: 'shop' }, offset: 0 };
@@ -46,9 +48,17 @@ test('eBay message reads require authentication, tenant access and the resolved 
     const result = await handler(new Request(endpoint, { headers: { authorization: 'Bearer fixture' } }));
     assert.equal(result.status, 200); assert.equal(result.headers.get('cache-control'), 'no-store');
     assert.deepEqual(calls, ['owner-1']);
-    assert.equal((await handler(new Request(endpoint, { method: 'POST', headers: { authorization: 'Bearer fixture' } }))).status, 405);
+    const body = JSON.stringify({ conversationId: 'c1', text: 'Odpowiedź', accountId: 'foreign' });
+    assert.equal((await handler(new Request(endpoint, { method: 'POST', body }))).status, 401);
+    assert.equal((await handler(new Request(endpoint, { method: 'POST', body, headers: { authorization: 'Bearer fixture', 'X-Organization-Id': 'foreign' } }))).status, 403);
+    assert.equal(replies.length, 0);
+    const sent = await handler(new Request(endpoint, { method: 'POST', body, headers: { authorization: 'Bearer fixture' } }));
+    assert.equal(sent.status, 201); assert.equal(sent.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await sent.json(), { messageId: 'sent-1' });
+    assert.deepEqual(replies, [{ owner: 'owner-1', input: JSON.parse(body) }]);
+    assert.equal((await handler(new Request(endpoint, { method: 'DELETE', headers: { authorization: 'Bearer fixture' } }))).status, 405);
     assert.equal(calls.length, 1);
-  } finally { statusMock.mock.restore(); pageMock.mock.restore(); }
+  } finally { statusMock.mock.restore(); pageMock.mock.restore(); replyMock.mock.restore(); }
 });
 
 test('product images upload for every catalog provider without contacting a shop', async () => {
