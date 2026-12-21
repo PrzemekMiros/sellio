@@ -1,4 +1,4 @@
-.sellio-pricing-section { padding: 92px 0 84px; background: #faf7f7; color: var(--ink); }
+.sellio-pricing-section { padding: 92px 0 84px; }
 .sellio-pricing-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 30px; }
 .sellio-pricing-heading .eyebrow { color: var(--accent); }
 .sellio-pricing-heading h2 { max-width: 850px; margin: 10px 0 12px; font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -1.8px; }

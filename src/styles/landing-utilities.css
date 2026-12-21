@@ -1,0 +1,6 @@
+/* Landing utilities without Preflight, preserving the existing public layout. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../components/landing/PricingCalculator.astro";
+@source "../pages/polityka-prywatnosci.astro";

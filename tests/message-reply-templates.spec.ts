@@ -4,7 +4,7 @@ test('reply picker inserts the chosen template, preserves drafts on cancel and f
   const apiRequests: string[] = [];
   page.on('request', request => { if (/\/(?:__local\/ai|v1\/admin)\//.test(request.url())) apiRequests.push(request.url()); });
   await page.goto('/demo/wiadomosci/ebay');
-  const insert = page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true });
+  const insert = page.getByRole('button', { name: 'Wstaw', exact: true });
   const source = page.locator('#ebay-reply');
   const dialog = page.getByRole('dialog', { name: 'Wybierz gotową odpowiedź' });
   await insert.click();

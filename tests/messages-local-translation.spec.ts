@@ -63,7 +63,7 @@ test('responder form configures local translation and AI drafts without browser 
     await expect(page.getByText(/Konfiguracja działa lokalnie/)).toBeVisible();
     expect(await page.evaluate(() => JSON.stringify({ local: localStorage, session: sessionStorage }))).not.toContain(key);
     await page.goto('/demo/wiadomosci/ebay');
-    await page.getByRole('button', { name: /Przygotuj szkic AI/ }).click();
+    await page.getByRole('button', { name: /Napisz z AI/ }).click();
     await expect(page.locator('#ebay-reply')).toHaveValue('Szacowany czas dostawy to ok 7 dni');
     await expect(page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania', exact: true })).toHaveValue('Estimated delivery time is about 7 days.');
     expect(calls.find(call => call.kind === 'draft')?.config).toEqual({ apiKey: key, model: 'test-model-2', responderPrompt: 'Pisz krótko.' });

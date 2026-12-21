@@ -10,36 +10,46 @@ const products = [
 ];
 ---
 <div class="catalog-demo" data-catalog-demo>
-  <aside class="catalog-sidebar" aria-hidden="true">
+  <aside class="catalog-sidebar" aria-label="Podgląd nawigacji panelu">
     <div class="catalog-logo"><b>s</b>sellnexo<span>.</span></div>
-    <div class="catalog-nav"><Icon name="dashboard" size={17} />Strona główna</div>
-    <div class="catalog-nav"><Icon name="bag" size={17} />Zamówienia</div>
-    <div class="catalog-nav active"><Icon name="box" size={17} />Produkty</div>
+    {[{name:'Strona główna',icon:'dashboard'}, {name:'Wiadomości',icon:'inbox'}, {name:'Zamówienia',icon:'bag'}, {name:'Pakowanie',icon:'box'}, {name:'Przesyłki',icon:'truck'}].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
+    <div class="catalog-nav active"><Icon name="box" size={17} />Produkty<span class="catalog-nav-arrow">⌃</span></div>
     <div class="catalog-subnav"><span class="active">Lista produktów</span><span>Kontrola magazynu</span><span>Automatyczne akcje</span><span>Import/Eksport</span><span>Ustawienia</span></div>
-    {[{ name: 'Analityka', icon: 'chart' }, { name: 'Integracje', icon: 'plug' }, { name: 'Model opisów AI', icon: 'bolt' }, { name: 'Pomoc i kontakt', icon: 'info' }].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
-    <div class="catalog-market">MARKETPLACE</div><div class="catalog-nav"><Icon name="tag" size={17} />Allegro</div>
+    {[{name:'Analityka',icon:'chart'}, {name:'Ustawienia',icon:'settings'}, {name:'Historia i logi',icon:'clock'}, {name:'Centrum zadań',icon:'clock'}, {name:'Pomoc i kontakt',icon:'info'}].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
+    <div class="catalog-market">Marketplace</div>
+    {[{name:'Allegro',icon:'tag'}, {name:'eBay',icon:'store'}, {name:'OLX',icon:'store'}].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
   </aside>
   <div class="catalog-main">
-    <div class="catalog-top"><span>Przestrzeń robocza <i>/</i> <strong>Lista produktów</strong></span><span class="catalog-demo-label">● <span>Wersja demonstracyjna</span></span><Icon name="sun" size={19} /></div>
+    <div class="catalog-top"><span>Przestrzeń robocza <i>/</i> <strong>Lista produktów</strong></span><span class="catalog-demo-label">● <span>Wersja demonstracyjna</span></span><span class="catalog-theme-icon"><Icon name="moon" size={17} /></span><strong class="catalog-account">Panel demonstracyjny</strong><span class="catalog-avatar">DEMO</span></div>
     <div class="catalog-card">
-      <div class="catalog-heading"><div><span class="catalog-eyebrow">KATALOG PRODUKTÓW</span><h3>Lista produktów</h3><p>Produkty ze wszystkich połączonych kanałów sprzedaży w jednym miejscu.</p></div><div class="catalog-store"><span>Magazyn</span><div>Wszystkie sklepy <span>⌄</span></div></div></div>
-      <div class="catalog-filters"><label class="catalog-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" aria-label="Filtruj przykładowe produkty po nazwie lub SKU" /></label><label class="catalog-sort">Sortowanie<select aria-label="Sortowanie przykładowych produktów"><option value="default">Domyślne</option><option value="asc">Cena rosnąco</option><option value="desc">Cena malejąco</option></select></label></div>
-      <div class="catalog-extra-filters"><select aria-label="Status produktów"><option value="">Wszystkie statusy</option><option value="active">Opublikowany</option></select><select aria-label="Dostępność produktów"><option value="">Każda dostępność</option><option value="available">Dostępne</option><option value="empty">Niedostępne</option></select></div>
-      <div class="catalog-toolbar"><label><input type="checkbox" data-select-all /> Zaznacz wszystko</label><span data-selection aria-live="polite">0 zaznaczonych</span><strong data-count aria-live="polite">6 produktów</strong></div>
+      <div class="catalog-filters">
+        <label class="catalog-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 5 5"/></svg><input type="search" placeholder="Filtruj produkty po nazwie lub SKU" aria-label="Filtruj przykładowe produkty po nazwie lub SKU" /></label>
+        <select aria-label="Magazyn produktów"><option>Wszystkie magazyny</option><option>WooCommerce · Sklep testowy</option></select>
+        <select aria-label="Status produktów"><option value="">Wszystkie statusy</option><option value="active">Aktywny</option><option value="draft">Szkic</option></select>
+        <select aria-label="Dostępność produktów"><option value="">Każda dostępność</option><option value="available">W magazynie</option><option value="empty">Brak w magazynie</option></select>
+      </div>
+      <div class="catalog-toolbar">
+        <span data-selection aria-live="polite">0 zaznaczonych</span>
+        <select data-actions aria-label="Akcje zaznaczonych produktów"><option value="">Akcje</option><option value="clear">Wyczyść zaznaczenie</option></select>
+        <div class="catalog-pagination"><strong data-count aria-live="polite">6 produktów</strong><span>Na stronę</span><select aria-label="Liczba produktów na stronie"><option>50</option><option>20</option></select><button type="button" disabled aria-label="Poprzednia strona">‹</button><span class="catalog-current-page" aria-current="page">1</span><button type="button" disabled aria-label="Następna strona">›</button></div>
+      </div>
       <div class="catalog-table-scroll" tabindex="0" role="region" aria-label="Przykładowa lista produktów - przewiń, aby zobaczyć wszystkie kolumny">
-        <table><thead><tr><th scope="col"><span class="sr-only">Wybór</span></th><th scope="col">NAZWA, SKU, ID</th><th scope="col">STAN</th><th scope="col">CENA</th><th scope="col">INTEGRACJE</th></tr></thead><tbody>
-          {products.map(product => <tr data-name={`${product.name} ${product.sku}`.toLocaleLowerCase('pl')} data-price={product.price}><td><input type="checkbox" data-product-check aria-label={`Zaznacz: ${product.name}`} /></td><td><div class="catalog-product"><span class="catalog-thumbnail" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke={product.color} stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={product.path} /></svg></span><div><strong>{product.name}</strong><small>ID {product.id} | SKU {product.sku}</small></div></div></td><td><strong>{product.stock} szt.</strong></td><td class="catalog-price"><strong>{product.price.toFixed(2)} PLN</strong></td><td><div class="catalog-badges"><span>WooCommerce</span><span>Aktywny</span></div></td></tr>)}
-        </tbody></table>
+        <table><colgroup><col style="width:38px" /><col /><col style="width:155px" /><col style="width:110px" /><col style="width:65px" /><col style="width:90px" /><col style="width:60px" /></colgroup>
+          <thead><tr><th scope="col"><input type="checkbox" data-select-all aria-label="Zaznacz wszystkie produkty" /></th><th scope="col">Produkt</th><th scope="col">Magazyn</th><th scope="col" class="catalog-price" aria-sort="none"><button type="button" data-sort>Cena <span aria-hidden="true">↕</span></button></th><th scope="col" class="catalog-stock">Stan</th><th scope="col">Status</th><th scope="col">Akcje</th></tr></thead>
+          <tbody>{products.map(product => <tr data-name={`${product.name} ${product.sku}`.toLocaleLowerCase('pl')} data-price={product.price}><td><input type="checkbox" data-product-check aria-label={`Zaznacz: ${product.name}`} /></td><td><div class="catalog-product"><span class="catalog-thumbnail" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 40 40" fill="none" stroke={product.color} stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={product.path} /></svg></span><div><strong>{product.name}</strong><small>SKU: {product.sku} · ID: {product.id}</small></div></div></td><td class="catalog-warehouse">WooCommerce · Sklep testowy</td><td class="catalog-price"><strong>{product.price.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})} PLN</strong></td><td class="catalog-stock">{product.stock}</td><td><span class="catalog-status">Aktywny</span></td><td><a class="catalog-row-action" href="/demo/produkty/lista" aria-label={`Otwórz katalog demonstracyjny: ${product.name}`}>•••</a></td></tr>)}</tbody>
+        </table>
         <p class="catalog-empty" hidden>Brak produktów pasujących do wyszukiwania.</p>
       </div>
     </div>
-    <div class="catalog-footnote">Przykładowe dane · Wypróbuj wyszukiwanie i sortowanie</div>
+    <div class="catalog-footnote"><span>Przykładowe dane · Wypróbuj wyszukiwanie i sortowanie</span><a href="/demo/produkty/lista">Otwórz panel demo →</a></div>
   </div>
 </div>
 <script>
   document.querySelectorAll<HTMLElement>('[data-catalog-demo]').forEach(root => {
     const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const sort = root.querySelector<HTMLSelectElement>('.catalog-sort select')!;
+    const sort = root.querySelector<HTMLButtonElement>('[data-sort]')!;
+    let direction = 0;
+    const status = root.querySelector<HTMLSelectElement>('[aria-label="Status produktów"]')!;
     const availability = root.querySelector<HTMLSelectElement>('[aria-label="Dostępność produktów"]')!;
     const body = root.querySelector('tbody')!;
     const rows = Array.from(body.querySelectorAll<HTMLTableRowElement>('tr'));
@@ -53,17 +63,23 @@ const products = [
       all.indeterminate = !all.checked && visible().some(row => checkbox(row).checked);
     }
     function filter() {
-      rows.forEach(row => row.hidden = !row.dataset.name!.includes(search.value.trim().toLocaleLowerCase('pl')) || availability.value === 'empty');
+      rows.forEach(row => row.hidden = !row.dataset.name!.includes(search.value.trim().toLocaleLowerCase('pl')) || availability.value === 'empty' || status.value === 'draft');
       root.querySelector('[data-count]')!.textContent = `Wyniki: ${visible().length}`;
       root.querySelector<HTMLElement>('.catalog-empty')!.hidden = visible().length > 0;
       selection();
     }
     search.addEventListener('input', filter);
     availability.addEventListener('change', filter);
-    sort.addEventListener('change', () => {
-      const ordered = [...rows];
-      if (sort.value !== 'default') ordered.sort((a, b) => (Number(a.dataset.price) - Number(b.dataset.price)) * (sort.value === 'asc' ? 1 : -1));
-      ordered.forEach(row => body.append(row));
+    status.addEventListener('change', filter);
+    root.querySelector<HTMLSelectElement>('[data-actions]')!.addEventListener('change', event => {
+      rows.forEach(row => checkbox(row).checked = false);
+      (event.target as HTMLSelectElement).value = '';
+      selection();
+    });
+    sort.addEventListener('click', () => {
+      direction = direction === 1 ? -1 : 1;
+      sort.closest('th')!.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+      [...rows].sort((a,b) => (Number(a.dataset.price)-Number(b.dataset.price))*direction).forEach(row=>body.append(row));
     });
     all.addEventListener('change', () => { visible().forEach(row => checkbox(row).checked = all.checked); selection(); });
     rows.forEach(row => checkbox(row).addEventListener('change', selection));

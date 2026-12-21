@@ -164,11 +164,11 @@ for (const language of ['en', 'it']) test('live eBay retains the shared AI compo
   await expect(page.getByRole('link', { name: 'photo.jpg' })).toHaveAttribute('href', 'https://i.ebayimg.com/photo.jpg');
   await page.locator('.am-message').first().getByRole('button', { name: 'Pokaż oryginał' }).click();
   await expect(page.locator('.am-history')).toContainText(incoming.text);
-  await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+  await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
   await expect(page.locator('#ebay-reply')).toHaveValue(/Dziękuję za wiadomość/);
   expect(sends).toEqual([]);
-  await page.getByRole('button', { name: 'Przygotuj szkic AI' }).click();
+  await page.getByRole('button', { name: 'Napisz z AI', exact: true }).click();
   await expect(page.locator('#ebay-reply')).toHaveValue('Sprawdzę termin dostawy.');
   expect(aiRequests).toEqual([{ recipient: 'buyer', messages: [{ author: 'buyer', text: incoming.text }, { author: 'test-shop', text: own.text }] }]);
   expect(sends).toEqual([]);
@@ -270,7 +270,7 @@ test('Italian selection persists and all demo templates translate locally before
   await expect(page.getByText('Piszesz po polsku · Klient otrzyma po włosku')).toHaveCount(0);
   await expect(page.locator('.am-language-controls [title="Język: Włoski"]')).toBeVisible();
   for (const template of replyTemplates) {
-    await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+    await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
     await page.getByRole('dialog', { name: 'Wybierz gotową odpowiedź' }).getByRole('button').filter({ hasText: template.title }).click();
     await expect(page.getByRole('textbox', { name: 'Odpowiedź po włosku do wysłania' })).toHaveValue(template.translations.it);
   }
@@ -288,8 +288,8 @@ test('shared demo inbox still translates locally and never sends marketplace mes
   page.on('request', request => { if (/\/v1\/admin\/(ai|allegro|ebay)\//.test(request.url())) remote.push(request.url()); });
   await page.goto('/demo/wiadomosci/ebay');
   await expect(page.locator('.am-language-controls .am-language-badge').last()).toHaveText('EN');
-  await expect(page.getByRole('button', { name: 'Przygotuj szkic AI' })).toBeVisible();
-  await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Napisz z AI', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
   await expect(page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' })).toHaveValue(/Thank you/);
   await page.locator('#ebay-reply').press('Control+Enter');

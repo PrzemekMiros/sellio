@@ -31,7 +31,8 @@
 
 /* Brand palette applies only to the dark administration shell. */
 :root[data-theme="dark"]:has(body.admin-panel),
-:root body.admin-panel .sidebar {
+:root body.admin-panel .sidebar,
+.product-preview.preview-dashboard .catalog-sidebar {
   /* Slate surfaces separate cards from the shell; orange remains the brand accent. */
   --ink: #0d1017;
   --page-background: #171f2d;
@@ -52,8 +53,6 @@
 
 /* Public light surfaces use the same palette roles without redefining them in page styles. */
 .product-preview.preview-dashboard .catalog-main,
-.sellio-pricing-result,
-.sellio-plan-card,
 .integrations-section,
 .public-content-light,
 .entry-paper,

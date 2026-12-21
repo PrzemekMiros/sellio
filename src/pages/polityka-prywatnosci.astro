@@ -1,15 +1,16 @@
 ---
 import GuideLayout from '../layouts/GuideLayout.astro';
+import '../styles/landing-utilities.css';
 ---
 <GuideLayout title="Polityka prywatności" description="Informacje o przetwarzaniu danych osobowych w Sellnexo, ochronie prywatności, przechowywaniu danych i prawach użytkowników.">
-  <header class="privacy-hero container">
+  <header class="privacy-hero container !py-12 max-[760px]:!py-8">
     <span class="guide-kicker">SELLNEXO · PRYWATNOŚĆ</span>
     <h1>Polityka prywatności</h1>
     <p>Dowiedz się, jak wykorzystujemy dane podczas korzystania z Sellnexo i jak skontaktować się w sprawie swojej prywatności.</p>
   </header>
   <div class="privacy-paper">
-    <div class="privacy-layout">
-      <nav class="privacy-toc" aria-label="Spis treści polityki prywatności">
+    <div class="privacy-layout container !py-12 max-[760px]:!py-8">
+      <nav class="privacy-toc !py-0 !top-8 max-h-[calc(100vh-4rem)] overflow-y-auto [border-width:0_1px_0_0] border-solid border-[color-mix(in_srgb,var(--ink)_12%,var(--paper))] pr-6" aria-label="Spis treści polityki prywatności">
         <p class="privacy-toc-title">Na tej stronie</p>
         <ol>
           <li><a href="#administrator">Administrator i kontakt</a></li>
@@ -39,7 +40,7 @@ import GuideLayout from '../layouts/GuideLayout.astro';
           <li><a href="#zmiany">Zmiany polityki</a></li>
         </ol>
       </details>
-      <article class="privacy-content">
+      <article class="privacy-content !p-0 max-w-[78ch]">
       <p class="privacy-date">Ostatnia aktualizacja: 6 grudnia 2026 r.</p>
       <h2 id="administrator">1. Administrator danych i kontakt</h2>
       <p>Administratorem danych osobowych użytkowników serwisu sellnexo.pl jest <strong>Przemysław Miros, Sellnexo</strong>. W sprawach związanych z przetwarzaniem danych i realizacją swoich praw możesz skontaktować się:</p>
@@ -111,7 +112,7 @@ import GuideLayout from '../layouts/GuideLayout.astro';
   .privacy-hero h1 { font-size:clamp(36px,5vw,64px); line-height:1.12; letter-spacing:-2px; margin:24px 0; }
   .privacy-hero p { max-width:720px; color:var(--muted); line-height:1.8; }
   .privacy-paper { background:var(--paper); color:var(--ink); }
-  .privacy-layout { width:min(1120px, calc(100% - 64px)); margin:0 auto; display:grid; grid-template-columns:220px minmax(0,860px); gap:56px; align-items:start; }
+  .privacy-layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:64px; align-items:start; }
   .privacy-toc { position:sticky; top:24px; padding:24px 0; font-size:13px; }
   .privacy-toc-title { margin:0 0 16px; color:var(--ink); font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
   .privacy-toc ol { margin:0; padding:0 0 0 18px; color:color-mix(in srgb,var(--ink) 62%,var(--paper)); }
@@ -126,7 +127,8 @@ import GuideLayout from '../layouts/GuideLayout.astro';
   .privacy-content li { margin-bottom:12px; }
   .privacy-content a { color:inherit; text-decoration:underline; text-underline-offset:4px; }
   .privacy-content a:hover { text-decoration-thickness:2px; }
-  .privacy-date { font-size:13px; }
-  @media(max-width:900px) { .privacy-layout { grid-template-columns:200px minmax(0,1fr); gap:32px; } }
-  @media(max-width:600px) { .privacy-hero { padding-block:40px 48px; }.privacy-layout { display:block; width:min(100% - 32px, 680px); }.privacy-toc { display:none; }.privacy-toc-mobile { display:block; margin-top:24px; border:1px solid color-mix(in srgb,var(--ink) 16%,var(--paper)); border-radius:10px; padding:16px; }.privacy-toc-mobile summary { cursor:pointer; color:var(--ink); font-size:14px; font-weight:700; }.privacy-toc-mobile ol { margin:16px 0 0; padding-left:20px; color:color-mix(in srgb,var(--ink) 68%,var(--paper)); }.privacy-toc-mobile li { margin-bottom:8px; line-height:1.45; }.privacy-content { padding:32px 0 56px; }.privacy-hero h1 { letter-spacing:-1px; } }
+  .privacy-date { font-size:13px; color:color-mix(in srgb,var(--ink) 65%,var(--paper)); }
+  .privacy-date + h2 { margin-top:24px; }
+  @media(max-width:1050px) { .privacy-layout { grid-template-columns:220px minmax(0,1fr); gap:32px; } }
+  @media(max-width:760px) { .privacy-hero { padding-block:40px 48px; }.privacy-layout { display:block; gap:24px; }.privacy-toc { display:none; }.privacy-toc-mobile { display:block; margin:0 0 28px; border:1px solid color-mix(in srgb,var(--ink) 16%,var(--paper)); border-radius:10px; padding:16px; }.privacy-toc-mobile summary { cursor:pointer; color:var(--ink); font-size:14px; font-weight:700; }.privacy-toc-mobile ol { margin:16px 0 0; padding-left:20px; color:color-mix(in srgb,var(--ink) 68%,var(--paper)); }.privacy-toc-mobile li { margin-bottom:8px; line-height:1.45; }.privacy-content { padding:32px 0 56px; }.privacy-hero h1 { letter-spacing:-1px; } }
 </style>

@@ -56,7 +56,7 @@ test('demo filters conversations, preserves drafts and simulates messages withou
   await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
   await page.getByRole('button', { name: /anna_kowalska/ }).click();
   const sentBeforeAI = await page.locator('.am-message-own').count();
-  await page.getByRole('button', { name: 'Przygotuj szkic AI' }).click();
+  await page.getByRole('button', { name: 'Napisz z AI' }).click();
   await expect(page.locator('.am-message-own')).toHaveCount(sentBeforeAI);
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toHaveValue(/Dziękuję za wiadomość/);
   await expect(page.getByText('AI przygotowało szkic. Sprawdź treść przed wysłaniem.')).toBeVisible();
