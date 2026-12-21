@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Alert, Button, Flex, Image, Typography } from 'antd';
-import { PaperClipOutlined } from '@ant-design/icons';
+import { CloseOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { messageFileError } from '../../lib/message-attachments';
 
 export default function MessageAttachments({ files, onChange, disabled, inputRef, hideButton = false }: { files: File[]; onChange: (files: File[]) => void; disabled: boolean; inputRef?: RefObject<HTMLInputElement>; hideButton?: boolean }) {
@@ -24,9 +24,11 @@ export default function MessageAttachments({ files, onChange, disabled, inputRef
     {error && <Alert type="error" showIcon message={error} />}
     <Flex wrap gap={8} style={{ marginTop: files.length ? 8 : 0 }}>
       {files.map((file, index) => <div key={`${index}-${file.name}`} style={{ width: 110, minWidth: 0 }}>
-        {previews[index] && <Image src={previews[index]} alt={file.name} width={100} height={72} style={{ objectFit: 'cover' }} />}
+        <div className="relative w-[100px] h-[72px]">
+          {previews[index] && <Image src={previews[index]} alt={file.name} width={100} height={72} style={{ objectFit: 'cover' }} />}
+          <Button size="small" shape="circle" htmlType="button" className="!absolute !-top-1 !-right-1 z-[1] !size-6 !min-w-6 !p-0 !border-0 !bg-[#f5222d] !text-white hover:!bg-[#cf1322] disabled:!opacity-50" icon={<CloseOutlined aria-hidden="true" />} disabled={disabled} title="Usuń załącznik" aria-label={`Usuń załącznik ${file.name}`} onClick={() => onChange(files.filter((_, position) => position !== index))} />
+        </div>
         <Typography.Text ellipsis title={file.name} style={{ display: 'block' }}>{file.name}</Typography.Text>
-        <Button size="small" htmlType="button" disabled={disabled} aria-label={`Usuń załącznik ${file.name}`} onClick={() => onChange(files.filter((_, position) => position !== index))}>Usuń</Button>
       </div>)}
     </Flex>
   </div>;
