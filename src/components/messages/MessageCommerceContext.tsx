@@ -42,13 +42,13 @@ export default function MessageCommerceContext({ marketplace, threadId, conversa
     </div>;
   }
   return <section aria-label="Zamówienia i produkty rozmówcy" className="am-commerce-context" style={{ minWidth: 0 }}>
-    <Collapse size="small" defaultActiveKey={['context']} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
+    <Collapse size="small" defaultActiveKey={marketplace === 'ebay' ? [] : ['context']} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
       <div style={{ maxHeight: 280, overflow: 'auto', overflowWrap: 'anywhere' }}>
         {busy && !data && <Skeleton active title={false} paragraph={{ rows: 2 }} />}
         {error && <Alert type="error" showIcon message={error} action={<Button htmlType="button" size="small" onClick={() => void load()}>Ponów</Button>} />}
         {data && <>
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>{data.scope}</Typography.Paragraph>
-          {data.products.length > 0 && <div><Typography.Text strong>Produkty z rozmowy</Typography.Text>{data.products.map(product)}</div>}
+          {data.products.length > 0 && <div>{marketplace !== 'ebay' && <Typography.Text strong>Produkty z rozmowy</Typography.Text>}{data.products.map(product)}</div>}
           {data.orders.map(order => <div key={order.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 12 }}>
             <Typography.Text strong>Zamówienie {order.id}</Typography.Text>
             <div style={{ marginTop: 4 }}>{order.related && <Tag color="blue">Z rozmowy</Tag>}{order.status && <Tag>{statuses[order.status] || order.status}</Tag>}<Typography.Text type="secondary">{date(order.createdAt)}</Typography.Text></div>

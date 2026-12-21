@@ -88,7 +88,6 @@ export const messageLayout = {
     "text-center",
   ].join(' '),
   "am-reader-heading": [
-    "box-border [border-bottom:1px_solid_var(--border)]",
     "[&_>_div]:min-w-0 [&_>_div]:[overflow-wrap:anywhere]",
   ].join(' '),
   "am-reader-name": [

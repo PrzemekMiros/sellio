@@ -178,7 +178,7 @@ export class EbayOAuth {
     if (typeof buyer !== 'string' || !buyer || sameBuyer(buyer, page.account.username) || sameBuyer(buyer, page.account.id)) throw new EbayError('Nie można ustalić kupującego tej rozmowy.');
     const token = await this.activeToken(userId);
     const result: MessageCommerceContext = { orders: [], products: [], warnings: [], nextOffset: null,
-      scope: 'Zamówienia tego kupującego z ostatnich 90 dni. eBay wiąże rozmowę z ofertą, nie z konkretnym zamówieniem.' };
+      scope: 'Zamówienia tego kupującego z ostatnich 90 dni.' };
     if (offset === 0 && conversation.referenceType === 'LISTING' && /^\d{1,30}$/.test(conversation.referenceId || '')) {
       try { result.products.push(await readConversationListing(this.fetcher, this.config.apiHost, token, conversation.referenceId, page.account.username)); }
       catch { result.products.push({ id: conversation.referenceId, name: `Oferta ${conversation.referenceId}` }); result.warnings.push('Szczegóły produktu z rozmowy są niedostępne.'); }
@@ -254,32 +254,57 @@ export class EbayOAuth {
   async inventoryOffers(userId: string, offset = 0) {
     const token = await this.activeToken(userId);
     const get = async (path: string) => {
-      const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
-      if (response.status === 404 && path.startsWith('offer?')) {
-        const body = await response.json().catch(() => null);
-        if (body?.errors?.some((error: { errorId?: number }) => error.errorId === 25713)) return { offers: [] };
+      let response: Response;
+      try {
+        response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+      } catch { throw new EbayError('eBay nie odpowiedział podczas pobierania Inventory. Spróbuj ponownie.', 504); }
+      if (response.status === 204) return { inventoryItems: [], offers: [], total: 0 };
+      const body = await response.json().catch(() => null);
+      if (response.status === 404 && path.startsWith('offer?')
+        && body?.errors?.length && body.errors.every((error: { errorId?: number }) => error.errorId === 25713)) return { offers: [], total: 0 };
+      if (!response.ok) {
+        if (response.status === 429) throw new EbayError('Limit eBay. Spróbuj ponownie później.', 429);
+        if ([401, 403].includes(response.status)) throw new EbayError('eBay odmówił dostępu do Inventory. Połącz konto ponownie w Integracjach z uprawnieniem sell.inventory.', 409);
+        const codes = (Array.isArray(body?.errors) ? body.errors : []).map((error: { errorId?: number }) => error.errorId).filter(Number.isSafeInteger).slice(0, 3);
+        throw new EbayError(`Nie udało się pobrać ofert eBay (HTTP ${response.status}${codes.length ? `, kod ${codes.join(', ')}` : ''}).`, 502);
       }
-      if (!response.ok) throw new EbayError(response.status === 429 ? 'Limit eBay. Spróbuj ponownie później.' : 'Nie udało się pobrać ofert eBay.', response.status === 401 ? 409 : 502);
-      return response.json();
+      if (!body || typeof body !== 'object') throw new EbayError('eBay zwrócił nieprawidłową odpowiedź Inventory.', 502);
+      return body;
     };
     const page = await get(`inventory_item?limit=20&offset=${offset}`);
-    const offers: any[] = [];
     const items = page.inventoryItems || [];
-    for (let start = 0; start < items.length; start += 4) {
-      const groups = await Promise.all(items.slice(start, start + 4).map(async (item: any) => {
-        const rows: any[] = [];
-        let offerOffset = 0;
-        while (true) {
-          const result = await get(`offer?sku=${encodeURIComponent(item.sku)}&limit=200&offset=${offerOffset}`);
-          for (const offer of result.offers || []) rows.push({ id: offer.offerId, listingId: offer.listing?.listingId, sku: item.sku, name: item.product?.title || item.sku, description: item.product?.description || '', quantity: offer.availableQuantity ?? 0, price: Number(offer.pricingSummary?.price?.value || 0), currency: offer.pricingSummary?.price?.currency || '', status: offer.status === 'PUBLISHED' ? 'active' : 'draft', remote: true, imageUrl: item.product?.imageUrls?.[0] });
-          offerOffset += result.offers?.length || 0;
-          if (offerOffset >= (result.total || 0)) break;
-          if (!result.offers?.length) throw new EbayError('Niekompletna lista ofert eBay.');
-        }
-        return rows;
-      }));
-      offers.push(...groups.flat());
+    if (!Array.isArray(items) || !Number.isSafeInteger(page.total) || page.total < 0 || (offset < page.total && !items.length)) {
+      throw new EbayError('Niekompletna lista produktów Inventory.');
     }
+    const groups: any[][] = new Array(items.length);
+    let nextItem = 0;
+    let stopped = false;
+    // A worker immediately picks up the next SKU instead of waiting for the slowest
+    // request in each group of four. Keep the provider concurrency bounded.
+    const workers = Array.from({ length: Math.min(4, items.length) }, async () => {
+      while (!stopped && nextItem < items.length) {
+        const index = nextItem++;
+        const item = items[index];
+        const rows: any[] = [];
+        let offerPage = 0;
+        try {
+          while (true) {
+            const result = await get(`offer?sku=${encodeURIComponent(item.sku)}&limit=100&offset=${offerPage}`);
+            if (!Array.isArray(result.offers)) throw new EbayError('Niekompletna lista ofert eBay.');
+            for (const offer of result.offers) rows.push({ id: offer.offerId, listingId: offer.listing?.listingId, sku: item.sku, name: item.product?.title || item.sku, description: '', quantity: offer.availableQuantity ?? 0, price: Number(offer.pricingSummary?.price?.value || 0), currency: offer.pricingSummary?.price?.currency || '', status: offer.status === 'PUBLISHED' ? 'active' : 'draft', remote: true, imageUrl: item.product?.imageUrls?.[0] });
+            if (rows.length >= (result.total ?? rows.length)) break;
+            if (!result.offers.length || offerPage >= 999) throw new EbayError('Niekompletna lista ofert eBay.');
+            // getOffers uses page numbers, unlike getInventoryItems' record offsets.
+            offerPage++;
+          }
+          groups[index] = rows;
+        } catch (error) { stopped = true; throw error; }
+      }
+    });
+    const results = await Promise.allSettled(workers);
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed?.status === 'rejected') throw failed.reason;
+    const offers = groups.flat();
     return { offers, total: page.total || 0, nextOffset: offset + (page.inventoryItems?.length || 0), environment: this.config.environment };
   }
   async check(userId: string) {

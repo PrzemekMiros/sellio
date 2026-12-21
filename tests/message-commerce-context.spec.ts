@@ -35,6 +35,10 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: shows purch
   });
   await page.goto(`/admin/wiadomosci/${marketplace}`);
   const context = page.getByRole('region', { name: 'Zamówienia i produkty rozmówcy' });
+  if (marketplace === 'ebay') {
+    await expect(context.getByRole('button', { name: 'Zamówienia i produkty' })).toHaveAttribute('aria-expanded', 'false');
+    await context.getByRole('button', { name: 'Zamówienia i produkty' }).click();
+  }
   await expect(context.getByText('Chwilowy błąd zamówień')).toBeVisible();
   await expect(page.getByLabel('Odpowiedź do buyer', { exact: false })).toBeEnabled();
   fail = false;
@@ -60,6 +64,7 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: shows purch
     await expect(drawer).not.toBeVisible();
   }
   await page.locator('.am-channel-toolbar').getByRole('button', { name: 'Następna rozmowa' }).click();
+  if (marketplace === 'ebay') await context.getByRole('button', { name: 'Zamówienia i produkty' }).click();
   await expect(context).toContainText('Brak zamówień rozmówcy');
   await expect(context.getByText('Kupiony produkt')).toHaveCount(0);
   await expect(context.getByText('Produkt z pytania')).toHaveCount(0);

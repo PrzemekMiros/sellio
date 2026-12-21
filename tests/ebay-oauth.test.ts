@@ -333,6 +333,58 @@ function tradingPage(items = '', total = 0, ack = 'Success', errors = '') {
   return new Response(`<GetMyeBaySellingResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>${ack}</Ack>${errors}<ActiveList><ItemArray>${items}</ItemArray><PaginationResult><TotalNumberOfEntries>${total}</TotalNumberOfEntries><TotalNumberOfPages>${Math.ceil(total / 200)}</TotalNumberOfPages></PaginationResult></ActiveList></GetMyeBaySellingResponse>`);
 }
 
+test('Inventory uses offer page numbers, omits heavy descriptions and handles no-content responses', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  requests = [];
+  response = async url => {
+    if (url.includes('/inventory_item?')) return Response.json({ total: 1, inventoryItems: [{ sku: 'A', product: { description: 'large HTML' } }] });
+    const offset = Number(new URL(url).searchParams.get('offset'));
+    assert.ok(offset === 0 || offset === 1);
+    return Response.json({ total: 3, offers: offset === 0 ? [{ offerId: 'a' }, { offerId: 'b' }] : [{ offerId: 'c' }] });
+  };
+  const result = await client.inventoryOffers('owner-1');
+  assert.deepEqual(result.offers.map(offer => offer.id), ['a', 'b', 'c']);
+  assert.ok(result.offers.every(offer => offer.description === ''));
+  response = async () => new Response(null, { status: 204 });
+  assert.equal((await client.inventoryOffers('owner-1')).total, 0);
+});
+
+test('Inventory reports actionable errors without echoing provider secrets', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  for (const [status, pattern] of [[403, /sell.inventory/], [429, /Limit eBay/], [400, /HTTP 400, kod 25706/]] as const) {
+    response = async () => Response.json({ errors: [{ errorId: 25706, message: 'secret-provider-detail' }] }, { status });
+    await assert.rejects(client.inventoryOffers('owner-1'), error => {
+      assert.match((error as Error).message, pattern);
+      assert.ok(!(error as Error).message.includes('secret-provider-detail'));
+      return true;
+    });
+  }
+  response = async () => { throw new Error('network'); };
+  await assert.rejects(client.inventoryOffers('owner-1'), /nie odpowiedział/);
+});
+
+test('Inventory workers keep four requests active without waiting for the slowest SKU', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  let release!: () => void;
+  const slow = new Promise<void>(resolve => { release = resolve; });
+  const seen: string[] = [];
+  let active = 0, peak = 0;
+  response = async url => {
+    if (url.includes('/inventory_item?')) return Response.json({ total: 8, inventoryItems: Array.from({ length: 8 }, (_, i) => ({ sku: String(i) })) });
+    const sku = new URL(url).searchParams.get('sku')!;
+    seen.push(sku); active++; peak = Math.max(peak, active);
+    if (sku === '0') await slow;
+    else await new Promise(resolve => setImmediate(resolve));
+    active--;
+    return Response.json({ total: 1, offers: [{ offerId: sku }] });
+  };
+  const loading = client.inventoryOffers('owner-1');
+  while (!seen.includes('7')) await new Promise(resolve => setImmediate(resolve));
+  assert.equal(peak, 4);
+  release();
+  assert.deepEqual((await loading).offers.map(offer => offer.id), ['0', '1', '2', '3', '4', '5', '6', '7']);
+});
+
 test('conversation context reads the verified buyer and listing with synchronization disabled', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   syncEnabled = false; requests = [];

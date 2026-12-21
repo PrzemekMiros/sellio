@@ -123,7 +123,8 @@ for (const language of ['en', 'it']) test('live eBay retains the shared AI compo
     return route.abort();
   });
   await page.goto('/admin/wiadomosci/ebay');
-  await expect(page.getByText('Piszesz po polsku · Klient otrzyma ' + targetLabel)).toBeVisible();
+  await expect(page.getByText('Piszesz po polsku · Klient otrzyma ' + targetLabel)).toHaveCount(0);
+  await expect(page.locator('.am-language-controls .am-language-badge').last()).toHaveText(language.toUpperCase());
   await expect(page.locator('.am-history')).toContainText('Czy dotrze jutro?');
   await expect(page.locator('.am-message-own')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'photo.jpg' })).toHaveAttribute('href', 'https://i.ebayimg.com/photo.jpg');
@@ -232,7 +233,7 @@ test('Italian selection persists and all demo templates translate locally before
   await page.goto('/demo/wiadomosci/ebay');
   await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
   await page.getByRole('option', { name: 'Włoski · piszę po polsku', exact: true }).click();
-  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po włosku')).toBeVisible();
+  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po włosku')).toHaveCount(0);
   await expect(page.locator('.am-language-controls [title="Język: Włoski"]')).toBeVisible();
   for (const template of replyTemplates) {
     await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
@@ -252,7 +253,7 @@ test('shared demo inbox still translates locally and never sends marketplace mes
   const remote: string[] = [];
   page.on('request', request => { if (/\/v1\/admin\/(ai|allegro|ebay)\//.test(request.url())) remote.push(request.url()); });
   await page.goto('/demo/wiadomosci/ebay');
-  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po angielsku')).toBeVisible();
+  await expect(page.locator('.am-language-controls .am-language-badge').last()).toHaveText('EN');
   await expect(page.getByRole('button', { name: 'Przygotuj szkic AI' })).toBeVisible();
   await page.getByRole('button', { name: 'Wstaw odpowiedź', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();

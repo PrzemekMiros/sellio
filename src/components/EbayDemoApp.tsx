@@ -1,7 +1,7 @@
 import { offerPanel, offerStatuses, offerTools, offerSearch, offerPagination, offerThumbnail, offerTitle, offerTable, offerCount, offerCountColors } from './allegro/offer-layout';
 import CatalogFiltersLayout from './ui/CatalogFiltersLayout';
 import CatalogPagination from './ui/CatalogPagination';
-import { useEffect, useState, type Key } from 'react';
+import { useEffect, useRef, useState, type Key } from 'react';
 import { Alert, Button, Card, ConfigProvider, Dropdown, Input, Modal, Select, Table, Tag, Typography, theme } from 'antd';
 import { SearchOutlined } from '@ant-design/icons';
 import { ProTable } from '@ant-design/pro-table';
@@ -9,6 +9,7 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import CurrentPage from './ui/CurrentPage';
 import EbayListingEditor from './EbayListingEditor';
 import { authenticatedFetch } from '../lib/auth';
+import { loadEbayOffers } from '../lib/ebay-offer-loader';
 
 type Row = { listingId?: string; startTime?: string; endTime?: string; remote?: boolean; storeId?: string; currency?: string; id: string; name: string; sku: string; price: number; quantity: number; status: 'draft' | 'active' | 'ended'; description: string; category?: string; condition?: string; marketplace?: string; handlingDays?: number; imageUrl?: string };
 type Props = { mode: 'listing' | 'offers'; demo?: boolean };
@@ -30,6 +31,8 @@ function Content({ mode, demo = true }: Props) {
   const [products, setProducts] = useState<Row[]>([]);
   const [offers, setOffers] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const loadController = useRef<AbortController | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
@@ -44,14 +47,19 @@ function Content({ mode, demo = true }: Props) {
 
   const listing = mode === 'listing';
   async function load() {
-    setLoading(true); setError('');
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
+    const read = (path: string) => api(path, { signal: controller.signal });
+    setLoading(true); setRefreshing(true); setError('');
     try {
       if (!demo) {
         setProducts([]); setOffers([]);
-        const saved = await api('/v1/admin/ebay/drafts');
+        const saved = await read('/v1/admin/ebay/drafts');
+        controller.signal.throwIfAborted();
         setOffers(saved.drafts);
         if (listing) {
-          const sources = await api('/v1/admin/integrations/stores');
+          const sources = await read('/v1/admin/integrations/stores');
           setWarehouses(sources.map((source: any) => ({ value: source.id, label: source.name })));
           const all: Row[] = [];
           for (const source of sources) {
@@ -59,7 +67,7 @@ function Content({ mode, demo = true }: Props) {
             if (source.provider === 'fakturownia') continue;
             let offset = 0;
             while (true) {
-              const data = await api(`/v1/admin/${route}/stores/${encodeURIComponent(source.external_id)}/products?limit=2000&offset=${offset}&store_id=${encodeURIComponent(source.id)}`);
+              const data = await read(`/v1/admin/${route}/stores/${encodeURIComponent(source.external_id)}/products?limit=2000&offset=${offset}&store_id=${encodeURIComponent(source.id)}`);
               all.push(...data.products.map((p: any) => ({ id: `${source.id}:${p.id}`, storeId: source.id, name: p.name, sku: p.sku || '', price: Number(p.price) || 0, quantity: Math.max(0, Number(p.stock_quantity) || 0), status: 'draft', description: p.description || '', imageUrl: typeof p.images?.[0] === 'string' ? p.images[0] : p.images?.[0]?.url || p.images?.[0]?.src })));
               offset += data.products.length;
               if (offset >= Number(data.total || 0)) break;
@@ -68,34 +76,18 @@ function Content({ mode, demo = true }: Props) {
           }
           setProducts(all); setOffers(saved.drafts);
         } else {
-          const remote: Row[] = [];
-          const failures: string[] = [];
-          for (const source of ['listings', 'inventory']) {
-            let offset = 0;
-            try {
-              while (true) {
-                const data = await api(`/v1/admin/ebay/offers?source=${source}&offset=${offset}`);
-                setEnvironment(data.environment);
-                remote.push(...data.offers);
-                if (data.warning) failures.push(data.warning);
-                if (data.nextOffset >= data.total) break;
-                if (!Number.isSafeInteger(data.nextOffset) || data.nextOffset <= offset) throw new Error('Nie udało się pobrać całej listy ofert.');
-                offset = data.nextOffset;
-              }
-            } catch (e) {
-              failures.push(`${source === 'listings' ? 'Aktywne aukcje' : 'Oferty i szkice Inventory'}: ${e instanceof Error ? e.message : 'Błąd pobierania.'}`);
-            }
-          }
-          const seen = new Set<string>();
-          const unique = remote.filter(row => {
-            const key = row.listingId ? `listing:${row.listingId}` : `inventory:${row.id}`;
-            if (seen.has(key)) return false;
-            seen.add(key); return true;
-          });
-          setOffers([...saved.drafts, ...unique]);
-          if (failures.length) setError(`Lista ofert jest niepełna. ${failures.join(' ')}`);
+          const failures = await loadEbayOffers<Row>(
+            (source, offset) => read(`/v1/admin/ebay/offers?source=${source}&offset=${offset}`),
+            (remote, environment) => {
+              setEnvironment(environment);
+              setOffers(current => [...current.filter(row => !row.remote), ...remote]);
+              setLoading(false);
+            },
+            controller.signal,
+          );
+          if (!controller.signal.aborted && failures.length) setError(`Lista ofert jest niepełna. ${failures.join(' ')}`);
         }
-        setSelected([]);
+        if (!controller.signal.aborted) setSelected([]);
         return;
       }
       const { previewRequest } = await import('../lib/local-preview');
@@ -107,10 +99,10 @@ function Content({ mode, demo = true }: Props) {
       const initial: Row[] = saved ? JSON.parse(saved) : rows.slice(0, 8).map((row, i) => ({ ...row, status: i < 5 ? 'active' : i === 5 ? 'ended' : 'draft' }));
       if (!Array.isArray(initial) || initial.some(row => !row.id || !row.name || !(row.status in labels))) throw new Error('Nie można odczytać zapisanych ofert demo.');
       setProducts(rows); setOffers(initial); setSelected([]);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Nie udało się wczytać danych.'); }
-    finally { setLoading(false); }
+    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Nie udało się wczytać danych.'); }
+    finally { if (!controller.signal.aborted) { setLoading(false); setRefreshing(false); } }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); return () => loadController.current?.abort(); }, []);
   function persist(next: Row[]) {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); setOffers(next); setError(''); return true; }
     catch { setError('Nie można zapisać zmian w przeglądarce. Sprawdź dostępne miejsce i ustawienia prywatności.'); return false; }
@@ -152,7 +144,8 @@ function Content({ mode, demo = true }: Props) {
     { key: 'end', label: 'Zakończ oferty', danger: true, disabled: !demo || !chosen.some(r => r.status === 'active'), onClick: () => setEnding(true) },
   ] }}><Button className={listing ? undefined : 'offers-actions'} disabled={loading}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>;
   return <div className={editing ? 'grid min-w-0 gap-5' : listing ? 'al-listing' : 'al-listing ao'} data-ebay-demo={demo || undefined} data-offer-manager={listing ? undefined : true}>
-    {error && <Alert type="error" showIcon message={error} style={{ marginBottom: token.margin }} action={<Button onClick={load}>Spróbuj ponownie</Button>} />}
+    {error && <Alert type="error" showIcon message={error} style={{ marginBottom: token.margin }} action={<Button disabled={refreshing} onClick={load}>Spróbuj ponownie</Button>} />}
+    {!demo && !listing && refreshing && <Alert type="info" showIcon message={`Pobieranie ofert eBay… Wczytano ${offers.length}. Możesz przeglądać pobrane oferty; liczniki i wyniki wyszukiwania będą uzupełniane.`} style={{ marginBottom: token.margin }} />}
     {notice && <Alert type="success" showIcon message={notice} closable onClose={() => setNotice('')} />}
     <div className="min-w-0" hidden={!!editing}>
     {listing ? <Card styles={{ body: { padding: 0 } }}>

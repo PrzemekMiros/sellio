@@ -1,5 +1,38 @@
 import { test, expect } from '@playwright/test';
 
+test('offers remain searchable while slow Inventory is still loading', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/src/lib/auth.ts*', async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    await route.fulfill({ response, body: source.replace(/(async function authenticatedFetch\([^)]*\)\s*\{)/, '$1 if (url.startsWith("/v1/admin/")) return fetch(url, init);') });
+  });
+  await page.route('**/v1/admin/**', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/drafts')) return route.fulfill({ json: { drafts: [] } });
+    if (url.pathname.endsWith('/offers')) {
+      if (url.searchParams.get('source') === 'inventory') {
+        await pending;
+        return route.fulfill({ status: 502, json: { error: 'Inventory unavailable' } });
+      }
+      return route.fulfill({ json: { offers: [{ id: 'listing:1', listingId: '1', name: 'Fast auction', sku: 'FAST', price: 10, currency: 'EUR', quantity: 1, status: 'active', remote: true }], total: 1, nextOffset: 200, environment: 'production' } });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  try {
+    await page.goto('/admin/ebay/oferty');
+    await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Pobieranie ofert eBay/)).toBeVisible();
+    await page.getByRole('textbox', { name: 'Szukaj po nazwie lub SKU' }).fill('FAST');
+    await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
+    release();
+    await expect(page.getByText(/Lista ofert jest niepełna/)).toBeVisible();
+    await expect(page.getByText(/Pobieranie ofert eBay/)).toHaveCount(0);
+    await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
+  } finally { release(); }
+});
+
 test('admin uses server drafts and real API rows, without demo storage', async ({ page }) => {
   let draft: any;
   let tradingFails = false;
