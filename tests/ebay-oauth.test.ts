@@ -349,6 +349,35 @@ test('Inventory uses offer page numbers, omits heavy descriptions and handles no
   assert.equal((await client.inventoryOffers('owner-1')).total, 0);
 });
 
+test('incomplete eBay previews retain every conversation and expose a warning', () => {
+  const result = ebayMessagePage({ account: { id: 'seller', username: 'shop' }, offset: 0, data: {
+    total: 3, conversations: [
+      { conversationId: 'complete', latestMessage: messageFixture },
+      { conversationId: 'partial', latestMessage: { senderUsername: 'buyer', recipientUsername: 'shop' } },
+      { conversationId: 'missing' },
+    ],
+  } });
+  assert.deepEqual(result.conversations?.map(row => row.id), ['complete', 'partial', 'missing']);
+  assert.equal(result.conversations?.[1].latest.sender, 'buyer');
+  assert.equal(result.conversations?.[1].latest.id, '');
+  assert.match(result.warning || '', /podglądu/);
+});
+
+test('attachment-only eBay messages are readable but malformed message content is not hidden', () => {
+  const read = (message: unknown) => ebayMessagePage({ account: { id: 'seller', username: 'shop' }, offset: 0, data: { total: 1, messages: [message] } });
+  const attachment = { mediaUrl: 'https://i.ebayimg.com/photo.jpg', mediaName: 'photo.jpg' };
+  for (const body of [undefined, null, '']) {
+    const result = read({ ...messageFixture, messageBody: body, messageMedia: [attachment] });
+    assert.equal(result.messages?.[0].text, '');
+    assert.equal(result.messages?.[0].attachments[0].name, 'photo.jpg');
+  }
+  for (const value of [null, { messageId: 'x' }, { ...messageFixture, messageId: '' },
+    { ...messageFixture, messageBody: {}, messageMedia: [attachment] },
+    { ...messageFixture, messageBody: null, messageMedia: [{ mediaUrl: 'javascript:alert(1)' }] }]) {
+    assert.throws(() => read(value), /Nieprawidłowa wiadomość/);
+  }
+});
+
 test('Inventory reports actionable errors without echoing provider secrets', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   for (const [status, pattern] of [[403, /sell.inventory/], [429, /Limit eBay/], [400, /HTTP 400, kod 25706/]] as const) {

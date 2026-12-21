@@ -184,6 +184,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     }
   }
   async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first', sentMessageId?: string) {
+    let readingConversation = !!thread;
     if (!thread) {
       replyStatus.reset();
       listController.current.abort(); listController.current = new AbortController();
@@ -196,6 +197,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       if (thread) { scrollRestore.current = null; setMessages(data.messages); setMessageOffset(data.nextOffset ?? page + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize); select(thread); }
       else {
         setThreads(data.threads); setOffset(page); setLoaded(true); setHasNextPage(data.hasMore ?? data.threads.length === pageSize);
+        if ('warning' in data && typeof data.warning === 'string') setBackgroundError(data.warning);
         onUnreadChange?.(data.threads.filter((item: Thread) => !item.read).length);
         if (allAllegro && !isLocalPreview()) void loadRemainingThreads(data.threads, listController.current.signal);
         if (sentMessageId && !data.threads.some((item: Thread) => item.latestMessageId === sentMessageId)) { select(null); setMessages([]); setListOpen(true); return false; }
@@ -203,13 +205,24 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           const matches = data.threads.filter((item: Thread) => sentMessageId ? item.latestMessageId === sentMessageId : (filter === 'all' || (filter === 'unread' ? !item.read : hasDraft(item.id))) && item.interlocutor.login.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
           const first = direction === 'last' ? matches.at(-1) : direction === 'unread' ? matches.find((item: Thread) => !item.read) || matches[0] : matches[0];
           if (!first) { setListOpen(true); return true; }
+          readingConversation = true;
           const conversation = await api(`/${encodeURIComponent(first.id)}/messages?offset=0`);
           if (!Array.isArray(conversation.messages)) throw new Error('Nie udało się odczytać rozmowy. Wybierz ją ponownie.');
           scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.nextOffset ?? conversation.messages.length); setHasOlder(conversation.hasMore ?? conversation.messages.length === pageSize); select(first);
         }
       }
       return true;
-    } catch (error) { if (!thread) onUnreadChange?.(null); if (isEbay && !preview) { select(null); setMessages([]); setThreads([]); setLoaded(false); setHasNextPage(false); } setNotice({ type: 'error', text: (error as Error).message }); return false; }
+    } catch (error) {
+      const accessDenied = [401, 403, 409].includes((error as { status?: number }).status || 0);
+      if (!readingConversation || accessDenied) onUnreadChange?.(null);
+      if (isEbay && !preview) {
+        select(null); setMessages([]);
+        // A broken conversation must not erase the successfully loaded inbox.
+        // Access failures still clear account data, as before.
+        if (!readingConversation || accessDenied) { setThreads([]); setLoaded(false); setHasNextPage(false); }
+      }
+      setNotice({ type: 'error', text: (error as Error).message }); return false;
+    }
     finally { setBusy(false); setLoadingProgress(''); }
   }
   useEffect(() => { requestsController.current = new AbortController(); setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); return () => { requestsController.current.abort(); listController.current.abort(); }; }, []);
@@ -350,12 +363,12 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         <form className={`am-composer ${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
           <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
             <MessageCommerceContext key={`${marketplace}:${selected.id}`} marketplace={marketplace} threadId={selected.id} conversationOffset={selected.conversationOffset} demo={preview || isLocalPreview()} />
-            <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>Odpowiedź do {selected.interlocutor.login}</label>
+            {!isEbay && <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>Odpowiedź do {selected.interlocutor.login}</label>}
             {isEbay && <LanguageControls state={translation} disabled={locked} />}
-            <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId}  autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
+            <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId} aria-label={isEbay ? `Odpowiedź do ${selected.interlocutor.login}` : undefined} autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
             {isEbay && <ReplyTranslation state={translation} source={text} disabled={locked} setSource={setText} />}
             <MessageAttachments files={files} onChange={setFiles} disabled={locked} inputRef={attachmentInput} hideButton />
-            <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} [position:sticky] bottom-0 mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{translation.needsTranslation ? translation.outgoing.length : text.length}/2000<span className="am-keyboard-hint [@media(max-width:700px)]:hidden"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<PaperClipOutlined />} disabled={locked || files.length >= 5} onClick={() => attachmentInput.current?.click()}>Dodaj zdjęcia</Button><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Przygotuj szkic AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
+            <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} [position:sticky] bottom-0 mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Tooltip title="Szkic pozostaje dostępny do opuszczenia strony"><Typography.Text type="secondary">{translation.needsTranslation ? translation.outgoing.length : text.length}/2000<span className="am-keyboard-hint [@media(max-width:700px)]:hidden"> · Ctrl + Enter</span></Typography.Text></Tooltip><Flex gap={8} wrap><Button size="middle" htmlType="button" icon={<PaperClipOutlined />} disabled={locked || files.length >= 5} onClick={() => attachmentInput.current?.click()}>Załącz</Button><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Napisz z AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
           </div>
         </form>
         {toolbarTarget && createPortal(<Flex gap={8}><Tooltip title="Poprzednia rozmowa"><Button size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /></Tooltip><Button size="middle" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)}>Następna rozmowa</Button><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => void load(0, selected)} /></Tooltip></Flex>, toolbarTarget)}

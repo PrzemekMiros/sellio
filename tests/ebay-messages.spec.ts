@@ -1,6 +1,40 @@
 import { test, expect } from '@playwright/test';
 import { replyTemplates } from '../src/components/messages/reply-templates';
 
+test('a malformed eBay conversation does not erase the inbox or block another conversation', async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  const account = { id: 'seller', username: 'shop' };
+  const message = { id: 'm1', text: 'Wiadomość poprawnej rozmowy', sender: 'buyer-good', recipient: 'shop', createdAt: '2026-12-20T12:00:00Z', read: false, attachments: [] };
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname === '/v1/admin/ebay/messages') {
+      const id = url.searchParams.get('conversationId');
+      if (id === 'broken') return route.fulfill({ status: 502, json: { error: 'Nieprawidłowa wiadomość w odpowiedzi eBay.' } });
+      if (id === 'good') return route.fulfill({ json: { account, total: 1, offset: 0, messages: [message] } });
+      return route.fulfill({ json: { account, total: 2, offset: 0, warning: 'eBay nie udostępnił pełnego podglądu części rozmów.', conversations: [
+        { id: 'broken', title: 'Uszkodzona rozmowa', unread: 1, latest: { ...message, id: '', text: '', sender: 'buyer-broken' } },
+        { id: 'good', title: 'Poprawna rozmowa', unread: 1, latest: message },
+      ] } });
+    }
+    if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: message.text, sourceLanguage: 'pl' } });
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326' && route.request().method() === 'GET') return route.continue();
+    return route.abort();
+  });
+  await page.goto('/admin/wiadomosci/ebay');
+  await expect(page.getByText('Nieprawidłowa wiadomość w odpowiedzi eBay.', { exact: true })).toBeVisible();
+  await page.locator('.am-channel-toolbar').getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
+  await expect(drawer.locator('.am-thread')).toHaveCount(2);
+  await drawer.getByRole('button', { name: /buyer-good/ }).click();
+  await expect(page.locator('.am-history')).toContainText(message.text);
+  await expect(page.locator('#ebay-reply')).toBeEnabled();
+});
+
 test('live eBay inbox reads and replies, preserves failed drafts, prevents duplicate clicks and fits mobile', async ({ page }) => {
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
   const exp = Math.floor(Date.now() / 1000) + 3600;

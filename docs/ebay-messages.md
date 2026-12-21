@@ -29,6 +29,14 @@ użytkownikiem eBay. Wysyłanie załączników i zmiana statusów nie występuj�
 
 ## Wspólny interfejs i AI
 
+Niepełny podgląd `latestMessage` nie blokuje listy rozmów: panel pokazuje
+ostrzeżenie i pozwala pobrać pełną rozmowę. Wiadomości zawierające tylko
+załącznik HTTPS są wyświetlane bez tekstu. Brak identyfikatora lub nieprawidłowa
+treść pełnej wiadomości nadal zgłasza błąd, ale pozostawia listę rozmów dostępną.
+Błąd dostępu do konta czyści dane tak jak wcześniej. Walidacja pełnych wiadomości
+jest oddzielona od obsługi podglądów; niepełne dane nie są traktowane jako dowód
+przeczytania wiadomości ani wysłania odpowiedzi.
+
 Rzeczywista skrzynka eBay korzysta z tego samego widoku rozmowy co demo i Allegro:
 historia, wybór rozmów, filtry, szkice, przycisk „Przygotuj szkic AI” oraz Ctrl+Enter.
 Adapter eBay zachowuje strony po 25 pozycji i odnośniki do załączników.

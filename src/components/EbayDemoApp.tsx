@@ -1,12 +1,14 @@
-import { offerPanel, offerStatuses, offerTools, offerSearch, offerPagination, offerThumbnail, offerTitle, offerTable, offerCount, offerCountColors } from './allegro/offer-layout';
+import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerTable, offerCount, offerCountColors } from './allegro/offer-layout';
 import CatalogFiltersLayout from './ui/CatalogFiltersLayout';
 import CatalogPagination from './ui/CatalogPagination';
 import { useEffect, useRef, useState, type Key } from 'react';
 import { Alert, Button, Card, ConfigProvider, Dropdown, Input, Modal, Select, Table, Tag, Typography, theme } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { LeftOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import { ProTable } from '@ant-design/pro-table';
 import AdminAntProvider from './ui/AdminAntProvider';
 import CurrentPage from './ui/CurrentPage';
+import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from './ui/ListToolbar';
+import { tableHeaderRow } from './ui/table-layout';
 import EbayListingEditor from './EbayListingEditor';
 import { authenticatedFetch } from '../lib/auth';
 import { loadEbayOffers } from '../lib/ebay-offer-loader';
@@ -132,9 +134,9 @@ function Content({ mode, demo = true }: Props) {
   const visible = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const filterChanged = () => { setPage(1); setSelected([]); };
   const search = <Input data-filter-selected={!!query.trim()} disabled={loading} className={listing ? '  ' : undefined} classNames={listing ? { input: 'focus:!outline-none focus:!shadow-none ' } : undefined} aria-label="Szukaj po nazwie lub SKU" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} prefix={listing ? <SearchOutlined className="mr-2 text-xl text-[var(--muted)]" /> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>} />;
-  const sizes = <Select id="ebay-offers-page-size" aria-label="Na stronę" className={listing ? '!h-9 !w-20' : undefined} disabled={loading} value={pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); filterChanged(); }} />;
+  const sizes = <Select id="ebay-offers-page-size" aria-label="Na stronę" className={listing ? '!h-9 !w-20' : '!w-20 shrink-0'} disabled={loading} value={pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={value => { setPageSize(value); filterChanged(); }} />;
   const selection = { selectedRowKeys: selected, onChange: setSelected, preserveSelectedRowKeys: true, getCheckboxProps: (row: Row) => ({ disabled: loading, 'aria-label': `Zaznacz ${row.name}` }) };
-  const price = (value: number, currency = 'PLN') => <span className="sellnexo-table-price">{value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</span>;
+  const price = (value: number, currency = 'PLN') => <strong className={offerPrice}>{value.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {currency}</strong>;
   const badge = (value: Row['status']) => <Tag color={colors[value]}>{labels[value] || 'Brak oferty'}</Tag>;
   const actions = <Dropdown trigger={['click']} menu={{ items: listing ? [
     { key: 'save', label: 'Zapisz jako szkice', disabled: !demo || !selected.length, onClick: createDrafts },
@@ -142,7 +144,7 @@ function Content({ mode, demo = true }: Props) {
     { key: 'edit', label: 'Edytuj ofertę', disabled: chosen.length !== 1 || (!demo && Boolean(chosen[0]?.remote)), onClick: () => open(chosen[0]) },
     { key: 'publish', label: demo ? 'Symuluj publikację' : 'Publikacja — w przygotowaniu', disabled: !demo || !chosen.some(r => r.status === 'draft' && r.quantity > 0 && r.price > 0), onClick: () => changeStatus('active') },
     { key: 'end', label: 'Zakończ oferty', danger: true, disabled: !demo || !chosen.some(r => r.status === 'active'), onClick: () => setEnding(true) },
-  ] }}><Button className={listing ? undefined : 'offers-actions'} disabled={loading}>Akcje <span aria-hidden="true">⌄</span></Button></Dropdown>;
+  ] }}><Button className={listing ? undefined : `offers-actions ${listActionLayout}`} disabled={loading}>Akcje <ListActionArrow /></Button></Dropdown>;
   return <div className={editing ? 'grid min-w-0 gap-5' : listing ? 'al-listing' : 'al-listing ao'} data-ebay-demo={demo || undefined} data-offer-manager={listing ? undefined : true}>
     {error && <Alert type="error" showIcon message={error} style={{ marginBottom: token.margin }} action={<Button disabled={refreshing} onClick={load}>Spróbuj ponownie</Button>} />}
     {!demo && !listing && refreshing && <Alert type="info" showIcon message={`Pobieranie ofert eBay… Wczytano ${offers.length}. Możesz przeglądać pobrane oferty; liczniki i wyniki wyszukiwania będą uzupełniane.`} style={{ marginBottom: token.margin }} />}
@@ -174,17 +176,17 @@ function Content({ mode, demo = true }: Props) {
       <div className={`offers-ant-statuses flex gap-1 p-[8px_12px] [overflow-x:auto] ${offerStatuses}`} role="group" aria-label="Status ofert">
         {[['all', 'Wszystkie'], ['active', 'Aktywne'], ['draft', 'Szkice'], ['ended', 'Zakończone']].map(([value, label]) => <Button key={value} type="text" className={status === value ? 'is-active' : undefined} disabled={loading} aria-pressed={status === value} onClick={() => { setStatus(value); filterChanged(); }}>{label}<span className={`offer-count offer-count-${value === 'draft' ? 'inactive' : value} ${offerCount} ${offerCountColors[value === 'draft' ? 'inactive' : value] || ''}`}>{value === 'all' ? offers.length : offers.filter(row => row.status === value).length}</span></Button>)}
       </div>
-      <div className={`offers-ant-tools flex items-center flex-wrap gap-[12px_16px] p-[8px_12px] [@media(min-width:1200px)]:[flex-wrap:nowrap] [@media(min-width:1200px)]:min-h-14 ${offerTools}`}><span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{actions}
+      <ListToolbar className="offers-ant-tools"><span className="text-[var(--muted)]" role="status">{selected.length} zaznaczonych</span>{actions}
         <form className={`offers-ant-search offers-ant-search-inline flex gap-3 p-3 [@media(max-width:600px)]:flex-wrap ${offerSearch}`} onSubmit={event => event.preventDefault()}>{search}</form>
-        <nav className={`offers-ant-pagination ml-auto flex flex-wrap items-center justify-end gap-[var(--space-2)] [@media(min-width:1200px)]:[flex:0_0_auto] ${offerPagination}`} aria-label="Strony ofert"><strong>{rows.length} ofert</strong><label htmlFor="ebay-offers-page-size">Na stronę</label>{sizes}<Button aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</Button><CurrentPage page={currentPage} /><Button aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)}>›</Button></nav>
-      </div>
-      <div data-offers-table><Table<Row> tableLayout="fixed" className={offerTable} loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} scroll={{ x: 920 }} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
-        { title: 'Zdjęcie', width: 72, className: 'offer-column-image max-[991px]:!hidden', render: () => <span className={`offer-thumbnail offer-no-image ${offerThumbnail} !grid place-items-center text-[var(--muted)]`}>—</span> },
-        { title: 'Tytuł oferty / identyfikatory', width: 330, render: (_, row) => <><Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button><small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
-        { title: 'Ilość w ofercie', width: 110, className: 'offer-column-stock max-[767px]:!hidden', render: (_, row) => `${row.quantity} szt.` },
-        { title: 'Cena', width: 112, align: 'right', render: (_, row) => price(row.price, row.currency) },
-        { title: 'Status', width: 132, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button onClick={() => open(row)}>Popraw szkic</Button>}</div> },
-        { title: 'Czas trwania', width: 170, className: 'offer-duration max-[767px]:!whitespace-normal max-[767px]:[overflow-wrap:anywhere]', render: () => <>{demo ? 'Dane demonstracyjne' : '—'}<small>Brak dat publikacji</small></> },
+        <nav className={`offers-ant-pagination ${listPaginationLayout}`} aria-label="Strony ofert"><strong>{rows.length} ofert</strong><label className="text-[var(--muted)]" htmlFor="ebay-offers-page-size">Na stronę</label>{sizes}<div className="flex shrink-0 items-center gap-2"><Button className="w-[42px]" aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)} icon={<LeftOutlined className="text-xs" />} /><CurrentPage page={currentPage} /><Button className="w-[42px]" aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)} icon={<RightOutlined className="text-xs" />} /></div></nav>
+      </ListToolbar>
+      <div data-offers-table><Table<Row> onHeaderRow={tableHeaderRow} tableLayout="fixed" className={offerTable} loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
+        { title: 'Zdjęcie', width: offerColumnWidths.image, className: 'offer-column-image max-[991px]:!hidden', render: (_, row) => row.imageUrl ? <img className={`offer-thumbnail ${offerThumbnail}`} src={row.imageUrl} alt={`Zdjęcie produktu: ${row.name}`} loading="lazy" /> : <span className={`offer-thumbnail offer-no-image ${offerThumbnail} !grid place-items-center text-[var(--muted)]`} aria-label="Brak zdjęcia">—</span> },
+        { title: 'Tytuł oferty / identyfikatory', width: offerColumnWidths.title, render: (_, row) => <><Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button><small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
+        { title: 'Ilość w ofercie', width: offerColumnWidths.stock, className: 'offer-column-stock max-[767px]:!hidden', render: (_, row) => `${row.quantity} szt.` },
+        { title: 'Cena', width: offerColumnWidths.price, align: 'right', render: (_, row) => price(row.price, row.currency) },
+        { title: 'Status', width: offerColumnWidths.status, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button onClick={() => open(row)}>Popraw szkic</Button>}</div> },
+        { title: 'Czas trwania', width: offerColumnWidths.duration, className: 'offer-duration max-[767px]:!hidden', render: () => <>{demo ? 'Dane demonstracyjne' : '—'}<small>Brak dat publikacji</small></> },
       ]} /></div>
     </div>}
     <p className="ao-source-note !mt-3 !text-xs">{demo ? 'Wersja demonstracyjna eBay. Zmiany zapisują się w tej przeglądarce; publikacja jest symulacją.' : `Podgląd aktywnych aukcji eBay${environment === 'sandbox' ? ' — środowisko testowe' : ''} działa także przy wyłączonej synchronizacji produktów. Nie zmienia cen ani stanów i nie przejmuje obsługi od Base.com. Szkice zapisujemy na serwerze. Publikacja i zmiana ofert eBay są jeszcze niedostępne.`}</p>

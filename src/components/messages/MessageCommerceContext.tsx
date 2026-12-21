@@ -42,7 +42,7 @@ export default function MessageCommerceContext({ marketplace, threadId, conversa
     </div>;
   }
   return <section aria-label="Zamówienia i produkty rozmówcy" className="am-commerce-context" style={{ minWidth: 0 }}>
-    <Collapse size="small" defaultActiveKey={marketplace === 'ebay' ? [] : ['context']} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
+    <Collapse size="small" defaultActiveKey={[]} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
       <div style={{ maxHeight: 280, overflow: 'auto', overflowWrap: 'anywhere' }}>
         {busy && !data && <Skeleton active title={false} paragraph={{ rows: 2 }} />}
         {error && <Alert type="error" showIcon message={error} action={<Button htmlType="button" size="small" onClick={() => void load()}>Ponów</Button>} />}

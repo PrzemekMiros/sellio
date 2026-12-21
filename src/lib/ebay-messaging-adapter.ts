@@ -18,7 +18,7 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
     ...(sending ? messageRequest({ ...(path === 'new' ? { recipient: input.login } : { conversationId: conversationId! }), text: input.text }, form ? form.getAll('files') as File[] : []) : {}),
   });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error || 'Nie udało się połączyć z eBay.');
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'Nie udało się połączyć z eBay.'), { status: response.status });
   if (sending) {
     if (typeof data?.messageId !== 'string' || !data.messageId) throw new Error('Nie udało się potwierdzić wysłania odpowiedzi do eBay.');
     return data;
@@ -34,11 +34,12 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
     nextOffset: offset + 25, hasMore,
   };
   return {
+    warning: page.warning,
     threads: page.conversations!.map(conversation => ({
       id: conversation.id, conversationOffset: offset, title: conversation.title, read: conversation.unread === 0, latestMessageId: conversation.latest.id,
       needsReply: conversation.latest.sender ? ![page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase()) : undefined,
-      interlocutor: { login: [page.account.username, page.account.id].includes(conversation.latest.sender)
-        ? conversation.latest.recipient : conversation.latest.sender },
+      interlocutor: { login: ([page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase())
+        ? conversation.latest.recipient : conversation.latest.sender) || conversation.title || 'Rozmowa eBay' },
     })), hasMore,
   };
 }
