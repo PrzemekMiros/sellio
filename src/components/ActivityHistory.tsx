@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Empty, Input, Select, Statistic, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
-import { authenticatedFetch } from '../lib/auth';
+import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import { useTablePreference } from '../lib/use-table-preference';
 
 
@@ -24,6 +24,7 @@ export default function ActivityHistory() {
   const [type, setType] = useTablePreference('eventType', '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(false);
   const load = async () => {
     setLoading(true); setError('');
     try {
@@ -42,8 +43,8 @@ export default function ActivityHistory() {
       setEvents([]); setError(reason instanceof Error ? reason.message : 'Nie udało się pobrać historii.');
     } finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, []);
-  const filtered = useMemo(() => { const phrase = search.trim().toLocaleLowerCase('pl'); return events.filter(item => (!type || item.type === type) && (!phrase || `${item.action || ''} ${item.module || ''} ${item.details || ''}`.toLocaleLowerCase('pl').includes(phrase))); }, [events, search, type]);
+  useEffect(() => { setPreview(isLocalPreview()); void load(); }, []);
+  const filtered = useMemo(() => { const phrase = search.trim().toLocaleLowerCase('pl'); return events.filter(item => (!type || item.type === type) && (!phrase || `${item.user_email || ''} ${item.action || ''} ${item.module || ''} ${item.details || ''}`.toLocaleLowerCase('pl').includes(phrase))); }, [events, search, type]);
   const todayCount = events.filter(item => { const value = new Date(item.created_at || 0); const now = new Date(); return value.toDateString() === now.toDateString(); }).length;
   const columns: TableColumnsType<Activity> = [
     { title: 'Data', dataIndex: 'created_at', width: 165, render: value => date(value) },
@@ -62,9 +63,15 @@ export default function ActivityHistory() {
       </div>
       <Card className="activity-history-ant-list min-w-0" classNames={{ body: "min-w-0 max-w-full overflow-hidden !p-4" }}>
         <div className="activity-history-ant-toolbar grid grid-cols-[minmax(0,_1fr)_minmax(180px,_220px)_152px_112px] [align-items:end] gap-3 w-full min-w-0 mb-4 [@media(max-width:1100px)]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(max-width:600px)]:grid-cols-[minmax(0,_1fr)]">
-          <Input.Search className="w-full min-w-0" aria-label="Szukaj w historii" placeholder="Szukaj po opisie lub module" allowClear value={search} onChange={event => setSearch(event.target.value)} />
+          <Input.Search className="w-full min-w-0" aria-label="Szukaj w historii" placeholder="Szukaj po użytkowniku, opisie lub module" allowClear value={search} onChange={event => setSearch(event.target.value)} />
           <Select className="w-full min-w-0" aria-label="Filtruj typ zdarzenia" value={type} onChange={setType} options={[{ value: '', label: 'Wszystkie typy' }, ...Object.entries(typeLabels).map(([value, label]) => ({ value, label }))]} />
-          <Button onClick={async () => { const response = await authenticatedFetch('/v1/admin/activity', { method: 'DELETE' }); if (response.ok) setEvents([]); }}>Wyczyść historię</Button>
+          <Button onClick={async () => {
+            try {
+              const response = await authenticatedFetch('/v1/admin/activity', { method: 'DELETE' });
+              if (!response.ok) throw new Error('Nie udało się wyczyścić własnych wpisów.');
+              await load();
+            } catch (reason) { setError(reason instanceof Error ? reason.message : 'Nie udało się wyczyścić historii.'); }
+          }}>{preview ? 'Wyczyść historię' : 'Usuń moje wpisy'}</Button>
           <Button onClick={() => void load()} loading={loading}>Odśwież</Button>
         </div>
         {error && <Alert className="activity-history-ant-alert mb-4" type="warning" showIcon message={error} description="Nie udało się odczytać historii. Spróbuj ponownie przyciskiem Odśwież." />}

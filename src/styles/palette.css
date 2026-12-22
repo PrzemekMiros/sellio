@@ -77,3 +77,15 @@
   --surface-deep: var(--paper);
   --surface: var(--paper);
 }
+
+/* eBay conversation links keep their established shades in each theme. */
+:root {
+  --ebay-message-link: #3668d8;
+  --ebay-message-link-hover: #2854b8;
+  --ebay-message-link-active: #204493;
+}
+:root[data-theme="dark"] {
+  --ebay-message-link: #82b1ff;
+  --ebay-message-link-hover: #a4c6ff;
+  --ebay-message-link-active: #679bfa;
+}

@@ -848,12 +848,6 @@ function TemplatesContent() {
                         >
                           Domyślny
                         </Checkbox>
-                        <Typography.Text
-                          type="secondary"
-                          className="at-default-template-help !block !mt-1.5 !text-xs !leading-[1.4]"
-                        >
-                          Używany, gdy kategoria nie ma przypisania.
-                        </Typography.Text>
                       </Form.Item>
                     </Col>
                   </Row>

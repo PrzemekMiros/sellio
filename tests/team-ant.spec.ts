@@ -61,6 +61,25 @@ test('demo displays blocked operations honestly', async ({page}) => {
   await expect(page.locator('.team-ant .ant-alert')).toContainText('To wersja demo');
 });
 
+test('administrator sees another admin without role or removal controls', async ({page}) => {
+  await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+    export async function previewRequest(url) {
+      if (!String(url).includes('/api/team')) return Response.json({});
+      return Response.json({currentUserId:'actor',currentUserRole:'admin',members:[
+        {user_id:'peer',email:'admin@example.com',profiles:{full_name:'Inny administrator'},role:'admin',canManage:false},
+        {user_id:'member',email:'member@example.com',profiles:{full_name:'Współpracownik'},role:'member',canManage:true}
+      ]});
+    }
+  ` }));
+  await page.goto('/demo/uzytkownicy');
+  const peer = page.locator('.team-ant-member').filter({hasText:'Inny administrator'});
+  await expect(peer).toBeVisible();
+  await expect(peer.getByRole('combobox')).toHaveCount(0);
+  await expect(peer.getByRole('button')).toHaveCount(0);
+  await expect(peer).toContainText('Administrator');
+  await expect(page.getByRole('button',{name:'Usuń użytkownika Współpracownik',exact:true})).toBeVisible();
+});
+
 test('team form is styled before hydration', async ({browser, baseURL}) => {
   const context = await browser.newContext({javaScriptEnabled:false, baseURL});
   const page = await context.newPage();
@@ -68,4 +87,44 @@ test('team form is styled before hydration', async ({browser, baseURL}) => {
   await expect(page.locator('.team-ant .ant-card').first()).toHaveCSS('border-top-style','solid');
   await expect(page.locator('.team-ant input').first()).toHaveCSS('border-top-width','1px');
   await context.close();
+});
+
+test('active team stays readable during refresh and a failed reload', async ({ page }) => {
+  await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+    let reads = 0;
+    export async function previewRequest(url) {
+      if (!String(url).includes('/api/team')) return Response.json({});
+      if (++reads === 2) {
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        return Response.json({error:'Nie udało się odświeżyć danych. Spróbuj ponownie.'}, {status:503});
+      }
+      return Response.json({members:[
+        {user_id:'owner',email:'wlasciciel@example.com',role:'owner',last_sign_in_at:'2026-01-01',canManage:false},
+        {user_id:'admin',email:'michal@example.com',profiles:{full_name:'Michał'},role:'admin',last_sign_in_at:'2026-01-01',canManage:true},
+        {user_id:'self',email:'bardzo.dlugi.adres.uzytkownika@example.com',profiles:{full_name:'Przemek M.'},role:'admin',last_sign_in_at:'2026-01-01',canManage:false}
+      ]});
+    }
+  ` }));
+  await page.setViewportSize({width:1600,height:1000});
+  await page.goto('/demo/uzytkownicy');
+  const rows = page.locator('.team-ant-member');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(2).getByRole('combobox')).toHaveCount(0);
+  await expect(rows.nth(2).getByRole('button')).toHaveCount(0);
+  await expect(rows.first()).not.toHaveCSS('border-bottom-color', 'rgb(0, 0, 0)');
+  await page.locator('.team-ant').screenshot({path:'test-results/team-active-desktop.png'});
+  await page.setViewportSize({width:390,height:900});
+  await expect.poll(() => page.locator('.sidebar').evaluate(element => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.locator('.team-ant .ant-card').last().screenshot({path:'test-results/team-active-mobile.png'});
+  await page.getByRole('button',{name:'Odśwież listę członków'}).click();
+  await expect(page.locator('.team-ant .ant-list')).toHaveAttribute('aria-busy','true');
+  await expect(rows).toHaveCount(3);
+  await expect(page.getByText('Nie udało się odświeżyć danych. Spróbuj ponownie.')).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator('.team-ant .ant-alert-error')).toHaveCSS('display','block');
+  await expect(page.locator('.team-ant .ant-alert-error')).toHaveCSS('margin-bottom','16px');
+  await page.getByRole('button',{name:'Odśwież listę członków'}).click();
+  await expect(page.locator('.team-ant .ant-alert-error')).toHaveCount(0);
+  await expect(page.locator('.team-ant .ant-list')).toHaveAttribute('aria-busy','false');
 });

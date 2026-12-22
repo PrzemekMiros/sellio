@@ -2,9 +2,7 @@
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import paletteStyles from '../styles/palette.css?inline';
-import landingStyles from '../styles/landing.css?inline';
-import navigationStyles from '../styles/navigation.css?inline';
-import guideStyles from '../styles/guides.css?inline';
+import publicStyles from '../styles/public.css?inline';
 import LandingNav from '../components/landing/LandingNav.astro';
 import LandingFooter from '../components/landing/LandingFooter.astro';
 interface Props { title: string; description: string; article?: boolean; }
@@ -16,7 +14,7 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
   <head><ConsentHead />
     <meta charset="UTF-8" /><meta name="viewport" content="width=device-width" />
     <!-- Keep the shared page shell available before the first paint, even if an asset request stalls. -->
-    <style is:inline set:html={[paletteStyles, landingStyles, navigationStyles, guideStyles].join('\n')} />
+    <style is:inline set:html={[paletteStyles, publicStyles].join('\n')} />
     <title>{title} · Sellnexo</title><meta name="description" content={description} />
     <link rel="canonical" href={canonical} /><link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

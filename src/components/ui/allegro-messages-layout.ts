@@ -2,9 +2,7 @@
  * Semantic class names remain available to controllers and tests. */
 export const messageLayout = {
   "messages-center": [
-    "[&[data-marketplace=allegro]]:[--accent:#e34910]",
-    "[&[data-marketplace=ebay]]:[--accent:var(--ebay-message-link)]",
-    "[&_.ant-tabs-tab[data-node-key=allegro]]:[--channel-color:#e34910]",
+    "[&_.ant-tabs-tab[data-node-key=allegro]]:[--channel-color:var(--accent)]",
     "[&_.ant-tabs-tab[data-node-key=ebay]]:[--channel-color:var(--ebay-message-link)]",
     "[&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active[data-node-key]_.marketplace-tab-label]:bg-[color-mix(in_srgb,var(--channel-color)_12%,var(--surface))] [&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active[data-node-key]_.marketplace-tab-label]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--channel-color)_35%,transparent)]",
     "[&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active_.marketplace-tab-label]:text-[var(--text)] [&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active_.marketplace-tab-label]:bg-[color-mix(in_srgb,var(--text)_5%,transparent)]",
@@ -53,11 +51,19 @@ export const messageLayout = {
   ].join(' '),
   "am-conversations-drawer": [
     "[&_.ant-drawer-body]:!flex [&_.ant-drawer-body]:!flex-col [&_.ant-drawer-body]:min-h-0 [&_.ant-drawer-body]:!p-0 [&_.ant-drawer-body]:!overflow-hidden",
-    "[&_.ant-drawer-footer]:!p-0",
+    "[&_.ant-drawer-header]:!border-border [&_.ant-drawer-footer]:!border-border [&_.ant-drawer-footer]:!p-0",
   ].join(' '),
   "am-filters": [
     "[border-bottom:1px_solid_var(--border)]",
     "[&_.ant-typography]:!text-[12px]",
+    "[&_.ant-segmented]:!p-1 [&_.ant-segmented]:!border [&_.ant-segmented]:!border-solid [&_.ant-segmented]:!border-border",
+    "[&_.ant-segmented-group]:gap-1",
+    "[&_.ant-segmented-item-selected]:!font-semibold [&_.ant-segmented-item-selected]:!shadow-sm",
+  ].join(' '),
+  "am-compose-modal": [
+    "[&_.ant-modal-content]:!p-0 [&_.ant-modal-header]:!m-0 [&_.ant-modal-header]:!px-6 [&_.ant-modal-header]:!pt-6 [&_.ant-modal-header]:!pb-0 [&_.ant-modal-title]:!pr-6",
+    "[&_.ant-modal-body]:!px-6 [&_.ant-modal-body]:!pt-0 [&_.ant-modal-body]:!pb-6",
+    "max-[480px]:[&_.ant-modal-header]:!px-4 max-[480px]:[&_.ant-modal-body]:!px-4",
   ].join(' '),
   "am-avatar": [
     "shrink-0 font-medium",

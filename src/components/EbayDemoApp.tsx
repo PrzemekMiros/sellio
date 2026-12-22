@@ -176,7 +176,7 @@ function Content({ mode, demo = true }: Props) {
           <CatalogPagination current={currentPage} pageSize={pageSize} total={rows.length} disabled={loading} onChange={setPage} />
         </div>
       </div>
-      <div className="al-catalog-table relative pt-px" aria-busy={loading}>
+      <div className="al-catalog-table relative pt-px w-full" aria-busy={loading}>
         <Table<Row> loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} scroll={{ x: 920 }} rowSelection={selection} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} columns={[
           { title: 'Produkt', width: 420, render: (_, row) => <div className="al-catalog-product flex items-center gap-3 min-w-[280px] max-w-[780px]"><span className="al-thumb shrink-0">◇</span><div className="min-w-0"><span className="al-product-title">{row.name}</span><small>[SKU {row.sku}]</small></div></div> },
           { title: 'Status eBay', width: 160, render: (_, row) => badge(row.status) },

@@ -55,6 +55,8 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
           colorPrimary: value('--accent'), colorLink: value('--accent'),
           colorBgContainer: value('--surface'), colorBgElevated: value('--surface'),
           colorText: value('--text'), colorTextHeading: value('--text'),
+          colorTextSecondary: 'var(--muted)', colorTextTertiary: 'var(--muted)',
+          colorTextQuaternary: 'var(--muted)', colorTextDescription: 'var(--muted)',
           colorTextPlaceholder: value('--muted'),
           colorTextDisabled: 'color-mix(in srgb, var(--muted) 70%, var(--surface))',
           colorBorder: value('--border'), colorBorderSecondary: value('--border'),

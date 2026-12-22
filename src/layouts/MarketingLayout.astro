@@ -1,15 +1,13 @@
 ---
 import GuideLayout from './GuideLayout.astro';
 import { site } from '../config/site';
-import '../styles/marketing-pages.css';
-import '../styles/public-content-light.css';
 interface Props { title: string; description: string; heading: string; intro: string; }
 const { title, description, heading, intro } = Astro.props;
 ---
 <GuideLayout title={title} description={description}>
   <div class="marketing-background">
-    <div class="marketing-glow" aria-hidden="true"></div>
-    <div class="marketing-content">
+    <div class="marketing-glow absolute w-275 h-275 -right-120 -top-45" aria-hidden="true"></div>
+    <div class="marketing-content relative">
       <header class="container marketing-intro">
         <span class="guide-kicker">SELLNEXO · {title}</span>
         <h1>{heading}</h1><p>{intro}</p>

@@ -29,7 +29,7 @@ function HelpContent({ basePath = '/admin' }: Props) {
       </Flex>
     </Flex>,
     children: <Space direction="vertical" size={token.margin} style={proseStyle}>
-      {item.paragraphs.map(paragraph => <Paragraph key={paragraph} type="secondary" style={{ margin: 0, lineHeight: token.lineHeightLG }}>{paragraph}</Paragraph>)}
+      {item.paragraphs.map(paragraph => <Paragraph key={paragraph} className="!text-[var(--muted)]" style={{ margin: 0, lineHeight: token.lineHeightLG }}>{paragraph}</Paragraph>)}
       <Button href={href(item.href)} icon={<RightOutlined />} iconPosition="end" style={{ maxWidth: '100%', height: 'auto', minHeight: token.controlHeight, whiteSpace: 'normal' }}>{item.link}</Button>
     </Space>,
   }));
@@ -43,7 +43,7 @@ function HelpContent({ basePath = '/admin' }: Props) {
         <div style={{ minWidth: 0 }}>
           <Text type="secondary">PRZEWODNIK PO SYSTEMIE</Text>
           <Title id="help-title" level={2} style={{ fontSize: token.fontSizeHeading3, lineHeight: token.lineHeightHeading3, margin: `${token.marginSM}px 0 ${token.margin}px` }}>Jak działa SellNexo?</Title>
-          <Paragraph type="secondary" style={{ ...proseStyle, margin: 0 }}>Porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</Paragraph>
+          <Paragraph className="!text-[var(--muted)]" style={{ ...proseStyle, margin: 0 }}>Porządkuje sprzedaż wielokanałową w jednym panelu. Połącz swoje systemy, zaimportuj katalog, odbieraj zamówienia i zarządzaj ofertami bez ciągłego przełączania się między osobnymi aplikacjami.</Paragraph>
         </div>
       </Flex>
     </Card>
@@ -59,7 +59,7 @@ function HelpContent({ basePath = '/admin' }: Props) {
     <Flex vertical align="flex-start" gap={token.marginLG}>
       <BulbOutlined aria-hidden="true" style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading3 }} />
       <Title id="help-start-title" level={3} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Najlepszy punkt startowy</Title>
-      <Text type="secondary">Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
+      <Text className="!text-[var(--muted)]">Najpierw przejdź do Integracji i dodaj swój sklep. Po poprawnym połączeniu zaimportuj produkty, a nowe zamówienia będą pojawiać się automatycznie w odpowiedniej zakładce.</Text>
       <Button type="primary" size="large" href={href('/admin/integracje')} icon={<RightOutlined />} iconPosition="end" style={{ maxWidth: '100%', height: 'auto', minHeight: token.controlHeightLG, paddingInline: token.paddingLG, paddingBlock: token.paddingXS, whiteSpace: 'normal' }}>Przejdź do integracji</Button>
     </Flex>
     </Card>

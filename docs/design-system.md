@@ -65,4 +65,4 @@ wyników, zakładki klawiaturą, walidację formularza, dialog, brak żądań mu
 oraz szerokości 320/768/1024/1440. Podgląd wizualny należy sprawdzać także po zmianach tokenów.
 
 Znany niezależny problem: `check:colors` wykrywa istniejące literały kolorów
-w `src/styles/allegro-listing.css` (statusy ofert). Plik nie jest zmieniany w ramach katalogu.
+w `src/styles/admin.css` (statusy ofert). Plik nie jest zmieniany w ramach katalogu.

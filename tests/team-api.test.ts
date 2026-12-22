@@ -167,6 +167,58 @@ const teamReq = (method = 'GET', body?: unknown) => new Request('https://sellnex
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 
+function addTeamUser(id: string, role: string, confirmed = true) {
+  users.set(id, { id, email: `${id}@example.com`, email_confirmed_at: confirmed ? '2026-11-29T10:00:00Z' : null });
+  profiles.set(id, { id, full_name: 'Test User' });
+  memberships.push({ organization_id: 'org-1', user_id: id, role, created_at: '2026-11-29T20:00:00Z' });
+}
+
+test('administrator can manage members but not another admin, owner or self', async () => {
+  addTeamUser('actor-admin', 'admin');
+  addTeamUser('other-admin', 'admin');
+  addTeamUser('regular-member', 'member');
+  currentAuthUserId = 'actor-admin';
+  const data = await (await handler(teamReq())).json();
+  assert.deepEqual(Object.fromEntries(data.members.map((member: any) => [member.user_id, member.canManage])), {
+    'admin-1': false, 'actor-admin': false, 'other-admin': false, 'regular-member': true,
+  });
+  calls.length = 0;
+  for (const method of ['PATCH', 'DELETE']) {
+    const response = await handler(teamReq(method, { user_id: 'other-admin', role: 'member' }));
+    assert.equal(response.status, 403);
+    assert.match((await response.json()).error, /właściciel/);
+  }
+  assert.equal(users.has('other-admin'), true);
+  assert.equal(memberships.find(member => member.user_id === 'other-admin')?.role, 'admin');
+  assert.equal(calls.some(call => /^(delete|update|insert|upsert|deleteUser):/.test(call)), false);
+  assert.equal((await handler(teamReq('DELETE', { user_id: 'regular-member' }))).status, 200);
+  assert.equal(users.has('regular-member'), false);
+});
+
+for (const confirmed of [false, true]) {
+  test(`administrator cannot modify or recreate another admin via an invitation (confirmed=${confirmed})`, async () => {
+    addTeamUser('actor-admin', 'admin');
+    addTeamUser('other-admin', 'admin', confirmed);
+    currentAuthUserId = 'actor-admin';
+    const response = await handler(teamReq('POST', { email: 'other-admin@example.com', full_name: 'New Name', role: 'member' }));
+    assert.equal(response.status, 403);
+    assert.equal(users.has('other-admin'), true);
+    assert.equal(memberships.find(member => member.user_id === 'other-admin')?.role, 'admin');
+    assert.equal(profiles.get('other-admin')?.full_name, 'Test User');
+    assert.equal(calls.some(call => /^(delete|update|insert|upsert|deleteUser|updateUserById|resetPasswordForEmail):/.test(call)), false);
+  });
+}
+
+test('owner can still change and remove another administrator', async () => {
+  addTeamUser('other-admin', 'admin');
+  const data = await (await handler(teamReq())).json();
+  assert.equal(data.members.find((member: any) => member.user_id === 'other-admin').canManage, true);
+  assert.equal((await handler(teamReq('PATCH', { user_id: 'other-admin', role: 'member' }))).status, 200);
+  assert.equal((await handler(teamReq('PATCH', { user_id: 'other-admin', role: 'admin' }))).status, 200);
+  assert.equal((await handler(teamReq('DELETE', { user_id: 'other-admin' }))).status, 200);
+  assert.equal(users.has('other-admin'), false);
+});
+
 test('GET /api/team queries profiles separately without schema-cache join and merges member names', async () => {
   users.set('member-1', { id: 'member-1', email: 'anna@example.com', invited_at: '2026-11-29T20:00:00Z', last_sign_in_at: null });
   profiles.set('member-1', { id: 'member-1', full_name: 'Anna Nowak' });

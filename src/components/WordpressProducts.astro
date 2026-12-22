@@ -6,7 +6,6 @@ import AIDescriptionModal from './products/AIDescriptionModal';
 import BulkAIDescriptionModal from './products/BulkAIDescriptionModal';
 import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
-import '../styles/product-editor.css';
 ---
 <section class="wordpress-products overflow-hidden p-0 rounded-[var(--list-radius)] bg-[var(--surface)]" aria-labelledby="wordpress-products-title">
   <h2 id="wordpress-products-title" class="sr-only">Lista produktów</h2>
@@ -26,7 +25,7 @@ import '../styles/product-editor.css';
     <button class="icon-button" value="cancel" aria-label="Zamknij powiązania">×</button>
   </form>
   <div class="associations-content">
-    <div class="associations-notice"><Icon name="info" size={19} /><p>Produkt z katalogu Sellio możesz powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace.</p></div>
+    <div class="associations-notice relative flex items-center gap-2.25 min-h-11 py-0 px-3.5 overflow-hidden"><Icon name="info" size={19} /><p>Produkt z katalogu Sellio możesz powiązać zarówno z magazynem zewnętrznym, jak i z ofertą marketplace.</p></div>
     <section class="associations-card" aria-labelledby="external-associations-title">
       <header><h3 id="external-associations-title">Powiązania z magazynami zewnętrznymi</h3><div class="associations-actions flex flex-wrap justify-end gap-[var(--space-1)] [@media(max-width:640px)]:justify-start"><button type="button" data-association-action="add"><Icon name="link" size={14} />Dodaj powiązanie</button><button type="button" data-association-action="create"><span aria-hidden="true">＋</span>Utwórz produkt w sklepie</button><button type="button" class="secondary" data-association-action="refresh"><span aria-hidden="true">↻</span>Odśwież</button></div></header>
       <div class="associations-table-wrap w-full max-w-[100%] [overflow-x:auto]"><table><thead><tr><th>Integracja</th><th>ID produktu</th><th>ID wariantu</th><th>Stan w sklepie</th><th><span class="sr-only">Akcje</span></th></tr></thead><tbody data-associations-body></tbody></table></div>

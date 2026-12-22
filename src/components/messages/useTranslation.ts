@@ -14,7 +14,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
   const [failure, setFailure] = useState<{ thread: string; source: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const key = `sellnexo-message-language:${demo ? 'demo' : 'live'}:${marketplace}:${threadId}`;
-  const mode = marketplace === 'ebay' ? preferences[key] || 'auto' : 'original';
+  const mode = preferences[key] || 'auto';
   useEffect(() => {
     if (!threadId) return;
     try {

@@ -1,6 +1,5 @@
 ---
 import { site } from '../../config/site';
-import '../../styles/landing-utilities.css';
 
 const lightCard = '!bg-[var(--paper)] !text-[var(--ink)] [color-scheme:light] ![--text:var(--ink)] ![--muted:color-mix(in_srgb,var(--ink)_72%,var(--paper))] ![--border:color-mix(in_srgb,var(--ink)_18%,var(--paper))] [--surface:var(--paper)] [--list-header:color-mix(in_srgb,var(--ink)_8%,var(--paper))]';
 
@@ -23,25 +22,25 @@ const plans = [
     </div>
 
     <div class:list={['sellio-pricing-calculator border border-[var(--border)] [&_.sellio-cost-presets_button:hover]:!text-[var(--ink)]', lightCard]}>
-      <div class="sellio-pricing-controls">
+      <div class="sellio-pricing-controls min-w-0 self-center">
         <label for="sellio-orders">Ile masz zamówień miesięcznie?</label>
         <output class="max-[600px]:!mt-3 max-[600px]:!ml-0" id="sellio-orders-output" for="sellio-orders">500</output>
         <input id="sellio-orders" type="range" min="100" max="5000" step="100" value="500" aria-label="Liczba zamówień miesięcznie" />
-        <div class="sellio-range-labels" aria-hidden="true"><span>100</span><span>500</span><span>2 000</span><span>5 000+</span></div>
+        <div class="sellio-range-labels flex justify-between" aria-hidden="true"><span>100</span><span>500</span><span>2 000</span><span>5 000+</span></div>
 
         <label for="sellio-current-cost">Ile płacisz dziś za system?</label>
         <div class="sellio-cost-input bg-[var(--list-header)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]"><input id="sellio-current-cost" type="number" min="0" step="1" value="500" aria-label="Obecny miesięczny koszt systemu" /><span>zł netto / mies.</span></div>
         <p>Wpisz kwotę z obecnej faktury, aby zobaczyć orientacyjną różnicę.</p>
-        <div class="sellio-cost-presets" aria-label="Przykładowe kwoty"><button type="button" data-cost="250">250 zł</button><button type="button" data-cost="500">500 zł</button><button type="button" data-cost="1000">1 000 zł</button><button type="button" data-cost="2000">2 000 zł</button></div>
+        <div class="sellio-cost-presets flex flex-wrap gap-2" aria-label="Przykładowe kwoty"><button type="button" data-cost="250">250 zł</button><button type="button" data-cost="500">500 zł</button><button type="button" data-cost="1000">1 000 zł</button><button type="button" data-cost="2000">2 000 zł</button></div>
       </div>
 
       <div class="sellio-pricing-result border border-[var(--border)] !bg-[color-mix(in_srgb,var(--paper)_97%,var(--ink))] !text-[var(--text)]">
         <div class="sellio-result-top"><strong id="sellio-plan-name">Sellio Basic</strong><span id="sellio-plan-orders">do 500 zamówień/mies.</span></div>
-        <div class="sellio-result-price"><strong id="sellio-plan-price">89 zł</strong><span>netto za miesiąc</span></div>
+        <div class="sellio-result-price flex items-baseline gap-2.5 mt-5"><strong id="sellio-plan-price">89 zł</strong><span>netto za miesiąc</span></div>
         <p id="sellio-plan-unit">ok. 0,18 zł za zamówienie przy 500 miesięcznie</p>
-        <div class="sellio-comparison"><div><span>Obecny system</span><strong id="sellio-current-display">500 zł</strong></div><div class="sellio-bar"><span id="sellio-current-bar"></span></div><div><span>Sellio</span><strong id="sellio-sellio-display">89 zł</strong></div><div class="sellio-bar sellio-bar-accent"><span id="sellio-sellio-bar"></span></div></div>
+        <div class="sellio-comparison py-4 px-0"><div><span>Obecny system</span><strong id="sellio-current-display">500 zł</strong></div><div class="sellio-bar"><span id="sellio-current-bar"></span></div><div><span>Sellio</span><strong id="sellio-sellio-display">89 zł</strong></div><div class="sellio-bar sellio-bar-accent"><span id="sellio-sellio-bar"></span></div></div>
         <strong class="sellio-saving" id="sellio-saving">Oszczędzasz 411 zł miesięcznie</strong>
-        <div class="sellio-result-actions"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">→</span></a><a href="/cennik/">Porównaj plany</a></div>
+        <div class="sellio-result-actions flex items-center gap-4 mt-5.5"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">→</span></a><a href="/cennik/">Porównaj plany</a></div>
       </div>
     </div>
 

@@ -4,11 +4,11 @@ import Icon from '../Icon.astro';
 ---
 
 <section class="hero-section">
-  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-glow absolute w-170 h-170 -right-77.5 -top-35" aria-hidden="true"></div>
   <div class="hero-orbits" aria-hidden="true"><span class="hero-orbit outer"><i><Icon name="bag" size={23} /></i></span><span class="hero-orbit middle"><i><Icon name="store" size={22} /></i></span><span class="hero-orbit inner"><i><Icon name="truck" size={22} /></i></span></div>
   <div class="hero-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="container hero-content">
-    <div class="hero-badge"><span class="hero-channel-icons">{[{ name: 'Allegro', file: 'allegro.ico' }, { name: 'eBay', file: 'ebay.ico' }, { name: 'Wordpress', file: 'wordpress.png' }, { name: 'Fakturownia', file: 'fakturownia.png' }, { name: 'Apaczka', file: 'apaczka.svg' }].map(brand => <span title={brand.name}><img src={`/brands/${brand.file}`} alt={brand.name} width="22" height="22" /></span>)}</span><span>Twoje kanały sprzedaży. Jedna przestrzeń.</span></div>
+    <div class="hero-badge"><span class="hero-channel-icons flex shrink-0 items-center pl-1.5">{[{ name: 'Allegro', file: 'allegro.ico' }, { name: 'eBay', file: 'ebay.ico' }, { name: 'Wordpress', file: 'wordpress.png' }, { name: 'Fakturownia', file: 'fakturownia.png' }, { name: 'Apaczka', file: 'apaczka.svg' }].map(brand => <span title={brand.name}><img src={`/brands/${brand.file}`} alt={brand.name} width="22" height="22" /></span>)}</span><span>Twoje kanały sprzedaży. Jedna przestrzeń.</span></div>
     <h1>Cała sprzedaż<br /><span>w jednym panelu</span></h1>
     <p class="hero-description">Panel do obsługi zamówień, ofert, stanów magazynowych i wysyłek. <br />Zobacz demonstrację interfejsu i planowany zakres funkcji</p>
     <div class="hero-actions">

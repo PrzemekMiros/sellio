@@ -4,12 +4,7 @@ import PageLoader from '../components/landing/PageLoader.astro';
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
-import '../styles/landing.css';
-import '../styles/hero.css';
-import '../styles/preview-light.css';
-import '../styles/features.css';
-import '../styles/landing-pricing.css';
-import '../styles/navigation.css';
+import '../styles/public.css';
 import LandingNav from '../components/landing/LandingNav.astro';
 import Hero from '../components/landing/Hero.astro';
 import Features from '../components/landing/Features.astro';
@@ -51,5 +46,5 @@ const structuredData = {
       <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sellnexo.pl/og-sellnexo.png" />
   </head>
-  <body><PageLoader /><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><Hero /><Features /><PricingCalculator /><Integrations /><LandingFooter /></main><ConsentBanner /></body>
+  <body class="home-site"><PageLoader /><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><Hero /><Features /><PricingCalculator /><Integrations /><LandingFooter /></main><ConsentBanner /></body>
 </html>

@@ -2,6 +2,8 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const clientConfig = { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } };
+const canManageRole = (actorRole: string, targetRole: string) => targetRole === 'member' || (actorRole === 'owner' && targetRole === 'admin');
+const protectedAdminError = 'Tylko właściciel firmy może zarządzać kontem innego administratora.';
 
 async function listAllUsers(admin: SupabaseClient) {
   const users: User[] = [];
@@ -76,7 +78,7 @@ export default async (request: Request) => {
           email: authUser?.email ?? '',
           invited_at: authUser?.invited_at ?? null,
           last_sign_in_at: authUser?.last_sign_in_at ?? null,
-          canManage: member.role !== 'owner' && member.user_id !== auth.user.id,
+          canManage: canManageRole(membership.role, member.role) && member.user_id !== auth.user.id,
         };
       }),
     });
@@ -90,6 +92,7 @@ export default async (request: Request) => {
     if (targetError) return json({ error: 'Nie udało się sprawdzić użytkownika.' }, 500);
     if (!target) return json({ error: 'Nie znaleziono użytkownika w tej firmie.' }, 404);
     if (target.role === 'owner') return json({ error: 'Nie można zmienić ani usunąć właściciela firmy.' }, 409);
+    if (!canManageRole(membership.role, target.role)) return json({ error: protectedAdminError }, 403);
     if (request.method === 'PATCH') {
       const role = input.role === 'admin' || input.role === 'member' ? input.role : null;
       if (!role) return json({ error: 'Wybierz rolę Administrator lub Współpracownik.' }, 422);
@@ -120,8 +123,11 @@ export default async (request: Request) => {
     try { existing = (await listAllUsers(admin)).find(user => user.email?.toLowerCase() === email); }
     catch (err) { return json({ error: err instanceof Error ? err.message : 'Nie udało się sprawdzić konta użytkownika.' }, 500); }
     if (!existing) return json({ error: inviteError.message }, 400);
-    const { data: sameOrg } = await admin.from('organization_members').select('role').eq('organization_id', membership.organization_id).eq('user_id', existing.id).maybeSingle();
+    const { data: sameOrg, error: sameOrgError } = await admin.from('organization_members').select('role').eq('organization_id', membership.organization_id).eq('user_id', existing.id).maybeSingle();
+    if (sameOrgError) return json({ error: 'Nie udało się sprawdzić użytkownika.' }, 500);
     if (!sameOrg) return json({ error: 'Użytkownik z tym adresem e-mail ma już konto w Sellio.' }, 409);
+    if (existing.id === auth.user.id || sameOrg.role === 'owner') return json({ error: 'Nie można ponownie zaprosić własnego konta ani właściciela firmy.' }, 409);
+    if (!canManageRole(membership.role, sameOrg.role)) return json({ error: protectedAdminError }, 403);
 
     if (!existing.email_confirmed_at) {
       const { error: deleteUserError } = await admin.auth.admin.deleteUser(existing.id);
@@ -148,4 +154,3 @@ export default async (request: Request) => {
   }
   return json({ ok: true, message: `Zaproszenie zostało wysłane na ${email}.` }, 201);
 };
-

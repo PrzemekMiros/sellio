@@ -1,0 +1,33 @@
+/* Shared Tailwind theme. Each entry declares its own utility sources. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+
+@theme {
+  --animate-table-skeleton: table-skeleton-highlight 1.8s linear infinite;
+  @keyframes table-skeleton-highlight {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(280%); }
+  }
+  --animate-loading-slide: loading-slide 1.6s linear infinite;
+  @keyframes loading-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(400%); }
+  }
+}
+
+/* Semantic colors resolve at the element, so light/dark and public surfaces inherit correctly. */
+@theme inline {
+  --color-foreground: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-deep: var(--surface-deep);
+  --color-page: var(--page-background);
+  --color-border: var(--border);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-list-header: var(--list-header);
+}

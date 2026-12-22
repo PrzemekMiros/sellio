@@ -1,9 +1,6 @@
 ---
 import '../styles/palette.css';
-import '../styles/admin-utilities.css';
-import '../styles/global.css';
-import '../styles/admin-tokens.css';
-import '../styles/admin-theme.css';
+import '../styles/admin.css';
 import AdminTopbar from '../components/AdminTopbar.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
@@ -12,6 +9,8 @@ import SidebarNav from '../components/SidebarNav';
 import SidebarNavStyles from '../components/SidebarNavStyles.astro';
 interface Props { module: Module; }
 const { module } = Astro.props;
+const messageChannel = /^\/(?:admin|demo)\/wiadomosci(?:\/(allegro|ebay))?\/?$/.exec(Astro.url.pathname);
+const breadcrumbName = messageChannel ? `Wiadomo\u015bci ${messageChannel[1] === 'ebay' ? 'Ebay' : 'Allegro'}` : module.name;
 const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/admin';
 const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ? 'eBay' : /^\/(?:admin|demo)\/allegro(?:\/|$)/.test(Astro.url.pathname) ? 'Allegro' : null;
 ---
@@ -95,7 +94,7 @@ const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ?
       })();
     </script>
     <div class="page-shell relative">
-      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span>{marketplace && <><span>{marketplace}</span><span class="breadcrumb-separator">/</span></>}<span>{module.name}</span></div><AdminTopbar /></header>
+      <header class="topbar"><div class="breadcrumbs"><button class="icon-button mobile-only" id="menu-open" aria-label="Otwórz menu" aria-controls="sidebar" aria-expanded="false"><Icon name="menu" /></button><span class="breadcrumb-parent">Przestrzeń robocza</span><span class="breadcrumb-separator">/</span>{marketplace && <><span>{marketplace}</span><span class="breadcrumb-separator">/</span></>}<span data-message-breadcrumb={messageChannel ? true : undefined}>{breadcrumbName}</span></div><AdminTopbar /></header>
       <main id="main" tabindex="-1"><slot /></main>
       {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot p-[0_5px]">·</span> v1.1</span></footer>}
     </div>

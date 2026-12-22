@@ -326,6 +326,41 @@ const prestaRequest = (path = '', method = 'GET', body?: unknown) => new Request
 });
 const connection = (owner = 'owner-1') => ({ owner_id: owner, secret_hash: 'hash', metadata: { name: 'Shop', site_url: 'https://shop.example.com', catalog_token: 'stored-secret' }, created_at: '', updated_at: '' });
 
+test('activity uses the selected company for all authors and lets members record only their own activity', async () => {
+  const original = globalThis.fetch;
+  const activityCalls: Array<{ url: URL; init: RequestInit }> = [];
+  mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
+    const url = new URL(input);
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'team-a', user_id: 'owner-1', role: 'member' }]);
+    if (url.pathname === '/rest/v1/activity_events') {
+      activityCalls.push({ url, init });
+      return init.method ? new Response(null, { status: 204 }) : Response.json([
+        { user_id: 'alice', event_id: 'same', action: 'Alice' },
+        { user_id: 'bob', event_id: 'same', action: 'Bob' },
+      ]);
+    }
+    return original(input, init);
+  });
+  const req = (method: string, company = 'team-a') => new Request('https://panel.example.com/v1/admin/activity', {
+    method, headers: { authorization: 'Bearer fixture', 'X-Organization-Id': company, 'content-type': 'application/json' },
+    ...(method === 'POST' ? { body: JSON.stringify({ action: 'Test', organization_id: 'foreign', user_id: 'other' }) } : {}),
+  });
+  assert.equal((await handler(req('GET', 'foreign'))).status, 403);
+  assert.equal(activityCalls.length, 0);
+  const read = await handler(req('GET'));
+  assert.equal(read.status, 200);
+  assert.deepEqual((await read.json()).events.map((event: any) => event.id), ['alice:same', 'bob:same']);
+  assert.equal(activityCalls.at(-1)!.url.searchParams.get('organization_id'), 'eq.team-a');
+  assert.equal((await handler(req('POST'))).status, 201);
+  const saved = JSON.parse(String(activityCalls.at(-1)!.init.body));
+  assert.equal(saved.organization_id, 'team-a');
+  assert.equal(saved.user_id, 'owner-1');
+  assert.equal((await handler(req('DELETE'))).status, 200);
+  assert.equal(activityCalls.at(-1)!.url.searchParams.get('user_id'), 'eq.owner-1');
+  assert.equal(activityCalls.at(-1)!.url.searchParams.get('organization_id'), 'eq.team-a');
+  assert.equal((await handler(request('/wp_own/products', 'POST', {}))).status, 403);
+});
+
 test('multiple organizations require an explicit selection and never expose another organization store', async () => {
   records.set('store:wp_own', connection());
   const original = globalThis.fetch;

@@ -340,11 +340,11 @@ export default async (request: Request) => {
       const requestedOffset = Number(url.searchParams.get('offset') || 0);
       const offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
       try {
-        return json(await readActivity(request, limit, offset));
+        return json(await readActivity(request, tenant.organization_id, limit, offset));
       } catch { return json({ error: 'Nie udało się pobrać historii z bazy danych.' }, 503); }
     }
     if (request.method === 'DELETE') {
-      await deleteUserActivity(request, user.id);
+      await deleteUserActivity(request, user.id, tenant.organization_id);
       return json({ deleted: true });
     }
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
@@ -362,7 +362,7 @@ export default async (request: Request) => {
     const id = /^[a-zA-Z0-9_-]{1,120}$/.test(requestedId) ? requestedId : `${createdAt.replace(/\D/g, '')}-${randomBytes(6).toString('hex')}`;
     const event = { id, created_at: createdAt, action, module: module || 'System', type, status, ...(details ? { details } : {}), ...(user.email ? { user_email: user.email } : {}) };
     try {
-      await writeActivity(request, user.id, event);
+      await writeActivity(request, user.id, tenant.organization_id, event);
     } catch { return json({ error: 'Nie udało się zapisać historii w bazie danych.' }, 503); }
     return json({ event }, 201);
   }
@@ -1408,7 +1408,7 @@ export default async (request: Request) => {
       let activityWarning: string | undefined;
       try {
         const id = `product-save-${randomBytes(12).toString('hex')}`;
-        await writeActivity(request, user.id, {
+        await writeActivity(request, user.id, tenant.organization_id, {
           id, created_at: new Date().toISOString(), module: 'Produkty', type: 'user', status: 'OK',
           action: `Zapisano produkt: ${String(product.name || productId).slice(0, 150)}`,
           details: `Magazyn: ${productMatch[1]}; produkt: ${productId}; pola: ${Object.keys(productUpdate(input)).join(', ')}`.slice(0, 500),

@@ -12,7 +12,7 @@ const steps = [
   <div class="container">
 
     <div class="workflow" id="jak-to-dziala">
-      <div class="workflow-heading">
+      <div class="workflow-heading pt-3.75">
         <span class="eyebrow">JAK TO DZIAŁA</span>
         <h2>Od połączenia<br />do pierwszej paczki.</h2>
       </div>
@@ -20,7 +20,7 @@ const steps = [
         {steps.map((step, index) => (
           <li>
             <span class="workflow-number" aria-hidden="true">0{index + 1}</span>
-            <span class="workflow-icon" aria-hidden="true"><Icon name={step.icon} size={19} /></span>
+            <span class="workflow-icon w-9.5 h-9.5 grid place-items-center" aria-hidden="true"><Icon name={step.icon} size={19} /></span>
             <div><h3>{step.title}</h3><p>{step.text}</p></div>
           </li>
         ))}

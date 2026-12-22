@@ -3,7 +3,7 @@ import OrderDetails from './orders/OrderDetails';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
-<section class="wordpress-orders" aria-labelledby="wordpress-orders-title">
+<section class="wordpress-orders mt-5 p-[var(--space-7)]" aria-labelledby="wordpress-orders-title">
   <div class="orders-result mt-[18px]" data-orders-result>
     <div class="orders-table-wrap" tabindex="0" role="region" aria-label="Lista zamówień — przewijaj poziomo na małym ekranie">
       <OrdersTable client:only="react">

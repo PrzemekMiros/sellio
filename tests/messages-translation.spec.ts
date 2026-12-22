@@ -1,10 +1,42 @@
 import { test, expect } from '@playwright/test';
 
+test('Allegro English demo conversation translates locally and previews an English reply', async ({page}) => {
+  const translationRequests: string[] = [];
+  page.on('request', request => { if (request.url().includes('/message-translations')) translationRequests.push(request.url()); });
+  await page.goto('/demo/wiadomosci/allegro');
+  await expect(page.locator('#am-reply')).toBeEnabled();
+  await page.getByRole('button', {name:'Wybierz rozmowę',exact:true}).click();
+  await page.getByRole('dialog', {name:'Rozmowy',exact:true}).getByRole('button', {name:/alex_uk/}).click();
+  const incoming = page.locator('.am-message').last();
+  await expect(page.locator('.am-message')).toHaveCount(3);
+  await expect(incoming).toContainText('przewidywany czas dostawy');
+  await incoming.getByRole('button', {name:'Pokaż oryginał'}).click();
+  await expect(incoming).toContainText('estimated delivery time to the UK');
+  await page.getByRole('button', {name:'Wstaw',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button', {name:/^Sprawdzenie informacji/}).click();
+  await expect(page.getByRole('textbox', {name:'Odpowiedź po angielsku do wysłania'})).toHaveValue(/Thank you for your message/);
+  await expect(page.getByRole('button', {name:'Dodaj po angielsku w demo',exact:true})).toBeEnabled();
+  expect(translationRequests).toEqual([]);
+});
+
+test('Polish Allegro messages keep their text and replies need no translation', async ({page}) => {
+  await page.goto('/demo/wiadomosci/allegro');
+  const incoming = page.locator('.am-message').last();
+  await expect(incoming).toContainText('Dzień dobry! Czy zamówienie zostanie wysłane jeszcze dzisiaj?');
+  await expect(incoming.getByRole('button', {name:'Pokaż oryginał'})).toHaveCount(0);
+  await page.locator('#am-reply').fill('Tak, zamówienie wyślemy dzisiaj.');
+  const send = page.getByRole('button', {name:'Dodaj odpowiedź w demo',exact:true});
+  await expect(send).toBeEnabled();
+  await expect(page.locator('.am-reply-translation')).toHaveCount(0);
+  await send.click();
+  await expect(page.locator('.am-message-own').last()).toContainText('Tak, zamówienie wyślemy dzisiaj.');
+});
+
 test('English demo shows Polish incoming text, sends the reviewed translation and stays local', async ({ page }) => {
   const remote: string[] = [];
   page.on('request', request => { if (/\/v1\/admin\/(ai|allegro|ebay)\//.test(request.url())) remote.push(request.url()); });
   await page.goto('/demo/wiadomosci/ebay');
-  await expect(page.getByText('Piszesz po polsku · Klient otrzyma po angielsku')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dodaj po angielsku w demo', exact: true })).toBeVisible();
   const latest = page.locator('.am-message').last();
   await expect(latest).toContainText('przewidywany czas dostawy');
   await latest.getByRole('button', { name: 'Pokaż oryginał' }).click();
@@ -23,7 +55,7 @@ test('English demo shows Polish incoming text, sends the reviewed translation an
 test('translation rejects stale results, retains edits across threads and blocks failures and long replies', async ({ page }) => {
   await page.route('**/src/components/AllegroMessages.tsx*', async route => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replaceAll('isLocalPreview()', 'false') });
+    await route.fulfill({ response, body: (await response.text()).replaceAll('isLocalPreview()', 'false').replace('useState(initialPreview)', 'useState(false)').replace('setPreview(initialPreview || false)', 'setPreview(false)') });
   });
   await page.route('**/src/lib/auth.ts*', async route => {
     const response = await route.fetch();
@@ -52,8 +84,14 @@ test('translation rejects stale results, retains edits across threads and blocks
   await page.goto('/admin/wiadomosci/allegro');
   const source = page.locator('#am-reply');
   const send = page.getByRole('button', { name: 'Wyślij po angielsku', exact: true });
-  const english = page.getByRole('textbox', { name: 'Angielska odpowiedź do wysłania' });
+  const english = page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' });
   await expect(send).toBeVisible();
+  const incoming = page.locator('.am-message').last();
+  await expect(incoming).toContainText('Czy przesyłka dotrze jutro?');
+  await incoming.getByRole('button', { name: 'Pokaż oryginał' }).click();
+  await expect(incoming).toContainText('Will it arrive tomorrow?');
+  await incoming.getByRole('button', { name: 'Pokaż tłumaczenie' }).click();
+  await expect(incoming).toContainText('Czy przesyłka dotrze jutro?');
   await source.fill('Pierwszy szkic');
   await expect.poll(() => !!releaseFirst).toBe(true);
   await source.fill('Drugi szkic');
@@ -95,10 +133,9 @@ test('translated composer fits small screens and manual language selection persi
       await expect.poll(() => page.locator('.am-history').evaluate(element => element.scrollHeight - element.scrollTop - element.clientHeight)).toBeLessThan(3);
     }
   }
-  await expect(page.getByRole('button', { name: 'Pokaż podgląd', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' })).toBeVisible();
+  await page.locator('.am-composer-footer button[type="submit"]').scrollIntoViewIfNeeded();
   expect(await page.locator('.am-composer-footer button[type="submit"]').evaluate(element => element.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
-  await page.getByRole('button', { name: 'Pokaż podgląd', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Angielska odpowiedź do wysłania' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
   await page.getByRole('option', { name: 'Bez tłumaczenia', exact: true }).click();
   await page.reload();

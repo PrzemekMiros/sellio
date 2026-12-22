@@ -54,6 +54,7 @@ const initial = () => ({
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
   activity: [] as Record<string, any>[],
+  activityDemoVersion: 0,
   managedAllegroOffers: demoOffers as Record<string, any>[],
   hiddenEndedOfferIds: [] as string[],
   orders: Array.from({ length: 14 }, (_, index) => 101 + index).map(id => ({
@@ -161,13 +162,29 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   }
   if (url.pathname === '/v1/admin/activity') {
     if (method === 'GET') {
+      if (data.activityDemoVersion !== 1) {
+        const examples = [
+          ['anna@example.invalid', 'Zamówienia', 'Zmieniono status zamówienia', 'Zamówienie TEST-101: w realizacji.', 'user', 'OK'],
+          ['michal@example.invalid', 'Wiadomości eBay', 'Odpowiedziano kupującemu', 'Rozmowa garden_fan_uk.', 'user', 'OK'],
+          ['przemek@example.invalid', 'Produkty', 'Zaktualizowano produkt', 'Zmieniono cenę i stan magazynowy.', 'user', 'OK'],
+          ['anna@example.invalid', 'Wiadomości Allegro', 'Odpowiedziano kupującemu', 'Rozmowa anna_kowalska.', 'user', 'OK'],
+          ['michal@example.invalid', 'Integracje', 'Zakończono synchronizację', 'Zaktualizowano 12 ofert.', 'sync', 'OK'],
+          ['przemek@example.invalid', 'Import', 'Nie udało się zaimportować produktu', 'Brak wymaganego kodu SKU w pliku.', 'error', 'error'],
+        ].map(([user_email, module, action, details, type, status], index) => ({
+          id: `demo-team-activity-${index}`, created_at: new Date(Date.now() - (index + 1) * 3600000).toISOString(),
+          user_email, module, action, details, type, status,
+        }));
+        data.activity = [...(data.activity || []), ...examples];
+        data.activityDemoVersion = 1;
+        save(data);
+      }
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
       const requestedLimit = Number(url.searchParams.get('limit')) || 250;
       const limit = Math.min(250, Math.max(1, Math.floor(requestedLimit)));
-      const events = (data.activity || []).map(event => ({ user_email: 'Podgląd lokalny', ...event })).slice(offset, offset + limit);
+      const events = [...(data.activity || [])].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map(event => ({ user_email: 'Podgląd lokalny', ...event })).slice(offset, offset + limit);
       return Response.json({ events, nextOffset: events.length === limit ? offset + events.length : null, retentionDays: 7 });
     }
-    if (method === 'DELETE') { data.activity = []; save(data); return Response.json({ deleted: true }); }
+    if (method === 'DELETE') { data.activity = []; data.activityDemoVersion = 1; save(data); return Response.json({ deleted: true }); }
     return blocked();
   }
   const sourceMatch = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/source$/);

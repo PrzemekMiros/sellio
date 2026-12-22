@@ -36,25 +36,25 @@ export async function pruneActivity(request?: Request, now = Date.now()) {
   await activityRequest(`?${query}`, request, { method: 'DELETE' });
 }
 
-export async function readActivity(request: Request, limit: number, offset: number, now = Date.now()) {
+export async function readActivity(request: Request, organizationId: string, limit: number, offset: number, now = Date.now()) {
   // Cleanup is maintenance work. A denied/temporarily unavailable DELETE must
   // not prevent the user from reading the still-available history.
   try { await pruneActivity(request, now); } catch { /* read below remains authoritative */ }
-  const query = new URLSearchParams({ select: 'event_id,created_at,module,type,status,action,details,user_email', created_at: `gte.${activityCutoff(now)}`, order: 'created_at.desc,event_id.desc', limit: String(limit), offset: String(offset) });
+  const query = new URLSearchParams({ organization_id: `eq.${organizationId}`, select: 'user_id,event_id,created_at,module,type,status,action,details,user_email', created_at: `gte.${activityCutoff(now)}`, order: 'created_at.desc,event_id.desc,user_id.desc', limit: String(limit), offset: String(offset) });
   const response = await activityRequest(`?${query}`, request);
-  const rows = await response.json() as Array<ActivityEvent & { event_id: string }>;
+  const rows = await response.json() as Array<ActivityEvent & { event_id: string; user_id: string }>;
   if (!Array.isArray(rows)) throw new Error('Invalid activity response');
-  return { events: rows.map(({ event_id, ...event }) => ({ ...event, id: event_id })), nextOffset: rows.length ? offset + rows.length : null, retentionDays: ACTIVITY_RETENTION_DAYS };
+  return { events: rows.map(({ event_id, user_id, ...event }) => ({ ...event, id: `${user_id}:${event_id}` })), nextOffset: rows.length ? offset + rows.length : null, retentionDays: ACTIVITY_RETENTION_DAYS };
 }
 
-export async function writeActivity(request: Request, userId: string, event: ActivityEvent) {
+export async function writeActivity(request: Request, userId: string, organizationId: string, event: ActivityEvent) {
   await activityRequest('', request, {
     method: 'POST', headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ user_id: userId, event_id: event.id, created_at: event.created_at, module: event.module, type: event.type, status: event.status, action: event.action, ...(event.details ? { details: event.details } : {}), ...(event.user_email ? { user_email: event.user_email } : {}) }),
+    body: JSON.stringify({ user_id: userId, organization_id: organizationId, event_id: event.id, created_at: event.created_at, module: event.module, type: event.type, status: event.status, action: event.action, ...(event.details ? { details: event.details } : {}), ...(event.user_email ? { user_email: event.user_email } : {}) }),
   });
 }
 
-export async function deleteUserActivity(request: Request, userId: string) {
-  const query = new URLSearchParams({ user_id: `eq.${userId}` });
+export async function deleteUserActivity(request: Request, userId: string, organizationId: string) {
+  const query = new URLSearchParams({ user_id: `eq.${userId}`, organization_id: `eq.${organizationId}` });
   await activityRequest(`?${query}`, request, { method: 'DELETE' });
 }

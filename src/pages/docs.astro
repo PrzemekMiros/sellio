@@ -2,7 +2,6 @@
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
-import '../styles/admin-utilities.css';
 const connectorEvents = [
   ['order.created', 'Nowe zamówienie zostało utworzone w sklepie.'],
   ['order.updated', 'Dane lub status istniejącego zamówienia zostały zmienione.'],
@@ -311,3 +310,10 @@ Content-Type: application/json</code></pre>
 </script>
 </body>
 </html>
+
+<style is:global>
+  @import "../styles/tailwind.css";
+  @import "tailwindcss/utilities.css" layer(utilities) source(none);
+  @import "tailwindcss/preflight.css" layer(base);
+  @source "./docs.astro";
+</style>

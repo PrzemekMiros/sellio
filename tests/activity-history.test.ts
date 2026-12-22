@@ -11,7 +11,7 @@ mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: Req
   return Response.json(rows);
 });
 
-const { activityCutoff, pruneActivity, readActivity } = await import('../backend/lib/activity-history.ts');
+const { activityCutoff, pruneActivity, readActivity, writeActivity, deleteUserActivity } = await import('../backend/lib/activity-history.ts');
 const request = new Request('https://app.example/v1/admin/activity', { headers: { Authorization: 'Bearer user-token' } });
 const now = Date.parse('2026-12-13T16:00:00Z');
 
@@ -30,17 +30,19 @@ test('cleanup targets only expired activity events', async () => {
 });
 
 test('history pages use database timestamps and map event_id to the API id', async () => {
-  rows = [{ event_id: 'z', created_at: '2026-12-13T15:00:00Z', module: 'Produkty', type: 'user', status: 'OK', action: 'Zapisano', user_email: 'admin@example.com' }, { event_id: 'a', created_at: '2026-12-13T14:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }];
-  const result = await readActivity(request, 250, 250, now);
+  rows = [{ user_id: 'alice', event_id: 'z', created_at: '2026-12-13T15:00:00Z', module: 'Produkty', type: 'user', status: 'OK', action: 'Zapisano', user_email: 'admin@example.com' }, { user_id: 'bob', event_id: 'a', created_at: '2026-12-13T14:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }];
+  const result = await readActivity(request, 'org-a', 250, 250, now);
   assert.equal(result.nextOffset, 252);
   assert.equal(result.retentionDays, 7);
-  assert.equal(result.events[0].id, 'z');
+  assert.equal(result.events[0].id, 'alice:z');
   assert.equal(result.events[0].user_email, 'admin@example.com');
   const query = new URL(calls.at(-1)!.url).searchParams;
   assert.equal(query.get('created_at'), 'gte.2026-12-06T16:00:00.000Z');
-  assert.equal(query.get('order'), 'created_at.desc,event_id.desc');
+  assert.equal(query.get('organization_id'), 'eq.org-a');
+  assert.equal(query.get('user_id'), null);
+  assert.equal(query.get('order'), 'created_at.desc,event_id.desc,user_id.desc');
   rows = [];
-  assert.equal((await readActivity(request, 250, 252, now)).nextOffset, null);
+  assert.equal((await readActivity(request, 'org-a', 250, 252, now)).nextOffset, null);
 });
 
 test('history remains readable when cleanup cannot delete expired rows', async () => {
@@ -48,8 +50,24 @@ test('history remains readable when cleanup cannot delete expired rows', async (
   mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
     calls.push({ url: String(input), init });
     if (init.method === 'DELETE') return new Response('forbidden', { status: 403 });
-    return Response.json([{ event_id: 'kept', created_at: '2026-12-13T15:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }]);
+    return Response.json([{ user_id: 'alice', event_id: 'kept', created_at: '2026-12-13T15:00:00Z', module: 'System', type: 'system', status: 'OK', action: 'Test' }]);
   });
-  const result = await readActivity(request, 250, 0, now);
-  assert.equal(result.events[0].id, 'kept');
+  const result = await readActivity(request, 'org-a', 250, 0, now);
+  assert.equal(result.events[0].id, 'alice:kept');
+});
+
+test('writes carry the resolved company and clearing only targets this author in this company', async () => {
+  mock.restoreAll();
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init: RequestInit = {}) => {
+    calls.push({ url: String(input), init });
+    return new Response(null, { status: 204 });
+  });
+  await writeActivity(request, 'alice', 'org-a', { id: 'event', created_at: new Date(now).toISOString(), action: 'Test', module: 'System', type: 'user', status: 'OK' });
+  const body = JSON.parse(String(calls.at(-1)!.init.body));
+  assert.equal(body.organization_id, 'org-a');
+  assert.equal(body.user_id, 'alice');
+  await deleteUserActivity(request, 'alice', 'org-a');
+  const query = new URL(calls.at(-1)!.url).searchParams;
+  assert.equal(query.get('organization_id'), 'eq.org-a');
+  assert.equal(query.get('user_id'), 'eq.alice');
 });

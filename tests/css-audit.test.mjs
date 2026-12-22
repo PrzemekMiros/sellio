@@ -3,6 +3,17 @@ import test from 'node:test';
 import path from 'node:path';
 import postcss from 'postcss';
 import { astroStyleBlocks, cssStats, importErrors, localImports } from '../scripts/check-css.mjs';
+import { runtimeVariableDefinitions } from '../scripts/check-colors.mjs';
+
+test('color audit recognizes React tokens and interpolated style tags', () => {
+  const source = "const style = { '--surface': token.colorBgContainer }; const css = `:root { --control-height: ${token.controlHeight}px; --font-size: ${token.fontSize}px; }`;";
+  assert.deepEqual([...runtimeVariableDefinitions(source)].sort(), ['--control-height', '--font-size', '--surface']);
+});
+
+test('color audit does not treat commented tokens or variable references as definitions', () => {
+  const source = "// const style = { '--missing': 'red' };\nconst style = { color: 'var(--missing)' }; const css = `.field { color: var(--missing); }`;";
+  assert.deepEqual([...runtimeVariableDefinitions(source)], []);
+});
 
 test('Astro extraction ignores generated HTML strings and self-closing style elements', () => {
   const source = '<style is:inline set:html={styles} /><Fragment set:html={`<style>${styles}</style>`} /><div><style>.a {color:red}</style></div>';

@@ -4,7 +4,6 @@ import GuideArt from '../../components/landing/GuideArt.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../config/site';
 import { guides, formatGuideDate } from '../../lib/guides';
-import '../../styles/guide-entry.css';
 export function getStaticPaths() { return guides.map(guide => ({ params: { slug: guide.slug }, props: { guide } })); }
 const { guide } = Astro.props;
 const { Content, frontmatter: meta } = guide;
@@ -15,8 +14,8 @@ const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
   <article class="entry">
     <header class="entry-hero"><div class="container">
       <nav class="entry-breadcrumb" aria-label="Ścieżka nawigacji"><a href="/">Strona główna</a><span aria-hidden="true">/</span><a href="/poradnik">Poradnik</a><span aria-hidden="true">/</span><span aria-current="page">{meta.category}</span></nav>
-      <div class="entry-heading"><div class="entry-eyebrow"><span>{meta.category}</span><span>{meta.minutes} min czytania</span></div><h1>{meta.title}</h1><p>{meta.description}</p></div>
-      <div class="entry-byline"><div class="entry-author"><span class="entry-author-mark" aria-hidden="true">s</span><div><strong>Zespół Sellnexo</strong><time datetime={meta.date}>{formatGuideDate(meta.date)}</time></div></div><div class="entry-share"><button type="button" data-copy-article>Kopiuj link <span aria-hidden="true">↗</span></button><span data-copy-status role="status" aria-live="polite"></span></div></div>
+      <div class="entry-heading max-w-[860px]"><div class="entry-eyebrow"><span>{meta.category}</span><span>{meta.minutes} min czytania</span></div><h1>{meta.title}</h1><p>{meta.description}</p></div>
+      <div class="entry-byline"><div class="entry-author flex items-center gap-3"><span class="entry-author-mark grid pb-1.25 place-items-center w-10 h-10" aria-hidden="true">s</span><div><strong>Zespół Sellnexo</strong><time datetime={meta.date}>{formatGuideDate(meta.date)}</time></div></div><div class="entry-share relative"><button type="button" data-copy-article>Kopiuj link <span aria-hidden="true">↗</span></button><span data-copy-status role="status" aria-live="polite"></span></div></div>
     </div></header>
     <div class="entry-paper"><div class="container">
       <div class="entry-cover" aria-hidden="true"><div class="entry-cover-brand"><span class="entry-cover-icon"><Icon name={meta.icon} size={64} /></span><span>sellnexo<span class="entry-dot">.</span></span></div><span class="entry-cover-subtitle">{meta.category}</span><div class="entry-cover-tags"><span>Zamówienia</span><span>Produkty</span><span>Integracje</span></div><span class="entry-cover-caption">PORADNIK SPRZEDAWCY</span></div>
@@ -27,7 +26,7 @@ const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
       </div>
     </div></div>
   </article>
-  <section class="entry-latest" aria-labelledby="related-title"><div class="container"><div class="entry-latest-heading"><div><span class="entry-latest-kicker">DAWKA PRAKTYCZNEJ WIEDZY</span><h2 id="related-title">Czytaj również</h2></div><a href="/poradnik">Wszystkie artykuły <span aria-hidden="true">↗</span></a></div><div class="entry-related-grid">{related.map(item => <a class="entry-related-card" href={item.href}><div class="entry-related-image"><GuideArt icon={item.frontmatter.icon} /></div><span class="entry-related-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><p>{item.frontmatter.description}</p><div class="entry-related-meta"><span>{item.frontmatter.minutes} min czytania</span><span aria-hidden="true">↗</span></div></a>)}</div></div></section>
+  <section class="entry-latest" aria-labelledby="related-title"><div class="container"><div class="entry-latest-heading"><div><span class="entry-latest-kicker">DAWKA PRAKTYCZNEJ WIEDZY</span><h2 id="related-title">Czytaj również</h2></div><a href="/poradnik">Wszystkie artykuły <span aria-hidden="true">↗</span></a></div><div class="entry-related-grid">{related.map(item => <a class="entry-related-card" href={item.href}><div class="entry-related-image overflow-hidden mb-5"><GuideArt icon={item.frontmatter.icon} /></div><span class="entry-related-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><p>{item.frontmatter.description}</p><div class="entry-related-meta flex items-center justify-between mt-5"><span>{item.frontmatter.minutes} min czytania</span><span aria-hidden="true">↗</span></div></a>)}</div></div></section>
 </GuideLayout>
 <script>
   const copyButton = document.querySelector<HTMLButtonElement>('[data-copy-article]');
