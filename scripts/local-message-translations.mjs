@@ -1,3 +1,4 @@
+import { validateResponderExamples } from '../src/lib/responder-examples.mjs';
 import { loadEnv } from 'vite';
 
 const endpoints = new Set(['/__local/ai/message-translations', '/__local/ai/message-settings', '/__local/ai/message-replies']);
@@ -6,9 +7,9 @@ const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 export function createLocalTranslationMiddleware({ apiKey, model, translate, generateReply }) {
   // Local testing only: credentials live in this dev server process, never in browser storage or files.
   // Migrate the retired default used by older local setup files; explicit form saves keep the chosen model.
-  let settings = { apiKey: apiKey || '', model: model && model !== 'gpt-5-mini' ? model : 'gpt-6.1-terra', prompt: '', updatedAt: null };
+  let settings = { apiKey: apiKey || '', model: model && model !== 'gpt-5-mini' ? model : 'gpt-6.1-terra', prompt: '', examples: [], history: '', fileName: '', updatedAt: null };
   const publicSettings = () => ({ local: true, configured: Boolean(settings.apiKey), model: settings.model,
-    keyHint: settings.apiKey ? `••••${settings.apiKey.slice(-4)}` : '', prompt: settings.prompt, history: '', fileName: '', updatedAt: settings.updatedAt });
+    keyHint: settings.apiKey ? `••••${settings.apiKey.slice(-4)}` : '', prompt: settings.prompt, examples: settings.examples, history: settings.history, fileName: settings.fileName, updatedAt: settings.updatedAt });
   return async (request, response, next) => {
     const path = request.url?.split('?')[0];
     if (!endpoints.has(path)) return next();
@@ -44,12 +45,15 @@ export function createLocalTranslationMiddleware({ apiKey, model, translate, gen
         if (apiKey.length < 20 || apiKey.length > 300 || /\s/.test(apiKey)) return reply(422, { error: 'Podaj prawidłowy klucz API dla Email responder.' });
         if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(model)) return reply(422, { error: 'Podaj nazwę modelu dla Email responder.' });
         if (prompt.length > 10000) return reply(422, { error: 'Instrukcje stylu mogą mieć maksymalnie 10 000 znaków.' });
-        settings = { apiKey, model, prompt, updatedAt: new Date().toISOString() };
+        const history = typeof input.history === 'string' ? input.history.trim() : settings.history;
+        const fileName = typeof input.fileName === 'string' ? input.fileName.trim().slice(0, 160) : settings.fileName;
+        if (history.length > 200000) return reply(422, { error: 'Historia wiadomości może mieć maksymalnie 200 000 znaków.' });
+        settings = { apiKey, model, prompt, history, fileName, examples: validateResponderExamples(input.examples === undefined ? settings.examples : input.examples), updatedAt: new Date().toISOString() };
         return reply(200, publicSettings());
       }
       const credentials = { apiKey: settings.apiKey, model: settings.model };
       reply(200, path === '/__local/ai/message-replies'
-        ? await generateReply(input, { ...credentials, responderPrompt: settings.prompt })
+        ? await generateReply(input, { ...credentials, responderPrompt: settings.prompt, responderExamples: settings.examples })
         : await translate(input, credentials));
     } catch (error) {
       // Only application errors are safe to display; never expose credentials or provider internals.

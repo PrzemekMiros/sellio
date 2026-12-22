@@ -6,6 +6,30 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({ 
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const ai = await import('../backend/lib/ai-descriptions.ts');
 
+test('reply patterns persist, validate, and enter drafts but never translations', async () => {
+  const scope = 'reply-patterns';
+  const examples = [{ topic: 'Faktura', reply: 'Proszę podać dane do faktury na biuro@example.com.' }];
+  await ai.saveMessageResponderSettings(scope, { apiKey: 'fixture-responder-key-1234567', model: 'test-model', examples });
+  assert.deepEqual((await ai.messageResponderSettings(scope)).examples, examples);
+  await ai.saveMessageResponderSettings(scope, { prompt: 'Pisz krótko.' });
+  assert.deepEqual((await ai.messageResponderSettings(scope)).examples, examples);
+  await ai.generateMessageReply(scope, { recipient: 'buyer', messages: [{ author: 'buyer', text: 'Proszę o fakturę' }] }, (async (_url, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.deepEqual(JSON.parse(body.input).replyExamples, [{ topic: 'Faktura', reply: 'Proszę podać dane do faktury na [email].' }]);
+    return Response.json({ output_text: JSON.stringify({ reply: 'Proszę podać dane do faktury.' }) });
+  }) as typeof fetch);
+  await ai.translateMessage(scope, { text: 'Dziękuję', target: 'en' }, (async (_url, init) => {
+    assert.equal(JSON.stringify(JSON.parse(String(init?.body))).includes('replyExamples'), false);
+    return Response.json({ output_text: JSON.stringify({ text: 'Thank you', sourceLanguage: 'pl' }) });
+  }) as typeof fetch);
+  for (const invalid of [null, {}, Array(11).fill(examples[0]), [{ topic: ' ', reply: 'Tekst' }], [{ topic: 'Temat', reply: 'x'.repeat(2001) }]]) {
+    await assert.rejects(() => ai.saveMessageResponderSettings(scope, { examples: invalid }), /typowych odpowiedzi/);
+  }
+  assert.deepEqual((await ai.messageResponderSettings(scope)).examples, examples);
+  await ai.saveMessageResponderSettings(scope, { examples: [] });
+  assert.deepEqual((await ai.messageResponderSettings(scope)).examples, []);
+});
+
 test('translation explains model, billing and rate errors without exposing provider messages', async () => {
   const credentials = { apiKey: 'fixture-secret-never-return-12345', model: 'test-model' };
   const cases = [

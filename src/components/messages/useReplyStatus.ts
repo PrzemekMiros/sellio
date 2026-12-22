@@ -26,6 +26,7 @@ export function useReplyStatus(threads: Thread[], selected: Thread | null, messa
       // One request at a time: status checks must not compete with opening conversations.
       for (const thread of threads) {
         if (controller.signal.aborted) break;
+        if (typeof thread.needsReply === 'boolean') continue;
         const previous = cache.current[thread.id];
         if (previous?.version === version(thread)) continue;
         try {

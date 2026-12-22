@@ -11,6 +11,7 @@ import { isLocalAIEnvironment } from '../lib/local-ai';
 import { useTranslation } from './messages/useTranslation';
 import { useReplyStatus } from './messages/useReplyStatus';
 import { messageNeedsReply } from '../lib/message-reply-status';
+import { createFilteredMessagePager } from '../lib/filtered-message-pages';
 import { messageRequest } from '../lib/message-attachments';
 import MessageAttachments from './messages/MessageAttachments';
 import MessageCommerceContext from './messages/MessageCommerceContext';
@@ -82,6 +83,15 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const pageSize = isEbay && !preview ? 25 : 20;
   const [hasNextPage, setHasNextPage] = useState(false);
+  const [totalPages, setTotalPages] = useState<number | null>(null);
+  const [countError, setCountError] = useState(false);
+  const [countJob, setCountJob] = useState<{ run: (cancelled: () => boolean) => Promise<number | null> } | null>(null);
+  useEffect(() => {
+    if (!countJob) return;
+    let cancelled = false;
+    void countJob.run(() => cancelled).then(total => { if (!cancelled) setTotalPages(total); }, () => { if (!cancelled) setCountError(true); });
+    return () => { cancelled = true; };
+  }, [countJob]);
   const requestsController = useRef(new AbortController());
   useEffect(() => { onBackgroundCountChange?.(null); }, [onBackgroundCountChange]);
   const [backgroundError, setBackgroundError] = useState('');
@@ -92,6 +102,8 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
   const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false), [lookupRevision, setLookupRevision] = useState(0);
   const [query, setQuery] = useState(''), [filter, setFilter] = useState('all');
+  const filteredPager = useRef<{ filter: string; read: ReturnType<typeof createFilteredMessagePager<Thread>> } | null>(null);
+  const [scannedThreads, setScannedThreads] = useState<number | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [olderBusy, setOlderBusy] = useState(false), [hasOlder, setHasOlder] = useState(false), [awayFromLatest, setAwayFromLatest] = useState(false);
   const sendingRef = useRef(false), history = useRef<HTMLDivElement>(null);
@@ -110,7 +122,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   useEffect(() => { onBusyChange?.(locked); }, [locked, onBusyChange]);
   const latestBuyer = messages.find(message => message.author.login === selected?.interlocutor.login && message.text.trim());
   const translation = useTranslation({ threadId: selected?.id || '', marketplace, demo: preview, source: text, latestBuyerText: latestBuyer?.text || '' });
-  const replyStatus = useReplyStatus(threads, selected, messages, !isEbay && !preview && !isLocalPreview());
+  const replyStatus = useReplyStatus(threads, selected, messages, !busy && !isEbay && !preview && !isLocalPreview());
 
   const matchesFilter = (thread: Thread) => filter === 'all' || (filter === 'unread' ? !thread.read : replyStatus.needsReply(thread) === true);
 
@@ -151,19 +163,68 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       ? { ...data, messages: data.messages.map((message: Message) => ({ ...message, text: decodeMessageText(message.text) })) }
       : data;
   }
-  async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first', sentMessageId?: string) {
+  async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first', sentMessageId?: string, requestedFilter = filter) {
     let readingConversation = !!thread;
     if (!thread) {
+      if (page === 0 || requestedFilter !== filter) { setCountJob(null); setTotalPages(null); setCountError(false); }
       replyStatus.reset();
       setBackgroundError('');
     }
     setBusy(true); setNotice(null);
     try {
-      const data = await api(thread ? `/${encodeURIComponent(thread.id)}/messages?offset=${page}` : `?offset=${page}`);
+      let data;
+      if (!thread && requestedFilter !== 'all' && !preview && !isLocalPreview()) {
+        setScannedThreads(0);
+        if (filteredPager.current?.filter !== requestedFilter || page === 0) {
+          filteredPager.current = { filter: requestedFilter, read: createFilteredMessagePager<Thread>(pageSize, async providerOffset => {
+            const batch = await api(`?offset=${providerOffset}`);
+            if (batch.warning) throw new Error(batch.warning);
+            setScannedThreads(previous => previous === null ? null : providerOffset + batch.threads.length);
+            return { items: batch.threads, nextOffset: batch.nextOffset ?? providerOffset + batch.threads.length, hasMore: batch.hasMore ?? batch.threads.length === pageSize };
+          }, async item => {
+            if (requestedFilter === 'unread') return !item.read;
+            if (typeof item.needsReply !== 'boolean') {
+              const latest = await api(`/${encodeURIComponent(item.id)}/messages?offset=0&limit=1`);
+              const status = messageNeedsReply(latest.messages, item.interlocutor.login);
+              if (status === undefined) throw new Error('Nie udało się ustalić statusu rozmowy. Ponów pobieranie listy.');
+              item.needsReply = status;
+            }
+            return item.needsReply;
+          }) };
+        }
+        data = await filteredPager.current.read(page / pageSize);
+      } else {
+        data = await api(thread ? `/${encodeURIComponent(thread.id)}/messages?offset=${page}` : `?offset=${page}`);
+      }
       if (!Array.isArray(thread ? data.messages : data.threads)) throw new Error(`Nieprawidłowa odpowiedź ${marketplaceName}. Spróbuj ponownie.`);
       if (thread) { scrollRestore.current = null; setMessages(data.messages); setMessageOffset(data.nextOffset ?? page + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize); select(thread); }
       else {
-        setThreads(data.threads); setOffset(page); setLoaded(true); setHasNextPage(data.hasMore ?? data.threads.length === pageSize);
+        setThreads(data.threads); setOffset(page); setFilter(requestedFilter); setLoaded(true); setHasNextPage(data.hasMore ?? data.threads.length === pageSize);
+        if (page === 0 || requestedFilter !== filter) {
+          if (requestedFilter !== 'all' && !preview && !isLocalPreview()) {
+            const pager = filteredPager.current!.read;
+            setCountJob({ run: cancelled => pager.countPages(cancelled) });
+          } else if (Number.isSafeInteger(data.totalPages)) {
+            setTotalPages(data.totalPages);
+          } else if (!(data.hasMore ?? data.threads.length === pageSize)) {
+            setTotalPages(data.threads.length ? 1 : 0);
+          } else {
+            setCountJob({ run: async cancelled => {
+              let total = data.threads.length;
+              let next = data.nextOffset ?? data.threads.length;
+              while (!cancelled()) {
+                const batch = await api(`?offset=${next}`);
+                if (batch.warning) throw new Error(batch.warning);
+                total += batch.threads.length;
+                if (!(batch.hasMore ?? batch.threads.length === pageSize)) return Math.ceil(total / pageSize);
+                const following = batch.nextOffset ?? next + batch.threads.length;
+                if (following <= next) throw new Error('Nieprawidłowa paginacja rozmów.');
+                next = following;
+              }
+              return null;
+            } });
+          }
+        }
         if ('warning' in data && typeof data.warning === 'string') setBackgroundError(data.warning);
         onUnreadChange?.(data.threads.filter((item: Thread) => !item.read).length);
         if (sentMessageId && !data.threads.some((item: Thread) => item.latestMessageId === sentMessageId)) { select(null); setMessages([]); setListOpen(true); return false; }
@@ -189,7 +250,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       }
       setNotice({ type: 'error', text: (error as Error).message }); return false;
     }
-    finally { setBusy(false); }
+    finally { setBusy(false); setScannedThreads(null); }
   }
   useEffect(() => { requestsController.current = new AbortController(); setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); return () => { requestsController.current.abort(); }; }, []);
   useEffect(() => {
@@ -253,7 +314,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       const recipient = newLogin;
       setNewText(''); setNewFiles([]); setNewLogin(''); setOrderId(''); setCompose(false); setQuery(''); setFilter('all'); setListOpen(false);
       const liveEbay = isEbay && !preview;
-      const listOk = await load(0, null, liveEbay, 'first', liveEbay ? result.messageId : undefined);
+      const listOk = await load(0, null, liveEbay, 'first', liveEbay ? result.messageId : undefined, 'all');
       const threadOk = typeof result.thread?.id === 'string' ? await load(0, { id: result.thread.id, interlocutor: { login: recipient }, read: true }) : true;
       setNotice({ type: listOk && threadOk ? 'success' : 'warning', text: preview ? 'Wiadomość dodana w demo. Nie została wysłana do klienta.' : listOk && threadOk ? `Wiadomość wysłana do ${marketplaceName}.` : 'Wiadomość wysłana. Rozmowa nie jest jeszcze widoczna — odśwież listę rozmów. Nie wysyłaj tej wiadomości ponownie.' });
     } catch (error) { setNewError(`${(error as Error).message} Sprawdź rozmowy przed ponowną wysyłką — wynik może być niepewny.`); }
@@ -339,20 +400,21 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         {toolbarTarget && createPortal(<Flex gap={8}><Tooltip title="Poprzednia rozmowa"><Button size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /></Tooltip><Button size="middle" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)}>Następna rozmowa</Button><Tooltip title="Odśwież rozmowę"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => void load(0, selected)} /></Tooltip></Flex>, toolbarTarget)}
       </article>}
     </div>
-    <Drawer title={<Flex align="center" gap={10}><span>Rozmowy</span><Tag aria-hidden="true" bordered={false} className="!m-0 !font-normal">{marketplaceName}</Tag></Flex>} aria-label="Rozmowy" closable={{ placement: 'end' }} extra={<Tooltip title="Odśwież listę rozmów"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież listę rozmów" loading={busy} disabled={locked} onClick={() => void load(offset)} /></Tooltip>} className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width="min(520px, 100vw)" open={listOpen} onClose={() => setListOpen(false)} footer={(!hasNextPage && offset === 0) ? null : <nav className={`am-pagination ${messageLayout["am-pagination"]} flex items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={locked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - pageSize)} /><Typography.Text>Strona {offset / pageSize + 1}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={locked || !hasNextPage} onClick={() => void load(offset + pageSize)} /></Flex></nav>}>
+    <Drawer title={<Flex align="center" gap={10}><span>Rozmowy</span><Tag aria-hidden="true" bordered={false} className="!m-0 !font-normal">{marketplaceName}</Tag></Flex>} aria-label="Rozmowy" closable={{ placement: 'end' }} extra={<Tooltip title="Odśwież listę rozmów"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież listę rozmów" loading={busy} disabled={locked} onClick={() => void load(0)} /></Tooltip>} className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width="min(520px, 100vw)" open={listOpen} onClose={() => setListOpen(false)} footer={!loaded ? null : <nav className={`am-pagination ${messageLayout["am-pagination"]} flex flex-wrap items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={locked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - pageSize)} /><Typography.Text className="whitespace-nowrap" aria-live="polite">Strona {offset / pageSize + 1} z {totalPages === null ? (countError ? '?' : '?') : Math.max(1, totalPages)}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={locked || !hasNextPage} onClick={() => void load(offset + pageSize)} /></Flex></nav>}>
       <div className={`am-filters ${messageLayout["am-filters"]} grid shrink-0 gap-3 p-4`}>
         {backgroundError && <Alert showIcon type="warning" message={backgroundError} />}
         {notice?.type === 'error' && <Alert type="error" showIcon message={notice.text} />}
         <Input data-filter-selected={!!query.trim()} size="middle" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj na tej stronie…" value={query} onChange={event => setQuery(event.target.value)} />
-        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={filter} onChange={value => setFilter(String(value))} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'unread', label: 'Nieprzeczytane' }, { value: 'reply', label: 'Odpowiedz' }]} />
+        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={filter} disabled={locked} onChange={value => { if (preview || isLocalPreview()) setFilter(String(value)); else void load(0, null, false, 'first', undefined, String(value)); }} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'unread', label: 'Nieprzeczytane' }, { value: 'reply', label: 'Odpowiedz' }]} />
         <Typography.Text type="secondary" role="status">{visible.length} z {threads.length} rozmów na tej stronie</Typography.Text>
-        {filter === 'reply' && threads.some(thread => replyStatus.needsReply(thread) === undefined) && <Typography.Text type="secondary">Nie wszystkie rozmowy mają już ustalony status odpowiedzi. Filtr obejmuje tylko te z potwierdzonym statusem.</Typography.Text>}
+        {scannedThreads !== null && <Typography.Text role="status" type="secondary">Uzupełniam listę pasujących rozmów… Pobrano {scannedThreads} rozmów do sprawdzenia.</Typography.Text>}
+        {countError && <Alert type="warning" showIcon message="Nie udało się policzyć wszystkich stron." action={<Button size="small" disabled={locked} onClick={() => { setCountError(false); setCountJob(previous => previous ? { ...previous } : null); }}>Ponów liczenie</Button>} />}
       </div>
       <div className={`am-thread-list ${messageLayout["am-thread-list"]} flex flex-1 flex-col gap-2 min-h-0 overflow-auto p-3`} aria-busy={busy}>
         {busy && !loaded ? <div className={`am-loading ${messageLayout["am-loading"]} p-[24px_12px] grid gap-6`} role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : visible.map(thread => <button key={thread.id} className={`am-thread ${messageLayout["am-thread"]} relative flex shrink-0 w-full items-center gap-3 px-4 py-3`} disabled={locked} aria-pressed={selected?.id === thread.id} onClick={async () => { if (await load(0, thread)) setListOpen(false); }}>
           <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} style={conversationAvatarStyle} size={40}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1.5 flex-1 min-w-0`}><strong title={thread.interlocutor.login}>{thread.interlocutor.login}</strong><span>{replyStatus.needsReply(thread) === true ? replyRequiredTag : replyStatus.needsReply(thread) === false ? repliedTag : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}</span>{hasDraft(thread.id) && <span>Szkic odpowiedzi</span>}</span>{!thread.read && <Tooltip title="Nieprzeczytana wiadomość"><Badge color={token.colorPrimary} aria-label="Nieprzeczytana wiadomość" /></Tooltip>}<RightOutlined aria-hidden="true" className="text-xs text-muted" />
         </button>)}
-        {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); setFilter('all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
+        {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); if (preview || isLocalPreview()) setFilter('all'); else void load(0, null, false, 'first', undefined, 'all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
       </div>
     </Drawer>
     <Modal title="Nowa wiadomość do kupującego" className={messageLayout['am-compose-modal']} open={compose} onCancel={() => { if (!sending) setCompose(false); }} footer={null} maskClosable={!sending} closable={!sending} keyboard={!sending} width={600}>

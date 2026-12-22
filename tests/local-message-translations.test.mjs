@@ -60,7 +60,8 @@ test('responder form settings are retained in server memory and used by translat
   assert.equal(initial.configured, false);
   assert.equal(initial.model, 'gpt-6.1-terra');
   const key = 'fixture-local-responder-key-12345';
-  const saved = await put({ apiKey: key, model: 'test-model', prompt: 'Pisz uprzejmie.' });
+  const examples = [{ topic: 'Faktura', reply: 'Proszę podać dane do faktury.' }];
+  const saved = await put({ apiKey: key, model: 'test-model', prompt: 'Pisz uprzejmie.', examples });
   assert.equal(saved.status, 200);
   assert.ok(!(await saved.text()).includes(key));
   assert.equal((await put({ apiKey: '', model: 'test-model-2', prompt: 'Pisz krótko.' })).status, 200);
@@ -68,6 +69,8 @@ test('responder form settings are retained in server memory and used by translat
   const settings = await (await fetch(`${base}message-settings`)).json();
   assert.equal(settings.model, 'test-model-2');
   assert.equal(settings.prompt, 'Pisz krótko.');
+  assert.deepEqual(settings.examples, examples);
+  assert.equal((await put({ examples: [{ topic: '', reply: 'Tekst' }] })).status, 422);
   assert.equal(settings.configured, true);
   assert.equal(settings.keyHint, '••••2345');
   assert.equal(settings.apiKey, undefined);
@@ -76,5 +79,5 @@ test('responder form settings are retained in server memory and used by translat
   }
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].config, { apiKey: key, model: 'test-model-2' });
-  assert.deepEqual(calls[1].config, { apiKey: key, model: 'test-model-2', responderPrompt: 'Pisz krótko.' });
+  assert.deepEqual(calls[1].config, { apiKey: key, model: 'test-model-2', responderPrompt: 'Pisz krótko.', responderExamples: examples });
 });

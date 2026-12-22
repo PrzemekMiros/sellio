@@ -1,7 +1,7 @@
 import { SettingsCard, SettingsProvider, settingsTextarea, settingsFooter, promptItemClasses } from './ui/SettingsUI';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Col, Collapse, ConfigProvider, Form, Input, Popconfirm, Row, Space, Tag, Typography } from 'antd';
-import { DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { FileTextOutlined, DeleteOutlined, PlusOutlined, SaveOutlined, SafetyCertificateOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
@@ -78,7 +78,7 @@ function AIDescriptionSettingsContent() {
 
     <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving} requiredMark={false} data-ai-settings-form>
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={17}>
+        <Col xs={24} xl={16}>
           <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
             <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
             <Row gutter={[16, 0]}>
@@ -93,14 +93,22 @@ function AIDescriptionSettingsContent() {
             </Form.Item>
           </SettingsCard>
         </Col>
-        <Col xs={24} xl={7}>
-          <SettingsCard className="ai-settings-card ai-security-card h-auto [align-self:start]" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
+        <Col xs={24} xl={8}>
+          <SettingsCard className="ai-settings-card ai-security-card h-auto [align-self:start] min-[1200px]:!sticky min-[1200px]:top-6" title={<Space><SafetyCertificateOutlined /><span>Bezpieczeństwo</span></Space>}>
             <Alert className="!block !border-0 [&>.ant-alert-icon]:!me-0 [&>.ant-alert-icon]:mb-3" type="info" showIcon message={status?.preview ? 'Konfiguracja demo' : 'Klucz jest chroniony'} description={status?.preview ? 'Model i prompty zapisują się tylko w tej przeglądarce. Generowanie opisów przez OpenAI jest wyłączone w demo.' : 'Klucz API jest wysyłany wyłącznie do Sellio i szyfrowany po stronie serwera. Nie zapisujemy go w przeglądarce ani nie pokazujemy ponownie.'} />
-            <div className="ai-security-points grid gap-[9px] mt-5 pt-[18px] border-t border-[var(--border)] text-[13px]"><Typography.Text strong>Jak działa konfiguracja?</Typography.Text><Typography.Text type="secondary">1. Wybierz model OpenAI.</Typography.Text><Typography.Text type="secondary">2. Dodaj własny prompt bazowy.</Typography.Text><Typography.Text type="secondary">3. Użyj generatora przy edycji produktu.</Typography.Text></div>
+            <div className="ai-security-points grid gap-3 mt-5 pt-[18px] border-t border-[var(--border)] text-[13px]">
+              <ol className="!m-0 list-decimal !pl-5 space-y-3 text-[var(--muted)] leading-relaxed">
+                <li><Typography.Text strong>Ustaw klucz API i model.</Typography.Text> Wpisz własny klucz OpenAI oraz nazwę modelu. Te ustawienia są wspólne dla generatora opisów produktów.</li>
+                <li><Typography.Text strong>Przygotuj domyślny prompt.</Typography.Text> Określ język, ton, strukturę opisu i zasady prezentowania cech produktu.</li>
+                <li><Typography.Text strong>Dodaj warianty promptów.</Typography.Text> W sekcji „Zapisane prompty” przygotuj instrukcje dla różnych kategorii lub stylów opisów. </li>
+                <li><Typography.Text strong>Zapisz konfigurację.</Typography.Text> Przycisk zapisuje ustawienia generatora i wszystkie prompty razem.</li>
+                <li><Typography.Text strong>Wygeneruj i sprawdź opis.</Typography.Text> Otwórz generator przy edycji produktu, wybierz prompt i sprawdź gotowy tekst.</li>
+              </ol>
+            </div>
           </SettingsCard>
         </Col>
         <Col span={24}>
-          <SettingsCard prompts className="ai-settings-card ai-prompts-card h-auto" title={<div><Typography.Title className="!mb-1 !mt-0" level={3}>Zapisane prompty</Typography.Title><Typography.Paragraph className="!m-0 !text-[13px] !font-normal !leading-normal" type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
+          <SettingsCard prompts className="ai-settings-card ai-prompts-card h-auto" title={<div><Typography.Title className="!mb-1 !mt-0" level={3}><Space><FileTextOutlined aria-hidden="true" /><span>Zapisane prompty</span></Space></Typography.Title><Typography.Paragraph className="!m-0 !text-[13px] !font-normal !leading-normal" type="secondary">Dodaj warianty promptów i wybieraj je później przy generowaniu opisu produktu.</Typography.Paragraph></div>} extra={<Button icon={<PlusOutlined />} onClick={addPrompt}>Dodaj prompt</Button>}>
             {prompts.length ? <Collapse className="overflow-hidden" accordion activeKey={activePrompt} onChange={keys => { setActivePrompt(Array.isArray(keys) ? keys[0] : keys); setFocusPrompt(undefined); }} items={prompts.map(item => ({
               key: item.id, classNames: promptItemClasses,
               label: <div className="saved-prompt-heading flex items-center justify-between gap-4 min-w-0 [@media(max-width:700px)]:items-start [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-1 [&>span:first-child]:[overflow-wrap:anywhere] [&_.ant-typography]:shrink-0 [&_.ant-typography]:text-xs [&_.ant-typography]:font-normal"><span>{item.name.trim() || 'Nowy prompt'}</span><Typography.Text type="secondary">{item.prompt.trim() ? `${item.prompt.length.toLocaleString('pl-PL')} znaków` : 'Uzupełnij treść'}</Typography.Text></div>,

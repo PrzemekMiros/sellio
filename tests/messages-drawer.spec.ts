@@ -28,6 +28,16 @@ for (const channel of ['allegro', 'ebay']) {
     const drawer = page.getByRole('dialog', {name:'Rozmowy',exact:true});
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS('width','520px');
+    await drawer.evaluate(element => {
+      (window as any).filterChangeColors = [];
+      element.addEventListener('change', event => {
+        const input = event.target as HTMLInputElement;
+        if (input.matches('.ant-segmented-item input:checked')) {
+          const label = input.closest('.ant-segmented-item')!.querySelector('.ant-segmented-item-label')!;
+          (window as any).filterChangeColors.push(getComputedStyle(label).color);
+        }
+      });
+    });
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       for (const index of [1, 2, 0]) {
@@ -39,6 +49,7 @@ for (const channel of ['allegro', 'ebay']) {
       }
       await drawer.screenshot({path:`test-results/${channel}-drawer-${theme}.png`});
     }
+    expect(await page.evaluate(() => (window as any).filterChangeColors)).toEqual(Array(6).fill('rgb(255, 255, 255)'));
     await page.evaluate(() => document.documentElement.dataset.theme = 'light');
     await expect(drawer.getByRole('radio',{name:'Szkice',exact:true})).toHaveCount(0);
     await expect(drawer.locator('.am-thread')).toHaveCount(channel === 'allegro' ? 4 : 5);

@@ -60,6 +60,7 @@ export const messageLayout = {
     "[&_.ant-segmented-group]:gap-1",
     "[&_.ant-segmented-item-selected]:!font-semibold [&_.ant-segmented-item-selected]:!shadow-sm",
     "[&_.ant-segmented-item-label]:!text-inherit [&_.ant-segmented-item-selected]:!text-[var(--paper)]",
+    "[&_.ant-segmented-item:has(input:checked)]:!text-[var(--paper)] [&_.ant-segmented-item:has(input:checked)_.ant-segmented-item-label]:!text-[var(--paper)]",
     "[&_.ant-segmented-item:has(input:focus-visible)]:outline-2 [&_.ant-segmented-item:has(input:focus-visible)]:outline-offset-2 [&_.ant-segmented-item:has(input:focus-visible)]:outline-[var(--accent)]",
   ].join(' '),
   "am-compose-modal": [

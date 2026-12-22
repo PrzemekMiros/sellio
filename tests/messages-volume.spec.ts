@@ -1,5 +1,59 @@
 import { test, expect } from '@playwright/test';
 
+test('Allegro fills filtered pages before allowing next page and keeps drafts', async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  const threads = Array.from({ length: 65 }, (_, i) => ({ id: `t${i}`, interlocutor: { login: `buyer_${i}` }, read: i % 3 !== 0 }));
+  let release: (() => void) | undefined;
+  let hold = false;
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname.includes('/allegro/messaging/threads')) {
+      const id = url.pathname.match(/threads\/t(\d+)\/messages/)?.[1];
+      if (id !== undefined) return route.fulfill({ json: { messages: [{ id: `m${id}`, text: 'Wiadomość testowa', author: { login: Number(id) % 3 === 0 ? `buyer_${id}` : 'seller' }, createdAt: '2026-12-22T10:00:00Z' }] } });
+      const offset = Number(url.searchParams.get('offset'));
+      if (offset === 20 && hold) { hold = false; await new Promise<void>(resolve => { release = resolve; }); }
+      return route.fulfill({ json: { threads: threads.slice(offset, offset + 20) } });
+    }
+    if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326') return route.continue();
+    return route.abort();
+  });
+  await page.goto('/admin/wiadomosci/allegro');
+  await expect(page.locator('#am-reply')).toBeEnabled();
+  await page.locator('#am-reply').fill('Zachowany szkic');
+  await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
+  const next = drawer.getByRole('button', { name: 'Następna strona rozmów' });
+  await expect(drawer.getByText('Strona 1 z 4', { exact: true })).toBeVisible();
+  hold = true;
+  await drawer.getByText('Odpowiedz', { exact: true }).click();
+  await expect.poll(() => !!release).toBe(true);
+  await expect(next).toBeDisabled();
+  await expect(drawer.getByRole('status').filter({ hasText: 'Uzupełniam listę' })).toBeVisible();
+  release!();
+  await expect(drawer.getByRole('radio', { name: 'Odpowiedz', exact: true })).toBeChecked();
+  await expect(drawer.locator('.am-thread')).toHaveCount(20);
+  await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
+  await expect(drawer.getByText('Strona 1 z 2', { exact: true })).toBeVisible();
+  await next.click();
+  await expect(drawer.locator('.am-thread')).toHaveCount(2);
+  await expect(drawer.locator('.am-thread').first()).toContainText('buyer_60');
+  await expect(next).toBeDisabled();
+  await expect(drawer.getByText('Strona 2 z 2', { exact: true })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
+  await expect(drawer.locator('.am-thread')).toHaveCount(20);
+  await drawer.getByText('Nieprzeczytane', { exact: true }).click();
+  await expect(drawer.getByRole('radio', { name: 'Nieprzeczytane', exact: true })).toBeChecked();
+  await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#am-reply')).toHaveValue('Zachowany szkic');
+});
+
 test('Allegro paginates conversations and history on demand and preserves drafts on failures', async ({ page }) => {
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -40,7 +94,7 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   await page.goto('/admin/wiadomosci/allegro');
   await expect(page.getByLabel('Odpowiedź do klient_001')).toBeVisible();
   await expect(page.locator('.am-message')).toHaveCount(20);
-  expect(offsets.threads).toEqual([0]);
+  expect(offsets.threads[0]).toBe(0);
   expect(offsets.t1).toEqual([0]);
   await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toBeVisible();
   await page.locator('#am-reply').fill('Niedokończona odpowiedź');
@@ -49,24 +103,24 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
   await expect(drawer.getByRole('navigation', { name: 'Strony rozmów' })).toBeVisible();
-  await expect(drawer.getByText('Strona 1', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 1 z 4', { exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Poprzednia strona rozmów' })).toBeDisabled();
   await expect(drawer.getByRole('button', { name: /klient_001/ })).toContainText('Szkic odpowiedzi');
   failList = true;
   await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
   await expect(drawer.getByRole('alert')).toContainText('Błąd pobierania kolejnej partii.');
-  await expect(drawer.getByText('Strona 1', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 1 z 4', { exact: true })).toBeVisible();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
   await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
   failList = false;
   await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
-  await expect(drawer.getByText('Strona 2', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 2 z 4', { exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: /klient_021/ })).toBeVisible();
-  expect(offsets.threads).toEqual([0, 20, 20]);
+  expect(offsets.threads.slice(-2)).toEqual([20, 20]);
   await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
-  await expect(drawer.getByText('Strona 3', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 3 z 4', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
-  await expect(drawer.getByText('Strona 4', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 4 z 4', { exact: true })).toBeVisible();
   await expect(drawer.locator('.am-thread')).toHaveCount(5);
   await expect(drawer.getByRole('button', { name: 'Następna strona rozmów' })).toBeDisabled();
   await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy na tej stronie', exact: true }).fill('klient_065');
@@ -90,9 +144,9 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy na tej stronie', exact: true }).fill('');
   await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
-  await expect(drawer.getByText('Strona 3', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 3 z 4', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: 'Pierwsza', exact: true }).click();
-  await expect(drawer.getByText('Strona 1', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Strona 1 z 4', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: /klient_001/ }).click();
   await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
   await page.setViewportSize({ width: 390, height: 844 });

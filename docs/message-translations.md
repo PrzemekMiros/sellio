@@ -10,6 +10,8 @@ Demo korzysta wyłącznie z lokalnych przykładów. Przycisk **Wstaw odpowiedź*
 
 ## Zachowanie
 
+W **Email responder → Typowe odpowiedzi** można zapisać do 10 wzorców: temat lub sytuację (120 znaków) i treść odpowiedzi (2000 znaków). Wzorce są używane przez **Napisz z AI** w Allegro i eBay, dopasowywane do rozmowy i pozostają szkicami do sprawdzenia. Nie zmieniają tłumaczenia wiadomości. Wpisy można edytować i usuwać, a zmiany zatwierdza przycisk **Zapisz konfigurację**.
+
 - Najnowsza wiadomość klienta jest analizowana od razu; pozostałe tłumaczą się po wejściu w widoczny obszar historii.
 - Polski szkic jest tłumaczony po 750 ms przerwy w pisaniu. Nieaktualne odpowiedzi API nie zmieniają bieżącej wersji.
 - Ręcznie poprawiona wersja w języku klienta jest zachowana przy zmianie rozmowy. Zmiana polskiego źródła wymaga nowego tłumaczenia.

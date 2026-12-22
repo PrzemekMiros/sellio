@@ -35,6 +35,8 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
   };
   return {
     warning: page.warning,
+    totalPages: Math.ceil(page.total / 25),
+    nextOffset: offset + 25,
     threads: page.conversations!.map(conversation => ({
       id: conversation.id, conversationOffset: offset, title: conversation.title, read: conversation.unread === 0, latestMessageId: conversation.latest.id,
       needsReply: conversation.latest.sender ? ![page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase()) : undefined,

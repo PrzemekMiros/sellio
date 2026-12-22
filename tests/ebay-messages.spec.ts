@@ -166,6 +166,9 @@ test('live eBay inbox reads and replies, preserves failed drafts, prevents dupli
   await toolbar.getByRole('button', { name: 'Poprzednia rozmowa', exact: true }).click();
   await expect(inbox.getByText('Zapytanie o dostawę', { exact: true })).toBeVisible();
   expect(offsets).toContain('25');
+  await toolbar.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Rozmowy', exact: true }).getByText('Strona 1 z 2', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   denied = true;

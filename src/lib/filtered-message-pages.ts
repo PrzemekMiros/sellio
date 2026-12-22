@@ -1,0 +1,53 @@
+/** Provider offsets and visible page numbers differ when a mailbox is filtered. */
+export function createFilteredMessagePager<T extends { id: string }>(
+  size: number,
+  fetchPage: (offset: number) => Promise<{ items: T[]; nextOffset: number; hasMore: boolean }>,
+  matches: (item: T) => Promise<boolean>,
+) {
+  type Cursor = { offset: number; buffer: T[]; more: boolean; seen: Set<string> };
+  const starts = new Map<number, Cursor>([[0, { offset: 0, buffer: [], more: true, seen: new Set() }]]);
+  const pages = new Map<number, { threads: T[]; hasMore: boolean }>();
+  const load = async (page: number, cancelled: () => boolean) => {
+    const cached = pages.get(page);
+    if (cached) return cached;
+    const start = starts.get(page);
+    if (!start) throw new Error('Najpierw wczytaj poprzednią stronę rozmów.');
+    // Commit only a completed page: a failed request can safely be retried.
+    const cursor = { ...start, buffer: [...start.buffer], seen: new Set(start.seen) };
+    while (cursor.buffer.length <= size && cursor.more) {
+      if (cancelled()) throw new Error('Liczenie stron przerwane.');
+      const batch = await fetchPage(cursor.offset);
+      if (batch.hasMore && batch.nextOffset <= cursor.offset) throw new Error('Nieprawidłowa paginacja rozmów.');
+      for (const item of batch.items) {
+        if (cancelled()) throw new Error('Liczenie stron przerwane.');
+        if (cursor.seen.has(item.id)) continue;
+        cursor.seen.add(item.id);
+        if (await matches(item)) cursor.buffer.push(item);
+      }
+      cursor.offset = batch.nextOffset;
+      cursor.more = batch.hasMore;
+    }
+    const result = { threads: cursor.buffer.slice(0, size), hasMore: cursor.buffer.length > size };
+    pages.set(page, result);
+    starts.set(page + 1, { ...cursor, buffer: cursor.buffer.slice(size) });
+    return result;
+  };
+  // Counting and user navigation share the same requests and cached pages.
+  let pending = Promise.resolve();
+  const read = (page: number, cancelled: () => boolean = () => false) => {
+    const result = pending.then(() => load(page, cancelled));
+    pending = result.then(() => undefined, () => undefined);
+    return result;
+  };
+  return Object.assign(read, {
+    countPages: async (cancelled: () => boolean) => {
+      let page = 0;
+      while (!cancelled()) {
+        const result = await read(page, cancelled);
+        if (!result.hasMore) return result.threads.length || page ? page + 1 : 0;
+        page++;
+      }
+      return null;
+    },
+  });
+}
