@@ -9,12 +9,14 @@ class AllsellioConnector extends Module
     const CATALOG_HASH = 'ALLSELLIO_CATALOG_HASH';
     const LAST_ERROR = 'ALLSELLIO_LAST_ERROR';
     const VERIFIED_AT = 'ALLSELLIO_VERIFIED_AT';
+    private $deliveryScheduled = false;
+    private $requestTimeout = 15;
 
     public function __construct()
     {
         $this->name = 'allsellioconnector';
         $this->tab = 'administration';
-        $this->version = '1.1.4';
+        $this->version = '1.1.5';
         $this->author = 'Allsellio';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -43,7 +45,9 @@ class AllsellioConnector extends Module
             KEY `due` (`id_shop`, `failed`, `next_attempt`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
             && $this->registerHook('actionValidateOrder')
-            && $this->registerHook('actionOrderStatusPostUpdate');
+            && $this->registerHook('actionOrderStatusPostUpdate')
+            && $this->registerHook('actionFrontControllerInitAfter')
+            && $this->registerHook('actionAdminControllerInitAfter');
     }
 
     public function uninstall()
@@ -85,7 +89,7 @@ class AllsellioConnector extends Module
         if ($eventId) { $headers[] = 'Idempotency-Key: ' . $eventId; }
         if ($payload !== null) { $headers[] = 'Content-Type: application/json'; }
         $ch = curl_init($base . $path);
-        curl_setopt_array($ch, array(CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false, CURLOPT_SSL_VERIFYPEER => true));
+        curl_setopt_array($ch, array(CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $this->requestTimeout, CURLOPT_FOLLOWLOCATION => false, CURLOPT_SSL_VERIFYPEER => true));
         if ($payload !== null) { curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload)); }
         $body = curl_exec($ch); $error = curl_error($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
         return array('ok' => !$error && $code >= 200 && $code < 300, 'code' => $code, 'body' => json_decode((string) $body, true), 'error' => $error ?: ('HTTP ' . $code));
@@ -121,7 +125,7 @@ class AllsellioConnector extends Module
     private function captureOrder($orderId, $type)
     {
         // Only a local durable write: a remote outage must not interrupt checkout.
-        try { $this->queueOrder($orderId, $type); }
+        try { $this->queueOrder($orderId, $type); $this->scheduleOrderDelivery(); }
         catch (Throwable $e) {
             Configuration::updateValue(self::LAST_ERROR, $e->getMessage());
             PrestaShopLogger::addLog('Sellnexo: order queue failed for order ' . (int) $orderId, 3);
@@ -130,6 +134,27 @@ class AllsellioConnector extends Module
 
     public function hookActionValidateOrder($params) { if (isset($params['order']->id)) { $this->captureOrder($params['order']->id, 'order.created'); } }
     public function hookActionOrderStatusPostUpdate($params) { if (!empty($params['id_order'])) { $this->captureOrder($params['id_order'], 'order.updated'); } }
+
+    public function hookActionFrontControllerInitAfter() { $this->scheduleOrderDelivery(); }
+    public function hookActionAdminControllerInitAfter() { $this->scheduleOrderDelivery(); }
+
+    protected function onShutdown($callback) { register_shutdown_function($callback); }
+
+    public function scheduleOrderDelivery()
+    {
+        if ($this->deliveryScheduled || !Configuration::get(self::STORE_ID) || !self::apiToken() || !(int) $this->context->shop->id) { return; }
+        $this->deliveryScheduled = true;
+        $shop = (int) $this->context->shop->id;
+        $this->onShutdown(function () use ($shop) {
+            // Do not deliver under a different shop context changed by another module.
+            if ((int) $this->context->shop->id !== $shop) { return; }
+            if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
+            $this->requestTimeout = 5;
+            try { $this->processOrderQueue(); }
+            catch (Throwable $e) { PrestaShopLogger::addLog('Sellnexo: automatic order delivery failed; queued events retained.', 3); }
+            finally { $this->requestTimeout = 15; }
+        });
+    }
 
     public function processOrderQueue()
     {
@@ -174,6 +199,7 @@ class AllsellioConnector extends Module
 
     public function getContent()
     {
+        $this->scheduleOrderDelivery();
         $html = '';
         if (Tools::isSubmit('queueAllsellioOrder') || Tools::isSubmit('sendAllsellioOrders') || Tools::isSubmit('retryAllsellioOrders')) {
             try {
@@ -192,11 +218,6 @@ class AllsellioConnector extends Module
         $newToken = ''; if (Tools::isSubmit('rotateCatalog')) { $newToken = $this->rotateCatalogToken(); $html .= $this->displayWarning($this->l('Skopiuj token katalogu teraz - później nie będzie ponownie widoczny: ') . $newToken); }
         $apiUrl = Tools::safeOutput((string) Configuration::get(self::API_URL)); $storeId = Tools::safeOutput((string) Configuration::get(self::STORE_ID)); $endpoint = $this->context->link->getModuleLink($this->name, 'api', array(), true);
         $html .= '<div class="panel"><h3>Allsellio Connector</h3><p>Import produktów uruchom w Sellnexo: Produkty → Import/Eksport. Wybierz wszystkie produkty albo wybrane kategorie. Podkategorie zaznacz osobno. Moduł nie zmienia produktów w sklepie podczas importu.</p><p>Moduł dla PrestaShop 8.0.1. Endpoint katalogu: <code>' . Tools::safeOutput($endpoint) . '</code></p><form method="post"><div class="form-group"><label>Adres API Allsellio</label><input class="form-control" type="url" name="api_url" value="' . $apiUrl . '" placeholder="https://app.sellnexo.pl"></div><div class="form-group"><label>ID sklepu</label><input class="form-control" name="store_id" value="' . $storeId . '"></div><div class="form-group"><label>Token API</label><input class="form-control" type="password" name="api_token" autocomplete="new-password" placeholder="Pozostaw puste, aby zachować obecny"></div><button class="btn btn-primary" name="submitAllsellio">Zapisz ustawienia</button> <button class="btn btn-default" name="checkAllsellio">Sprawdź połączenie</button> <button class="btn btn-default" name="rotateCatalog">Wygeneruj/rotuj token katalogu</button></form><hr><p>Ostatnia weryfikacja: <strong>' . Tools::safeOutput((string) Configuration::get(self::VERIFIED_AT) ?: '-') . '</strong></p></div>';
-        $shop = (int) $this->context->shop->id;
-        $pending = (int) Db::getInstance()->getValue('SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'allsellio_outbox` WHERE id_shop = ' . $shop);
-        $failed = (int) Db::getInstance()->getValue('SELECT COUNT(*) FROM `' . _DB_PREFIX_ . 'allsellio_outbox` WHERE id_shop = ' . $shop . ' AND failed = 1');
-        $lastError = Db::getInstance()->getValue('SELECT last_error FROM `' . _DB_PREFIX_ . 'allsellio_outbox` WHERE id_shop = ' . $shop . " AND last_error <> '' ORDER BY next_attempt DESC");
-        $html .= '<div class="panel"><h3>Zamówienia Sellnexo</h3><p>W kolejce: ' . $pending . ', wstrzymane po błędzie: ' . $failed . '.</p><p>' . Tools::safeOutput($lastError ?: (string) Configuration::get(self::LAST_ERROR)) . '</p><p>Ustaw cron co minutę: POST do endpointu katalogu z parametrem action=orders-sync i nagłówkiem X-Sellio-Catalog-Token. Szczegóły w README modułu. Bez cron automatyczna wysyłka nie działa.</p><form method="post"><button class="btn btn-primary" name="sendAllsellioOrders">Wyślij kolejkę teraz</button> <button class="btn btn-default" name="retryAllsellioOrders">Ponów po naprawieniu błędu</button><hr><label>ID wcześniejszego zamówienia w tym sklepie</label><input class="form-control" type="number" min="1" name="order_id"><button class="btn btn-default" name="queueAllsellioOrder">Dodaj i wyślij zamówienie</button></form></div>';
         return $html;
     }
 }

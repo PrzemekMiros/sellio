@@ -54,6 +54,8 @@ class Db {
 require __DIR__ . '/../connectors/prestashop/allsellio-prestashop-connector/allsellioconnector.php';
 require __DIR__ . '/../connectors/prestashop/allsellio-prestashop-connector/upgrade/upgrade-1.1.4.php';
 class TestConnector extends AllsellioConnector {
+    public $callbacks = array();
+    protected function onShutdown($callback) { $this->callbacks[] = $callback; }
     public $calls = array(); public $code = 503; public $ack = true; public $throw = false; public $total = '10.00';
     public function orderData(Order $order) { return array('id' => (string) $order->id, 'name' => "O'Brien <test>", 'total' => $this->total); }
     protected function apiRequest($method, $path, $payload = null, $id = null) {
@@ -64,7 +66,7 @@ class TestConnector extends AllsellioConnector {
 }
 $module = new TestConnector(); $db = Db::getInstance();
 check(upgrade_module_1_1_4($module), 'upgrade failed');
-check($module->hooks === array('actionValidateOrder', 'actionOrderStatusPostUpdate'), 'upgrade hooks');
+check($module->hooks === array('actionValidateOrder', 'actionOrderStatusPostUpdate', 'actionFrontControllerInitAfter', 'actionAdminControllerInitAfter'), 'upgrade hooks');
 $module->hookActionValidateOrder(array('order' => new Order(123)));
 check(count($module->calls) === 0 && $db->row(), 'checkout must queue without HTTP');
 $original = $db->row(); $module->processOrderQueue();
@@ -105,4 +107,23 @@ check(PrestaShopLogger::$errors === 1 && Configuration::get(AllsellioConnector::
 $db->insertFails = false; $module->ack = true;
 for ($i = 1; $i <= 4; $i++) { $module->queueOrder($i); }
 check($module->processOrderQueue() === array('sent' => 3, 'pending' => 1), 'worker must bound batches');
+
+$db->clear(); $auto = new TestConnector(); $auto->code = 202;
+$auto->hookActionFrontControllerInitAfter();
+$auto->hookActionValidateOrder(array('order' => new Order(123)));
+$auto->hookActionOrderStatusPostUpdate(array('id_order' => 123));
+check(count($auto->callbacks) === 1 && count($auto->calls) === 0, 'schedule once per request without sending during checkout');
+$auto->callbacks[0]();
+check(count($auto->calls) === 2 && $db->row() === null, 'shutdown must deliver new orders without cron');
+$auto->queueOrder(123); $auto->code = 503;
+$auto->callbacks[0](); check($db->row() !== null, 'automatic failure must retain event');
+$db->due(); $nextRequest = new TestConnector(); $nextRequest->code = 202;
+$nextRequest->hookActionAdminControllerInitAfter(); $nextRequest->callbacks[0]();
+check($db->row() === null, 'next admin request must retry backlog without cron');
+require __DIR__ . '/../connectors/prestashop/allsellio-prestashop-connector/upgrade/upgrade-1.1.5.php';
+$nextRequest->queueOrder(123); $upgrade = new TestConnector(); $upgrade->code = 202;
+check(upgrade_module_1_1_5($upgrade), 'upgrade 1.1.5 failed'); $upgrade->callbacks[0]();
+check($db->row() === null, 'upgrade must drain existing queue');
+$source = file_get_contents(__DIR__ . '/../connectors/prestashop/allsellio-prestashop-connector/allsellioconnector.php');
+check(strpos($source, '<h3>Zamówienia Sellnexo</h3>') === false && strpos($source, 'Ustaw cron') === false, 'removed queue panel must stay removed');
 echo "PrestaShop order queue: all checks passed\n";
