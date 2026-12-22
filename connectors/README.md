@@ -2,7 +2,7 @@
 
 Aktualne paczki instalacyjne:
 
-- PrestaShop: [allsellioconnector-1.1.5.zip](prestashop/allsellioconnector-1.1.5.zip)
+- PrestaShop: [allsellioconnector-1.1.6.zip](prestashop/allsellioconnector-1.1.6.zip)
 - WooCommerce: [sellio-connector-1.1.0.zip](woocommerce/sellio-connector-1.1.0.zip)
 
 Wgraj paczkę jako aktualizację istniejącego modułu/wtyczki, zachowując konfigurację połączenia. Wymagane jest również wdrożenie aktualnego panelu i API Sellnexo. Ta zmiana nie wymaga nowej migracji bazy.

@@ -1,5 +1,11 @@
 # Allsellio Connector dla PrestaShop 8.0.1
 
+## Wersja 1.1.6 — wynik zmiany statusu
+
+API rozdziela zmianę statusu, zapis historii i wysyłkę powiadomienia. Jeśli PrestaShop zgłosi wyjątek lub nie potwierdzi zapisu historii/e-maila, moduł ponownie odczytuje status. Gdy docelowy status już się zapisał, odpowiedź zawiera status i pole `warning`; nie ponawia operacji magazynowych ani powiadomień. Panel Sellnexo musi zawierać obsługę tego ostrzeżenia w `WordpressOrders.astro`. Gdy docelowego statusu nie potwierdzono, API zwraca 409 z poleceniem sprawdzenia zamówienia. Log PrestaShop zawiera ID zamówienia, etap, klasę i komunikat wyjątku. To pozwala ustalić błąd modułu sklepu lub transportu poczty; nie oznacza automatycznej naprawy przyczyny tego wyjątku.
+
+Zachowanie standardowej historii i poczty zweryfikowano względem [OrderHistory w PrestaShop 8.2](https://github.com/PrestaShop/PrestaShop/blob/8.2.x/classes/order/OrderHistory.php).
+
 Wersja 1.1.5 przekazuje zamówienia automatycznie, bez ustawiania crona. Zachowuje odczyt polskiego katalogu, zmianę statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga backendu Sellnexo obsługującego `/v1/connector/events` i trwały zapis zamówień.
 
 ## Zakres 1.1.5

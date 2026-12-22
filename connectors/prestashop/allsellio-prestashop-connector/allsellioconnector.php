@@ -16,7 +16,7 @@ class AllsellioConnector extends Module
     {
         $this->name = 'allsellioconnector';
         $this->tab = 'administration';
-        $this->version = '1.1.5';
+        $this->version = '1.1.6';
         $this->author = 'Allsellio';
         $this->need_instance = 0;
         $this->bootstrap = true;

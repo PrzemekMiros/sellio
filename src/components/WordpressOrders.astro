@@ -139,7 +139,9 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       Object.assign(order, data.order || { status });
       window.dispatchEvent(new CustomEvent('orders:table-status-sync', { detail: { order, config } }));
       if (selectedOrder === order) orderDetails.refresh(order);
-      const message = isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
+      const message = typeof data.order?.warning === 'string' && data.order.warning
+        ? data.order.warning
+        : isLocalPreview() ? 'Status zapisany lokalnie.' : `Status zamówienia został zmieniony w ${platform}.`;
       feedback.textContent = message; return message;
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się zapisać statusu.'; throw error; }
   }

@@ -148,8 +148,10 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
         $order = new Order($id); $orderState = new OrderState($state);
         if (!Validate::isLoadedObject($order) || !Validate::isLoadedObject($orderState) || (int) $order->id_shop !== (int) $this->context->shop->id) { $this->respond(array('error' => 'Invalid order or status'), 400); }
         if ((int) $order->getCurrentState() === $state) { $this->respond(array('id' => (string) $order->id, 'status' => (string) $state)); }
-        $history = new OrderHistory(); $history->id_order = $order->id; $history->changeIdOrderState($state, $order); $history->addWithemail();
-        $this->respond(array('id' => (string) $order->id, 'status' => (string) $state));
+        require_once dirname(__DIR__, 2) . '/order-status.php';
+        try { $result = AllsellioOrderStatus::change($order, $state); }
+        catch (Throwable $error) { $this->respond(array('error' => 'Nie potwierdzono pełnej zmiany statusu. Sprawdź zamówienie i logi PrestaShop przed ponowną próbą.'), 409); }
+        $this->respond($result);
     }
 
     private function stock()
