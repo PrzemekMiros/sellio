@@ -19,6 +19,25 @@ for (const channel of ['allegro', 'ebay']) {
   });
 }
 
+for (const channel of ['allegro', 'ebay']) {
+  test(`${channel}: Spanish replies translate, persist the language and display the incoming language`, async ({ page }) => {
+    await page.goto(`/demo/wiadomosci/${channel}`);
+    await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
+    await page.getByRole('option', { name: 'Hiszpański · piszę po polsku', exact: true }).click();
+    await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Odpowiedź po hiszpańsku do wysłania' })).toHaveValue(/Gracias por su mensaje/);
+    await page.getByRole('button', { name: 'Dodaj po hiszpańsku w demo', exact: true }).click();
+    const sent = page.locator('.am-message-own').last();
+    await expect(sent).toContainText('Dziękuję za wiadomość');
+    await expect(sent.locator('[title="Język: Hiszpański"]')).toBeVisible();
+    await sent.getByRole('button', { name: 'Pokaż oryginał' }).click();
+    await expect(sent).toContainText('Gracias por su mensaje');
+    await page.reload();
+    await expect(page.locator('.am-language-controls .ant-select-selection-item')).toHaveText('Hiszpański · piszę po polsku');
+  });
+}
+
 test('Allegro English demo conversation translates locally and previews an English reply', async ({page}) => {
   const translationRequests: string[] = [];
   page.on('request', request => { if (request.url().includes('/message-translations')) translationRequests.push(request.url()); });

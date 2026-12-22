@@ -74,15 +74,15 @@ test('translation preserves identifiers and uses responder credentials without b
   assert.equal(translated.text, 'Order AB-123 costs 49,99 EUR. Link: https://example.test/AB-123');
   await assert.rejects(() => ai.translateMessage(scope, { text: original, target: 'en' }, (async () => Response.json({ output_text: JSON.stringify({ text: 'Changed number 99', sourceLanguage: 'pl' }) })) as typeof fetch), /identyfikator/);
   await assert.rejects(() => ai.translateMessage(scope, { text: 'a'.repeat(10001), target: 'en' }), /10 000/);
-  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'es' }), /francuski/);
+  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pt' }), /francuski/);
   await assert.rejects(() => ai.translateMessage('unconfigured', { text: 'Hello', target: 'pl' }), /Email responder/);
   await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pl' }, (async () => Response.json({ status: 'incomplete', output_text: JSON.stringify({ text: 'Dzień dobry', sourceLanguage: 'en' }) })) as typeof fetch), /pełnego/);
 });
 
-test('translation accepts German, French, Italian and Hungarian as source and target languages', async () => {
+test('translation accepts German, French, Italian, Hungarian and Spanish as source and target languages', async () => {
   const scope = 'multilingual-test';
   await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model' });
-  for (const language of ['de', 'fr', 'it', 'hu']) {
+  for (const language of ['de', 'fr', 'it', 'hu', 'es']) {
     for (const target of ['pl', language]) {
       const sourceLanguage = target === 'pl' ? language : 'pl';
       const result = await ai.translateMessage(scope, { text: 'Example', target }, (async (_url, init) => {

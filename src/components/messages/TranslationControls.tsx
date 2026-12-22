@@ -9,7 +9,7 @@ export function LanguageControls({ state, disabled }: { state: State; disabled: 
   return <Flex className={`am-language-controls ${messageLayout["am-language-controls"]}`} align="center" justify="flex-start" gap={8} wrap>
     <Flex gap={6} align="center"><LanguageBadge language="pl" />{state.needsTranslation && <><span aria-hidden="true">→</span><LanguageBadge language={state.targetLanguage!} /></>}</Flex>
     <Select size="small" virtual={false} aria-label="Język rozmowy" value={state.mode} disabled={disabled} onChange={(value: LanguageMode) => state.setMode(value)} options={[
-      { value: 'auto', label: 'Rozpoznaj automatycznie' }, { value: 'en', label: 'Angielski · piszę po polsku' }, { value: 'de', label: 'Niemiecki · piszę po polsku' }, { value: 'fr', label: 'Francuski · piszę po polsku' }, { value: 'it', label: 'Włoski · piszę po polsku' }, { value: 'hu', label: 'Węgierski · piszę po polsku' }, { value: 'pl', label: 'Polski' }, { value: 'original', label: 'Bez tłumaczenia' },
+      { value: 'auto', label: 'Rozpoznaj automatycznie' }, { value: 'en', label: 'Angielski · piszę po polsku' }, { value: 'de', label: 'Niemiecki · piszę po polsku' }, { value: 'fr', label: 'Francuski · piszę po polsku' }, { value: 'es', label: 'Hiszpański · piszę po polsku' }, { value: 'it', label: 'Włoski · piszę po polsku' }, { value: 'hu', label: 'Węgierski · piszę po polsku' }, { value: 'pl', label: 'Polski' }, { value: 'original', label: 'Bez tłumaczenia' },
     ]} />
   </Flex>;
 }

@@ -462,6 +462,35 @@ test('Inventory reports actionable errors without echoing provider secrets', asy
   await assert.rejects(client.inventoryOffers('owner-1'), /nie odpowiedział/);
 });
 
+test('Inventory uses an explicit supported language for items and offers on every page', async () => {
+  const client = service(); await client.callback((await begin(client)).request);
+  const paths: string[] = [];
+  response = async (url, init) => {
+    paths.push(url);
+    if (new Headers(init?.headers).get('Accept-Language') !== 'en-US') {
+      return Response.json({ errors: [{ errorId: 25709, message: 'Invalid value for header Accept-Language.' }] }, { status: 400 });
+    }
+    const query = new URL(url).searchParams;
+    if (url.includes('/inventory_item?')) return Response.json({ total: 21, inventoryItems: [{ sku: `SKU-${query.get('offset')}` }] });
+    return Response.json({ total: 2, offers: [{ offerId: `${query.get('sku')}-${query.get('offset')}` }] });
+  };
+  for (const offset of [0, 20]) {
+    const page = await client.inventoryOffers('owner-1', offset);
+    assert.equal(page.offers.length, 2);
+    assert.equal(page.nextOffset, offset + 1);
+  }
+  assert.equal(paths.filter(path => path.includes('/inventory_item?')).length, 2);
+  assert.equal(paths.filter(path => path.includes('/offer?')).length, 4);
+  response = async (_url, init) => {
+    assert.equal(new Headers(init?.headers).get('Accept-Language'), 'en-US');
+    return Response.json({ total: 0 });
+  };
+  const empty = await client.inventoryOffers('owner-1');
+  assert.deepEqual(empty.offers, []);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.nextOffset, 0);
+});
+
 test('Inventory 25709 identifies the rejected field without leaking parameter values or hiding the failure', async () => {
   const client = service(); await client.callback((await begin(client)).request);
   response = async url => {

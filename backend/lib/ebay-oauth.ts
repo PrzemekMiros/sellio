@@ -274,7 +274,8 @@ export class EbayOAuth {
     const get = async (path: string) => {
       let response: Response;
       try {
-        response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+        // Node fetch otherwise sends Accept-Language: *, which Inventory rejects (25709).
+        response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Accept-Language': 'en-US' }, redirect: 'error', signal: AbortSignal.timeout(15_000) });
       } catch { throw new EbayError('eBay nie odpowiedział podczas pobierania Inventory. Spróbuj ponownie.', 504); }
       if (response.status === 204) return { inventoryItems: [], offers: [], total: 0 };
       const body = await response.json().catch(() => null);
