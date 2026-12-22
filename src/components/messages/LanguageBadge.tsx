@@ -1,12 +1,13 @@
 import { messageLayout } from '../ui/allegro-messages-layout';
 export default function LanguageBadge({ language }: { language: string }) {
-  const label = language === 'pl' ? 'Polski' : language === 'en' ? 'Angielski' : language === 'de' ? 'Niemiecki' : language === 'fr' ? 'Francuski' : language === 'it' ? 'Włoski' : 'Inny język';
+  const label = language === 'pl' ? 'Polski' : language === 'en' ? 'Angielski' : language === 'de' ? 'Niemiecki' : language === 'fr' ? 'Francuski' : language === 'it' ? 'Włoski' : language === 'hu' ? 'Węgierski' : 'Inny język';
   return <span className={`am-language-badge ${messageLayout["am-language-badge"]} inline-flex items-center gap-[6px]`} title={`Język: ${label}`}>
     {language === 'pl' ? <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v10H0z" /><path fill="#dc143c" d="M0 10h30v10H0z" /></svg>
       : language === 'en' ? <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z" /><path stroke="#fff" strokeWidth="5" d="m0 0 30 20M30 0 0 20" /><path stroke="#c8102e" strokeWidth="2" d="m0 0 30 20M30 0 0 20" /><path stroke="#fff" strokeWidth="7" d="M15 0v20M0 10h30" /><path stroke="#c8102e" strokeWidth="4" d="M15 0v20M0 10h30" /></svg>
       : language === 'de' ? <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#000" d="M0 0h30v7H0z" /><path fill="#d00" d="M0 7h30v6H0z" /><path fill="#ffce00" d="M0 13h30v7H0z" /></svg>
       : language === 'fr' ? <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#002395" d="M0 0h10v20H0z" /><path fill="#fff" d="M10 0h10v20H10z" /><path fill="#ed2939" d="M20 0h10v20H20z" /></svg>
       : language === 'it' ? <svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#009246" d="M0 0h10v20H0z" /><path fill="#fff" d="M10 0h10v20H10z" /><path fill="#ce2b37" d="M20 0h10v20H20z" /></svg>
+      : language === 'hu' ? <svg viewBox="0 0 30 21" aria-hidden="true"><path fill="#ce2939" d="M0 0h30v7H0z" /><path fill="#fff" d="M0 7h30v7H0z" /><path fill="#477050" d="M0 14h30v7H0z" /></svg>
       : <span aria-hidden="true">🌐</span>}
     {language === 'other' ? label : language.toUpperCase()}
   </span>;

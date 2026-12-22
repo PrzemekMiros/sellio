@@ -28,6 +28,18 @@ for (const channel of ['allegro', 'ebay']) {
     const drawer = page.getByRole('dialog', {name:'Rozmowy',exact:true});
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS('width','520px');
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      for (const index of [1, 2, 0]) {
+        const option = drawer.locator('.ant-segmented-item').nth(index);
+        await option.click();
+        await expect(option).toHaveClass(/ant-segmented-item-selected/);
+        await option.hover();
+        await expect(option.locator('.ant-segmented-item-label')).toHaveCSS('color', 'rgb(255, 255, 255)');
+      }
+      await drawer.screenshot({path:`test-results/${channel}-drawer-${theme}.png`});
+    }
+    await page.evaluate(() => document.documentElement.dataset.theme = 'light');
     await expect(drawer.getByRole('radio',{name:'Szkice',exact:true})).toHaveCount(0);
     await expect(drawer.locator('.am-thread')).toHaveCount(channel === 'allegro' ? 4 : 5);
     await drawer.getByText('Odpowiedz',{exact:true}).click();

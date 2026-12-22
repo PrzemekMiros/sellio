@@ -1,5 +1,24 @@
 import { test, expect } from '@playwright/test';
 
+for (const channel of ['allegro', 'ebay']) {
+  test(`${channel}: Hungarian replies translate, persist the language and display the incoming language`, async ({ page }) => {
+    await page.goto(`/demo/wiadomosci/${channel}`);
+    await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
+    await page.getByRole('option', { name: 'Węgierski · piszę po polsku', exact: true }).click();
+    await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Odpowiedź po węgiersku do wysłania' })).toHaveValue(/Köszönöm az üzenetét/);
+    await page.getByRole('button', { name: 'Dodaj po węgiersku w demo', exact: true }).click();
+    const sent = page.locator('.am-message-own').last();
+    await expect(sent).toContainText('Dziękuję za wiadomość');
+    await expect(sent.locator('[title="Język: Węgierski"]')).toBeVisible();
+    await sent.getByRole('button', { name: 'Pokaż oryginał' }).click();
+    await expect(sent).toContainText('Köszönöm az üzenetét');
+    await page.reload();
+    await expect(page.locator('.am-language-controls .ant-select-selection-item')).toHaveText('Węgierski · piszę po polsku');
+  });
+}
+
 test('Allegro English demo conversation translates locally and previews an English reply', async ({page}) => {
   const translationRequests: string[] = [];
   page.on('request', request => { if (request.url().includes('/message-translations')) translationRequests.push(request.url()); });
@@ -76,7 +95,14 @@ test('translation rejects stale results, retains edits across threads and blocks
     }
     if (request.url().includes('/messaging/')) {
       if (request.method() === 'POST') { sends.push(request.postDataJSON().text); return route.fulfill({ json: { id: 'sent' } }); }
-      if (request.url().includes('/messages?')) return route.fulfill({ json: { messages: [{ id: 'm1', text: 'Will it arrive tomorrow?', author: { login: request.url().includes('/t2/') ? 'buyer_two' : 'buyer_one' }, createdAt: '2026-12-18T10:00:00Z' }] } });
+      if (request.url().includes('/messages?')) {
+        const buyer = request.url().includes('/t2/') ? 'buyer_two' : 'buyer_one';
+        return route.fulfill({ json: { messages: [
+          { id: 'attachment-buyer', text: '  \n ', author: { login: buyer }, createdAt: '2026-12-18T10:02:00Z', attachments: [{ fileName: 'photo.jpg' }] },
+          { id: 'attachment-seller', text: '', author: { login: 'seller' }, createdAt: '2026-12-18T10:01:00Z', attachments: [{ fileName: 'invoice.jpg' }] },
+          { id: 'm1', text: 'Will it arrive tomorrow?', author: { login: buyer }, createdAt: '2026-12-18T10:00:00Z' },
+        ] } });
+      }
       return route.fulfill({ json: { threads: ['one', 'two'].map((suffix, index) => ({ id: `t${index + 1}`, interlocutor: { login: `buyer_${suffix}` }, read: false })) } });
     }
     return route.fulfill({ json: {} });
@@ -86,7 +112,13 @@ test('translation rejects stale results, retains edits across threads and blocks
   const send = page.getByRole('button', { name: 'Wyślij po angielsku', exact: true });
   const english = page.getByRole('textbox', { name: 'Odpowiedź po angielsku do wysłania' });
   await expect(send).toBeVisible();
-  const incoming = page.locator('.am-message').last();
+  for (const file of ['photo.jpg', 'invoice.jpg']) {
+    const attachmentMessage = page.locator('.am-message').filter({ hasText: file });
+    await expect(attachmentMessage).toBeVisible();
+    await expect(attachmentMessage.locator('.am-translation-error, .am-translation-status, .am-message-languages, p')).toHaveCount(0);
+  }
+  expect(requests.some(value => !value.slice(value.indexOf(':') + 1).trim())).toBe(false);
+  const incoming = page.locator('.am-message').first();
   await expect(incoming).toContainText('Czy przesyłka dotrze jutro?');
   await incoming.getByRole('button', { name: 'Pokaż oryginał' }).click();
   await expect(incoming).toContainText('Will it arrive tomorrow?');

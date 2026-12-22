@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createTranslator, type Translation, replyLanguageLabels } from './translation';
 
-export type LanguageMode = 'auto' | 'en' | 'de' | 'fr' | 'it' | 'pl' | 'original';
+export type LanguageMode = 'auto' | 'en' | 'de' | 'fr' | 'it' | 'hu' | 'pl' | 'original';
 type Reply = { source: string; text: string };
 
 export function useTranslation({ threadId, marketplace, demo, source, latestBuyerText }: {
@@ -19,7 +19,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
     if (!threadId) return;
     try {
       const value = localStorage.getItem(key);
-      if (value && ['auto', 'en', 'de', 'fr', 'it', 'pl', 'original'].includes(value)) setPreferences(previous => ({ ...previous, [key]: value as LanguageMode }));
+      if (value && ['auto', 'en', 'de', 'fr', 'it', 'hu', 'pl', 'original'].includes(value)) setPreferences(previous => ({ ...previous, [key]: value as LanguageMode }));
     } catch { /* The preference still works in memory. */ }
   }, [key, threadId]);
   const setMode = (value: LanguageMode) => {
@@ -27,7 +27,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
     try { localStorage.setItem(key, value); } catch { /* No content is stored. */ }
   };
   useEffect(() => {
-    if (mode !== 'auto' || !latestBuyerText) return;
+    if (mode !== 'auto' || !latestBuyerText.trim()) return;
     let active = true;
     setDetected(undefined);
     void translate(latestBuyerText, 'pl').then(result => { if (active) setDetected({ source: latestBuyerText, result }); }, error => { if (active) setDetected({ source: latestBuyerText, error: error.message }); });
@@ -35,11 +35,11 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
   }, [latestBuyerText, mode, translate, retry]);
   const currentDetection = detected?.source === latestBuyerText ? detected : undefined;
   const language = mode === 'auto' ? currentDetection?.result?.sourceLanguage : mode;
-  const targetLanguage = language === 'en' || language === 'de' || language === 'fr' || language === 'it' ? language : undefined;
+  const targetLanguage = language === 'en' || language === 'de' || language === 'fr' || language === 'it' || language === 'hu' ? language : undefined;
   const needsTranslation = !!targetLanguage;
   const targetLabel = targetLanguage ? replyLanguageLabels[targetLanguage] : '';
   const replyKey = `${key}:${targetLanguage || 'original'}`;
-  const languagePending = mode === 'auto' && !!latestBuyerText && !currentDetection;
+  const languagePending = mode === 'auto' && !!latestBuyerText.trim() && !currentDetection;
   const languageError = mode === 'auto' ? currentDetection?.error || (language === 'other' ? 'Wykryto inny język. Wybierz język odpowiedzi lub odpowiadaj bez tłumaczenia.' : '') : '';
   const reply = replies[replyKey];
   const currentReply = reply?.source === source ? reply : undefined;

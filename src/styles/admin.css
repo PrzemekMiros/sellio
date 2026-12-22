@@ -2874,18 +2874,23 @@ body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"
 /* Message-specific motion, scrollbars and sanitized email typography.
    Screen layout lives in the Tailwind slots beside the components. */
 .am-conversations-overlay .am-drawer-slide-appear,
-.am-conversations-overlay .am-drawer-slide-enter { transform:translateX(100%); }
+.am-conversations-overlay .am-drawer-slide-enter { transform:translate3d(100%,0,0); }
 .am-conversations-overlay .am-drawer-slide-appear-active,
 .am-conversations-overlay .am-drawer-slide-enter-active,
-.am-conversations-overlay .am-drawer-slide-leave { transform:translateX(0); }
-.am-conversations-overlay .am-drawer-slide-leave-active { transform:translateX(100%); }
+.am-conversations-overlay .am-drawer-slide-leave { transform:translate3d(0,0,0); }
+.am-conversations-overlay .am-drawer-slide-leave-active { transform:translate3d(100%,0,0); }
+.am-conversations-overlay .ant-drawer-content-wrapper { transition: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   .am-conversations-overlay .am-drawer-slide-appear-active,
-  .am-conversations-overlay .am-drawer-slide-enter-active { animation: am-conversations-in .36s cubic-bezier(.22,1,.36,1) both; }
-  .am-conversations-overlay .am-drawer-slide-leave-active { animation: am-conversations-out .24s cubic-bezier(.4,0,1,1) both; }
+  .am-conversations-overlay .am-drawer-slide-enter-active { will-change: transform; animation: am-conversations-in .32s cubic-bezier(.2,.8,.2,1) both; }
+  .am-conversations-overlay .am-drawer-slide-leave-active { will-change: transform; animation: am-conversations-out .24s cubic-bezier(.4,0,.2,1) both; }
 }
-@keyframes am-conversations-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes am-conversations-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .am-conversations-overlay .ant-drawer-content-wrapper { animation: none !important; transform: none !important; }
+  .am-conversations-overlay .ant-drawer-mask { animation: none !important; transition: none !important; }
+}
+@keyframes am-conversations-in { from { transform: translate3d(100%,0,0); } to { transform: translate3d(0,0,0); } }
+@keyframes am-conversations-out { from { transform: translate3d(0,0,0); } to { transform: translate3d(100%,0,0); } }
 .am-thread-list::-webkit-scrollbar,.am-history::-webkit-scrollbar { @apply w-1.25; }
 .am-thread-list::-webkit-scrollbar-thumb,.am-history::-webkit-scrollbar-thumb { background:color-mix(in srgb,var(--text) 20%,transparent); @apply rounded-[8px]; }
 .am-thread-list::-webkit-scrollbar-button,.am-history::-webkit-scrollbar-button { @apply hidden w-0 h-0; }

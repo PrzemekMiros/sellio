@@ -55,10 +55,10 @@ test('translation preserves identifiers and uses responder credentials without b
   await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pl' }, (async () => Response.json({ status: 'incomplete', output_text: JSON.stringify({ text: 'Dzień dobry', sourceLanguage: 'en' }) })) as typeof fetch), /pełnego/);
 });
 
-test('translation accepts German, French and Italian as source and target languages', async () => {
+test('translation accepts German, French, Italian and Hungarian as source and target languages', async () => {
   const scope = 'multilingual-test';
   await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model' });
-  for (const language of ['de', 'fr', 'it']) {
+  for (const language of ['de', 'fr', 'it', 'hu']) {
     for (const target of ['pl', language]) {
       const sourceLanguage = target === 'pl' ? language : 'pl';
       const result = await ai.translateMessage(scope, { text: 'Example', target }, (async (_url, init) => {
