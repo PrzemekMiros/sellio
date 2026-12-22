@@ -28,6 +28,7 @@ jobs:
         with: { node-version: '24', cache: npm }
       - run: npm ci
       - run: python3 scripts/build-connectors.py --check
+      - run: php tests/prestashop-order-queue.php
       - run: npm run test:audit
       - run: bash tests/deploy-release.test.sh
       - run: npm run check

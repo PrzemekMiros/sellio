@@ -17,12 +17,17 @@ class AllsellioConnectorApiModuleFrontController extends ModuleFrontController
     public function initContent()
     {
         if (!AllsellioConnector::catalogAllowed($this->headerToken())) { $this->respond(array('error' => 'Unauthorized'), 401); }
+        if (Tools::getValue('action') === 'orders-sync') {
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { $this->respond(array('error' => 'Method not allowed'), 405); }
+            try { $this->respond($this->module->processOrderQueue()); }
+            catch (Throwable $e) { $this->respond(array('error' => 'Order queue unavailable'), 503); }
+        }
         $language = (int) Language::getIdByIso('pl');
         if (!$language || !in_array($language, Language::getLanguages(true, (int) $this->context->shop->id, true))) { $this->respond(array('error' => 'W sklepie musi być aktywny język polski.'), 409); }
         $this->context->language = new Language($language);
         $action = (string) Tools::getValue('action', 'connection');
         if ($action === 'stock') { $this->stock(); }
-        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => '1.1.3', 'language' => 'pl', 'capabilities' => array('categories', 'category_filter', 'variants', 'stock_compare_and_set', 'order_status'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
+        if ($action === 'connection') { $this->respond(array('service' => 'allsellio-prestashop', 'contract_version' => '1', 'module_version' => $this->module->version, 'language' => 'pl', 'capabilities' => array('categories', 'category_filter', 'variants', 'stock_compare_and_set', 'order_status', 'order_events'), 'platform' => 'prestashop', 'platform_version' => _PS_VERSION_, 'store_url' => $this->context->shop->getBaseURL(true))); }
         if ($action === 'categories') { $this->categories(); }
         if ($action === 'products') { $this->products(); }
         if ($action === 'order-statuses') { $this->orderStatuses(); }

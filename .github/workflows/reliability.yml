@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: python3 scripts/build-connectors.py --check
+      - run: php tests/prestashop-order-queue.php
       - run: npm run test:audit
       - run: npm run check
       - run: node --experimental-strip-types --experimental-test-module-mocks --test tests/product-sync.test.ts

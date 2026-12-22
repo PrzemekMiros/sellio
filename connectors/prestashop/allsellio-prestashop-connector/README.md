@@ -1,8 +1,8 @@
 # Allsellio Connector dla PrestaShop 8.0.1
 
-Wersja 1.1.3: odczyt polskiego katalogu, zmiana statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga aktualizacji backendu i panelu Sellnexo razem z modułem.
+Wersja 1.1.4 przywraca przekazywanie zamówień przez trwałą kolejkę i cron. Zachowuje odczyt polskiego katalogu, zmianę statusów zamówień oraz odczyt i zapis stanów magazynowych. PrestaShop/Base.com jest źródłem nadrzędnym stanów. Wymaga backendu Sellnexo obsługującego `/v1/connector/events` i trwały zapis zamówień.
 
-## Zakres 1.1.3
+## Zakres 1.1.4
 
 - Każdy rodzic w odpowiedzi katalogu zawiera `combination_ids`: pełną listę identyfikatorów wariantów lub `[]`, gdy nie ma kombinacji. Backend sprawdza tę listę przed zastąpieniem katalogu. Brak lub niezgodność listy zatrzymuje import; nie usuwa wcześniejszych produktów. Usunięcie ostatniej kombinacji jest potwierdzane przez rodzica `simple` z pustą listą.
 
@@ -13,7 +13,31 @@ Wersja 1.1.3: odczyt polskiego katalogu, zmiana statusów zamówień oraz odczyt
 - Odczyt i zapis stanów odbywają się na żądanie; ta wersja nie instaluje cyklicznego zadania synchronizacji.
 - Zapis stanu wymaga istniejącego rekordu stock_available w InnoDB. Porównanie i zapis używają transakcji oraz blokady wiersza; zapis wykonuje API StockAvailable. Zestawy, zbiorczy stan produktu wariantowego oraz stany zarządzane przez depends_on_stock nie są nadpisywane.
 - Statusy zamówień zmieniane są przez OrderHistory w kontekście bieżącego sklepu. Może to uruchomić standardowe skutki PrestaShop, np. e-mail i zmianę stanów. Ponowienie tego samego statusu nie tworzy kolejnego wpisu.
-- Brak wysyłania zamówień podczas checkoutu. Aktualizacja wyrejestrowuje stare hooki; ich metody są również nieaktywne. Nowe zamówienia nie są automatycznie importowane do Sellnexo przez ten moduł.
+- Hooki utworzenia i zmiany statusu zamówienia zapisują zdarzenie lokalnie w kolejce InnoDB. Wysyłka odbywa się przez cron, bez połączeń z Sellnexo podczas checkoutu. Aktualizacja rejestruje hooki także w istniejącej instalacji 1.1.3.
+
+## Automatyczne przekazywanie zamówień
+
+Po wgraniu ZIP wykonaj aktualizację modułu w Menedżerze modułów (bez odinstalowywania). Otwórz konfigurację konkretnego sklepu i sprawdź połączenie. W multistore każdy sklep wymaga własnej konfiguracji i zadania cron na swojej domenie. Kolejka jest oddzielona według sklepu; zmiana ID integracji wstrzymuje stare zdarzenia zamiast wysyłać je do innego sklepu.
+
+Ustaw na hostingu zadanie **co minutę**: HTTP **POST** do adresu endpointu widocznego w konfiguracji z parametrem `action=orders-sync`. Nagłówek `X-Sellio-Catalog-Token` musi zawierać istniejący token katalogu. Nie umieszczaj tokenu w URL. Przy adresie zawierającym już `?` dołącz `&action=orders-sync`.
+
+Przykład dla crona Linuksa: zapisz poniższą konfigurację curl w pliku poza katalogiem publicznym, z uprawnieniami `600`. Wpisz własny endpoint i token w tym pliku:
+
+```text
+url = "https://TWOJ-SKLEP/module/allsellioconnector/api?action=orders-sync"
+request = "POST"
+header = "X-Sellio-Catalog-Token: TWOJ_TOKEN_KATALOGU"
+fail
+silent
+show-error
+max-time = 55
+```
+
+Polecenie harmonogramu: `* * * * * curl --config /prywatny/katalog/sellnexo-orders.conf`. Odpowiedź zawiera liczbę wysłanych i pozostałych zdarzeń. Bez crona kolejka wymaga ręcznego przycisku **Wyślij kolejkę teraz**. Jedno wywołanie przetwarza maksymalnie 3 zdarzenia; nakładające się wywołania blokuje blokada MySQL.
+
+Timeout, HTTP 408, 429 i błędy serwera są ponawiane z rosnącym odstępem do godziny. Pozostałe błędy 4xx wstrzymują zdarzenie: popraw konfigurację/przyczynę i wybierz **Ponów po naprawieniu błędu**. Każda próba przesyła niezmienny payload i ten sam Idempotency-Key; zdarzenie znika dopiero po potwierdzeniu jego ID przez API. Panel pokazuje kolejkę i ostatni błąd. Tabela kolejki pozostaje przy odinstalowaniu, aby nie utracić niewysłanych zamówień; zawiera dane klientów i podlega zasadom retencji oraz kopii zapasowych sklepu.
+
+Zamówienia złożone przed aktualizacją nie miały zdarzeń w kolejce. W konfiguracji wpisz liczbowe **ID wcześniejszego zamówienia** i wybierz **Dodaj i wyślij zamówienie**. Powtórzenie nie tworzy drugiego zamówienia w Sellnexo — backend zapisuje je według sklepu i ID zamówienia. Jeśli lokalny zapis kolejki zawiedzie, błąd trafia do konfiguracji i logów PrestaShop; po naprawie bazy dodaj wskazane zamówienie tym samym formularzem.
 
 ## Próba przed produkcją
 
@@ -22,7 +46,7 @@ Na kopii sklepu z Base.com sprawdź polskie opisy, warianty i zdjęcia, kategori
 ## Instalacja
 
 1. W panelu PrestaShop otwórz **Menedżer modułów → Załaduj moduł**.
-2. Wgraj `allsellioconnector-1.1.3.zip`.
+2. Wgraj `allsellioconnector-1.1.4.zip`.
 3. Otwórz konfigurację modułu i podaj adres API Allsellio, ID sklepu oraz token API.
 4. Zapisz ustawienia i wybierz **Sprawdź połączenie**.
 5. Wygeneruj token katalogu i skopiuj go do konfiguracji integracji w Allsellio.
@@ -31,7 +55,7 @@ Token API jest szyfrowany AES-256-GCM przy użyciu klucza instalacji PrestaShop.
 
 ## Endpoint katalogu
 
-Wersja 1.1.3 współpracuje z jawnym wyborem zakresu importu w Sellnexo opisanym poniżej.
+Wersja 1.1.4 współpracuje z jawnym wyborem zakresu importu w Sellnexo opisanym poniżej.
 
 Filtr obejmuje bezpośrednie przypisania produktów do zaznaczonych kategorii (dowolnej z wybranych); podkategorie zaznacz osobno. Produkt przypisany do kilku wybranych kategorii jest pobierany raz. Import wybranych kategorii zachowuje już zaimportowane produkty spoza zakresu. Kategorie techniczne o ID 1 i 2 nie są wyświetlane. Lista i filtr dotyczą bieżącego sklepu w PrestaShop.
 

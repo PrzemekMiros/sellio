@@ -32,6 +32,10 @@ test('Allegro automatically loads all conversations and history, searches beyond
       return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
     }
     if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
+    if (url.pathname === '/v1/admin/ai/message-translations') {
+      expect(request.headers().authorization).toBe(`Bearer ${token}`);
+      return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    }
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
     return route.abort();
@@ -53,8 +57,11 @@ test('Allegro automatically loads all conversations and history, searches beyond
   expect(offsets.threads).toEqual([0, 20, 40, 60]);
   await expect(page.locator('#am-reply')).toHaveValue('Niedokończona odpowiedź');
   await expect(drawer.getByRole('navigation', { name: 'Strony rozmów' })).toHaveCount(0);
-  await drawer.locator('.ant-segmented-item-label').filter({ hasText: 'Szkice' }).click();
-  await expect(drawer.locator('.am-thread')).toHaveCount(1);
+  await expect(drawer.getByRole('radio', { name: 'Szkice', exact: true })).toHaveCount(0);
+  await drawer.getByText('Odpowiedz', { exact: true }).click();
+  await expect(drawer.locator('.am-thread')).toHaveCount(65);
+  await expect(drawer.getByRole('button', { name: /klient_001/ })).toContainText('Szkic odpowiedzi');
+  await expect(drawer.getByText('Szkic odpowiedzi', { exact: true })).toHaveCount(1);
   await drawer.locator('.ant-segmented-item-label').filter({ hasText: 'Wszystkie' }).click();
   await drawer.getByRole('textbox', { name: 'Szukaj rozmówcy', exact: true }).fill('klient_065');
   await expect(drawer.locator('.am-thread')).toHaveCount(1);
