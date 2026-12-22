@@ -25,7 +25,8 @@ API nadal obsługuje inne źródła i filtry statusu. Wyświetlamy tekst bez wyk
 HTML oraz odnośniki HTTPS do załączników. Odczyt nie oznacza wiadomości jako
 przeczytanej. Odpowiedź tekstową w istniejącej rozmowie można wysłać formularzem
 w dotychczasowym edytorze odpowiedzi. Przycisk „Nowa” rozpoczyna rozmowę ze wskazanym
-użytkownikiem eBay. Wysyłanie załączników i zmiana statusów nie występują w obecnym demo ani panelu.
+użytkownikiem eBay. Do wiadomości można dołączyć maksymalnie 5 zdjęć JPG/PNG,
+każde do 2 MB. Zmiana statusów nie występuje w obecnym demo ani panelu.
 
 ## Wspólny interfejs i AI
 
@@ -75,6 +76,18 @@ tak samo jak podczas odczytu. Wymagana jest zgoda `commerce.message`.
 Backend wywołuje `POST /commerce/message/v1/send_message` z `conversationId`
 i `messageText`, a dla nowej rozmowy z `otherPartyUsername` i `messageText`.
 Tokeny eBay i wybór konta nadawcy pozostają wyłącznie po stronie serwera.
+
+Wiadomość ze zdjęciami przyjmuje `multipart/form-data`: te same pola tekstowe
+oraz powtarzane pole `files`. Serwer sprawdza rozszerzenie i sygnaturę pliku,
+a brakujący lub alternatywny typ MIME JPG normalizuje do `image/jpeg`.
+Zdjęcia są najpierw przesyłane do Media API przez pole `image`, pod adresem
+`https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file`
+(sandbox: `apim.sandbox.ebay.com`). Wymagana jest zgoda `sell.inventory`.
+Potwierdzone adresy zdjęć są następnie przekazywane w `messageMedia`.
+Błąd przesłania któregokolwiek zdjęcia zatrzymuje wysyłkę całej wiadomości.
+Błędy autoryzacji, limitu zapytań i niedostępności usługi mają osobne komunikaty.
+
+Opis formatu uploadu: [eBay — Managing images](https://developer.ebay.com/api-docs/sell/static/inventory/managing-image-media.html).
 
 Po potwierdzeniu nowej wiadomości panel odświeża listę i otwiera rozmowę dopasowaną
 do identyfikatora wysłanej wiadomości. Jeśli eBay nie pokazuje jej jeszcze na liście,

@@ -1,10 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readMessageInput, uploadAllegroMessageFiles } from '../backend/lib/message-attachments.ts';
-import { messageRequest } from '../src/lib/message-attachments.ts';
+import { messageRequest, messageFileError } from '../src/lib/message-attachments.ts';
 
 const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], 'photo.png', { type: 'image/png' });
 const request = (files: File[]) => new Request('https://panel.example/messages', messageRequest({ text: 'Zdjęcia', login: 'buyer' }, files));
+
+test('JPG MIME aliases and missing types are normalized only after checking image bytes', async () => {
+  for (const type of ['image/jpeg', 'image/jpg', 'image/pjpeg', '', 'application/octet-stream']) {
+    const photo = new File([new Uint8Array([255, 216, 255, 224])], 'Zdjęcie.JPG', { type });
+    assert.equal(messageFileError([photo]), null);
+    const input = await readMessageInput(request([photo]));
+    assert.equal(input.files![0].type, 'image/jpeg');
+    assert.equal(input.files![0].name, photo.name);
+    assert.deepEqual(await input.files![0].arrayBuffer(), await photo.arrayBuffer());
+    await assert.rejects(readMessageInput(request([new File(['fake'], 'photo.jpg', { type })])), /Zawartość/);
+  }
+  await assert.rejects(readMessageInput(request([new File([await png.arrayBuffer()], 'photo.jpg')])), /Zawartość/);
+  assert.match(messageFileError([new File(['fake'], 'photo.jpg', { type: 'text/html' })])!, /JPG lub PNG/);
+});
 
 test('multipart preserves the recipient, message and image bytes; validates every attachment', async () => {
   const input = await readMessageInput(request([png]));

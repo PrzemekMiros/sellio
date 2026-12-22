@@ -1,5 +1,66 @@
 import { test, expect } from '@playwright/test';
 import { replyTemplates } from '../src/components/messages/reply-templates';
+import { readMessageInput } from '../backend/lib/message-attachments';
+
+for (const mode of ['reply', 'new'] as const) test(`JPG attachment ${mode} survives an upload failure and reaches the backend intact`, async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  const account = { id: 'seller', username: 'shop' };
+  const message = { id: 'm1', text: 'Proszę o zdjęcie', sender: 'buyer', recipient: 'shop', createdAt: '2026-12-20T12:00:00Z', read: false, attachments: [] };
+  let attempts = 0;
+  let photo: Buffer;
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname === '/v1/admin/ebay/messages') {
+      if (request.method() === 'POST') {
+        expect(request.headers().authorization).toBe(`Bearer ${token}`);
+        expect(request.headers()['content-type']).toContain('multipart/form-data; boundary=');
+        const input = await readMessageInput(new Request(request.url(), { method: 'POST', headers: request.headers(), body: new Uint8Array(request.postDataBuffer()!) }));
+        expect(input.text).toBe('Przesyłam zdjęcie');
+        expect(mode === 'reply' ? input.conversationId : input.recipient).toBe(mode === 'reply' ? 'c/1' : 'buyer');
+        expect(input.files).toHaveLength(1);
+        expect(input.files![0].type).toBe('image/jpeg');
+        expect(Buffer.from(await input.files![0].arrayBuffer())).toEqual(photo);
+        attempts++;
+        return route.fulfill(attempts === 1 ? { status: 502, json: { error: 'Usługa przesyłania zdjęć eBay jest niedostępna. Wiadomość nie została wysłana.' } } : { status: 201, json: { messageId: 'sent-image' } });
+      }
+      return route.fulfill({ json: url.searchParams.has('conversationId') ? { account, total: 1, offset: 0, messages: [message] } : { account, total: 1, offset: 0, conversations: [{ id: 'c/1', title: 'Zdjęcia', unread: 1, latest: message }] } });
+    }
+    if (url.pathname === '/v1/admin/ai/message-translations') return route.fulfill({ json: { text: request.postDataJSON().text, sourceLanguage: 'pl' } });
+    if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: '' } });
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326' && request.method() === 'GET') return route.continue();
+    return route.abort();
+  });
+  await page.goto('/admin/wiadomosci/ebay');
+  photo = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 600;
+    const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#3399cc'; ctx.fillRect(0, 0, 600, 600);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }), 'base64');
+  if (mode === 'new') await page.getByRole('button', { name: 'Nowa wiadomość', exact: true }).click();
+  const scope = mode === 'new' ? page.getByRole('dialog', { name: 'Nowa wiadomość do kupującego' }) : page.locator('.am-composer');
+  if (mode === 'new') await scope.getByLabel('Login kupującego eBay').fill('buyer');
+  const editor = mode === 'new' ? scope.getByLabel('Wiadomość', { exact: true }) : page.locator('#ebay-reply');
+  await editor.fill('Przesyłam zdjęcie');
+  await scope.locator('input[type="file"]').setInputFiles({ name: 'Zdjęcie.JPG', mimeType: 'image/jpeg', buffer: photo });
+  await expect(scope.getByRole('img', { name: 'Zdjęcie.JPG', exact: true })).toBeVisible();
+  const send = scope.getByRole('button', { name: /^Wyślij/ });
+  await send.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Usługa przesyłania zdjęć eBay jest niedostępna. Wiadomość nie została wysłana.' })).toBeVisible();
+  await expect(editor).toHaveValue('Przesyłam zdjęcie');
+  await expect(scope.getByRole('img', { name: 'Zdjęcie.JPG', exact: true })).toBeVisible();
+  expect(attempts).toBe(1);
+  await send.click();
+  await expect.poll(() => attempts).toBe(2);
+  if (mode === 'reply') {
+    await expect(editor).toHaveValue('');
+    await expect(scope.getByRole('img', { name: 'Zdjęcie.JPG', exact: true })).toHaveCount(0);
+  } else await expect(scope).toBeHidden();
+});
 
 test('a malformed eBay conversation does not erase the inbox or block another conversation', async ({ page }) => {
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };

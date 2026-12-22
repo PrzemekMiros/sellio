@@ -1,4 +1,4 @@
-import { messageFileError } from '../../src/lib/message-attachments.ts';
+import { messageFileError, messageImageType } from '../../src/lib/message-attachments.ts';
 import { imageExtension } from './product-media.ts';
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 
@@ -15,10 +15,13 @@ export async function readMessageInput(request: Request): Promise<Record<string,
   const typed = files as File[];
   const error = messageFileError(typed);
   if (error) throw new MessageAttachmentError(error);
+  const normalized: File[] = [];
   for (const file of typed) {
-    if (!imageExtension(new Uint8Array(await file.arrayBuffer()), file.type)) throw new MessageAttachmentError('Zawartość pliku nie jest prawidłowym obrazem JPG lub PNG.');
+    const type = messageImageType(file)!;
+    if (!imageExtension(new Uint8Array(await file.arrayBuffer()), type)) throw new MessageAttachmentError('Zawartość pliku nie jest prawidłowym obrazem JPG lub PNG.');
+    normalized.push(file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified }));
   }
-  const body: Record<string, unknown> & { files: File[] } = { files: typed };
+  const body: Record<string, unknown> & { files: File[] } = { files: normalized };
   for (const field of ['text', 'login', 'orderId', 'recipient', 'conversationId']) {
     if (form.has(field)) {
       const value = form.get(field);

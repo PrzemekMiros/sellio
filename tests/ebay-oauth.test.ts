@@ -44,6 +44,7 @@ test('message attachments upload to eBay before sending and stop on upload failu
   response = async (url, init) => {
     assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer access-secret');
     if (url.endsWith('/image/create_image_from_file')) {
+      assert.equal(url, 'https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file');
       assert.equal((init?.body as FormData).get('image') instanceof File, true);
       assert.equal(((init?.body as FormData).get('image') as File).name, 'photo.png');
       return Response.json({ imageUrl: 'https://i.ebayimg.com/photo.png' }, { status: 201 });
@@ -59,6 +60,47 @@ test('message attachments upload to eBay before sending and stop on upload failu
   await assert.rejects(client.reply('owner-1', { conversationId: 'c1', text: 'Zdjęcie' }, [photo]), /nie została wysłana/);
   assert.equal(requests.length, 1);
   assert.ok(requests[0].url.endsWith('/image/create_image_from_file'));
+});
+
+test('JPG uploads use the Media API host in each environment and preserve bytes', async () => {
+  const { readMessageInput } = await import('../backend/lib/message-attachments.ts');
+  const { messageRequest } = await import('../src/lib/message-attachments.ts');
+  for (const environment of ['production', 'sandbox']) {
+    process.env.EBAY_ENVIRONMENT = environment;
+    const client = service();
+    response = async url => url.includes('/identity/v1/oauth2/token')
+      ? Response.json({ access_token: 'access-secret', refresh_token: 'refresh-secret', expires_in: 7200 })
+      : Response.json({ userId: 'ebay-user-id', username: 'sellio_shop' });
+    await client.callback((await begin(client)).request);
+    const photo = new File([new Uint8Array([255, 216, 255, 224])], 'photo.JPG', { type: 'image/jpg' });
+    const input = await readMessageInput(new Request('https://panel.example/messages', messageRequest({ conversationId: 'c1', text: 'Zdjęcie' }, [photo])));
+    const suffix = environment === 'sandbox' ? '.sandbox' : '';
+    requests = [];
+    response = async (url, init) => {
+      if (url === `https://apim${suffix}.ebay.com/commerce/media/v1_beta/image/create_image_from_file`) {
+        const uploaded = (init!.body as FormData).get('image') as File;
+        assert.equal(uploaded.type, 'image/jpeg');
+        assert.deepEqual(await uploaded.arrayBuffer(), await photo.arrayBuffer());
+        assert.equal(new Headers(init!.headers).has('Content-Type'), false);
+        return Response.json({ imageUrl: 'https://i.ebayimg.com/photo.jpg' }, { status: 201 });
+      }
+      assert.equal(url, `https://api${suffix}.ebay.com/commerce/message/v1/send_message`);
+      assert.deepEqual(JSON.parse(String(init!.body)).messageMedia, [{ mediaName: 'photo.JPG', mediaType: 'IMAGE', mediaUrl: 'https://i.ebayimg.com/photo.jpg' }]);
+      return Response.json({ messageId: 'sent-image', messageBody: 'Zdjęcie' }, { status: 201 });
+    };
+    await client.reply('owner-1', input, input.files);
+    assert.equal(requests.length, 2);
+    for (const [status, expected, message] of [[401, 409, /Zgoda/], [403, 403, /Media API/], [429, 429, /Limit/], [400, 422, /wymiary/], [503, 502, /niedostępna/], [404, 502, /niedostępna/]] as const) {
+      requests = [];
+      response = async () => Response.json({}, { status });
+      await assert.rejects(client.reply('owner-1', input, input.files), error => {
+        assert.equal((error as any).status, expected);
+        assert.match((error as Error).message, message);
+        return true;
+      });
+      assert.equal(requests.length, 1, 'upload failure must not send a message');
+    }
+  }
 });
 
 test('deletion identifies all matching encrypted profiles, not another seller, and includes inspected versions', async () => {

@@ -36,11 +36,12 @@ export function ebayConfiguration() {
   const runame = process.env.EBAY_RUNAME?.trim() || '';
   const environment = process.env.EBAY_ENVIRONMENT?.trim().toLowerCase() === 'sandbox' ? 'sandbox' : 'production';
   const apiHost = environment === 'sandbox' ? 'https://api.sandbox.ebay.com' : 'https://api.ebay.com';
+  const mediaHost = environment === 'sandbox' ? 'https://apim.sandbox.ebay.com' : 'https://apim.ebay.com';
   const identityHost = environment === 'sandbox' ? 'https://apiz.sandbox.ebay.com' : 'https://apiz.ebay.com';
   const authHost = environment === 'sandbox' ? 'https://auth.sandbox.ebay.com' : 'https://auth.ebay.com';
   const key = Buffer.from(process.env.EBAY_TOKEN_ENCRYPTION_KEY || process.env.ALLEGRO_TOKEN_ENCRYPTION_KEY || '', 'base64');
   const origin = appOrigin();
-  return { clientId, clientSecret, runame, key, origin, apiHost, identityHost, authHost, environment, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
+  return { clientId, clientSecret, runame, key, origin, apiHost, mediaHost, identityHost, authHost, environment, redirectUri: `${origin}/api/ebay/callback`, ready: Boolean(clientId && clientSecret && runame && key.length === 32) };
 }
 
 export class EbayOAuth {
@@ -226,12 +227,19 @@ export class EbayOAuth {
       const form = new FormData(); form.set('image', file, file.name);
       let upload: Response;
       try {
-        upload = await this.fetcher(`${this.config.apiHost}/commerce/media/v1_beta/image/create_image_from_file`, {
+        upload = await this.fetcher(`${this.config.mediaHost}/commerce/media/v1_beta/image/create_image_from_file`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, body: form,
           redirect: 'error', signal: AbortSignal.timeout(20000),
         });
       } catch { throw new EbayError('Nie udało się przesłać zdjęcia do eBay. Wiadomość nie została wysłana.', 502); }
-      if (!upload.ok) throw new EbayError(upload.status === 403 ? 'eBay odmówił przesłania zdjęcia. Połącz konto ponownie z uprawnieniem sell.inventory. Wiadomość nie została wysłana.' : 'eBay odrzucił zdjęcie. Sprawdź format i rozmiar. Wiadomość nie została wysłana.', upload.status === 429 ? 429 : 422);
+      if (!upload.ok) {
+        const suffix = ' Wiadomość nie została wysłana.';
+        if (upload.status === 401) throw new EbayError('Zgoda eBay wygasła. Połącz konto ponownie w Integracjach.' + suffix, 409);
+        if (upload.status === 403) throw new EbayError('eBay odmówił przesłania zdjęcia. Sprawdź dostęp aplikacji do Media API i uprawnienie sell.inventory.' + suffix, 403);
+        if (upload.status === 429) throw new EbayError('Limit przesyłania zdjęć do eBay został osiągnięty. Odczekaj przed ponowną próbą.' + suffix, 429);
+        if ([400, 413, 415, 422].includes(upload.status)) throw new EbayError('eBay odrzucił zdjęcie. Sprawdź format, rozmiar i wymiary obrazu.' + suffix, 422);
+        throw new EbayError(`Usługa przesyłania zdjęć eBay jest niedostępna (HTTP ${upload.status}). Spróbuj ponownie później.` + suffix, 502);
+      }
       const image = await upload.json().catch(() => null);
       let imageUrl: URL;
       try { imageUrl = new URL(image?.imageUrl); } catch { throw new EbayError('eBay nie potwierdził adresu zdjęcia. Wiadomość nie została wysłana.', 502); }

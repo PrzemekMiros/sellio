@@ -101,6 +101,32 @@ test('message attachments are uploaded under the resolved Allegro account for re
   } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
 });
 
+test('eBay JPG multipart requests reach the resolved account for replies and new conversations', async () => {
+  const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const delivered: unknown[] = [];
+  const bytes = new Uint8Array([255, 216, 255, 224]);
+  const replyMock = mock.method(EbayOAuth.prototype, 'reply', async (owner: string, input: unknown, files: File[] = []) => {
+    assert.equal(owner, 'owner-1');
+    assert.equal(files.length, 1);
+    assert.equal(files[0].name, 'photo.JPG');
+    assert.equal(files[0].type, 'image/jpeg');
+    assert.deepEqual(new Uint8Array(await files[0].arrayBuffer()), bytes);
+    delivered.push(input);
+    return { messageId: 'sent-image' };
+  });
+  try {
+    for (const field of ['conversationId', 'recipient']) {
+      const body = new FormData();
+      body.set(field, 'buyer'); body.set('text', 'Zdjęcie');
+      body.append('files', new File([bytes], 'photo.JPG', { type: 'image/jpg' }));
+      const result = await handler(new Request('https://panel.example.com/v1/admin/ebay/messages', { method: 'POST', headers: { authorization: 'Bearer fixture' }, body }));
+      assert.equal(result.status, 201);
+      assert.deepEqual(await result.json(), { messageId: 'sent-image' });
+    }
+    assert.equal(delivered.length, 2);
+  } finally { statusMock.mock.restore(); replyMock.mock.restore(); }
+});
+
 test('eBay message reads require authentication, tenant access and the resolved account owner', async () => {
   const calls: string[] = [];
   const replies: unknown[] = [];
