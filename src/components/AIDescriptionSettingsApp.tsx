@@ -6,7 +6,7 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
 type SavedPrompt = { id: string; name: string; prompt: string };
-type Settings = { preview?: boolean; configured: boolean; serverReady: boolean; model: string; keyHint?: string; prompt: string; prompts?: SavedPrompt[] };
+type Settings = { canManage?: boolean; preview?: boolean; configured: boolean; serverReady: boolean; model: string; keyHint?: string; prompt: string; prompts?: SavedPrompt[] };
 type FormValues = { apiKey: string; model: string; prompt: string };
 
 async function request(init?: RequestInit) {
@@ -70,19 +70,21 @@ function AIDescriptionSettingsContent() {
     markDirty();
   };
 
+  const canManage = status?.canManage !== false;
   const ready = Boolean(status?.serverReady && status.configured);
   const statusLabel = !status ? 'Sprawdzanie…' : status.preview ? 'Podgląd demo' : !status.serverReady ? 'Błąd konfiguracji serwera' : ready ? `Aktywny · ${status.model}` : 'Wymaga konfiguracji';
 
   return <div className="ai-settings-app w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
     {!status?.serverReady && status && <Alert className="mb-4" type="error" showIcon message="Brak szyfrowania po stronie serwera" description="Administrator musi skonfigurować klucz szyfrowania, aby można było bezpiecznie zapisać klucz API." />}
 
-    <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving} requiredMark={false} data-ai-settings-form>
+    {!canManage && <Alert className="!mb-4" type="info" showIcon message="Wspólna konfiguracja firmy" description="Cały zespół korzysta z klucza generatora opisów. Ustawienia zmienia właściciel firmy. Email responder ma oddzielny klucz." />}
+    <Form form={form} layout="vertical" onFinish={save} onValuesChange={markDirty} disabled={loading || saving || !canManage} requiredMark={false} data-ai-settings-form>
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={16}>
           <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja generatora</span></Space>} extra={<Space size="small"><Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={ready ? 'success' : status?.serverReady === false ? 'error' : 'warning'}><span aria-hidden="true" />{statusLabel}</Tag><Tag bordered={false}>Ustawienia wspólne</Tag></Space>}>
             <Typography.Paragraph type="secondary">Te ustawienia są używane przy generowaniu opisów dla wszystkich produktów.</Typography.Paragraph>
             <Row gutter={[16, 0]}>
-              <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={status?.preview ? 'Klucz API nie jest używany ani zapisywany w demo.' : keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password disabled={loading || saving || Boolean(status?.preview)} autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
+              <Col xs={24} md={12}><Form.Item label="Klucz API OpenAI" name="apiKey" extra={status?.preview ? 'Klucz API nie jest używany ani zapisywany w demo.' : keyHint ? `Zapisano ${keyHint}. Wpisz nowy klucz, aby go zmienić.` : 'Klucz nie będzie ponownie wyświetlany.'}><Input.Password disabled={loading || saving || !canManage || Boolean(status?.preview)} autoComplete="off" placeholder={keyHint ? `Zapisano ${keyHint}` : 'Wklej klucz API'} /></Form.Item></Col>
               <Col xs={24} md={12}><Form.Item label="Model" name="model" rules={[{ required: true, message: 'Podaj nazwę modelu.' }]}><Input placeholder="np. gpt-5-mini" maxLength={100} /></Form.Item></Col>
             </Row>
               <Form.Item label="Domyślny prompt" name="prompt" rules={[{ required: true, message: 'Uzupełnij domyślny prompt.' }]} extra={<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pt-2">
@@ -130,7 +132,7 @@ function AIDescriptionSettingsContent() {
           </SettingsCard>
         </Col>
       </Row>
-      <div className={`ai-settings-footer flex items-center justify-between gap-4 mt-4 p-[16px_20px] [position:sticky] bottom-3 [z-index:5] [@media(max-width:700px)]:bottom-2 [@media(max-width:700px)]:p-3 [@media(max-width:700px)]:gap-[10px] [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col ${settingsFooter}`}><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady}>Zapisz konfigurację</Button></div>
+      <div className={`ai-settings-footer flex items-center justify-between gap-4 mt-4 p-[16px_20px] [position:sticky] bottom-3 [z-index:5] [@media(max-width:700px)]:bottom-2 [@media(max-width:700px)]:p-3 [@media(max-width:700px)]:gap-[10px] [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col ${settingsFooter}`}><Typography.Text type={feedback && feedbackType === 'error' ? 'danger' : 'secondary'} role="status" data-ai-feedback>{feedback || (dirty ? 'Masz niezapisane zmiany. Zapisz konfigurację, aby ich używać.' : 'Konfiguracja i wszystkie prompty są zapisywane razem.')}</Typography.Text><Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={saving} disabled={loading || !status?.serverReady || !canManage}>Zapisz konfigurację</Button></div>
     </Form>
   </div>;
 }

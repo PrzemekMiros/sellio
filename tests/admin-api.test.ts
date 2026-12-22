@@ -32,6 +32,71 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('company AI settings are shared, isolated by module and editable only by owner', async () => {
+  const originalFetch = globalThis.fetch;
+  let role = 'owner', userId = 'owner-1', organizationId = 'company-ai';
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: userId });
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: organizationId, role }]);
+    if (url.hostname === 'api.openai.com') {
+      const body = JSON.parse(String(init?.body));
+      const product = body.text.format.name === 'product_descriptions';
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer fixture-${product ? 'product-company-secret-1234' : 'responder-company-secret-5678'}`);
+      assert.equal(body.model, product ? 'product-model' : 'reply-model');
+      return Response.json({ output_text: JSON.stringify({ shortDescription: '<p>Short</p>', description: '<p>Long</p>', reply: 'Reply', text: 'Hello', sourceLanguage: 'pl' }) });
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
+  const call = (path: string, method = 'GET', body?: unknown) => handler(new Request(`https://panel.example.com/v1/admin/ai/${path}`, {
+    method, headers: { authorization: 'Bearer fixture' }, ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+  try {
+    const productKey = 'fixture-product-company-secret-1234', responderKey = 'fixture-responder-company-secret-5678';
+    assert.equal((await call('settings', 'PUT', { apiKey: productKey, model: 'product-model', prompt: 'Product prompt' })).status, 200);
+    assert.equal((await call('message-settings')).status, 200);
+    assert.equal((await (await call('message-settings')).json()).configured, false);
+    assert.equal((await call('message-settings', 'PUT', { apiKey: responderKey, model: 'reply-model', prompt: 'Reply prompt' })).status, 200);
+    role = 'admin'; userId = 'michal';
+    for (const [path, model] of [['settings', 'product-model'], ['message-settings', 'reply-model']]) {
+      const settings = await (await call(path)).json();
+      assert.equal(settings.configured, true); assert.equal(settings.model, model); assert.equal(settings.canManage, false);
+      assert.ok(!JSON.stringify(settings).includes(productKey)); assert.ok(!JSON.stringify(settings).includes(responderKey));
+      assert.equal((await call(path, 'PUT', { apiKey: 'replacement-key-1234567890', model })).status, 403);
+    }
+    assert.ok(records.has('settings:organization:company-ai'));
+    assert.ok(records.has('responder:organization:company-ai'));
+    for (const memberRole of ['admin', 'member']) {
+      role = memberRole;
+      for (const [path, body] of [
+        ['product-descriptions', { product: { name: 'Test product' } }],
+        ['message-replies', { recipient: 'buyer', messages: [{ author: 'buyer', text: 'Hello' }] }],
+        ['message-translations', { text: 'Cześć', target: 'en' }],
+      ] as const) assert.equal((await call(path, 'POST', body)).status, 200, `${memberRole}: ${path}`);
+      for (const path of ['settings', 'message-settings']) assert.equal((await call(path, 'PUT', { model: 'replacement' })).status, 403);
+    }
+    organizationId = 'other-company';
+    for (const path of ['settings', 'message-settings']) assert.equal((await (await call(path)).json()).configured, false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('AI migration preserves both source credentials and never overwrites company settings', async () => {
+  const ai = await import('../backend/lib/ai-descriptions.ts');
+  await ai.saveAISettings('michal', { apiKey: 'fixture-product-michal-1234', model: 'product-model', prompt: 'Product prompt', prompts: [{ name: 'Template', prompt: 'Template prompt' }] });
+  await ai.saveMessageResponderSettings('michal', { apiKey: 'fixture-responder-michal-5678', model: 'reply-model', history: 'Archive', examples: [{ topic: 'Invoice', reply: 'Invoice reply' }] });
+  const originals = [records.get('settings:michal'), records.get('responder:michal')];
+  assert.deepEqual((await ai.migrateAISettingsToOrganization('michal', 'company-ai')).map(x => x.status), ['ready', 'ready']);
+  assert.ok(!records.has('settings:organization:company-ai'));
+  assert.deepEqual((await ai.migrateAISettingsToOrganization('michal', 'company-ai', true)).map(x => x.status), ['copied', 'copied']);
+  assert.deepEqual(await ai.aiStatus('organization:company-ai'), await ai.aiStatus('michal'));
+  assert.deepEqual(await ai.messageResponderSettings('organization:company-ai'), await ai.messageResponderSettings('michal'));
+  assert.deepEqual([records.get('settings:michal'), records.get('responder:michal')], originals);
+  await ai.saveAISettings('organization:company-ai', { apiKey: 'new-owner-product-key-9999', model: 'new-model', prompt: 'New prompt' });
+  assert.deepEqual((await ai.migrateAISettingsToOrganization('michal', 'company-ai', true)).map(x => x.status), ['already-configured', 'already-configured']);
+  assert.equal((await ai.aiStatus('organization:company-ai')).model, 'new-model');
+  assert.deepEqual((await ai.migrateAISettingsToOrganization('missing', 'empty-company', true)).map(x => x.status), ['source-missing', 'source-missing']);
+});
+
 test('message purchase context rejects foreign tenants, uses resolved owner and accepts only reads', async () => {
   const calls: string[] = [];
   const statusMock = mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
@@ -460,7 +525,7 @@ test('AI settings encrypt the API key and never return it to the browser', async
   assert.equal(saved.status, 200);
   const savedBody = await saved.json();
   assert.equal(savedBody.keyHint, '••••ngth'); assert.equal('apiKey' in savedBody, false);
-  const stored = records.get('settings:owner-1');
+  const stored = records.get('settings:organization:organization-1');
   assert.equal(typeof stored.sealed, 'string'); assert.equal(JSON.stringify(stored).includes('sk-test-secret'), false);
   const statusBody = await (await handler(aiRequest('settings'))).json();
   assert.equal(statusBody.configured, true); assert.equal(statusBody.model, 'gpt-test-model'); assert.equal('apiKey' in statusBody, false);

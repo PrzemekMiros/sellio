@@ -6,7 +6,7 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 
 
-type Settings = { examples: { topic: string; reply: string }[]; local?: boolean; apiKey?: string; model: string; configured: boolean; keyHint: string; prompt: string; history: string; fileName: string; updatedAt: string | null };
+type Settings = { canManage?: boolean; examples: { topic: string; reply: string }[]; local?: boolean; apiKey?: string; model: string; configured: boolean; keyHint: string; prompt: string; history: string; fileName: string; updatedAt: string | null };
 
 async function request(path: string, init?: RequestInit) {
   const response = await authenticatedFetch(path, init);
@@ -24,9 +24,10 @@ function EmailResponderSettingsContent() {
   const [configured, setConfigured] = useState(false);
   const [keyHint, setKeyHint] = useState('');
   const [local, setLocal] = useState(false);
+  const [canManage, setCanManage] = useState(true);
   const [readingFile, setReadingFile] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  useEffect(() => { void (async () => { try { const data = await request('/v1/admin/ai/message-settings') as Settings; form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setLoading(false); } })(); }, [form]);
+  useEffect(() => { void (async () => { try { const data = await request('/v1/admin/ai/message-settings') as Settings; setCanManage(data.canManage !== false); form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setLoading(false); } })(); }, [form]);
   const readFile = async (file: File) => {
     if (file.size > 200_000) { setFeedback({ type: 'error', text: 'Plik może mieć maksymalnie 200 KB.' }); return; }
     if (!/\.(txt|csv|json|md)$/i.test(file.name)) { setFeedback({ type: 'error', text: 'Wybierz plik TXT, CSV, JSON lub MD.' }); return; }
@@ -37,10 +38,11 @@ function EmailResponderSettingsContent() {
     } catch { setFeedback({ type: 'error', text: 'Nie udało się odczytać pliku. Spróbuj ponownie.' }); }
     finally { setReadingFile(false); }
   };
-  const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.apiKey || '', model: values.model, prompt: values.prompt || '', examples: values.examples || [], history: values.history || '', fileName }) }); form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: data.local ? 'Konfiguracja działa lokalnie. Możesz testować tłumaczenia i szkice AI w wiadomościach demo.' : 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
+  const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.apiKey || '', model: values.model, prompt: values.prompt || '', examples: values.examples || [], history: values.history || '', fileName }) }); setCanManage(data.canManage !== false); form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: data.local ? 'Konfiguracja działa lokalnie. Możesz testować tłumaczenia i szkice AI w wiadomościach demo.' : 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
   return <div className="ai-settings-app email-responder-settings [&_.ant-input-textarea-show-count]:mb-[18px] [&_.ant-form-item-extra]:pt-2 max-[700px]:[&_.ant-card-head-wrapper]:flex-wrap max-[700px]:[&_.ant-card-head-wrapper]:gap-2 max-[700px]:[&_.ant-card-head-wrapper]:py-3 w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
     {feedback && <Alert type={feedback.type} showIcon message={feedback.text} closable onClose={() => setFeedback(null)} style={{ marginBottom: 16 }} />}
-    <Form form={form} layout="vertical" requiredMark={false} onFinish={save} disabled={loading || saving || readingFile} initialValues={{ examples: [], prompt: '', history: '', model: '', apiKey: '' }}>
+    {!canManage && <Alert className="!mb-4" type="info" showIcon message="Wspólna konfiguracja firmy" description="Cały zespół korzysta z klucza Email respondera. Ustawienia zmienia właściciel firmy. Klucz generatora opisów jest oddzielny." />}
+    <Form form={form} layout="vertical" requiredMark={false} onFinish={save} disabled={loading || saving || readingFile || !canManage} initialValues={{ examples: [], prompt: '', history: '', model: '', apiKey: '' }}>
       <Row gutter={[16, 16]}><Col xs={24} xl={16} className="[&>.ant-card+.ant-card]:!mt-4">
       <SettingsCard className="ai-settings-card h-auto" title={<Space><ThunderboltOutlined /><span>Konfiguracja odpowiedzi AI</span></Space>} extra={<Tag className="ai-settings-status inline-flex items-center gap-[7px] p-[6px_10px] whitespace-nowrap [&>span]:size-[7px] [&>span]:rounded-full [&>span]:bg-current" color={configured ? 'success' : 'warning'}><span aria-hidden="true" />{configured ? 'Klucz zapisany' : 'Wymaga konfiguracji'}</Tag>}>
         <Typography.Paragraph type="secondary">Własny klucz OpenAI i model dla szkiców wiadomości. Ustawienia są niezależne od generatora opisów produktów.</Typography.Paragraph>
@@ -67,7 +69,7 @@ function EmailResponderSettingsContent() {
               <Form.Item name={[field.name, 'topic']} label={`Temat lub sytuacja ${index + 1}`} rules={[{ required: true, whitespace: true, message: 'Podaj temat lub sytuację.' }, { max: 120 }]}><Input maxLength={120} placeholder="Np. Prośba o fakturę" /></Form.Item>
               <Form.Item name={[field.name, 'reply']} label={`Treść odpowiedzi ${index + 1}`} rules={[{ required: true, whitespace: true, message: 'Wpisz przykładową odpowiedź.' }, { max: 2000 }]}><Input.TextArea classNames={{ textarea: settingsTextarea }} rows={4} maxLength={2000} showCount placeholder="Wpisz odpowiedź, którą zwykle wysyłasz w tej sytuacji…" /></Form.Item>
             </div>)}
-            <Button type="dashed" icon={<PlusOutlined />} disabled={loading || saving || fields.length >= 10} onClick={() => add({ topic: '', reply: '' })}>Dodaj typową odpowiedź</Button>
+            <Button type="dashed" icon={<PlusOutlined />} disabled={loading || saving || !canManage || fields.length >= 10} onClick={() => add({ topic: '', reply: '' })}>Dodaj typową odpowiedź</Button>
           </>}
         </Form.List>
       </SettingsCard>

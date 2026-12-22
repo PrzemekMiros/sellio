@@ -52,6 +52,23 @@ export async function aiStatus(scope: string) {
   }
 }
 
+/** Server-side migration only. Originals remain intact; existing company settings are never replaced. */
+export async function migrateAISettingsToOrganization(sourceUserId: string, organizationId: string, apply = false) {
+  const targetScope = `organization:${organizationId}`;
+  const prepared = await Promise.all(['settings', 'responder'].map(async namespace => ({
+    namespace, source: await read(sourceUserId, namespace), target: await read(targetScope, namespace),
+  })));
+  const results: Array<{ module: string; status: string }> = [];
+  for (const { namespace, source, target } of prepared) {
+    if (target) { results.push({ module: namespace, status: 'already-configured' }); continue; }
+    if (!source?.apiKey) { results.push({ module: namespace, status: 'source-missing' }); continue; }
+    if (!apply) { results.push({ module: namespace, status: 'ready' }); continue; }
+    const saved = await storage.setJSON(`${namespace}:${targetScope}`, seal(targetScope, source), { onlyIfNew: true });
+    results.push({ module: namespace, status: saved.modified ? 'copied' : 'already-configured' });
+  }
+  return results;
+}
+
 export async function saveAISettings(scope: string, input: Record<string, unknown>) {
   const current = await read(scope);
   const apiKey = typeof input.apiKey === 'string' && input.apiKey.trim() ? input.apiKey.trim() : current?.apiKey || '';

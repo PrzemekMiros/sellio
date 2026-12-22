@@ -565,11 +565,12 @@ export default async (request: Request) => {
   }
   if (url.pathname === '/v1/admin/ai/settings') {
     try {
-      if (request.method === 'GET') return json(await aiStatus(user.id));
+      if (request.method === 'GET') return json({ ...await aiStatus(`organization:${tenant.organization_id}`), canManage: tenant.role === 'owner' });
       if (request.method === 'PUT') {
+        if (tenant.role !== 'owner') return json({ error: 'Konfiguracją AI zarządza właściciel firmy.' }, 403);
         const raw = await request.text();
         if (raw.length > 450_000) return json({ error: 'Konfiguracja jest zbyt duża.' }, 413);
-        return json(await saveAISettings(user.id, JSON.parse(raw)));
+        return json(await saveAISettings(`organization:${tenant.organization_id}`, JSON.parse(raw)));
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch (error) {
@@ -581,7 +582,7 @@ export default async (request: Request) => {
     try {
       const raw = await request.text();
       if (raw.length > 60_000) return json({ error: 'Dane produktu są zbyt duże.' }, 413);
-      return json(await generateDescriptions(user.id, JSON.parse(raw)));
+      return json(await generateDescriptions(`organization:${tenant.organization_id}`, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się wygenerować opisu.' }, error instanceof AIError ? error.status : 400);
     }
@@ -591,7 +592,7 @@ export default async (request: Request) => {
     try {
       const raw = await request.text();
       if (raw.length > 65_000) return json({ error: 'Tekst jest zbyt długi.' }, 413);
-      return json(await translateMessage(user.id, JSON.parse(raw)));
+      return json(await translateMessage(`organization:${tenant.organization_id}`, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się przetłumaczyć wiadomości.' }, error instanceof AIError ? error.status : 400);
     }
@@ -601,18 +602,19 @@ export default async (request: Request) => {
     try {
       const raw = await request.text();
       if (raw.length > 55_000) return json({ error: 'Historia rozmowy jest zbyt długa.' }, 413);
-      return json(await generateMessageReply(user.id, JSON.parse(raw)));
+      return json(await generateMessageReply(`organization:${tenant.organization_id}`, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, error instanceof AIError ? error.status : 400);
     }
   }
   if (url.pathname === '/v1/admin/ai/message-settings') {
     try {
-      if (request.method === 'GET') return json(await messageResponderSettings(user.id));
+      if (request.method === 'GET') return json({ ...await messageResponderSettings(`organization:${tenant.organization_id}`), canManage: tenant.role === 'owner' });
       if (request.method !== 'PUT') return json({ error: 'Niedozwolona metoda.' }, 405);
+      if (tenant.role !== 'owner') return json({ error: 'Konfiguracją AI zarządza właściciel firmy.' }, 403);
       const raw = await request.text();
       if (raw.length > 240_000) return json({ error: 'Materiały stylu są zbyt duże.' }, 413);
-      return json(await saveMessageResponderSettings(user.id, JSON.parse(raw)));
+      return json(await saveMessageResponderSettings(`organization:${tenant.organization_id}`, JSON.parse(raw)));
     } catch (error) {
       return json({ error: error instanceof AIError ? error.message : 'Nie udało się zapisać ustawień Email responder.' }, error instanceof AIError ? error.status : 400);
     }
