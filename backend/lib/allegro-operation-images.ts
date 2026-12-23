@@ -1,5 +1,7 @@
 import { AllegroError } from './allegro-oauth.ts';
 
+export class OfferImageError extends AllegroError {}
+
 export function isAllegroImage(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   try {
@@ -14,10 +16,10 @@ export function isAllegroImage(value: unknown): value is string {
 export async function prepareOperationImages(body: any, resolve: (source: string) => Promise<string>): Promise<any> {
   const image = async (value: any) => {
     const source = typeof value === 'string' ? value : value?.url;
-    if (typeof source !== 'string') throw new AllegroError('Invalid image URL', 422);
+    if (typeof source !== 'string') throw new OfferImageError('Invalid image URL', 422);
     let url: URL;
-    try { url = new URL(source); } catch { throw new AllegroError('Invalid image URL', 422); }
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new AllegroError('Invalid image URL', 422);
+    try { url = new URL(source); } catch { throw new OfferImageError('Invalid image URL', 422); }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new OfferImageError('Invalid image URL', 422);
     const location = isAllegroImage(source) ? source : await resolve(source);
     if (!isAllegroImage(location)) throw new AllegroError('Invalid uploaded image URL', 502);
     return typeof value === 'string' ? location : { ...value, url: location };

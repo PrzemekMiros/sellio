@@ -14,13 +14,15 @@ import {
 } from "antd";
 import { DeleteOutlined, SearchOutlined } from "@ant-design/icons";
 import { authenticatedFetch } from "../../lib/auth";
-import type { AllegroDraft } from "../../lib/allegro-drafts";
+import { useRef } from "react";
+import { parameterField, parameterRequired, type AllegroDraft } from "../../lib/allegro-drafts";
 import type {
   AllegroParameter,
   AllegroParameterDefinition,
 } from "../../lib/allegro-parameters";
 import type { AllegroTemplate } from "../../lib/allegro-templates";
 export interface EditorState {
+  categories: Map<string, { category: string; definitions: AllegroParameterDefinition[] }>;
   drafts: AllegroDraft[];
   products: Record<string, any>[];
   templates: AllegroTemplate[];
@@ -30,6 +32,14 @@ export interface EditorState {
   remove: (draft: AllegroDraft) => void;
 }
 const grid = "grid min-w-0 grid-cols-1 gap-x-5 md:grid-cols-2 xl:grid-cols-3";
+const fieldHelp: Partial<Record<keyof AllegroDraft, string>> = {
+  title: "Podaj tytuł o długości 12–75 znaków",
+  quantity: "Podaj dodatnią liczbę całkowitą",
+  price: "Podaj cenę większą od zera, maksymalnie dwa miejsca po przecinku",
+  categoryId: "Podaj numeryczne ID kategorii Allegro",
+  responsibleProducerName: "Wpisz nazwę zapisaną na koncie Allegro (do 50 znaków)",
+  offerTemplate: "Uzupełnij opis produktu lub wybierz szablon",
+};
 const times = [
   ["PT24H", "24 godziny"],
   ["PT48H", "2 dni"],
@@ -127,8 +137,10 @@ function Offer({
   ) => (
     <Form.Item
       label={label}
+      required={["quantity", "price", "title", "categoryId", "condition", "shippingRatesId", "returnPolicyId", "warrantyId", "handlingTime", "responsibleProducerName"].includes(key)
+        || definitions.some(d => parameterField(d) === key && parameterRequired(d, draft))}
       validateStatus={issues.includes(key) ? "error" : undefined}
-      help={issues.includes(key) ? "Uzupełnij pole" : undefined}
+      help={issues.includes(key) ? fieldHelp[key] || "Uzupełnij pole" : undefined}
       extra={extra}
     >
       {child}
@@ -379,7 +391,13 @@ function Offer({
                       draft={draft}
                       update={update}
                       busy={busy}
-                      onDefinitions={setDefinitions}
+                      issues={issues}
+                      clearIssue={(id) => setIssues(current => current.filter(issue => issue !== id))}
+                      onDefinitions={(items) => {
+                        setDefinitions(items || []);
+                        if (items) state.categories.set(draft.productId, { category: draft.categoryId, definitions: items });
+                        else state.categories.delete(draft.productId);
+                      }}
                     />
                     <ProductMatch draft={draft} update={update} busy={busy} />
                   </>
@@ -407,27 +425,30 @@ function Parameters({
   update,
   busy,
   onDefinitions,
+  issues,
+  clearIssue,
 }: {
   draft: AllegroDraft;
   update: (key: keyof AllegroDraft, value: any) => void;
   busy: boolean;
-  onDefinitions: (definitions: AllegroParameterDefinition[]) => void;
+  onDefinitions: (definitions?: AllegroParameterDefinition[]) => void;
+  issues: string[];
+  clearIssue: (id: string) => void;
 }) {
   const [definitions, setDefinitions] = useState<AllegroParameterDefinition[]>(
     [],
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    setDefinitions([]);
-    onDefinitions([]);
-    setError("");
-  }, [draft.categoryId]);
+  const request = useRef(0);
   const load = async () => {
-    if (!/^\d+$/.test(draft.categoryId) || busy) return;
+    const sequence = ++request.current;
+    setDefinitions([]);
+    onDefinitions();
+    setError("");
+    if (!/^\d+$/.test(draft.categoryId)) { setLoading(false); return; }
     const category = draft.categoryId;
     setLoading(true);
-    setError("");
     try {
       const response = await authenticatedFetch(
         `/v1/admin/allegro/categories/${category}/parameters`,
@@ -435,24 +456,26 @@ function Parameters({
       const data = await response.json();
       if (!response.ok || !Array.isArray(data?.parameters))
         throw Error(data?.error || "Nie udało się pobrać parametrów.");
-      if (category === draft.categoryId) {
+      if (sequence === request.current && category === draft.categoryId) {
         setDefinitions(data.parameters);
         onDefinitions(data.parameters);
       }
     } catch (e) {
-      setError((e as Error).message);
+      if (sequence === request.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (sequence === request.current) setLoading(false);
     }
   };
   useEffect(() => {
     void load();
-  }, [draft.categoryId]);
+    return () => { request.current++; };
+  }, [draft.categoryId, draft.productId]);
   const change = (
     d: AllegroParameterDefinition,
     value: Partial<AllegroParameter>,
   ) => {
     draft.parameterCategoryId = draft.categoryId;
+    clearIssue(parameterField(d));
     update("parameters", [
       ...(draft.parameters || []).filter((p) => p.id !== d.id),
       {
@@ -487,22 +510,19 @@ function Parameters({
       {error && <Alert type="error" showIcon message={error} />}
       <div className={grid}>
         {definitions
-          .filter((d) => d.id !== "11323")
+          .filter((d) => parameterField(d).startsWith("parameter-"))
           .map((d) => {
             const saved = draft.parameters?.find((p) => p.id === d.id);
             const label = `${d.name}${d.unit ? ` (${d.unit})` : ""}`;
             const multi = d.restrictions?.multipleChoices === true;
-            if (
-              ["producent", "kod producenta"].includes(
-                d.name.trim().toLocaleLowerCase("pl"),
-              )
-            )
-              return null;
+            const invalid = issues.includes(parameterField(d));
             return (
               <Form.Item
                 key={d.id}
                 label={label}
-                required={d.required || d.requiredForProduct}
+                required={parameterRequired(d, draft)}
+                validateStatus={invalid ? "error" : undefined}
+                help={invalid ? "Uzupełnij parametr" : undefined}
               >
                 {d.type === "dictionary" ? (
                   <>

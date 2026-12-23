@@ -1,4 +1,5 @@
 import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
+import { offerRejectionCode, offerValidationCode } from '../../src/lib/allegro-job-errors.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { databaseRequest } from './database-store.ts';
 import { getStore } from './app-store.ts';
@@ -7,7 +8,7 @@ import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
 import { contentVersion } from './allegro-management.ts';
 import { inspectPreviousOffer } from './allegro-republication.ts';
 import { completePrestaShopPage } from './prestashop-catalog.ts';
-import { isAllegroImage, prepareOperationImages } from './allegro-operation-images.ts';
+import { isAllegroImage, OfferImageError, prepareOperationImages } from './allegro-operation-images.ts';
 
 export async function enqueueOperation(user: string, owner: string, kind: string, target: string, input: Record<string, any>, seller = '', commandId: string = randomUUID()) {
   if (kind.startsWith('allegro.offer.') && !await productSyncEnabled('allegro', owner)) throw new AllegroError(productSyncMessage, 409, 'product_sync_disabled');
@@ -129,7 +130,9 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
     }
     if (!checkpoint.sent && !await productSyncEnabled('allegro', job.payload.accountId)) { await finish('failed', 'product_sync_disabled'); return; }
     const account = await service.status(job.payload.accountId);
-    if (!account.connected || account.account?.id !== job.payload.sellerId) throw new AllegroError('Account changed', 409);
+    if (!account.connected || account.account?.id !== job.payload.sellerId) {
+      await finish(checkpoint.sent ? 'unknown' : 'failed', 'offer_account_changed'); return;
+    }
     const api = async (path: string, init: RequestInit = {}) => {
       guard();
       // Revalidate membership and lease immediately before contacting the provider.
@@ -144,7 +147,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       if (known && isAllegroImage(known)) return known;
       const uploaded = await api('/sale/images', { method: 'POST', body: JSON.stringify({ url: source }) });
       if (!uploaded.ok) {
-        const error = new AllegroError('Image upload failed', uploaded.status);
+        const error = new OfferImageError('Image upload failed', uploaded.status);
         if (uploaded.status === 429) {
           const value = uploaded.headers.get('retry-after');
           error.retryAfter = value && /^\d+$/.test(value) ? Number(value) : Math.max(60, Math.ceil((Date.parse(value || '') - Date.now()) / 1000) || 60);
@@ -183,6 +186,8 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500 && response.status !== 408) {
           await save({ ...checkpoint, sent: false });
+          const code = await offerRejectionCode(response);
+          if (code) { await finish('failed', code); return; }
           const error = new AllegroError('Provider rejected operation', response.status);
           const retryAfter = response.headers.get('retry-after');
           if (response.status === 429) error.retryAfter = /^\d+$/.test(retryAfter || '') ? Number(retryAfter) : Math.max(60, Math.ceil((Date.parse(retryAfter || '') - Date.now()) / 1000) || 60);
@@ -209,7 +214,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
     if (!response.ok) { await finish('unknown', 'provider_result_unknown'); return; }
     const remote = await response.json();
     if (Array.isArray(remote.validation?.errors) && remote.validation.errors.length) {
-      await finish('unknown', 'integration_requires_attention'); return;
+      await finish('unknown', offerValidationCode(remote.validation.errors)); return;
     }
     // A manually supplied candidate must match more than a reused SKU.
     const expected = job.kind === 'allegro.offer.publish' && checkpoint.offerId
@@ -226,6 +231,12 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
   } catch (error) {
     const status = error instanceof AllegroError ? (error.upstreamStatus || error.status) : 0;
     if (checkpoint.sent) { await finish('unknown', 'provider_result_unknown'); return; }
+    if (error instanceof OfferImageError && [400, 404, 409, 413, 415, 422].includes(status)) {
+      await finish('failed', 'offer_image_rejected'); return;
+    }
+    if (job.kind.startsWith('allegro.offer.') && (status === 401 || status === 403 || status === 409)) {
+      await finish('failed', status === 401 ? 'offer_unauthorized' : status === 403 ? 'offer_forbidden' : 'offer_conflict'); return;
+    }
     if (error instanceof AllegroError && error.code === 'product_sync_disabled') { await finish('failed', 'product_sync_disabled'); return; }
     const terminal = [400, 401, 403, 404, 409, 413, 415, 422].includes(status);
     await finish(terminal ? 'failed' : 'retry_wait', terminal ? 'integration_requires_attention' : status === 429 ? 'rate_limited' : 'temporary_failure',

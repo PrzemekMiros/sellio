@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { offerPayload, offerContentForProduct } from '../backend/lib/allegro-offers.ts';
 import { searchAllegroProducts, loadAllegroParameters } from '../backend/lib/allegro-catalog.ts';
-import { normalizeDraft } from '../src/lib/allegro-drafts.ts';
+import { normalizeDraft, missingParameters, parameterField } from '../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
@@ -12,6 +12,38 @@ const draft = {
   images: ['https://example.com/lampa.jpg'], condition: 'new', shippingRatesId: 'shipping-1',
   returnPolicyId: 'return-1', warrantyId: 'warranty-1', handlingTime: 'PT24H', responsibleProducerName: 'ACME Polska'
 };
+
+test('category requirements include dedicated fields and distinguish catalog products', () => {
+  const defs = [
+    { id: '1', name: 'Producent', type: 'dictionary', requiredForProduct: true },
+    { id: '224017', name: 'Kod producenta', type: 'string', requiredForProduct: true },
+    { id: '2', name: 'EAN (GTIN)', type: 'string', requiredForProduct: true },
+    { id: '11323', name: 'Stan', type: 'dictionary', required: true },
+    { id: '3', name: 'Kolor', type: 'string', required: true },
+  ];
+  assert.deepEqual(missingParameters({ ...draft, ean: '', manufacturer: ' ' }, defs).map(parameterField),
+    ['manufacturer', 'manufacturerCode', 'ean', 'parameter-3']);
+  assert.deepEqual(missingParameters({ ...draft, allegroProductId: 'catalog' }, defs).map(parameterField), ['parameter-3']);
+  const ready = { ...draft, manufacturer: 'ACME', manufacturerCode: 'ABC', parameterCategoryId: draft.categoryId,
+    parameters: [{ id: '3', name: 'Kolor', product: false, values: ['zielony'] }] };
+  assert.deepEqual(missingParameters(ready, defs), []);
+  assert.equal(missingParameters({ ...ready, categoryId: '4321' }, defs).length, 1);
+});
+
+test('partial ranges and missing custom dictionary values block publication', () => {
+  const defs = [
+    { id: '1', name: 'Zakres', type: 'float', restrictions: { range: true }, required: true },
+    { id: '2', name: 'Model', type: 'dictionary', options: { customValuesEnabled: true, ambiguousValueId: 'other' }, required: true },
+  ];
+  const checked = { ...draft, parameterCategoryId: draft.categoryId, parameters: [
+    { id: '1', name: 'Zakres', product: true, rangeValue: { from: '0', to: '' } },
+    { id: '2', name: 'Model', product: true, valuesIds: ['other'], values: [' '] },
+  ] };
+  assert.equal(missingParameters(checked, defs).length, 2);
+  checked.parameters[0].rangeValue!.to = '4';
+  checked.parameters[1].values = ['X'];
+  assert.deepEqual(missingParameters(checked, defs), []);
+});
 
 test('template price uses the available product price and Polish currency formatting', () => {
   const template = normalizeAllegroTemplate({ id: 'template-price', name: 'Price', sections: [{ type: 'product', fields: ['price'] }] });
