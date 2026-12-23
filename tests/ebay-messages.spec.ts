@@ -87,7 +87,8 @@ test('a malformed eBay conversation does not erase the inbox or block another co
     return route.abort();
   });
   await page.goto('/admin/wiadomosci/ebay');
-  await expect(page.getByText('Nieprawidłowa wiadomość w odpowiedzi eBay.', { exact: true })).toBeVisible();
+  const inbox = page.getByRole('tabpanel', { name: /^eBay\b/ });
+  await expect(inbox.getByText('Nieprawidłowa wiadomość w odpowiedzi eBay.', { exact: true })).toBeVisible();
   await page.locator('.am-channel-toolbar').getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
   await expect(drawer.locator('.am-thread')).toHaveCount(2);

@@ -78,11 +78,14 @@ jobs:
     needs: images
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      retry: ${{ steps.release.outputs.retry }}
     permissions:
       contents: read
       packages: read
-    steps:
+    steps: &deploy_steps
       - name: Deploy and check health; restore previous release on failure
+        id: release
         env:
           DEPLOY_KEY: ${{ secrets.HOSTINGER_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
@@ -93,11 +96,32 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/hostinger
           chmod 600 ~/.ssh/hostinger
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf '%s\n' "$GH_TOKEN" | ssh -i ~/.ssh/hostinger \
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          status=0
+          printf '%s\n' "$GH_TOKEN" | LC_ALL=C ssh -E "$log" -i ~/.ssh/hostinger \
             -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 -o ConnectionAttempts=3 \
             -o ServerAliveInterval=20 -o ServerAliveCountMax=6 \
-            root@2.24.172.229 "deploy $RELEASE_SHA"
+            root@2.24.172.229 "deploy $RELEASE_SHA" || status=$?
+          cat "$log" >&2
+          # Only the local SSH client's TCP connect timeout proves deploy never ran.
+          if [[ "$GITHUB_JOB" == deploy && "$status" == 255 ]] &&
+             grep -Fxq 'ssh: connect to host 2.24.172.229 port 22: Connection timed out' <(tr -d '\r' < "$log"); then
+            echo "::warning::SSH connection timed out. Retrying on a fresh runner."
+            echo "retry=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          exit "$status"
       - name: Remove deployment credentials
         if: always()
         run: rm -f ~/.ssh/hostinger
+  deploy-retry:
+    needs: deploy
+    if: needs.deploy.outputs.retry == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps: *deploy_steps

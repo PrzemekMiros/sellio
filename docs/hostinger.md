@@ -1,5 +1,14 @@
 # Sellnexo na VPS Hostinger
 
+## Timeout SSH w GitHub Actions
+
+Jeżeli po trzech próbach klient SSH zgłosi timeout połączenia TCP z portem 22,
+workflow uruchomi `deploy-retry` na nowym runnerze dla tego samego SHA.
+Nowy runner może korzystać z tej samej sieci. Drugi timeout kończy workflow błędem.
+Błędy uwierzytelnienia, weryfikacji hosta, zerwanie sesji i błędy zdalnego
+skryptu kończą zadanie bez automatycznego ponowienia. Po zerwaniu sesji sprawdź
+aktywne wydanie i stan kontenerów przed ręcznym wznowieniem.
+
 ## Stan wdrożenia 2026-12-20
 
 Aktywne wydanie: `354ce665bbde3c38e6e456e954873fe544df84cf`. Testy i publikacja
