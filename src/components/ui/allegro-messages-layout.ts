@@ -94,9 +94,6 @@ export const messageLayout = {
   "am-pagination": [
     "[border-top:1px_solid_var(--border)]",
   ].join(' '),
-  "am-welcome": [
-    "text-center",
-  ].join(' '),
   "am-reader-heading": [
     "[&_>_div]:min-w-0 [&_>_div]:[overflow-wrap:anywhere]",
   ].join(' '),

@@ -34,8 +34,11 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   await drawer.getByText('Odpowiedz', { exact: true }).click();
   await expect.poll(() => !!release).toBe(true);
   await expect(next).toBeDisabled();
-  await expect(drawer.getByRole('status').filter({ hasText: 'Uzupełniam listę' })).toBeVisible();
+  await expect(drawer.getByRole('status', { name: 'Wyszukiwanie rozmów wymagających odpowiedzi' }).locator('.ant-spin')).toBeVisible();
+  await expect(drawer.locator('.am-thread')).toHaveCount(7);
+  await expect(drawer.locator('.am-thread-status:not([data-status=pending])')).toHaveCount(0);
   release!();
+  await expect(drawer.locator('.am-thread-list')).toHaveAttribute('aria-busy', 'false');
   await expect(drawer.getByRole('radio', { name: 'Odpowiedz', exact: true })).toBeChecked();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
   await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
@@ -106,7 +109,18 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   expect(offsets.threads[0]).toBe(0);
   expect(offsets.t1).toEqual([0]);
   expect(downloads).toBe(0);
-  await page.getByRole('button', { name: fileName }).click();
+  const attachment = page.getByRole('button', { name: fileName, exact: true });
+  const bubble = page.locator('.am-message-body').filter({ has: attachment });
+  const originalViewport = page.viewportSize()!;
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    await attachment.scrollIntoViewIfNeeded();
+    await bubble.screenshot({ path: test.info().outputPath('attachment-' + width + '.png') });
+    expect(await bubble.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await attachment.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize(originalViewport);
+  await attachment.click();
   const preview = page.getByRole('dialog', { name: fileName });
   await expect(preview.getByRole('img', { name: fileName })).toHaveJSProperty('naturalWidth', 32);
   expect(downloads).toBe(1);

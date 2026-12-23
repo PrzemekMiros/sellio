@@ -8,7 +8,7 @@ export function createFilteredMessagePager<T extends { id: string }>(
   type Cursor = { offset: number; buffer: T[]; remaining: T[]; more: boolean; seen: Set<string> };
   const starts = new Map<number, Cursor>([[0, { offset: 0, buffer: [], remaining: [], more: true, seen: new Set() }]]);
   const pages = new Map<number, { threads: T[]; hasMore: boolean }>();
-  const load = async (page: number, cancelled: () => boolean) => {
+  const load = async (page: number, cancelled: () => boolean, onProgress?: (rows: T[]) => void) => {
     const cached = pages.get(page);
     if (cached) return cached;
     const start = starts.get(page);
@@ -37,6 +37,7 @@ export function createFilteredMessagePager<T extends { id: string }>(
         if (cancelled()) throw new Error('Liczenie stron przerwane.');
         group.forEach((item, index) => { if (selected[index]) cursor.buffer.push(item); });
       }
+      if (cursor.more && cursor.buffer.length <= size && !cancelled()) onProgress?.(cursor.buffer.slice());
     }
     const result = { threads: cursor.buffer.slice(0, size), hasMore: cursor.buffer.length > size };
     pages.set(page, result);
@@ -45,8 +46,8 @@ export function createFilteredMessagePager<T extends { id: string }>(
   };
   // Counting and user navigation share the same requests and cached pages.
   let pending = Promise.resolve();
-  const read = (page: number, cancelled: () => boolean = () => false) => {
-    const result = pending.then(() => load(page, cancelled));
+  const read = (page: number, cancelled: () => boolean = () => false, onProgress?: (rows: T[]) => void) => {
+    const result = pending.then(() => load(page, cancelled, onProgress));
     pending = result.then(() => undefined, () => undefined);
     return result;
   };

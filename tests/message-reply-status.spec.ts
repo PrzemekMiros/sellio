@@ -5,6 +5,8 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  let resume!: () => void;
+  const waitForLoader = new Promise<void>(resolve => { resume = resolve; });
   let listStarted = 0;
   const history: string[] = [];
   let answered = false, fail = true;
@@ -25,7 +27,10 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
         return route.fulfill({ status: 201, json: { messageId: 'sent' } });
       }
       const id = url.searchParams.get('conversationId') || url.pathname.match(/threads\/(t\d+)\/messages/)?.[1];
-      if (!id && !listStarted) listStarted = Date.now();
+      if (!id && !listStarted) {
+        await waitForLoader;
+        listStarted = Date.now();
+      }
       if (id && url.searchParams.get('limit') !== '1') history.push(id);
       await new Promise(resolve => setTimeout(resolve, 25));
       if (id) {
@@ -42,7 +47,19 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
     return route.abort();
   });
   await page.goto(`/admin/wiadomosci/${marketplace}`);
+  const workspace = page.locator('.am-workspace');
+  const spinner = workspace.locator('.ant-spin-lg');
+  await expect(spinner).toBeVisible();
+  await expect(workspace).not.toContainText('Wybierz rozmowę');
+  const bounds = await workspace.boundingBox();
+  const indicator = await spinner.boundingBox();
+  for (const [axis, size] of [['x', 'width'], ['y', 'height']] as const) {
+    expect(Math.abs(bounds![axis] + bounds![size] / 2 - indicator![axis] - indicator![size] / 2)).toBeLessThan(3);
+  }
+  await expect(spinner).toHaveCSS('color', marketplace === 'ebay' ? 'rgb(54, 104, 216)' : 'rgb(227, 73, 16)');
+  resume();
   await expect(page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply')).toBeEnabled();
+  await expect(spinner).toHaveCount(0);
   const ready = Date.now();
   expect(history).toEqual(['t2']);
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();

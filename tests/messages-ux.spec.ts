@@ -29,10 +29,15 @@ test('workspace keeps its geometry through hydration', async ({ browser, page })
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 1000 } });
   const initial = await context.newPage();
   await initial.goto('http://localhost:4321/demo/wiadomosci');
+  // The auth-pending shell stays hidden without JS. Verify the server-rendered loader's geometry.
+  const loader = initial.locator('.am-workspace .ant-spin');
+  await expect(loader).toHaveCSS('width', '40px');
+  await expect(loader).toHaveCSS('height', '40px');
   const before = await initial.locator('.am-workspace').boundingBox();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/demo/wiadomosci');
   await expect(page.getByLabel('Odpowiedź do anna_kowalska')).toBeVisible();
+  await expect(page.locator('.am-workspace .ant-spin')).toHaveCount(0);
   const after = await page.locator('.am-workspace').boundingBox();
   expect(before).not.toBeNull();
   expect(after).not.toBeNull();

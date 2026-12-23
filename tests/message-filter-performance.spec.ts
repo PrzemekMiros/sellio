@@ -105,6 +105,9 @@ for (const channel of ['allegro', 'ebay']) test(channel + ': filter switches reu
     holdNextPage = true;
     await drawer.getByText('Odpowiedz', { exact: true }).click();
     await expect.poll(() => !!releasePage).toBe(true);
+    await expect(buyers).toHaveText(expected(3).slice(0, Math.ceil(pageSize / 3)));
+    await expect(drawer.locator('.am-thread-status:not([data-status=pending])')).toHaveCount(0);
+    await expect(drawer.getByText(/z \d+ rozmów na tej stronie/)).toHaveCount(0);
     await expect(drawer.getByRole('radio', { name: 'Odpowiedz', exact: true })).toBeChecked();
     await drawer.getByText('Wszystkie', { exact: true }).click();
     await expect(drawer.locator('.am-thread-list')).toHaveAttribute('aria-busy', 'false');

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Modal, Spin, Tag } from 'antd';
-import { PaperClipOutlined } from '@ant-design/icons';
+import { EyeOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { authenticatedFetch } from '../../lib/auth';
 
 export default function AllegroAttachment({ fileName, url, status }: { fileName: string; url?: string; status?: string }) {
@@ -32,8 +32,13 @@ export default function AllegroAttachment({ fileName, url, status }: { fileName:
 
   if (!id || (status && status !== 'SAFE')) return <Tag icon={<PaperClipOutlined />}>{fileName} · Podgląd niedostępny</Tag>;
   return <>
-    <Button size="small" type="link" icon={<PaperClipOutlined />} style={{ maxWidth: '100%', whiteSpace: 'normal', height: 'auto', overflowWrap: 'anywhere' }}
-      onClick={() => { setSrc(''); setError(''); setOpen(true); }}>{fileName}</Button>
+    <Button size="small" htmlType="button" title={`Podgląd zdjęcia: ${fileName}`}
+      className="!mt-2 me-2 !h-auto !max-w-full !gap-2 !rounded-lg !px-2.5 !py-1.5 !text-[13px] !font-medium !leading-5 !shadow-none"
+      icon={<PaperClipOutlined aria-hidden="true" className="!text-[15px]" />}
+      onClick={() => { setSrc(''); setError(''); setOpen(true); }}>
+      <span className="min-w-0 whitespace-normal text-left [overflow-wrap:anywhere]">{fileName}</span>
+      <EyeOutlined aria-hidden="true" className="shrink-0 !text-[15px] opacity-65" />
+    </Button>
     <Modal open={open} centered width={880} title={fileName} footer={null} onCancel={() => setOpen(false)} destroyOnHidden>
       {error ? <Alert type="error" showIcon message={error} /> : src ?
         <img src={src} alt={fileName} style={{ maxWidth: '100%', maxHeight: '75vh', margin: 'auto', display: 'block' }}
