@@ -32,6 +32,93 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('eBay AI drafts resolve account and conversation page, include purchases, and reject invalid context', async (t) => {
+  const ai = await import('../backend/lib/ai-descriptions.ts');
+  await ai.saveMessageResponderSettings('organization:organization-1', { apiKey: 'fixture-responder-key-1234567', model: 'test-model' });
+  t.mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  let unavailable = false;
+  const contextCalls: unknown[] = [];
+  t.mock.method(EbayOAuth.prototype, 'commerceContext', async (owner: string, thread: string, page: number, offset: number) => {
+    contextCalls.push([owner, thread, page, offset]);
+    if (unavailable) {
+      const { EbayError } = await import('../backend/lib/ebay-oauth.ts');
+      throw new EbayError('Odśwież listę rozmów.', 404);
+    }
+    return { scope: 'Zamówienia tego kupującego z ostatnich 90 dni.', products: [{ id: '123', name: 'Lampa' }],
+      orders: [{ id: '12-345', related: false, status: 'FULFILLED', products: [{ id: '123', name: 'Lampa', quantity: 2, sku: 'LAMP-01' }] }],
+      warnings: [], nextOffset: 200 };
+  });
+  const baseFetch = globalThis.fetch;
+  const payloads: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: any, init?: RequestInit) => {
+    if (String(input).startsWith('https://api.openai.com/')) {
+      payloads.push(JSON.parse(JSON.parse(String(init?.body)).input));
+      return Response.json({ output_text: JSON.stringify({ reply: 'Szkic' }) });
+    }
+    return baseFetch(input, init);
+  });
+  const request = (conversationOffset: unknown = 25, organization?: string) => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
+    method: 'POST', headers: { authorization: 'Bearer fixture', ...(organization ? { 'X-Organization-Id': organization } : {}) },
+    body: JSON.stringify({ marketplace: 'ebay', threadId: 'c1', conversationOffset, recipient: 'buyer', accountId: 'foreign',
+      messages: [{ author: 'buyer', text: 'Status?' }], orderContext: { status: 'FORGED' } }),
+  });
+  assert.equal((await handler(request(25, 'foreign'))).status, 403);
+  assert.equal(contextCalls.length, 0);
+  assert.equal((await handler(request())).status, 200);
+  assert.deepEqual(contextCalls, [['owner-1', 'c1', 25, 0]]);
+  assert.equal(payloads[0].orderContext.orders[0].status, 'FULFILLED');
+  assert.equal(payloads[0].orderContext.orders[0].relatedToConversation, false);
+  assert.equal(payloads[0].orderContext.orders[0].products[0].quantity, 2);
+  assert.equal(payloads[0].orderContext.incomplete, true);
+  assert.equal(payloads[0].orderContext.referencedOffers[0].name, 'Lampa');
+  assert.ok(!JSON.stringify(payloads[0]).includes('FORGED'));
+  for (const invalid of [-1, 1, '25', 100025]) assert.equal((await handler(request(invalid))).status, 400);
+  assert.equal(contextCalls.length, 1);
+  unavailable = true;
+  const failed = await handler(request());
+  assert.equal(failed.status, 404);
+  assert.match((await failed.json()).error, /Odśwież/);
+  assert.equal(payloads.length, 1);
+});
+
+test('Allegro AI draft fetches authorized purchases and status instead of browser-supplied orders', async (t) => {
+  const ai = await import('../backend/lib/ai-descriptions.ts');
+  await ai.saveMessageResponderSettings('organization:organization-1', { apiKey: 'fixture-responder-key-1234567', model: 'test-model' });
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  let unavailable = false;
+  t.mock.method(AllegroOAuth.prototype, 'api', async (owner: string, path: string) => {
+    assert.equal(owner, 'owner-1');
+    if (path === '/messaging/threads/thread-1') return Response.json({ id: 'thread-1', interlocutor: { login: 'verified-buyer' } });
+    if (path.includes('/messages?')) return Response.json({ messages: [] });
+    assert.ok(path.includes('buyer.login=verified-buyer'));
+    if (unavailable) return Response.json({}, { status: 403 });
+    return Response.json({ totalCount: 1, checkoutForms: [{ id: 'order-1', buyer: { login: 'verified-buyer' }, fulfillment: { status: 'SENT' }, lineItems: [{ offer: { id: '123', name: 'Lampa' }, quantity: 2 }] }] });
+  });
+  const baseFetch = globalThis.fetch;
+  const payloads: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: any, init?: RequestInit) => {
+    if (String(input).startsWith('https://api.openai.com/')) {
+      payloads.push(JSON.parse(JSON.parse(String(init?.body)).input));
+      return Response.json({ output_text: JSON.stringify({ reply: 'Szkic' }) });
+    }
+    return baseFetch(input, init);
+  });
+  const request = (threadId = 'thread-1') => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
+    method: 'POST', headers: { authorization: 'Bearer fixture' },
+    body: JSON.stringify({ marketplace: 'allegro', threadId, recipient: 'buyer', messages: [{ author: 'buyer', text: 'Status?' }], orderContext: { status: 'FORGED' } }),
+  });
+  assert.equal((await handler(request())).status, 200);
+  assert.equal(payloads[0].orderContext.orders[0].status, 'SENT');
+  assert.equal(payloads[0].orderContext.orders[0].products[0].name, 'Lampa');
+  assert.ok(!JSON.stringify(payloads[0]).includes('FORGED'));
+  unavailable = true;
+  assert.equal((await handler(request())).status, 200);
+  assert.equal(payloads[1].orderContext.incomplete, true);
+  assert.ok(payloads[1].orderContext.warnings.length);
+  assert.equal((await handler(request('../invalid'))).status, 400);
+  assert.equal(payloads.length, 2);
+});
+
 test('company AI settings are shared, isolated by module and editable only by owner', async () => {
   const originalFetch = globalThis.fetch;
   let role = 'owner', userId = 'owner-1', organizationId = 'company-ai';

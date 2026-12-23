@@ -1,5 +1,24 @@
 import { test, expect } from '@playwright/test';
 
+test('local eBay demo sends conversation metadata when drafting with AI', async ({ page }) => {
+  let draftRequest: any;
+  await page.route('**/__local/ai/message-replies', async route => {
+    draftRequest = route.request().postDataJSON();
+    await route.fulfill({ json: { reply: 'Przykładowy produkt: zamówienie jest zrealizowane.' } });
+  });
+  await page.goto('/demo/wiadomosci/ebay');
+  const context = page.getByRole('region', { name: 'Zamówienia i produkty rozmówcy' });
+  await context.getByRole('button', { name: /Zamówienia i produkty/ }).click();
+  await expect(context.getByText('Przykładowy produkt', { exact: true })).toBeVisible();
+  await expect(context.getByText('Zrealizowane', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Napisz z AI', exact: true }).click();
+  await expect(page.locator('.am-composer textarea').first()).toHaveValue('Przykładowy produkt: zamówienie jest zrealizowane.');
+  expect(draftRequest.marketplace).toBe('ebay');
+  expect(draftRequest.threadId).toBeTruthy();
+  expect(draftRequest.conversationOffset).toBe(0);
+  expect(draftRequest.orderContext).toBeUndefined();
+});
+
 for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: shows purchase context, pagination, errors and clears another buyer on navigation`, async ({ page }, testInfo) => {
   const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
   const exp = Math.floor(Date.now() / 1000) + 3600;

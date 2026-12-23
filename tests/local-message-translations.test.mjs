@@ -2,6 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { createLocalTranslationMiddleware } from '../scripts/local-message-translations.mjs';
+import { demoMessageCommerceContext } from '../src/lib/demo-message-commerce-context.mjs';
+
+test('localhost drafts receive the same demo purchases as the panel, never client-supplied orders', async t => {
+  const calls = [];
+  const middleware = createLocalTranslationMiddleware({
+    apiKey: 'fixture-secret', model: 'fixture-model',
+    generateReply: async (input, config, commerce) => { calls.push(commerce); return { reply: 'Szkic' }; },
+  });
+  const server = createServer((req, res) => middleware(req, res, () => { res.writeHead(404); res.end(); }));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}/__local/ai/message-replies`;
+  for (const marketplace of ['ebay', 'allegro']) {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ marketplace, threadId: 'demo-thread', orderContext: { orders: [{ status: 'FORGED' }] } }) });
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls.at(-1), demoMessageCommerceContext(marketplace));
+  }
+  assert.equal(calls[0].orders[0].status, 'FULFILLED');
+  assert.equal(calls[0].orders[0].related, false);
+  assert.equal(calls[0].orders[0].products[0].name, 'Przykładowy produkt');
+  assert.match(calls[0].scope, /demonstracyjne/);
+});
 
 test('localhost translator validates requests and keeps credentials server-side', async t => {
   const calls = [];

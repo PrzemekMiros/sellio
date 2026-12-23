@@ -602,9 +602,27 @@ export default async (request: Request) => {
     try {
       const raw = await request.text();
       if (raw.length > 55_000) return json({ error: 'Historia rozmowy jest zbyt długa.' }, 413);
-      return json(await generateMessageReply(`organization:${tenant.organization_id}`, JSON.parse(raw)));
+      const input = JSON.parse(raw);
+      let context;
+      if (input.marketplace === 'allegro') {
+        if (typeof input.threadId !== 'string' || !/^[\w-]{1,256}$/.test(input.threadId)) return json({ error: 'Wybierz prawidłową rozmowę Allegro.' }, 400);
+        const service = new AllegroOAuth();
+        const owner = await resolveSharedAccountId(service, user.id, getMembers);
+        context = await allegroCommerceContext(service, owner, input.threadId, 0);
+      } else if (input.marketplace === 'ebay') {
+        const conversationOffset = input.conversationOffset ?? 0;
+        if (typeof input.threadId !== 'string' || !/^[\w-]{1,256}$/.test(input.threadId)
+          || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) {
+          return json({ error: 'Wybierz prawidłową rozmowę eBay.' }, 400);
+        }
+        const service = new EbayOAuth();
+        const owner = await resolveSharedAccountId(service, user.id, getMembers);
+        context = await service.commerceContext(owner, input.threadId, conversationOffset, 0);
+      }
+      return json(await generateMessageReply(`organization:${tenant.organization_id}`, input, fetch, context));
     } catch (error) {
-      return json({ error: error instanceof AIError ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, error instanceof AIError ? error.status : 400);
+      const known = error instanceof AIError || error instanceof EbayError || error instanceof AllegroError || error instanceof MessageContextError;
+      return json({ error: known ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, known ? error.status : 400);
     }
   }
   if (url.pathname === '/v1/admin/ai/message-settings') {

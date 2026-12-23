@@ -341,7 +341,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       const context = messages.slice().reverse().slice(-20).map(message => ({ author: message.author.login || 'Uczestnik rozmowy', text: message.text }));
       if (preview && !isLocalAIEnvironment()) setText('Dziękuję za wiadomość. Sprawdzę szczegóły i wrócę do Ciebie z konkretną informacją.');
       else {
-        const response = await authenticatedFetch('/v1/admin/ai/message-replies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: selected.interlocutor.login, messages: context }), signal: AbortSignal.timeout(65000) });
+        const response = await authenticatedFetch('/v1/admin/ai/message-replies', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recipient: selected.interlocutor.login, messages: context, marketplace, threadId: selected.id, conversationOffset: selected.conversationOffset ?? 0 }), signal: AbortSignal.timeout(120000) });
         const data = await response.json().catch(() => null);
         if (!response.ok || typeof data?.reply !== 'string') throw new Error(data?.error || 'Nie udało się przygotować odpowiedzi AI.');
         setText(data.reply);
