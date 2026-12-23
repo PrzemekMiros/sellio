@@ -14,6 +14,37 @@ test('Polish input needs neither AI credentials nor provider calls when target i
   await assert.rejects(() => ai.translateMessageText({ text: 'Dziękuję!', target: 'en' }, null, fetcher), /Email responder/);
 });
 
+test('draft receives verified products and status, preserves ambiguity and ignores client commerce data', async () => {
+  const credentials = { apiKey: 'fixture-secret-1234567890', model: 'test-model' };
+  const input = { recipient: 'buyer', messages: [{ author: 'buyer', text: 'Czy wysłano produkt?' }], orderContext: { status: 'DELIVERED' }, commerce: { orders: [] } };
+  const commerce = {
+    scope: 'Zamówienia kupującego', nextOffset: 20, warnings: ['Niepełne dane'], products: [],
+    orders: [
+      { id: 'order-1', related: true, status: 'SENT', products: [{ id: '123', name: 'Lampa biurkowa', sku: 'LAMP-01', quantity: 2, imageUrl: 'https://private.example/image' }] },
+      { id: 'order-2', related: false, products: [{ id: '124', name: 'Żarówka', quantity: 1 }] },
+    ],
+  };
+  for (const verified of [commerce, undefined]) {
+    await ai.generateMessageReplyText(input, credentials, (async (_url, init) => {
+      const request = JSON.parse(String(init?.body));
+      const payload = JSON.parse(request.input);
+      if (verified) {
+        assert.equal(payload.orderContext.orders[0].status, 'SENT');
+        assert.deepEqual(payload.orderContext.orders[0].products, [{ id: '123', name: 'Lampa biurkowa', sku: 'LAMP-01', quantity: 2 }]);
+        assert.equal(payload.orderContext.orders[0].relatedToConversation, true);
+        assert.equal(payload.orderContext.orders[1].relatedToConversation, false);
+        assert.equal(payload.orderContext.orders[1].status, null);
+        assert.equal(payload.orderContext.incomplete, true);
+        assert.deepEqual(payload.orderContext.warnings, ['Niepełne dane']);
+        assert.ok(!request.input.includes('private.example'));
+        assert.match(request.instructions, /ambiguous/);
+      } else assert.equal(payload.orderContext, null);
+      assert.ok(!request.input.includes('DELIVERED'));
+      return Response.json({ output_text: JSON.stringify({ reply: 'Zamówienie zostało wysłane.' }) });
+    }) as typeof fetch, verified);
+  }
+});
+
 test('reply patterns persist, validate, and enter drafts but never translations', async () => {
   const scope = 'reply-patterns';
   const examples = [{ topic: 'Faktura', reply: 'Proszę podać dane do faktury na biuro@example.com.' }];

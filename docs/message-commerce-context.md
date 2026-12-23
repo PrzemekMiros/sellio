@@ -38,6 +38,28 @@ e-maila ani innych niepotrzebnych danych kupującego do tego panelu.
 
 ## Weryfikacja
 
+Przycisk „Napisz z AI” w Allegro przekazuje identyfikator rozmowy do serwera.
+Serwer ponownie odczytuje pierwszą stronę kontekstu Allegro dla konta organizacji
+i dołącza do modelu nazwy produktów, SKU, ilości, statusy i daty zamówień.
+Dane zamówień przekazane przez przeglądarkę nie są źródłem kontekstu AI.
+Model odróżnia bezpośrednie powiązania od pozostałych zakupów rozmówcy; przy
+niejednoznaczności ma poprosić o wskazanie produktu lub zamówienia.
+Ostrzeżenia i informacja o kolejnych stronach oznaczają niepełny kontekst,
+a brak statusu nie jest interpretowany jako konkretny stan zamówienia.
+Nie dołączamy adresów, telefonu ani e-maila kupującego. Podgląd lokalny nie
+pobiera rzeczywistych zamówień. Wdrożenie wymaga aktualizacji frontendu i API.
+
+eBay również dołącza ten kontekst przy „Napisz z AI”: frontend przesyła identyfikator
+rozmowy i `conversationOffset`, a serwer ustala konto organizacji i odczytuje
+`commerceContext` eBay. Model otrzymuje produkty, ilości, SKU i statusy realizacji
+zamówień kupującego oraz ofertę wskazaną przez rozmowę. Zakres obejmuje pierwszą
+stronę do 200 zamówień sklepu z ostatnich 90 dni, filtrowaną po kupującym.
+Kolejne strony i ostrzeżenia oznaczają niepełny kontekst; oferta nie dowodzi zakupu,
+a zamówienia eBay nie są oznaczane jako bezpośrednio powiązane z rozmową.
+Lokalne demo obu kanałów przekazuje do modelu tę samą demonstracyjną informację
+o zakupie, którą pokazuje panel. Kontekst pochodzi ze wspólnej próbki serwera i UI,
+nie z danych zamówienia przesłanych przez przeglądarkę.
+
 - `node --experimental-strip-types --test tests/message-commerce-context.test.ts`
 - `npm run test:ebay` oraz `npm run test:admin-api`
 - `npx playwright test --config playwright.message-context.config.ts`

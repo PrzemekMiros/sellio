@@ -32,6 +32,94 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('eBay AI drafts resolve account and conversation page, include purchases, and reject invalid context', async (t) => {
+  const ai = await import('../backend/lib/ai-descriptions.ts');
+  await ai.saveMessageResponderSettings('organization:organization-1', { apiKey: 'fixture-responder-key-1234567', model: 'test-model' });
+  t.mock.method(EbayOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  let unavailable = false;
+  const contextCalls: unknown[] = [];
+  t.mock.method(EbayOAuth.prototype, 'commerceContext', async (owner: string, thread: string, page: number, offset: number) => {
+    contextCalls.push([owner, thread, page, offset]);
+    if (unavailable) {
+      const { EbayError } = await import('../backend/lib/ebay-oauth.ts');
+      throw new EbayError('Odśwież listę rozmów.', 404);
+    }
+    return { scope: 'Zamówienia tego kupującego z ostatnich 90 dni.', products: [{ id: '123', name: 'Lampa' }],
+      orders: [{ id: '12-345', related: false, status: 'FULFILLED', products: [{ id: '123', name: 'Lampa', quantity: 2, sku: 'LAMP-01' }] }],
+      warnings: [], nextOffset: 200 };
+  });
+  const baseFetch = globalThis.fetch;
+  const payloads: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: any, init?: RequestInit) => {
+    if (String(input).startsWith('https://api.openai.com/')) {
+      payloads.push(JSON.parse(JSON.parse(String(init?.body)).input));
+      return Response.json({ output_text: JSON.stringify({ reply: 'Szkic' }) });
+    }
+    return baseFetch(input, init);
+  });
+  const request = (conversationOffset: unknown = 25, organization?: string, threadId: unknown = 'c/1') => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
+    method: 'POST', headers: { authorization: 'Bearer fixture', ...(organization ? { 'X-Organization-Id': organization } : {}) },
+    body: JSON.stringify({ marketplace: 'ebay', threadId, conversationOffset, recipient: 'buyer', accountId: 'foreign',
+      messages: [{ author: 'buyer', text: 'Status?' }], orderContext: { status: 'FORGED' } }),
+  });
+  assert.equal((await handler(request(25, 'foreign'))).status, 403);
+  assert.equal(contextCalls.length, 0);
+  assert.equal((await handler(request())).status, 200);
+  assert.deepEqual(contextCalls, [['owner-1', 'c/1', 25, 0]]);
+  assert.equal(payloads[0].orderContext.orders[0].status, 'FULFILLED');
+  assert.equal(payloads[0].orderContext.orders[0].relatedToConversation, false);
+  assert.equal(payloads[0].orderContext.orders[0].products[0].quantity, 2);
+  assert.equal(payloads[0].orderContext.incomplete, true);
+  assert.equal(payloads[0].orderContext.referencedOffers[0].name, 'Lampa');
+  assert.ok(!JSON.stringify(payloads[0]).includes('FORGED'));
+  for (const invalid of [-1, 1, '25', 100025]) assert.equal((await handler(request(invalid))).status, 400);
+  for (const invalid of ['', 'c 1', 'c\u00001', 'x'.repeat(257), 123]) assert.equal((await handler(request(25, undefined, invalid))).status, 400);
+  assert.equal(contextCalls.length, 1);
+  unavailable = true;
+  const failed = await handler(request());
+  assert.equal(failed.status, 404);
+  assert.match((await failed.json()).error, /Odśwież/);
+  assert.equal(payloads.length, 1);
+});
+
+test('Allegro AI draft fetches authorized purchases and status instead of browser-supplied orders', async (t) => {
+  const ai = await import('../backend/lib/ai-descriptions.ts');
+  await ai.saveMessageResponderSettings('organization:organization-1', { apiKey: 'fixture-responder-key-1234567', model: 'test-model' });
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  let unavailable = false;
+  t.mock.method(AllegroOAuth.prototype, 'api', async (owner: string, path: string) => {
+    assert.equal(owner, 'owner-1');
+    if (path === '/messaging/threads/thread-1') return Response.json({ id: 'thread-1', interlocutor: { login: 'verified-buyer' } });
+    if (path.includes('/messages?')) return Response.json({ messages: [] });
+    assert.ok(path.includes('buyer.login=verified-buyer'));
+    if (unavailable) return Response.json({}, { status: 403 });
+    return Response.json({ totalCount: 1, checkoutForms: [{ id: 'order-1', buyer: { login: 'verified-buyer' }, fulfillment: { status: 'SENT' }, lineItems: [{ offer: { id: '123', name: 'Lampa' }, quantity: 2 }] }] });
+  });
+  const baseFetch = globalThis.fetch;
+  const payloads: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: any, init?: RequestInit) => {
+    if (String(input).startsWith('https://api.openai.com/')) {
+      payloads.push(JSON.parse(JSON.parse(String(init?.body)).input));
+      return Response.json({ output_text: JSON.stringify({ reply: 'Szkic' }) });
+    }
+    return baseFetch(input, init);
+  });
+  const request = (threadId = 'thread-1') => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
+    method: 'POST', headers: { authorization: 'Bearer fixture' },
+    body: JSON.stringify({ marketplace: 'allegro', threadId, recipient: 'buyer', messages: [{ author: 'buyer', text: 'Status?' }], orderContext: { status: 'FORGED' } }),
+  });
+  assert.equal((await handler(request())).status, 200);
+  assert.equal(payloads[0].orderContext.orders[0].status, 'SENT');
+  assert.equal(payloads[0].orderContext.orders[0].products[0].name, 'Lampa');
+  assert.ok(!JSON.stringify(payloads[0]).includes('FORGED'));
+  unavailable = true;
+  assert.equal((await handler(request())).status, 200);
+  assert.equal(payloads[1].orderContext.incomplete, true);
+  assert.ok(payloads[1].orderContext.warnings.length);
+  assert.equal((await handler(request('../invalid'))).status, 400);
+  assert.equal(payloads.length, 2);
+});
+
 test('company AI settings are shared, isolated by module and editable only by owner', async () => {
   const originalFetch = globalThis.fetch;
   let role = 'owner', userId = 'owner-1', organizationId = 'company-ai';
@@ -104,15 +192,19 @@ test('message purchase context rejects foreign tenants, uses resolved owner and 
     calls.push(`${owner}:${thread}`); return { products: [], orders: [], warnings: [], nextOffset: null, scope: '' };
   });
   const headers = { authorization: 'Bearer fixture' };
-  const endpoint = 'https://panel.example.com/v1/admin/ebay/messaging-context?threadId=c1&buyer=foreign&accountId=foreign';
+  const endpoint = 'https://panel.example.com/v1/admin/ebay/messaging-context?threadId=c%2F1&buyer=foreign&accountId=foreign';
   try {
     assert.equal((await handler(new Request(endpoint))).status, 401);
     assert.equal((await handler(new Request(endpoint, { headers: { ...headers, 'X-Organization-Id': 'foreign' } }))).status, 403);
     assert.equal(calls.length, 0);
     assert.equal((await handler(new Request(endpoint, { headers }))).status, 200);
-    assert.deepEqual(calls, ['owner-1:c1']);
+    assert.deepEqual(calls, ['owner-1:c/1']);
     assert.equal((await handler(new Request(endpoint, { headers, method: 'POST' }))).status, 405);
     assert.equal((await handler(new Request(`${endpoint}&offset=-1`, { headers }))).status, 400);
+    for (const invalid of ['', 'c 1', 'c\u00001', 'x'.repeat(257)]) {
+      const url = new URL(endpoint); url.searchParams.set('threadId', invalid);
+      assert.equal((await handler(new Request(url, { headers }))).status, 400);
+    }
     assert.equal(calls.length, 1);
   } finally { statusMock.mock.restore(); contextMock.mock.restore(); }
 });
@@ -907,15 +999,29 @@ function prepareRepublication() {
   records.set('allegro-draft:owner-1:wp_own:product-1', { ...sampleDraft(), title: 'Lampa robocza LED 12V', categoryId: '123', ean: '5901234567890', description: 'Opis produktu', images: ['https://example.com/image.jpg'], condition: 'new', shippingRatesId: 'ship', returnPolicyId: 'return', warrantyId: 'warranty', handlingTime: 'PT24H', responsibleProducerName: 'ACME' });
   records.set(publicationKey, { state: 'submitted', offerId: '19203702604', sellerId: 'seller-1' });
 }
+const categoryParametersPath = '/sale/categories/123/parameters';
 test('publication queues a snapshot and never writes to Allegro during the HTTP request', async t => {
   prepareRepublication(); records.delete(publicationKey);
   t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
-  t.mock.method(AllegroOAuth.prototype, 'api', async () => { throw new Error('No provider write in request'); });
+  const api = t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({ parameters: [] }));
   const response = await handler(republishRequest());
+  assert.deepEqual(api.mock.calls.map(({ arguments: [, path, init] }) => [init?.method ?? 'GET', path]), [['GET', categoryParametersPath]]);
   assert.equal(response.status, 202);
   assert.equal((await response.json()).job.kind, 'allegro.offer.publish');
   assert.equal(queued[0].p_input.body.name, 'Lampa robocza LED 12V');
   assert.equal(queued[0].p_input.publicationKey, publicationKey);
+});
+
+test('publication rejects a missing required category parameter before enqueueing', async t => {
+  prepareRepublication(); records.delete(publicationKey);
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({
+    parameters: [{ id: '987', name: 'Barwa światła', type: 'string', required: true }],
+  }));
+  const response = await handler(republishRequest());
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Barwa światła/);
+  assert.equal(queued.length, 0);
 });
 
 for (const status of ['ACTIVE', 'ACTIVATING', 'INACTIVE', 'ENDED', '404', '403', '500', 'malformed', 'network']) {
@@ -942,6 +1048,7 @@ test('confirmed replacement is atomic, preserves history and cannot publish twic
   t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
     if (init?.method === 'POST') { posts++; return Response.json({ id: '222', publication: { status: 'ACTIVE' } }); }
     if (path === '/me') return Response.json({ id: 'seller-1', login: 'Shop' });
+    if (path === categoryParametersPath) return Response.json({ parameters: [] });
     return Response.json({}, { status: 404 });
   });
   const responses = await Promise.all([handler(republishRequest(true)), handler(republishRequest(true))]);
@@ -962,6 +1069,7 @@ for (const failure of ['rejected', 'rate-limited', 'timeout', 'different-account
         return Response.json({ errors: [{ message: 'Rejected' }] }, { status: 422 });
       }
       if (path === '/me') return Response.json({ id: failure === 'different-account' ? 'other-seller' : 'seller-1' });
+      if (path === categoryParametersPath) return Response.json({ parameters: [] });
       return failure === 'reactivated' ? Response.json({ id: '19203702604', publication: { status: 'ACTIVE' } }) : Response.json({}, { status: 404 });
     });
     await handler(republishRequest(true));

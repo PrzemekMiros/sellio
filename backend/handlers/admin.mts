@@ -8,7 +8,7 @@ import { resolveTenant, TenantError } from '../lib/tenant-context.ts';
 import { deleteUserActivity, readActivity, writeActivity } from '../lib/activity-history.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { prestaStock } from '../lib/prestashop-stock.ts';
-import { normalizeDraft, publicationIssues } from '../../src/lib/allegro-drafts.ts';
+import { normalizeDraft, publicationIssues, missingParameters } from '../../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct, type AllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
@@ -431,7 +431,10 @@ export default async (request: Request) => {
     const threadId = url.searchParams.get('threadId') || '';
     const offset = Number(url.searchParams.get('offset') || 0);
     const conversationOffset = Number(url.searchParams.get('conversationOffset') || 0);
-    if (!/^[\w-]{1,256}$/.test(threadId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000
+    const validThreadId = commerceContext[1] === 'ebay'
+      ? threadId.length > 0 && threadId.length <= 256 && !/[\s\u0000-\u001f]/u.test(threadId)
+      : /^[\w-]{1,256}$/.test(threadId);
+    if (!validThreadId || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000
       || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) return json({ error: 'Nieprawidłowe parametry rozmowy.' }, 400);
     try {
       if (commerceContext[1] === 'allegro') {
@@ -602,9 +605,27 @@ export default async (request: Request) => {
     try {
       const raw = await request.text();
       if (raw.length > 55_000) return json({ error: 'Historia rozmowy jest zbyt długa.' }, 413);
-      return json(await generateMessageReply(`organization:${tenant.organization_id}`, JSON.parse(raw)));
+      const input = JSON.parse(raw);
+      let context;
+      if (input.marketplace === 'allegro') {
+        if (typeof input.threadId !== 'string' || !/^[\w-]{1,256}$/.test(input.threadId)) return json({ error: 'Wybierz prawidłową rozmowę Allegro.' }, 400);
+        const service = new AllegroOAuth();
+        const owner = await resolveSharedAccountId(service, user.id, getMembers);
+        context = await allegroCommerceContext(service, owner, input.threadId, 0);
+      } else if (input.marketplace === 'ebay') {
+        const conversationOffset = input.conversationOffset ?? 0;
+        if (typeof input.threadId !== 'string' || !input.threadId.length || input.threadId.length > 256 || /[\s\u0000-\u001f]/u.test(input.threadId)
+          || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) {
+          return json({ error: 'Wybierz prawidłową rozmowę eBay.' }, 400);
+        }
+        const service = new EbayOAuth();
+        const owner = await resolveSharedAccountId(service, user.id, getMembers);
+        context = await service.commerceContext(owner, input.threadId, conversationOffset, 0);
+      }
+      return json(await generateMessageReply(`organization:${tenant.organization_id}`, input, fetch, context));
     } catch (error) {
-      return json({ error: error instanceof AIError ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, error instanceof AIError ? error.status : 400);
+      const known = error instanceof AIError || error instanceof EbayError || error instanceof AllegroError || error instanceof MessageContextError;
+      return json({ error: known ? error.message : 'Nie udało się przygotować odpowiedzi AI.' }, known ? error.status : 400);
     }
   }
   if (url.pathname === '/v1/admin/ai/message-settings') {
@@ -1078,6 +1099,9 @@ export default async (request: Request) => {
         const account = await service.status(accountId);
         if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
         if (replacement && account.account.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji.', 409);
+        const { parameters } = await loadAllegroParameters(service, accountId, checkedDraft.categoryId);
+        const missing = missingParameters(checkedDraft, parameters);
+        if (missing.length) return json({ error: `Uzupełnij parametry kategorii: ${missing.map(d => d.name).join(', ')}.` }, 400);
         return json(await enqueueOperation(user.id, accountId, 'allegro.offer.publish', publicationKey, {
           organizationId: tenant.organization_id, publicationKey, productId: draftMatch[2], previousPublication: existing || null, expectedPublication: expectedPublication || null,
           body: offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]),

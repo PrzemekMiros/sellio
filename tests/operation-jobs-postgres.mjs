@@ -216,6 +216,7 @@ export async function testOperations(sql, user, otherUser) {
     const rejected = enqueue('allegro.offer.publish', rejectedKey, 'reject-1', rejectedInput);
     await runOperation(claim(), () => {}, { ...provider, api: async () => Response.json({}, { status: 422 }) });
     assert.equal(read(rejected.id).status, 'failed'); assert.equal(read(rejected.id).retry_safe, true);
+    assert.equal(read(rejected.id).error_code, 'offer_invalid');
     const marker = JSON.parse(sql(`select payload from app_records where record_key='${rejectedKey}';`));
     const corrected = enqueue('allegro.offer.publish', rejectedKey, 'correct-1', { ...rejectedInput, expectedPublication: marker, body: { ...body, name: 'Corrected' } });
     assert.equal(read(corrected.id).status, 'queued');

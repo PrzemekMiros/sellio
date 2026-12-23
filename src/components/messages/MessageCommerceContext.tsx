@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Collapse, Skeleton, Tag, Typography } from 'antd';
 import { authenticatedFetch } from '../../lib/auth';
 import type { MessageCommerceContext as Context, ConversationProduct } from '../../lib/message-commerce-context';
+import { demoMessageCommerceContext } from '../../lib/demo-message-commerce-context.mjs';
 
 const statuses: Record<string, string> = { NEW: 'Nowe', PROCESSING: 'W realizacji', READY_FOR_SHIPMENT: 'Gotowe do wysyłki', SENT: 'Wysłane', PICKED_UP: 'Odebrane', CANCELLED: 'Anulowane', NOT_STARTED: 'Oczekuje na realizację', IN_PROGRESS: 'W realizacji', FULFILLED: 'Zrealizowane', RETURNED: 'Zwrócone', SUSPENDED: 'Wstrzymane' };
 const date = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleDateString('pl-PL', { timeZone: 'Europe/Warsaw' }) : '';
@@ -16,7 +17,7 @@ export default function MessageCommerceContext({ marketplace, threadId, conversa
     setBusy(true); setError('');
     try {
       if (demo) {
-        setData({ products: [], orders: [{ id: 'DEMO-1042', related: marketplace === 'allegro', status: 'SENT', total: '149.00', currency: 'PLN', products: [{ id: 'demo-product', name: 'Przykładowy produkt', sku: 'DEMO-01', quantity: 1 }] }], nextOffset: null, warnings: [], scope: 'Dane demonstracyjne — przykładowe zamówienie i produkt.' });
+        setData(demoMessageCommerceContext(marketplace));
         return;
       }
       const query = new URLSearchParams({ threadId, conversationOffset: String(conversationOffset), offset: String(offset) });

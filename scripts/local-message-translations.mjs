@@ -1,5 +1,6 @@
 import { validateResponderExamples } from '../src/lib/responder-examples.mjs';
 import { loadEnv } from 'vite';
+import { demoMessageCommerceContext } from '../src/lib/demo-message-commerce-context.mjs';
 
 const endpoints = new Set(['/__local/ai/message-translations', '/__local/ai/message-settings', '/__local/ai/message-replies']);
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -53,7 +54,8 @@ export function createLocalTranslationMiddleware({ apiKey, model, translate, gen
       }
       const credentials = { apiKey: settings.apiKey, model: settings.model };
       reply(200, path === '/__local/ai/message-replies'
-        ? await generateReply(input, { ...credentials, responderPrompt: settings.prompt, responderExamples: settings.examples })
+        ? await generateReply(input, { ...credentials, responderPrompt: settings.prompt, responderExamples: settings.examples },
+          input.marketplace === 'allegro' || input.marketplace === 'ebay' ? demoMessageCommerceContext(input.marketplace) : undefined)
         : await translate(input, credentials));
     } catch (error) {
       // Only application errors are safe to display; never expose credentials or provider internals.
@@ -75,9 +77,9 @@ export default function localMessageTranslations() {
           const { translateMessageText } = await server.ssrLoadModule('/backend/lib/ai-descriptions.ts');
           return translateMessageText(input, credentials);
         },
-        generateReply: async (input, credentials) => {
+        generateReply: async (input, credentials, commerce) => {
           const { generateMessageReplyText } = await server.ssrLoadModule('/backend/lib/ai-descriptions.ts');
-          return generateMessageReplyText(input, credentials);
+          return generateMessageReplyText(input, credentials, undefined, commerce);
         },
       }));
     },

@@ -234,7 +234,8 @@ for (const language of ['en', 'it']) test('live eBay retains the shared AI compo
   expect(sends).toEqual([]);
   await page.getByRole('button', { name: 'Napisz z AI', exact: true }).click();
   await expect(page.locator('#ebay-reply')).toHaveValue('Sprawdzę termin dostawy.');
-  expect(aiRequests).toEqual([{ recipient: 'buyer', messages: [{ author: 'buyer', text: incoming.text }, { author: 'test-shop', text: own.text }] }]);
+  expect(aiRequests).toEqual([{ recipient: 'buyer', marketplace: 'ebay', threadId: 'c/1', conversationOffset: 0,
+    messages: [{ author: 'buyer', text: incoming.text }, { author: 'test-shop', text: own.text }] }]);
   expect(sends).toEqual([]);
   const translated = page.getByRole('textbox', { name: 'Odpowiedź ' + targetLabel + ' do wysłania' });
   await expect(translated).toHaveValue(translatedText);

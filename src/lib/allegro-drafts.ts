@@ -1,4 +1,4 @@
-import { normalizeParameters, type AllegroParameter } from './allegro-parameters.ts';
+import { normalizeParameters, type AllegroParameter, type AllegroParameterDefinition } from './allegro-parameters.ts';
 import { normalizeAllegroTemplate, type AllegroTemplate } from './allegro-templates.ts';
 /** Preparation data, never a claim that Allegro has accepted an offer. */
 export type AllegroDraft = {
@@ -73,4 +73,41 @@ export function publicationIssues(draft: AllegroDraft): string[] {
   if (!draft.responsibleProducerName?.trim()) issues.push('Producent odpowiedzialny (GPSR) - wpisz nazwę danych producenta zapisanych na koncie Allegro');
   else if (draft.responsibleProducerName.trim().length > 50) issues.push('Producent odpowiedzialny (GPSR) - maksymalnie 50 znaków');
   return issues;
+}
+
+export function parameterField(d: AllegroParameterDefinition) {
+  const name = d.name.trim().toLocaleLowerCase('pl');
+  if (d.id === '11323') return 'condition';
+  if (/^(ean|gtin)\b/i.test(name)) return 'ean';
+  if (name === 'producent') return 'manufacturer';
+  if (d.id === '224017' || name === 'kod producenta') return 'manufacturerCode';
+  return 'parameter-' + d.id;
+}
+
+export function parameterRequired(d: AllegroParameterDefinition, draft: AllegroDraft) {
+  return !!(d.required || (d.requiredForProduct && !draft.allegroProductId));
+}
+
+export function missingParameters(draft: AllegroDraft, definitions: AllegroParameterDefinition[]) {
+  return definitions.filter(d => {
+    const field = parameterField(d);
+    if (field === 'condition') return false; // Checked by publicationIssues.
+    if (field === 'ean' && (draft.ean.trim() || draft.allegroProductId)) return false;
+    if ((field === 'manufacturer' || field === 'manufacturerCode') && draft[field]?.trim()) return false;
+    const saved = draft.parameterCategoryId === draft.categoryId && draft.parameters?.find(p => p.id === d.id);
+    const required = parameterRequired(d, draft);
+    if (!saved) return required;
+    const text = saved.values?.some(value => value.trim());
+    if (d.restrictions?.range) {
+      const from = saved.rangeValue?.from.trim(), to = saved.rangeValue?.to.trim();
+      return !!(required || from || to) && !(from && to);
+    }
+    if (d.type === 'dictionary') {
+      const ids = saved.valuesIds?.filter(id => id.trim()) || [];
+      if (!ids.length) return required;
+      if (d.dictionary?.length && ids.some(id => !d.dictionary!.some(entry => entry.id === id))) return true;
+      return !!(d.options?.customValuesEnabled && ids.includes(d.options.ambiguousValueId || '') && !text);
+    }
+    return required && !text;
+  });
 }

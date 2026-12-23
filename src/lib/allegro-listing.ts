@@ -1,7 +1,8 @@
 import { authenticatedFetch, isLocalPreview } from './auth';
 import { readTablePreference, writeTablePreference } from './table-preferences';
 import type { WordpressStore } from './wordpress';
-import { normalizeDraft, draftIssues, publicationIssues, type AllegroDraft } from './allegro-drafts';
+import { normalizeDraft, draftIssues, publicationIssues, missingParameters, parameterField, type AllegroDraft } from './allegro-drafts';
+import type { AllegroParameterDefinition } from './allegro-parameters';
 import { combineProductDescription } from './allegro-description';
 
 import { templateForProduct, type AllegroTemplate } from './allegro-templates';
@@ -326,11 +327,12 @@ export function initAllegroListing() {
     pendingEditorIds = ids;
     window.dispatchEvent(new CustomEvent('allegro:listing-settings-open'));
   }
+  const categories = new Map<string, { category: string; definitions: AllegroParameterDefinition[] }>();
   function renderEditor() {
     get('editing-count').textContent = `Oferty: ${editing.length}`;
     get('editing-count-footer').textContent = `Postęp: 0% (0/${editing.length})`;
     window.dispatchEvent(new CustomEvent('allegro:editor-update', { detail: {
-      drafts: editing, products, templates: offerTemplates, templateError: templateLoadError, settings: allegroSettings,
+      drafts: editing, products, categories, templates: offerTemplates, templateError: templateLoadError, settings: allegroSettings,
       change: () => markDirty(),
       remove: async (draft: AllegroDraft) => {
         if (busy || (dirty && !await confirmListing('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.'))) return;
@@ -352,7 +354,7 @@ export function initAllegroListing() {
     if (value.startsWith('opis')) return 'offerTemplate';
     if (value.startsWith('cena')) return 'price';
     if (value.startsWith('ilość')) return 'quantity';
-    if (value.startsWith('kategoria')) return 'categoryId';
+    if (value.startsWith('kategoria') || value.startsWith('id kategorii')) return 'categoryId';
     if (value.startsWith('stan produktu')) return 'condition';
     if (value.startsWith('cennik wysyłki')) return 'shippingRatesId';
     if (value.startsWith('warunki zwrotów')) return 'returnPolicyId';
@@ -365,9 +367,46 @@ export function initAllegroListing() {
     const cleanIssue = issue.replaceAll('&#x20;', ' ');
     return cleanIssue.toLocaleLowerCase('pl').startsWith('producent odpowiedzialny') ? 'Producent odpowiedzialny (GPSR)' : cleanIssue;
   };
-  const highlightPublicationIssues = (index: number, issues: string[]) => {
-    window.dispatchEvent(new CustomEvent('allegro:editor-issues', { detail: { id: editing[index].productId, fields: issues.map(fieldForIssue).filter(Boolean) } }));
-  };
+  function validateOffers(indices = editing.map((_, index) => index), showSuccess = false) {
+    const payloads: AllegroDraft[] = [];
+    let first = -1;
+    for (const index of indices) {
+      const draft = editing[index];
+      let checked = draft;
+      const issues: string[] = [];
+      try { checked = normalizeDraft(draft); payloads.push(checked); }
+      catch (error) { issues.push((error as Error).message); }
+      issues.push(...publicationIssues(checked));
+      const fields: string[] = issues.map(fieldForIssue).filter(Boolean);
+      const metadata = categories.get(draft.productId);
+      if (checked.categoryId && metadata?.category !== checked.categoryId) {
+        issues.push('Poczekaj na parametry kategorii lub kliknij „Pobierz parametry”');
+        fields.push('parameters');
+      } else if (checked.categoryId && metadata) {
+        for (const parameter of missingParameters(checked, metadata.definitions)) {
+          fields.push(parameterField(parameter));
+          issues.push(parameter.name);
+        }
+      }
+      window.dispatchEvent(new CustomEvent('allegro:editor-issues', { detail: { id: draft.productId, fields } }));
+      if (issues.length) {
+        if (first < 0) first = index;
+        cardFeedback(index, `Do uzupełnienia przed publikacją: ${issues.map(displayIssue).join(', ')}.`);
+      } else if (showSuccess) cardFeedback(index, 'Wymagane dane uzupełnione.');
+    }
+    if (first >= 0) {
+      feedback('Uzupełnij wskazane pola przed wystawieniem ofert.', true);
+      requestAnimationFrame(() => {
+        const card = get('offer-cards').children[first];
+        const target = card?.querySelector('.ant-form-item-has-error') || card?.querySelector('[data-offer-feedback]');
+        target?.scrollIntoView({ block: 'center' });
+        target?.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+      });
+      return null;
+    }
+    feedback('');
+    return payloads;
+  }
   const cardFeedback = (index: number, message: string) => { const target = get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!; target.classList.remove('al-republication-feedback'); target.textContent = message; window.dispatchEvent(new CustomEvent('allegro:offer-replacement', { detail: { id: editing[index].productId } })); };
   function showPreviousOffer(index: number, result: any) {
     const id = result.publication.offerId;
@@ -387,6 +426,7 @@ export function initAllegroListing() {
       if (index < 0) return;
       if (busy) return;
       if (dirty) { feedback('Najpierw zapisz zmiany w szkicach.', true); return; }
+      if (!validateOffers([index])) return;
       if (!await confirmListing(`Utworzyć NOWĄ ofertę „${editing[index].title}” zamiast ${id} na koncie ${previous.login}? Potwierdź, że to właściwe konto Allegro. Nowa oferta otrzyma nowy numer i może wiązać się z opłatami. Poprzedniej oferty nie usuniemy.`)) return;
       setBusy(true);
       const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
@@ -404,10 +444,7 @@ export function initAllegroListing() {
     })() } }));
   }
   get('check').addEventListener('click', () => {
-    editing.forEach((draft, index) => {
-      try { const checked = normalizeDraft(draft), issues = draftIssues(checked); cardFeedback(index, issues.length ? `Do uzupełnienia: ${issues.join(', ')}.` : 'Podstawowe dane uzupełnione. Kategoria, parametry i zgodność oferty wymagają jeszcze weryfikacji w Allegro.'); }
-      catch (error) { cardFeedback(index, (error as Error).message); }
-    });
+    if (!busy) validateOffers(undefined, true);
   });
   get('toggle-bulk').addEventListener('click', () => { const bulk = get<HTMLFormElement>('bulk'); bulk.hidden = !bulk.hidden; if (!bulk.hidden) bulk.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   get('save').addEventListener('click', async () => {
@@ -432,20 +469,9 @@ export function initAllegroListing() {
   });
   get('publish').addEventListener('click', async () => {
     if (busy) return;
+    const payloads = validateOffers();
+    if (!payloads?.length) return;
     if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', true); return; }
-    let payloads: AllegroDraft[];
-    try { payloads = editing.map(draft => normalizeDraft(draft)); }
-    catch (error) { feedback((error as Error).message, true); get<HTMLButtonElement>('check').click(); return; }
-    const invalid = editing.map((draft, index) => ({ index, issues: publicationIssues(draft) }));
-    editing.forEach((_, index) => highlightPublicationIssues(index, []));
-    const blocking = invalid.filter(item => item.issues.length);
-    if (blocking.length) {
-      blocking.forEach(item => {
-        highlightPublicationIssues(item.index, item.issues);
-        cardFeedback(item.index, `Do uzupełnienia przed publikacją: ${item.issues.map(displayIssue).join(', ')}.`);
-      });
-      feedback('Uzupełnij pola wskazane przy ofertach, zapisz szkice i spróbuj ponownie.', true); return;
-    }
     if (!await confirmListing(`Opublikować ${editing.length} ${editing.length === 1 ? 'ofertę' : 'oferty'} na połączonym koncie Allegro? Ta operacja może naliczyć opłaty zgodnie z cennikiem Allegro.`)) return;
     setBusy(true);
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
