@@ -10,6 +10,7 @@ import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import { isLocalAIEnvironment } from '../lib/local-ai';
 import { useTranslation } from './messages/useTranslation';
 import { useReplyStatus } from './messages/useReplyStatus';
+import { pendingReplies } from '../lib/inbox-reply-count';
 import { messageNeedsReply } from '../lib/message-reply-status';
 import { createMessageListCache } from '../lib/message-list-cache';
 import { createFilteredMessagePager } from '../lib/filtered-message-pages';
@@ -23,7 +24,7 @@ import { replyTemplates } from './messages/reply-templates';
 
 const useHistoryLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-type Thread = { id: string; conversationOffset?: number; title?: string; latestMessageId?: string; lastMessageDateTime?: string; lastMessageText?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
+type Thread = { id: string; closed?: boolean; conversationOffset?: number; title?: string; latestMessageId?: string; lastMessageDateTime?: string; lastMessageText?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
 type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string; status?: string }[] };
 const demoThreads: Thread[] = [
   { id: 'demo-1', interlocutor: { login: 'anna_kowalska' }, read: false },
@@ -118,13 +119,14 @@ function ReaderSkeleton({ isEbay, label = 'Wczytywanie historii rozmowy' }: { is
   </div>;
 }
 
-export default function AllegroMessages({ initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onReplyCountChange, onBackgroundCountChange, toolbarTarget }: { initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onReplyCountChange?: (count: number | null) => void; onBackgroundCountChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
+export default function AllegroMessages({ active = true, initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onReplyCountChange, onBackgroundCountChange, toolbarTarget }: { active?: boolean; initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onReplyCountChange?: (count: number | null) => void; onBackgroundCountChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
   const isEbay = marketplace === 'ebay';
   const marketplaceName = isEbay ? 'eBay' : 'Allegro';
   const replyId = isEbay ? 'ebay-reply' : 'am-reply';
   const { token } = theme.useToken();
   const replyRequiredTag = <Tag className={`am-reader-status ${messageLayout['am-reply-status']}`} icon={<ClockCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--danger) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--danger) 12%, var(--surface))', borderColor: 'color-mix(in srgb, var(--danger) 30%, var(--surface))' }}>Wymaga odpowiedzi</Tag>;
-  const repliedTag = <Tag className={`am-replied ${messageLayout['am-reply-status']}`} icon={<CheckCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--success) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--surface))', borderColor: 'color-mix(in srgb, var(--success) 30%, var(--surface))' }}>Odpowiedziano</Tag>;
+  const repliedTag = (label: string) => <Tag className={`am-replied ${messageLayout['am-reply-status']}`} icon={<CheckCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--success) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--surface))', borderColor: 'color-mix(in srgb, var(--success) 30%, var(--surface))' }}>{label}</Tag>;
+  const [savingClosure, setSavingClosure] = useState(false);
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
   const [historyLoad, setHistoryLoad] = useState<'auto' | 'manual' | null>('auto'), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
@@ -155,7 +157,11 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const historyRevision = useRef(0);
   const [pendingFilter, setPendingFilter] = useState<string | null>(null);
   const readLatest = useCallback((id: string) => api(`/${encodeURIComponent(id)}/messages?offset=0&limit=1`), [preview, isEbay]);
-  function invalidateList() {
+  const [countRevision, refreshCount] = useState(0);
+  const pendingIds = useRef<Set<string> | null>(null);
+  const answeredDuringScan = useRef<Set<string> | null>(null);
+  function invalidateList(recount = true) {
+    if (recount) refreshCount(n => n + 1);
     listRevision.current++;
     setPendingFilter(null);
     setPartialThreads([]);
@@ -183,7 +189,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
   const busy = historyLoad !== null;
   const listBusy = pendingFilter !== null;
-  const rowLocked = historyLoad === 'manual' || sending || aiGenerating || olderBusy;
+  const rowLocked = savingClosure || historyLoad === 'manual' || sending || aiGenerating || olderBusy;
   const locked = busy || rowLocked;
   const listLocked = listBusy || locked;
   useImperativeHandle(actionsRef, () => ({ openList: () => setListOpen(true), openCompose: () => { if (!locked) setCompose(true); } }), [locked]);
@@ -191,17 +197,14 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const latestBuyer = messages.find(message => message.author.login === selected?.interlocutor.login && message.text.trim());
   const translation = useTranslation({ threadId: selected?.id || '', marketplace, demo: preview, source: text, latestBuyerText: latestBuyer?.text || '' });
   const replyStatus = useReplyStatus(threads, selected, messages, !listBusy && !busy && !isEbay && !preview && !isLocalPreview(), readLatest);
-  const replyStates = threads.map(thread => replyStatus.needsReply(thread));
-  const replyCount = !loaded || replyStates.some(status => status === undefined)
-    ? null : replyStates.filter(status => status === true).length;
-  useEffect(() => { onReplyCountChange?.(replyCount); }, [replyCount, onReplyCountChange]);
+
 
   const matchesFilter = (thread: Thread) => filter === 'all' || replyStatus.needsReply(thread) === true;
 
   async function api(path: string, init?: RequestInit) {
     if (init?.method && init.method !== 'GET') {
       const result = await rawApi(path, init);
-      invalidateList();
+      invalidateList(false);
       return result;
     }
     if (path.startsWith('?') || path.includes('limit=1')) {
@@ -215,6 +218,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     }
     return result;
   }
+  const demoClosureKey = (id: string) => 'sellnexo:demo:closed:' + marketplace + ':' + id;
   async function rawApi(path: string, init?: RequestInit) {
     // Demo messages remain in component memory; no marketplace requests or writes.
     if (preview || isLocalPreview()) {
@@ -232,9 +236,11 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       if (!id) return { threads: demoList.current.slice(page, page + 20).map(thread => {
         const example = isEbay ? ebayExamples[Number(thread.id.replace('ebay-demo-', '')) - 1] : allegroExamples[thread.id];
         const latest = demoHistory.current[thread.id]?.[0];
+        const lastMessageDateTime = latest?.createdAt || `2026-12-18T${String(9 + (example ? example.messages.length - 1 : 0)).padStart(2, '0')}:30:00Z`;
+        let closed = false;
+        try { closed = localStorage.getItem(demoClosureKey(thread.id)) === String(Date.parse(lastMessageDateTime)); } catch { /* Optional demo storage. */ }
         return {
-          ...thread,
-          lastMessageDateTime: latest?.createdAt || `2026-12-18T${String(9 + (example ? example.messages.length - 1 : 0)).padStart(2, '0')}:30:00Z`,
+          ...thread, closed, lastMessageDateTime,
           lastMessageText: latest?.text ?? example?.messages.at(-1)?.[1] ?? demoQuestions[demoThreads.findIndex(item => item.id === thread.id)],
           needsReply: demoHistory.current[thread.id] ? messageNeedsReply(demoHistory.current[thread.id], thread.interlocutor.login) : example ? example.messages.at(-1)?.[0] === 'buyer' : true,
         };
@@ -250,7 +256,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     if (isEbay) return ebayMessaging(path, init);
     const response = await authenticatedFetch('/v1/admin/allegro/messaging/' + (path === 'new' ? 'messages' : 'threads' + path), { ...init, signal: AbortSignal.any([requestsController.current.signal, AbortSignal.timeout(init?.body instanceof FormData ? 150000 : 30000)]) });
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data) throw new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.');
+    if (!response.ok || !data) throw Object.assign(new Error(data?.error || 'Nie udało się połączyć z Allegro. Spróbuj ponownie.'), { status: response.status });
     if (!init?.method || init.method === 'GET') {
       const field = path.includes('/messages') ? 'messages' : 'threads';
       if (!Array.isArray(data[field]) || data[field].length > 20 || data[field].some((item: Thread | Message) => !item?.id)) throw new Error('Allegro zwróciło nieprawidłową stronę wiadomości.');
@@ -259,13 +265,27 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       ? { ...data, messages: data.messages.map((message: Message) => ({ ...message, text: decodeMessageText(message.text) })) }
       : data;
   }
-  function updateThreadSummary(threadId: string, history: Message[]) {
+  function updateThreadSummary(thread: Thread, history: Message[]) {
     const latest = history.filter(message => Number.isFinite(Date.parse(message.createdAt)))
       .reduce<Message | undefined>((newest, message) => !newest || Date.parse(message.createdAt) > Date.parse(newest.createdAt) ? message : newest, undefined);
-    if (!latest) return;
-    setThreads(previous => previous.map(item => item.id === threadId && (!item.lastMessageDateTime || Date.parse(latest.createdAt) >= Date.parse(item.lastMessageDateTime))
-      ? { ...item, lastMessageDateTime: latest.createdAt, lastMessageText: latest.text || (latest.attachments?.length ? 'Załącznik' : ''), needsReply: messageNeedsReply(history, item.interlocutor.login) } : item));
+    if (!latest || Date.parse(latest.createdAt) < Date.parse(thread.lastMessageDateTime || '')) return thread;
+    const sameVersion = isEbay && !preview ? thread.latestMessageId === latest.id
+      : Date.parse(thread.lastMessageDateTime || '') === Date.parse(latest.createdAt);
+    const updated = { ...thread, closed: sameVersion && thread.closed, latestMessageId: latest.id,
+      lastMessageDateTime: latest.createdAt, lastMessageText: latest.text || (latest.attachments?.length ? 'Załącznik' : ''),
+      needsReply: messageNeedsReply(history, thread.interlocutor.login) };
+    setThreads(previous => previous.map(item => item.id === thread.id ? updated : item));
+    return updated;
   }
+  async function resolveReplyStatus(item: Thread) {
+    if (item.closed) return false;
+    if (typeof item.needsReply === 'boolean') return item.needsReply;
+    const latest = await readLatest(item.id);
+    const status = messageNeedsReply(latest.messages, item.interlocutor.login);
+    if (status === undefined) throw new Error('Nie udało się ustalić statusu rozmowy. Ponów pobieranie listy.');
+    return status;
+  }
+
   async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first', sentMessageId?: string, requestedFilter = filter) {
     if (!thread && Date.now() - cacheStarted.current >= 60_000) invalidateList();
     // Opening a visible row must not cancel an in-progress scan or wait for its next page.
@@ -289,14 +309,9 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           filteredPagers.current.set(requestedFilter, createFilteredMessagePager<Thread>(pageSize, async providerOffset => {
             const batch = await api(`?offset=${providerOffset}`);
             if (batch.warning) throw new Error(batch.warning);
-            return { items: batch.threads, nextOffset: batch.nextOffset ?? providerOffset + batch.threads.length, hasMore: batch.hasMore ?? batch.threads.length === pageSize };
+            return { items: batch.threads.map((item: Thread) => ({ ...item })), nextOffset: batch.nextOffset ?? providerOffset + batch.threads.length, hasMore: batch.hasMore ?? batch.threads.length === pageSize };
           }, async item => {
-            if (typeof item.needsReply !== 'boolean') {
-              const latest = await api(`/${encodeURIComponent(item.id)}/messages?offset=0&limit=1`);
-              const status = messageNeedsReply(latest.messages, item.interlocutor.login);
-              if (status === undefined) throw new Error('Nie udało się ustalić statusu rozmowy. Ponów pobieranie listy.');
-              item.needsReply = status;
-            }
+            item.needsReply = await resolveReplyStatus(item);
             return item.needsReply;
           }, 3));
         }
@@ -306,7 +321,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       }
       if (cancelled()) return false;
       if (!Array.isArray(thread ? data.messages : data.threads)) throw new Error(`Nieprawidłowa odpowiedź ${marketplaceName}. Spróbuj ponownie.`);
-      if (thread) { updateThreadSummary(thread.id, data.messages); scrollRestore.current = null; setMessages(data.messages); setMessageOffset(data.nextOffset ?? page + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize); select(thread); }
+      if (thread) { select(updateThreadSummary(thread, data.messages)); scrollRestore.current = null; setMessages(data.messages); setMessageOffset(data.nextOffset ?? page + data.messages.length); setHasOlder(data.hasMore ?? data.messages.length === pageSize); }
       else {
         setThreads(data.threads); setOffset(page); setFilter(requestedFilter); setLoaded(true); setHasNextPage(data.hasMore ?? data.threads.length === pageSize);
         if (Number.isSafeInteger(data.totalPages)) rememberTotal(requestedFilter, data.totalPages);
@@ -321,15 +336,15 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           const conversation = await api(`/${encodeURIComponent(first.id)}/messages?offset=0`);
           if (!Array.isArray(conversation.messages)) throw new Error('Nie udało się odczytać rozmowy. Wybierz ją ponownie.');
           if (cancelled() || initialHistory !== historyRevision.current) return false;
-          updateThreadSummary(first.id, conversation.messages);
-          scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.nextOffset ?? conversation.messages.length); setHasOlder(conversation.hasMore ?? conversation.messages.length === pageSize); select(first);
+          select(updateThreadSummary(first, conversation.messages));
+          scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.nextOffset ?? conversation.messages.length); setHasOlder(conversation.hasMore ?? conversation.messages.length === pageSize);
         }
       }
       return true;
     } catch (error) {
       if (cancelled() || (openFirst && initialHistory !== historyRevision.current)) return false;
       const accessDenied = [401, 403, 409].includes((error as { status?: number }).status || 0);
-      if (!readingConversation || accessDenied) onReplyCountChange?.(null);
+      if (accessDenied) { answeredDuringScan.current = null; pendingIds.current = null; onReplyCountChange?.(null); }
       if (isEbay && !preview && (readingConversation || accessDenied || !loaded)) {
         select(null); setMessages([]);
         // A broken conversation must not erase the successfully loaded inbox.
@@ -345,7 +360,42 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       }
     }
   }
-  useEffect(() => { requestsController.current = new AbortController(); setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); return () => { listRevision.current++; historyRevision.current++; requestsController.current.abort(); listCache.current.clear(); filteredPagers.current.clear(); }; }, []);
+  const opened = useRef(false);
+  useEffect(() => {
+    requestsController.current = new AbortController();
+    setPreview(initialPreview || isLocalPreview());
+    return () => {
+      opened.current = false;
+      listRevision.current++;
+      historyRevision.current++;
+      requestsController.current.abort();
+      listCache.current.clear();
+      filteredPagers.current.clear();
+    };
+  }, []);
+  useEffect(() => {
+    if (!active || opened.current) return;
+    opened.current = true;
+    void load(0, null, true, 'unread');
+  }, [active]);
+
+  useEffect(() => {
+    if (!onReplyCountChange) return;
+    const answered = new Set<string>();
+    answeredDuringScan.current = answered;
+    const cancelled = () => answeredDuringScan.current !== answered;
+    const size = isEbay && !initialPreview && !isLocalPreview() ? 25 : 20;
+    void pendingReplies<Thread>(size, offset => api(`?offset=${offset}`), resolveReplyStatus, cancelled)
+      .then(ids => {
+        if (!ids || cancelled()) return;
+        for (const id of answered) ids.delete(id);
+        pendingIds.current = ids;
+        onReplyCountChange(ids.size);
+      })
+      .catch(() => { /* Keep the last complete count when a provider fails. */ });
+    return () => { answeredDuringScan.current = null; };
+  }, [countRevision, onReplyCountChange]);
+
   useHistoryLayoutEffect(() => {
     const element = history.current;
     if (!element) return;
@@ -436,6 +486,8 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     try {
       await api(`/${encodeURIComponent(selected.id)}/messages`, messageRequest({ text: translation.outgoing }, files));
       replyStatus.markAnswered(selected);
+      answeredDuringScan.current?.add(selected.id);
+      if (pendingIds.current?.delete(selected.id)) onReplyCountChange?.(pendingIds.current.size);
       setText('');
       setFiles([]);
       translation.clearReply();
@@ -461,6 +513,45 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     finally { setAiGenerating(false); }
   }
   const matchesQuery = (thread: Thread) => thread.interlocutor?.login?.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl'));
+  async function toggleClosure(thread: Thread) {
+    if (locked || listBusy) return;
+    const closed = !thread.closed;
+    const demo = preview || isLocalPreview();
+    const version = isEbay && !demo ? thread.latestMessageId : String(Date.parse(thread.lastMessageDateTime || ''));
+    setSavingClosure(true);
+    try {
+      if (!version || version === 'NaN') throw new Error();
+      if (demo) {
+        if (closed) localStorage.setItem(demoClosureKey(thread.id), version);
+        else localStorage.removeItem(demoClosureKey(thread.id));
+      } else {
+        const response = await authenticatedFetch(`/v1/admin/${marketplace}/conversation-closure`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ threadId: thread.id, version, closed }),
+        });
+        if (!response.ok || (await response.json()).closed !== closed) throw new Error();
+      }
+      const updated = { ...thread, closed, needsReply: true };
+      select(updated);
+      setThreads(rows => rows.map(row => row.id === thread.id ? updated : row));
+      if (closed) {
+        answeredDuringScan.current?.add(thread.id);
+        pendingIds.current?.delete(thread.id);
+      } else {
+        answeredDuringScan.current?.delete(thread.id);
+        pendingIds.current?.add(thread.id);
+      }
+      if (pendingIds.current) onReplyCountChange?.(pendingIds.current.size);
+      invalidateList(!pendingIds.current);
+      if (filter === 'reply' && !demo) await load(0);
+    } catch {
+      setNotice({ type: 'error', text: 'Nie udało się zmienić statusu rozmowy. Spróbuj ponownie.' });
+    } finally { setSavingClosure(false); }
+  }
+
+  const threadLabel = (thread: Thread) => thread.closed ? 'Zakończona'
+    : replyStatus.needsReply(thread) === true ? 'Wymaga odpowiedzi'
+    : replyStatus.needsReply(thread) === false ? 'Odpowiedziano' : 'Status odpowiedzi nieznany';
   const visible = threads.filter(thread => matchesFilter(thread) && matchesQuery(thread));
   const filteringReplies = pendingFilter === 'reply';
   const changingFilter = pendingFilter !== null && pendingFilter !== filter;
@@ -477,6 +568,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   };
   const chronological = messages.slice().reverse();
   const dayLabel = (date: string) => new Date(date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' });
+  if (!active && !loaded) return null;
   return <section className={`am-page ${messageLayout["am-page"]} ${selected ? 'am-reading' : ''} ${preview ? messageLayout["am-demo"] + " am-demo" : ''}`} aria-label={`Wiadomości klientów ${marketplaceName}`}>
     {backgroundError && <Alert showIcon type="warning" message={backgroundError} action={<Button onClick={() => { invalidateList(); void load(0); }} disabled={locked}>Ponów pobieranie</Button>} />}
     {notice && notice.type !== 'success' && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
@@ -500,7 +592,23 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
                 <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>
               </div>
               {selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
-              <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}>{replyStatus.needsReply(selected) === true ? replyRequiredTag : replyStatus.needsReply(selected) === false ? repliedTag : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}</div>
+              <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}>
+                {selected.closed || replyStatus.needsReply(selected) === true ? (
+                  <Tooltip placement="bottom" arrow={false} trigger={['hover', 'focus']} mouseEnterDelay={0.25}
+                    classNames={{ root: 'am-status-tooltip' }}
+                    title={<span className="flex items-center gap-2 px-0.5 py-0.5 text-left">
+                      {selected.closed
+                        ? <ClockCircleOutlined aria-hidden="true" className="!text-[var(--danger)]" />
+                        : <CheckCircleOutlined aria-hidden="true" className="!text-[var(--success)]" />}
+                      {selected.closed ? 'Przywróć do odpowiedzi' : 'Oznacz jako zakończona'}
+                    </span>}>
+                    <button type="button" className="inline-flex cursor-pointer rounded-md border-0 bg-transparent p-0 disabled:cursor-wait"
+                      disabled={locked || listBusy} aria-busy={savingClosure} onClick={() => void toggleClosure(selected)}>
+                      {selected.closed ? repliedTag('Zakończona') : replyRequiredTag}
+                    </button>
+                  </Tooltip>
+                ) : replyStatus.needsReply(selected) === false ? repliedTag('Odpowiedziano') : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}
+              </div>
             </div>
           </header>
           {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
@@ -553,10 +661,10 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} style={conversationAvatarStyle} size={40}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1.5 flex-1 min-w-0`}><strong title={thread.interlocutor.login}>{thread.interlocutor.login}</strong>
             <span className="am-thread-meta flex items-center gap-2">
               {thread.lastMessageDateTime && Number.isFinite(Date.parse(thread.lastMessageDateTime)) && <time className="am-thread-date shrink-0 text-[11px] text-muted" dateTime={thread.lastMessageDateTime} title="Ostatnia wiadomość">{new Date(thread.lastMessageDateTime).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time>}
-              <Tooltip title={replyStatus.needsReply(thread) === true ? 'Wymaga odpowiedzi' : replyStatus.needsReply(thread) === false ? 'Odpowiedziano' : 'Status odpowiedzi nieznany'}>
-                <span className="am-thread-status inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold" data-status={replyStatus.needsReply(thread) === true ? 'pending' : replyStatus.needsReply(thread) === false ? 'replied' : 'unknown'}>
+              <Tooltip title={threadLabel(thread)}>
+                <span className="am-thread-status inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold" data-status={thread.closed ? 'closed' : replyStatus.needsReply(thread) === true ? 'pending' : replyStatus.needsReply(thread) === false ? 'replied' : 'unknown'}>
                   {replyStatus.needsReply(thread) === false ? <CheckCircleOutlined aria-hidden="true" /> : <ClockCircleOutlined aria-hidden="true" />}
-                  <span className="truncate max-[480px]:sr-only">{replyStatus.needsReply(thread) === true ? 'Wymaga odpowiedzi' : replyStatus.needsReply(thread) === false ? 'Odpowiedziano' : 'Status odpowiedzi nieznany'}</span>
+                  <span className="truncate max-[480px]:sr-only">{threadLabel(thread)}</span>
                 </span>
               </Tooltip>
             </span>

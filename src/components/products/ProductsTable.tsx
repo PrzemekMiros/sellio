@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
-import { catalogIssue, issueLabels, type ProductIssue, type ProductFilters } from '../../lib/product-filters';
+import { catalogIssue, type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
@@ -59,15 +59,22 @@ export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
   const [query, setQuery] = useState('');
   const [fromDashboard, setFromDashboard] = useState(false);
-  const [issue, setIssue] = useState<ProductIssue>();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const initialIssuePending = useRef(false);
   const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
+  const issue = advancedFilters.issue;
   const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
   const [store, setStore] = useState<string | undefined>();
   const [storeRestored, setStoreRestored] = useState(false);
   useEffect(() => {
     const selectedIssue = catalogIssue(location.search);
-    if (selectedIssue) { setFromDashboard(true); setIssue(selectedIssue); return; }
+    if (selectedIssue) {
+      initialIssuePending.current = true;
+      setFromDashboard(true);
+      setAdvancedFilters({ issue: selectedIssue });
+      setFiltersOpen(true);
+      return;
+    }
     try { setStore(sessionStorage.getItem(`${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`) || undefined); }
     catch { /* Optional browser storage. */ }
     setStoreRestored(true);
@@ -144,7 +151,23 @@ export default function ProductsTable() {
     window.addEventListener('product-editor:close', close);
     return () => { observer.disconnect(); window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
   }, []);
-  const locked = !state.ready || state.loading || state.busy;
+  const filtersDisabled = !state.ready || state.busy;
+  const locked = filtersDisabled || state.loading;
+  useEffect(() => {
+    if (!initialIssuePending.current || filtersDisabled || !filtersOpen || !issue) return;
+    const field = document.getElementById('product-filter-issue');
+    if (!field) return;
+    // The catalog can still be hidden behind the initial page loader.
+    const observer = new ResizeObserver(() => {
+      if (!field.getClientRects().length || field.matches(':disabled')) return;
+      observer.disconnect();
+      initialIssuePending.current = false;
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    observer.observe(field);
+    return () => observer.disconnect();
+  }, [filtersDisabled, filtersOpen, issue]);
   const booting = !state.ready;
   const loadingRows = booting || state.loading;
   const rows = state.products;
@@ -152,15 +175,25 @@ export default function ProductsTable() {
     if (!state.ready) return;
     const timer = window.setTimeout(() => {
       void productTable.actions.query?.({ page, pageSize, search: query, store, status, stock,
-        sort: sort?.key, direction: sort?.order === 'descend' ? 'desc' : 'asc', filters: { ...advancedFilters, issue } });
+        sort: sort?.key, direction: sort?.order === 'descend' ? 'desc' : 'asc', filters: advancedFilters });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [state.ready, page, pageSize, query, store, status, stock, sort, advancedFilters, issue]);
+  }, [state.ready, page, pageSize, query, store, status, stock, sort, advancedFilters]);
   useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
   useEffect(() => {
     if (!state.loading) setPage(current => Math.min(current, Math.max(1, Math.ceil(state.total / pageSize))));
   }, [state.total, state.loading, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
+  function changeAdvancedFilters(next: ProductFilters) {
+    if (fromDashboard && next.issue !== issue) {
+      const url = new URL(location.href);
+      if (next.issue) url.searchParams.set('issue', String(next.issue));
+      else url.searchParams.delete('issue');
+      history.replaceState(history.state, '', url);
+    }
+    setAdvancedFilters(next);
+    filterChanged();
+  }
   const columns: ProColumns<CatalogProduct>[] = [
     { title: 'Produkt', dataIndex: 'name', width: 310, onCell: () => ({ className: `products-title-cell ${catalogTitleCell}` }),
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
@@ -213,31 +246,24 @@ export default function ProductsTable() {
   return <AdminAntProvider>
 <div className="min-w-0 [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
-        <Input data-filter-selected={!!query.trim()} className="products-search-ant  " classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" disabled={!state.ready || state.busy}
+        <Input data-filter-selected={!!query.trim()} className="products-search-ant  " classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" disabled={filtersDisabled}
           prefix={<svg className="mr-2 size-5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>}
           allowClear value={query} onChange={e => { setQuery(e.target.value); filterChanged(); }} />
-        <Select data-filter-selected={!!store} className="products-warehouse-select  " aria-label="Wybierz magazyn" loading={locked} disabled={locked || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
-        <Select data-filter-selected={!!status}  aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={locked} value={status || undefined} options={statuses}
+        <Select data-filter-selected={!!store} className="products-warehouse-select  " aria-label="Wybierz magazyn" loading={locked} disabled={filtersDisabled || !state.stores.length} value={store || ''} options={[{value:'',label:!state.ready || state.loading || state.stores.length ? 'Wszystkie magazyny' : 'Brak połączonych magazynów'}, ...state.stores]} onChange={value => { setStore(value || undefined); filterChanged(); }} />
+        <Select data-filter-selected={!!status}  aria-label="Filtruj status" placeholder="Wszystkie statusy" allowClear disabled={filtersDisabled} value={status || undefined} options={statuses}
           onChange={value => { setStatus(value || ''); filterChanged(); }} />
         <div className="flex min-w-0 items-center gap-3">
-        <Select data-filter-selected={!!stock} className=" !min-w-0 !flex-1 " aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={locked} value={stock || undefined}
+        <Select data-filter-selected={!!stock} className=" !min-w-0 !flex-1 " aria-label="Filtruj dostępność" placeholder="Każda dostępność" allowClear disabled={filtersDisabled} value={stock || undefined}
           options={[{value:'available',label:'W magazynie'}, {value:'empty',label:'Brak w magazynie'}, {value:'unknown',label:'Nieokreślony stan'}]}
           onChange={value => { setStock(value || ''); filterChanged(); }} />
-        <Button data-filter-selected={filterCount > 0} className={`shrink-0 ${expandedFilterButton}`} disabled={locked} aria-expanded={filtersOpen} aria-pressed={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
+        <Button data-filter-selected={filterCount > 0} className={`shrink-0 ${expandedFilterButton}`} disabled={filtersDisabled} aria-expanded={filtersOpen} aria-pressed={filtersOpen} aria-controls="products-advanced-filters" onClick={() => setFiltersOpen(open => !open)}
           icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>}>
           Filtry{filterCount ? ` (${filterCount})` : ''}
         </Button>
         </div>
       </div>
-      {issue && <div><Tag color="warning" closable onClose={() => {
-        const url = new URL(location.href);
-        url.searchParams.delete('issue');
-        history.replaceState(history.state, '', url);
-        setIssue(undefined);
-        filterChanged();
-      }}>{issueLabels[issue]}</Tag></div>}
       <div hidden={!filtersOpen}>
-        <ProductFiltersPanel products={state.products} facets={state.facets} value={advancedFilters} disabled={locked} onChange={value => { setAdvancedFilters(value); filterChanged(); }} />
+        <ProductFiltersPanel products={state.products} facets={state.facets} value={advancedFilters} disabled={filtersDisabled} onChange={changeAdvancedFilters} />
       </div>
       <ListToolbar data-products-actions>
         <span role="status" className="whitespace-nowrap text-[var(--muted)]">{state.selected.length} zaznaczonych</span>

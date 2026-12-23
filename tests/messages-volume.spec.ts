@@ -7,10 +7,22 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
   const threads = Array.from({ length: 65 }, (_, i) => ({ id: `t${i}`, interlocutor: { login: `buyer_${i}` }, read: i % 3 !== 0 }));
   let release: (() => void) | undefined;
-  let hold = false;
+  let hold = true;
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname === '/v1/admin/ebay/messages') {
+      const offset = Number(url.searchParams.get('offset'));
+      const account = { id: 'seller', username: 'shop' };
+      const conversations = Array.from({ length: offset ? 1 : 25 }, (_, index) => {
+        const id = String(offset + index);
+        const buyer = 'ebay_' + id;
+        const sender = index === 0 ? buyer : 'shop';
+        return { id, unread: 0, latest: { id, sender, recipient: sender === buyer ? 'shop' : buyer,
+          createdAt: '2026-12-22T10:00:00Z', text: 'Test', attachments: [] } };
+      });
+      return route.fulfill({ json: { account, total: 26, offset, conversations } });
+    }
     if (url.pathname.includes('/allegro/messaging/threads')) {
       const id = url.pathname.match(/threads\/t(\d+)\/messages/)?.[1];
       if (id !== undefined) return route.fulfill({ json: { messages: [{ id: `m${id}`, text: 'Wiadomość testowa', author: { login: Number(id) % 3 === 0 ? `buyer_${id}` : 'seller' }, createdAt: '2026-12-22T10:00:00Z' }] } });
@@ -30,9 +42,11 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
   const next = drawer.getByRole('button', { name: 'Następna strona rozmów' });
   await expect(drawer.getByText('Strona 1 z ?', { exact: true })).toBeVisible();
-  hold = true;
+  const badge = page.locator('[data-node-key=allegro] .ant-badge-count');
+  await expect(page.locator('[data-node-key=ebay] .ant-badge-count')).toHaveAttribute('title', '2');
   await drawer.getByText('Odpowiedz', { exact: true }).click();
   await expect.poll(() => !!release).toBe(true);
+  await expect(badge).toHaveAttribute('title', '—');
   await expect(next).toBeDisabled();
   const spinner = drawer.locator('.ant-drawer-header .ant-tag + span .ant-spin');
   await expect(drawer.getByRole('status', { name: 'Wyszukiwanie rozmów wymagających odpowiedzi' })).toHaveCount(1);
@@ -45,11 +59,13 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   await expect(drawer.getByRole('radio', { name: 'Odpowiedz', exact: true })).toBeChecked();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
   await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
+  await expect(badge).toHaveAttribute('title', '22');
   await expect(drawer.getByRole('button', { name: 'Policz wszystkie strony' })).toHaveCount(0);
   await next.click();
   await expect(drawer.locator('.am-thread')).toHaveCount(2);
   await expect(drawer.locator('.am-thread').first()).toContainText('buyer_60');
   await expect(next).toBeDisabled();
+  await expect(badge).toHaveAttribute('title', '22');
   await expect(drawer.getByText('Strona 2 z 2', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
@@ -72,7 +88,7 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   const fileName = 'IMAGE 2026-12-23 13:48:44.jpeg';
   const errors: string[] = [];
   let failHistory = true;
-  let failList = false;
+  let failList = true;
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
@@ -139,7 +155,7 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   await expect(drawer.getByText('Strona 1 z ?', { exact: true })).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'Poprzednia strona rozmów' })).toBeDisabled();
   await expect(drawer.getByRole('button', { name: /klient_001/ })).toContainText('Szkic odpowiedzi');
-  failList = true;
+  await expect.poll(() => offsets.threads.includes(20)).toBe(true);
   await drawer.getByRole('button', { name: 'Następna strona rozmów' }).click();
   await expect(drawer.getByRole('alert')).toContainText('Błąd pobierania kolejnej partii.');
   await expect(drawer.getByText('Strona 1 z ?', { exact: true })).toBeVisible();

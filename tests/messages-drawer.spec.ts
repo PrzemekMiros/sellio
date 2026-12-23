@@ -55,7 +55,8 @@ for (const channel of ['allegro', 'ebay']) {
   test(`${channel}: reply filter uses reply status, search and responsive drawer`, async ({page}) => {
     await page.goto(`/demo/wiadomosci/${channel}`);
     await expect(page.locator(channel === 'allegro' ? '#am-reply' : '#ebay-reply')).toBeEnabled();
-    // Both fixtures have three unread conversations, but four requiring replies.
+    // The inactive channel must already have its own total before opening it.
+    await expect(page.locator('.ant-tabs-tab .ant-badge-count[title="4"]')).toHaveCount(2);
     const channelBadge = page.locator(`.ant-tabs-tab[data-node-key="${channel}"] .ant-badge-count`);
     await expect(channelBadge).toHaveAttribute('title', '4');
     await page.getByRole('button', {name:'Wybierz rozmowę',exact:true}).click();
@@ -80,8 +81,8 @@ for (const channel of ['allegro', 'ebay']) {
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       const textColor = await drawer.locator('.am-thread strong').first().evaluate(element => getComputedStyle(element).color);
-      for (const index of [1, 2, 0]) {
-        const option = drawer.locator('.ant-segmented-item').nth(index);
+      for (const name of ['Odpowiedz', 'Wszystkie']) {
+        const option = drawer.locator('.ant-segmented-item').filter({ has: page.getByRole('radio', { name, exact: true }) });
         await option.click();
         await expect(option).toHaveClass(/ant-segmented-item-selected/);
         await option.hover();
@@ -98,7 +99,7 @@ for (const channel of ['allegro', 'ebay']) {
     await drawer.getByText('Odpowiedz',{exact:true}).click();
     await expect(drawer.locator('.am-thread')).toHaveCount(4);
     await expect(channelBadge).toHaveAttribute('title', '4');
-    // Read messages can still require a reply; the two filters are independent.
+    // Read messages can still require a reply.
     await expect(drawer.getByRole('button',{name: channel === 'allegro' ? /kasia_85/ : /anna_garden_pl/})).toBeVisible();
     const search = drawer.getByRole('textbox',{name:/Szukaj rozmówcy/});
     await search.fill(channel === 'allegro' ? 'alex_uk' : 'garden_fan_uk');
@@ -154,3 +155,31 @@ test('reply disappears from reply filter after sending; drawer animates and resp
   await expect(drawer.locator('..')).toHaveCSS('animation-name','none');
   expect(await page.evaluate(() => (window as any).drawerAnimations)).toEqual(['am-conversations-in']);
 });
+
+for (const channel of ['allegro', 'ebay']) {
+  test(channel + ': close a conversation without replying and restore it after reload', async ({ page }) => {
+    await page.goto('/demo/wiadomosci/' + channel);
+    const heading = page.locator('.am-reader-heading');
+    const badge = page.locator('[data-node-key="' + channel + '"] .ant-badge-count');
+    const close = heading.getByRole('button', { name: 'Wymaga odpowiedzi', exact: true });
+    const restore = heading.getByRole('button', { name: 'Zakończona', exact: true });
+    await expect(badge).toHaveAttribute('title', '4');
+    const count = await page.locator('.am-message').count();
+    await close.click();
+    await expect(restore).toBeVisible();
+    await expect(badge).toHaveAttribute('title', '3');
+    await expect(page.locator('.am-message')).toHaveCount(count);
+    await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Rozmowy' });
+    await expect(drawer.locator('[data-status="closed"]')).toHaveText('Zakończona');
+    await drawer.getByText('Odpowiedz', { exact: true }).click();
+    await expect(drawer.locator('.am-thread')).toHaveCount(3);
+    await expect(drawer.locator('[data-status="closed"]')).toHaveCount(0);
+    await page.reload();
+    await expect(restore).toBeVisible();
+    await expect(badge).toHaveAttribute('title', '3');
+    await restore.click();
+    await expect(close).toBeVisible();
+    await expect(badge).toHaveAttribute('title', '4');
+  });
+}

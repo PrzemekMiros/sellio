@@ -61,8 +61,8 @@ export function matchesProductFilters(product: CatalogProduct, filters: ProductF
 }
 
 export const issueLabels = {
-  ean: 'Brak EAN', sku: 'Brak SKU', weight: 'Brak lub błędna waga',
-  dimensions: 'Niepełne lub błędne wymiary', price: 'Brak lub błędna cena',
+  ean: 'Brak EAN', sku: 'Brak SKU', weight: 'Brak wagi',
+  dimensions: 'Niepełne wymiary', price: 'Brak ceny',
   image: 'Brak zdjęcia', description: 'Brak opisu',
 };
 export type ProductIssue = keyof typeof issueLabels;

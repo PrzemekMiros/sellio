@@ -34,6 +34,19 @@ import { readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } f
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
+
+// Each marker applies only to the last message the operator saw.
+function closureKey(owner: string, channel: string, thread: string, version: string) {
+  return 'conversation-closed:' + hash(JSON.stringify([owner, channel, thread, version]));
+}
+
+async function applyClosures<T extends { id: string; closed?: boolean }>(
+  owner: string, channel: string, rows: T[], version: (row: T) => string,
+) {
+  const keys = rows.map(row => closureKey(owner, channel, row.id, version(row)));
+  const markers = await blobs.getMany(keys);
+  rows.forEach((row, i) => { row.closed = markers.has(keys[i]); });
+}
 const allegroReplyStatus = createAllegroReplyStatusCache();
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -432,6 +445,25 @@ export default async (request: Request) => {
       return json({ offers, drafts, matched_by: 'sku' });
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać dopasowań Allegro.' }, 502); }
   }
+  const closure = url.pathname.match(/^\/v1\/admin\/(allegro|ebay)\/conversation-closure$/);
+  if (closure) {
+    if (request.method !== 'PUT') return json({ error: 'Niedozwolona metoda.' }, 405);
+    const { threadId, version, closed } = await request.json().catch(() => null) || {};
+    const channel = closure[1];
+    if (typeof closed !== 'boolean' || typeof threadId !== 'string' || !threadId.trim() || threadId.length > 256
+      || typeof version !== 'string' || !version.trim() || version.length > 256
+      || (channel === 'allegro' && !Number.isSafeInteger(Number(version)))) {
+      return json({ error: 'Nieprawidłowy status rozmowy.' }, 400);
+    }
+    try {
+      const service = channel === 'ebay' ? new EbayOAuth() : new AllegroOAuth();
+      const owner = await resolveSharedAccountId(service, user.id, getMembers);
+      const key = closureKey(owner, channel, threadId, version);
+      if (closed) await blobs.setJSON(key, { closed: true });
+      else await blobs.delete(key);
+      return json({ closed });
+    } catch { return json({ error: 'Nie udało się zapisać statusu rozmowy.' }, 503); }
+  }
   const commerceContext = url.pathname.match(/^\/v1\/admin\/(allegro|ebay)\/messaging-context$/);
   if (commerceContext) {
     if (request.method !== 'GET') return json({ error: 'Dozwolony jest tylko odczyt.' }, 405);
@@ -534,7 +566,10 @@ export default async (request: Request) => {
       const data = await response.json().catch(() => null);
       if (!response.ok) return json({ error: response.status === 403 ? 'Brak uprawnień do wiadomości. Połącz ponownie konto Allegro w Integracjach, udzielając dostępu do Centrum wiadomości.' : 'Nie udało się obsłużyć wiadomości Allegro.' }, response.status);
       if (!data) return json({ error: 'Nieprawidłowa odpowiedź Allegro.' }, 502);
-      if (!messaging[1] && Array.isArray(data.threads)) allegroReplyStatus.apply(accountId, data.threads);
+      if (!messaging[1] && Array.isArray(data.threads)) {
+        allegroReplyStatus.apply(accountId, data.threads);
+        await applyClosures(accountId, 'allegro', data.threads, (row: { id: string; lastMessageDateTime: string }) => String(Date.parse(row.lastMessageDateTime)));
+      }
       if (messaging[1] && request.method === 'GET' && offset === 0 && Array.isArray(data.messages)) {
         allegroReplyStatus.remember(accountId, messaging[1], data.messages);
       }
@@ -977,7 +1012,9 @@ export default async (request: Request) => {
       const service = new EbayOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       if (request.method === 'POST') { const input = await readMessageInput(request); return json(await service.reply(accountId, input, input.files), 201); }
-      return json(ebayMessagePage(await service.messagePage(accountId, url.searchParams)));
+      const page = ebayMessagePage(await service.messagePage(accountId, url.searchParams));
+      if (page.conversations) await applyClosures(accountId, 'ebay', page.conversations, row => row.latest.id);
+      return json(page);
     } catch (error) {
       return json({ error: error instanceof EbayError || error instanceof AllegroError || error instanceof MessageAttachmentError ? error.message : 'Nie udało się obsłużyć wiadomości eBay.' }, error instanceof EbayError || error instanceof AllegroError || error instanceof MessageAttachmentError ? error.status : 503);
     }

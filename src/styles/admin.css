@@ -1982,7 +1982,8 @@ h1, h2, h3, h4, h5, h6 {
 .admin-topbar-actions .ant-btn .anticon {
   @apply text-[length:15px];
 }
-.admin-topbar-tooltip .ant-tooltip-inner {
+.admin-topbar-tooltip .ant-tooltip-inner,
+.am-status-tooltip .ant-tooltip-inner {
   @apply min-h-0 py-1.25 px-2.25;
   @apply border border-border;
   @apply rounded-[6px] bg-surface text-foreground text-[length:12px] font-normal [line-height:18px] text-center;
@@ -2918,9 +2919,9 @@ body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"
 }
 
 .am-thread-status[data-status="pending"] { color: #cf1322; }
-.am-thread-status[data-status="replied"] { color: #15803d; }
+.am-thread-status:is([data-status="replied"], [data-status="closed"]) { color: #15803d; }
 :root[data-theme="dark"] .am-thread-status[data-status="pending"] { color: #ff7875; }
-:root[data-theme="dark"] .am-thread-status[data-status="replied"] { color: #73d13d; }
+:root[data-theme="dark"] .am-thread-status:is([data-status="replied"], [data-status="closed"]) { color: #73d13d; }
 
 .am-conversations-overlay .am-drawer-slide-appear,
 .am-conversations-overlay .am-drawer-slide-enter { transform:translate3d(100%,0,0); }

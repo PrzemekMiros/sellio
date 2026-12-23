@@ -38,7 +38,7 @@ export async function ebayMessaging(path: string, init?: RequestInit) {
     totalPages: Math.ceil(page.total / 25),
     nextOffset: offset + 25,
     threads: page.conversations!.map(conversation => ({
-      id: conversation.id, conversationOffset: offset, title: conversation.title, read: conversation.unread === 0, latestMessageId: conversation.latest.id,
+      id: conversation.id, closed: conversation.closed, conversationOffset: offset, title: conversation.title, read: conversation.unread === 0, latestMessageId: conversation.latest.id,
       lastMessageDateTime: conversation.latest.createdAt, lastMessageText: conversation.latest.text || (conversation.latest.attachments.length ? 'Załącznik' : ''),
       needsReply: conversation.latest.sender ? ![page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase()) : undefined,
       interlocutor: { login: ([page.account.username, page.account.id].some(value => value.toLowerCase() === conversation.latest.sender.toLowerCase())

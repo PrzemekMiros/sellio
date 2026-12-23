@@ -89,22 +89,40 @@ test('server fallback shows Ant progress before the table module loads', async (
 });
 
 test('advanced filters combine ranges and SKU, survive collapse and reset', async ({ page }) => {
-  await fixture(page);
+  // Use the paginated local catalog. The static two-store fixture ignores filters.
+  await page.addInitScript(() => {
+    const products = Array.from({ length: 52 }, (_, i) => ({
+      id: 'filter-' + i, name: i === 1 ? 'Kurtka B' : 'Produkt ' + i,
+      sku: i === 0 ? 'KURTKA-A' : 'SKU-' + i, price: i === 1 ? 12000 : 100, status: 'publish',
+    }));
+    localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
+      store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep', credentials: {} }, products,
+    }));
+  });
+  await page.goto('/admin/produkty/lista');
   const toggle = page.getByRole('button', { name: /^Filtry/ });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('spinbutton', { name: 'Cena od', exact: true }).fill('110');
+  await page.getByRole('spinbutton', { name: 'Cena od', exact: true }).fill('11000');
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Kurtka B', exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'SKU', exact: true }).fill('KURTKA-A');
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
+  const tags = page.locator('#products-advanced-filters .ant-tag-red');
+  await expect(tags).toHaveText(['SKU: KURTKA-A', 'Cena od: 11000']);
   await toggle.click();
   await expect(page.getByRole('region', { name: 'Filtry zaawansowane' })).toBeHidden();
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
   await toggle.click();
+  await tags.filter({ hasText: 'SKU: KURTKA-A' }).locator('.ant-tag-close-icon').click();
+  await expect(tags).toHaveText(['Cena od: 11000']);
+  await expect(page.getByRole('textbox', { name: 'SKU', exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Kurtka B', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Wyczyść filtry zaawansowane' }).click();
+  await expect(tags).toHaveCount(0);
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(50);
   await page.getByRole('spinbutton', { name: 'Waga do', exact: true }).fill('0');
+  await expect(tags).toHaveText(['Waga do: 0']);
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(0);
   await page.getByRole('button', { name: 'Wyczyść filtry zaawansowane' }).click();
   for (const width of [1440, 390]) {
@@ -115,7 +133,16 @@ test('advanced filters combine ranges and SKU, survive collapse and reset', asyn
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
-  await expect(page.locator('#products-advanced-filters .ant-input-affix-wrapper').first()).toHaveCSS('background-color', 'rgb(28, 31, 38)');
+  const background = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--control-background)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  await expect(page.locator('#products-advanced-filters .ant-input-affix-wrapper').first()).toHaveCSS('background-color', background);
+  await expect(page.locator('#products-advanced-filters .ant-select-selector').filter({ has: page.locator('#product-filter-issue') })).toHaveCSS('background-color', background);
   await page.screenshot({ path: 'test-results/product-filters-dark.png' });
 });
 
@@ -290,5 +317,40 @@ test('search focus highlights the entire field without an inner outline', async 
     await expect(search).toHaveCSS('outline-style','none');
     await expect(wrapper).toHaveClass(/ant-input-affix-wrapper-focused/);
     await wrapper.screenshot({path:`artifacts/products-search-focus-${mode}.png`,animations:'disabled'});
+  }
+});
+
+test('advanced inputs keep focus while earlier catalog requests are pending', async ({ page }) => {
+  await page.route('**/src/lib/local-preview.ts*', async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace(/(async function previewRequest\([^)]*\)\s*\{)/, `$1
+      if (String(input).includes('/catalog/products')) {
+        const filters = JSON.parse(new URL(input, location.origin).searchParams.get('filters') || '{}');
+        if (filters.sku === 'D' || filters.price_min === 3) {
+          window.waitingForFilter = true;
+          await new Promise(resolve => window.addEventListener('release-filter', resolve, { once: true }));
+          window.waitingForFilter = false;
+        }
+      }`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/admin/produkty/lista');
+  await page.getByRole('button', { name: /^Filtry/ }).click();
+  for (const [field, first, rest, expectedRows] of [
+    [page.getByRole('textbox', { name: 'SKU', exact: true }), 'D', 'EMO-001', 2],
+    [page.getByRole('spinbutton', { name: 'Cena od', exact: true }), '3', '00', 1],
+  ] as const) {
+    await field.click();
+    await page.keyboard.type(first);
+    await page.waitForFunction(() => (window as any).waitingForFilter);
+    await expect(field).toBeEnabled();
+    await expect(field).toBeFocused();
+    await page.keyboard.type(rest);
+    await expect(field).toHaveValue(first + rest);
+    await expect(page.locator('[data-products-table]')).toHaveAttribute('aria-busy', 'false');
+    await page.evaluate(() => window.dispatchEvent(new Event('release-filter')));
+    await page.waitForFunction(() => !(window as any).waitingForFilter);
+    await expect(field).toBeFocused();
+    await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(expectedRows);
   }
 });

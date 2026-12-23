@@ -1,4 +1,5 @@
 const legacyModules = [
+  { name: 'Przesyłki', slug: 'przesylki', icon: 'truck', group: '', description: 'Obsługa przesyłek, etykiet i numerów śledzenia.' },
   { name: 'Pulpit', slug: '', icon: 'dashboard', group: 'Obszar roboczy', description: 'Podsumowanie sprzedaży, zamówień i wysyłek w jednym miejscu.' },
   { name: 'Zamówienia', slug: 'zamowienia', icon: 'bag', group: 'Obszar roboczy', description: 'Zamówienia z Allegro i Wordpress, ich statusy oraz operacje zbiorcze.' },
   { name: 'Produkty', slug: 'produkty', icon: 'box', group: 'Obszar roboczy', description: 'Katalog produktów z Wordpress, SKU, warianty i zdjęcia.' },
@@ -64,7 +65,6 @@ export const navigation: NavigationItem[] = [
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi zamówień.'],
   ]),
   link('Pakowanie', 'pakowanie', 'box', 'Pakowanie zamówień.'),
-  link('Przesyłki', 'przesylki', 'truck', 'Obsługa przesyłek, etykiet i numerów śledzenia.'),
   submenu('Produkty', 'produkty', 'box', [
     ['Lista produktów', 'lista', 'Katalog produktów, SKU, warianty i zdjęcia.'],
     ['Kontrola magazynu', 'kontrola-magazynu', 'Dostępność produktów, dostawy i kontrola stanów magazynowych.'],

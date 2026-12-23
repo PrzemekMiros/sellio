@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { messageNeedsReply, type ReplyStatusMessage } from '../../lib/message-reply-status';
 
-type Thread = { id: string; interlocutor: { login: string }; needsReply?: boolean; lastMessageDateTime?: string; latestMessageId?: string };
+type Thread = { id: string; closed?: boolean; interlocutor: { login: string }; needsReply?: boolean; lastMessageDateTime?: string; latestMessageId?: string };
 type Status = { version: string; value: boolean | undefined };
 const version = (thread: Thread) => thread.lastMessageDateTime || thread.latestMessageId || '';
 
@@ -25,7 +25,7 @@ export function useReplyStatus(threads: Thread[], selected: Thread | null, messa
       // One request at a time: status checks must not compete with opening conversations.
       for (const thread of threads) {
         if (controller.signal.aborted) break;
-        if (typeof thread.needsReply === 'boolean') continue;
+        if (thread.closed || typeof thread.needsReply === 'boolean') continue;
         const previous = cache.current[thread.id];
         if (previous?.version === version(thread)) continue;
         try {
@@ -40,7 +40,7 @@ export function useReplyStatus(threads: Thread[], selected: Thread | null, messa
   }, [threads, selected?.id, checkAllegro, save, readLatest]);
 
   return {
-    needsReply: (thread: Thread) => statuses[thread.id]?.version === version(thread) ? statuses[thread.id].value : thread.needsReply,
+    needsReply: (thread: Thread) => thread.closed ? false : statuses[thread.id]?.version === version(thread) ? statuses[thread.id].value : thread.needsReply,
     markAnswered: (thread: Thread) => save(thread, false),
     reset: () => {
       generation.current++;

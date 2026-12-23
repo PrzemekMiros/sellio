@@ -1313,3 +1313,47 @@ test('WooCommerce categories are owned and filtered imports accept category 1 an
     assert.equal((await handler(request('/wp_own/catalog/import', 'POST', { category_ids: ids }))).status, 400);
   }
 });
+
+test('conversation closure is isolated by channel and expires with the next message', async t => {
+  const status = async () => ({ configured: true, connected: true, account: null });
+  t.mock.method(AllegroOAuth.prototype, 'status', status);
+  t.mock.method(EbayOAuth.prototype, 'status', status);
+  let timestamp = '2026-12-23T12:00:00Z';
+  let messageId = 'm1';
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({
+    threads: [{ id: 't1', lastMessageDateTime: timestamp, interlocutor: { login: 'buyer' } }],
+  }));
+  t.mock.method(EbayOAuth.prototype, 'messagePage', async () => ({
+    account: { id: 'shop', username: 'shop' }, offset: 0,
+    data: { total: 1, conversations: [{ conversationId: 't1', latestMessage: { messageId, messageBody: 'Test' } }] },
+  }));
+  const headers = { authorization: 'Bearer fixture', 'content-type': 'application/json' };
+  const base = 'https://panel.example.com/v1/admin/';
+  const change = async (market: string, version: string, closed: boolean) => {
+    const response = await handler(new Request(base + market + '/conversation-closure', {
+      method: 'PUT', headers, body: JSON.stringify({ threadId: 't1', version, closed }),
+    }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { closed });
+  };
+  const read = async (path: string) => {
+    const response = await handler(new Request(base + path, { headers }));
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    return (data.threads ?? data.conversations)[0].closed;
+  };
+  const allegro = 'allegro/messaging/threads';
+  const ebay = 'ebay/messages';
+  await change('allegro', String(Date.parse(timestamp)), true);
+  assert.equal(await read(allegro), true);
+  assert.equal(await read(ebay), false);
+  await change('ebay', messageId, true);
+  assert.equal(await read(ebay), true);
+  await change('ebay', messageId, false);
+  assert.equal(await read(ebay), false);
+  await change('ebay', messageId, true);
+  messageId = 'm2';
+  timestamp = '2026-12-23T12:01:00Z';
+  assert.equal(await read(allegro), false);
+  assert.equal(await read(ebay), false);
+});
