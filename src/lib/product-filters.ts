@@ -39,6 +39,7 @@ export function productFilterValue(product: CatalogProduct, key: string): unknow
 }
 const normalized = (value: string) => value.trim().toLocaleLowerCase('pl');
 export function matchesProductFilters(product: CatalogProduct, filters: ProductFilters): boolean {
+  if (filters.issue && !productIssues(product).includes(filters.issue as ProductIssue)) return false;
   for (const [key] of textFilters) {
     const search = normalized(String(filters[key] ?? ''));
     if (!search) continue;
@@ -57,4 +58,45 @@ export function matchesProductFilters(product: CatalogProduct, filters: ProductF
     if (max != null && value > Number(max)) return false;
   }
   return true;
+}
+
+export const issueLabels = {
+  ean: 'Brak EAN', sku: 'Brak SKU', weight: 'Brak lub błędna waga',
+  dimensions: 'Niepełne lub błędne wymiary', price: 'Brak lub błędna cena',
+  image: 'Brak zdjęcia', description: 'Brak opisu',
+};
+export type ProductIssue = keyof typeof issueLabels;
+export type ProductQuality = { total: number; affected: number; counts: Partial<Record<ProductIssue, number>> };
+
+export function catalogIssue(search: string) {
+  const key = new URLSearchParams(search).get('issue');
+  return key && Object.hasOwn(issueLabels, key) ? key as ProductIssue : undefined;
+}
+
+// Local preview counterpart of public.catalog_issues.
+function productIssues(p: CatalogProduct) {
+  const issues: ProductIssue[] = [];
+  const invalid = (key: string) => {
+    const n = Number(String(productFilterValue(p, key) ?? '').trim().replace(',', '.'));
+    return !Number.isFinite(n) || n <= 0;
+  };
+  if (!String(productFilterValue(p, 'ean') ?? '').trim()) issues.push('ean');
+  if (!String(p.sku ?? '').trim()) issues.push('sku');
+  if (invalid('weight')) issues.push('weight');
+  if (['length', 'width', 'height'].some(invalid)) issues.push('dimensions');
+  if (invalid('price')) issues.push('price');
+  if (!Array.isArray(p.images) || !p.images.some((i: any) => String(i?.url ?? i?.src ?? '').trim())) issues.push('image');
+  if (![p.description, p.short_description].some(v => String(v ?? '').replace(/<[^>]*>|&nbsp;|&#160;/gi, '').trim())) issues.push('description');
+  return issues;
+}
+
+export function productQuality(products: CatalogProduct[]): ProductQuality {
+  const counts: ProductQuality['counts'] = {};
+  let affected = 0;
+  for (const product of products) {
+    const issues = productIssues(product);
+    if (issues.length) affected++;
+    for (const key of issues) counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return { total: products.length, affected, counts };
 }

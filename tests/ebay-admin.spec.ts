@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('offers remain searchable while drafts and Inventory are still loading', async ({ page }) => {
+  let showListings!: () => void;
+  const listings = new Promise<void>(resolve => { showListings = resolve; });
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/src/lib/auth.ts*', async route => {
@@ -19,15 +21,24 @@ test('offers remain searchable while drafts and Inventory are still loading', as
         await pending;
         return route.fulfill({ status: 502, json: { error: 'Inventory unavailable' } });
       }
+      await listings;
       return route.fulfill({ json: { offers: [{ id: 'listing:1', listingId: '1', name: 'Fast auction', sku: 'FAST', price: 10, currency: 'EUR', quantity: 1, status: 'active', remote: true }], total: 1, nextOffset: 200, environment: 'production' } });
     }
     return route.fulfill({ status: 404, json: {} });
   });
   try {
     await page.goto('/admin/ebay/oferty');
+    const table = page.locator('[data-offers-table]');
+    await expect(table).toHaveAttribute('aria-busy', 'true');
+    await expect(table.locator('[data-offers-skeleton-row]')).toHaveCount(6);
+    await expect(table.locator('.offers-skeleton-image').first()).toHaveCSS('height', '44px');
+    await expect(table.locator('.ant-spin-spinning, .ant-empty')).toHaveCount(0);
+    showListings();
     await expect(page.locator('.breadcrumbs')).toContainText('eBay');
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
     await expect(page.getByText(/Pobieranie ofert eBay/)).toHaveCount(0);
+    await expect(table).toHaveAttribute('aria-busy', 'false');
+    await expect(table.locator('.offers-skeleton')).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Szukaj po nazwie lub SKU' }).fill('FAST');
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
     release();
@@ -35,7 +46,7 @@ test('offers remain searchable while drafts and Inventory are still loading', as
     await expect(page.getByText(/Szkice: Drafts unavailable/)).toBeVisible();
     await expect(page.getByText(/Pobieranie ofert eBay/)).toHaveCount(0);
     await expect(page.getByText('Fast auction', { exact: true })).toBeVisible();
-  } finally { release(); }
+  } finally { showListings(); release(); }
 });
 
 test('admin uses server drafts and real API rows, without demo storage', async ({ page }) => {

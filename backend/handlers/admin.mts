@@ -310,7 +310,8 @@ export default async (request: Request) => {
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch { return json({ error: 'Centrum zadań jest chwilowo niedostępne.' }, 503); }
   }
-  if (request.method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
+  const quality = url.pathname === '/v1/admin/catalog/quality';
+  if (request.method === 'GET' && (quality || url.pathname === '/v1/admin/catalog/products')) {
     let storeIds: string[], filters: Record<string, unknown>;
     try {
       storeIds = JSON.parse(url.searchParams.get('stores') || '[]');
@@ -319,13 +320,17 @@ export default async (request: Request) => {
         || !filters || Array.isArray(filters) || typeof filters !== 'object') throw new Error();
     } catch { return json({ error: 'Nieprawidłowe filtry katalogu.' }, 400); }
     const ids = [...new Set(storeIds)];
-    if (!ids.length) return json({ products: [], total: 0, facets: {} });
+    if (!ids.length) return json(quality ? { total: 0, affected: 0, counts: {} } : { products: [], total: 0, facets: {} });
     const access = await mapConcurrent(ids, 10, id => findOwned(id, user.id, getMembers));
     if (access.some(value => !value)) return json({ error: 'Brak dostępu do magazynu.' }, 403);
     const offset = Number(url.searchParams.get('offset') || 0);
     const limit = Number(url.searchParams.get('limit') || 50);
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) return json({ error: 'Nieprawidłowa strona.' }, 400);
     try {
+      if (quality) {
+        const response = await databaseRequest('rpc/catalog_quality', { method: 'POST', body: JSON.stringify({ p_stores: ids }) });
+        return json(await response.json());
+      }
       const response = await databaseRequest('rpc/catalog_page', { method: 'POST', body: JSON.stringify({
         p_stores: ids, p_search: (url.searchParams.get('search') || '').slice(0,200),
         p_status: url.searchParams.get('status') || '', p_stock: url.searchParams.get('stock') || '',

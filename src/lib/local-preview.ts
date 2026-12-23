@@ -188,12 +188,13 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     return blocked();
   }
   const sourceMatch = url.pathname.match(/^\/v1\/admin\/allegro\/offers\/(\d+)\/source$/);
-  if (method === 'GET' && url.pathname === '/v1/admin/catalog/products') {
-    const { matchesProductFilters, filterValues, productFilterValue } = await import('./product-filters');
+  if (method === 'GET' && ['/v1/admin/catalog/products', '/v1/admin/catalog/quality'].includes(url.pathname)) {
+    const { productQuality, matchesProductFilters, filterValues, productFilterValue } = await import('./product-filters');
     const ids: string[] = JSON.parse(url.searchParams.get('stores') || '[]');
     const all = [...data.products.map(p => ({ ...p, store_id: 'wp_local' })),
       ...(data.csvConnected ? data.csvProducts.map(p => ({ ...p, store_id: 'csv_local' })) : [])]
       .filter(p => ids.includes(p.store_id));
+    if (url.pathname === '/v1/admin/catalog/quality') return Response.json(productQuality(all));
     const search = (url.searchParams.get('search') || '').trim().toLocaleLowerCase('pl');
     const status = url.searchParams.get('status'), stock = url.searchParams.get('stock');
     const filters = JSON.parse(url.searchParams.get('filters') || '{}');

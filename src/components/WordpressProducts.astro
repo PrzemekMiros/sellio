@@ -40,6 +40,7 @@ import Icon from './Icon.astro';
 </dialog>
 <script>
   import { sanitizeProductHtml as sanitizeEditorHtml } from '../lib/sanitize-product-html';
+  import { catalogIssue } from '../lib/product-filters';
   import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
   import type { CatalogQuery } from '../lib/products-table-store';
   import { authenticatedFetch, isLocalPreview } from "../lib/auth";
@@ -402,7 +403,7 @@ import Icon from './Icon.astro';
     };
     associationsFeedback.textContent = messages[button.dataset.associationAction || ''] || '';
   }));
-  let catalogQuery: CatalogQuery = { page: 1, pageSize: 50 };
+  let catalogQuery: CatalogQuery = { page: 1, pageSize: 50, filters: { issue: catalogIssue(location.search) } };
   let catalogRequest = 0;
   let editorRequest = 0;
   async function loadCatalog(_connections?: CatalogConnection[]) {

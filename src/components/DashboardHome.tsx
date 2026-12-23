@@ -1,3 +1,4 @@
+import ProductIssuesCard from './products/ProductIssuesCard';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, List, Row, Skeleton, Space, Statistic, Tag, Typography, theme } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
@@ -92,11 +93,7 @@ function DashboardHomeContent() {
         {loading ? <List dataSource={[1, 2, 3, 4, 5]} renderItem={item => <List.Item key={item} style={{ minHeight: token.controlHeight + token.paddingLG + token.paddingXXS }}><Skeleton active title={{ width: '34%' }} paragraph={false} /></List.Item>} /> : recent.length ? <List dataSource={recent} renderItem={({ order, store, statuses }) => { const status = normalizedStatus(order); const label = statuses[status] || statusNames[status] || (status ? `Status ${status}` : 'Brak statusu'); return <List.Item actions={[<Typography.Text strong key="total">{formatMoney(order)}</Typography.Text>]}><List.Item.Meta title={<a href={`/admin/zamowienia/lista?order=${encodeURIComponent(String(order.id || order.number || ''))}&store=${encodeURIComponent(store.external_id)}`}>#{order.number || order.id} · {customerName(order)}</a>} description={<Space wrap><Tag>{store.name}</Tag><Tag color={statusTone(`${status} ${label}`)}>{label}</Tag><Typography.Text type="secondary">{orderDate(order).toLocaleString('pl-PL')}</Typography.Text></Space>} /></List.Item>; }} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Nowe zamówienia pojawią się tutaj automatycznie." />}
         <Typography.Text type="secondary">Wyświetlamy 5 najnowszych zamówień</Typography.Text>
       </Card></Col>
-      <Col xs={24} xl={8}><Card title="Dobre miejsce na start" extra={<Tag color="processing">PIERWSZE KROKI</Tag>}>
-        <Typography.Paragraph type="secondary">Poznaj swoją nową przestrzeń do zarządzania sprzedażą.</Typography.Paragraph>
-        <List size="small" dataSource={[['Poznaj pulpit', 'Najważniejsze informacje zawsze pod ręką.', 'Jesteś tutaj'], ['Połącz kanały sprzedaży', 'Allegro i Wordpress w jednej przestrzeni.', 'W przygotowaniu'], ['Uprość codzienną pracę', 'Zamówienia, wysyłki i automatyzacje.', 'W przygotowaniu']]} renderItem={([title, description, state]) => <List.Item><List.Item.Meta title={title} description={description} /><Tag color={state === 'Jesteś tutaj' ? 'success' : undefined}>{state}</Tag></List.Item>} />
-        <Alert type="info" showIcon message="To podgląd Twojego panelu. Dane pojawią się po uruchomieniu integracji." />
-      </Card></Col>
+      <Col xs={24} xl={8}><ProductIssuesCard /></Col>
     </Row>
   </Space>;
 }

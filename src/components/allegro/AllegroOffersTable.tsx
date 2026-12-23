@@ -1,10 +1,9 @@
-import { tableSkeleton } from '../ui/table-skeleton';
-import { tableHeaderRow } from '../ui/table-layout';
+import MarketplaceOffersTable from '../ui/MarketplaceOffersTable';
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from '../ui/ListToolbar';
-import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerTable, offerCount, offerCountColors } from './offer-layout';
+import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerCount, offerCountColors } from './offer-layout';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, ConfigProvider, Dropdown, Input, List, Modal, Select, Table, Tag } from 'antd';
+import { Alert, Button, ConfigProvider, Dropdown, Input, List, Modal, Select, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import CurrentPage from '../ui/CurrentPage';
@@ -14,20 +13,6 @@ import { createOffersController, initialOffersState } from '../../lib/allegro-of
 const statuses = [['ACTIVE', 'Trwające'], ['ENDED', 'Zakończone'], ['ACTIVATING', 'W kolejce'], ['INACTIVE', 'Szkice'], ['ERROR', 'Błędne']];
 const statusNames: Record<string, string> = { ACTIVE: 'Trwająca', ENDED: 'Zakończona', ACTIVATING: 'W kolejce', INACTIVE: 'Szkic', ERROR: 'Błędna' };
 const date = (value: string) => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' }); };
-
-const skeletonRows = Array.from({ length: 12 }, (_, index) => ({ id: `loading-${index}` }));
-const skeletonBar = tableSkeleton + " offers-skeleton block max-w-full shrink-0 rounded motion-reduce:after:animate-none";
-function SkeletonCell({ column }: { column: number }) {
-  if (column === 0) return <span aria-hidden="true" className={skeletonBar + ' offers-skeleton-image h-11 w-[54px] rounded-md'} />;
-  if (column === 1) return <div aria-hidden="true" className="offers-skeleton-title flex h-11 flex-col justify-center gap-2">
-    <span className={skeletonBar + ' h-3 w-3/4'} /><span className={skeletonBar + ' h-2.5 w-1/2'} />
-  </div>;
-  if (column === 4) return <span aria-hidden="true" className={skeletonBar + ' h-[22px] w-20'} />;
-  if (column === 5) return <div aria-hidden="true" className="flex h-11 flex-col justify-center gap-2">
-    <span className={skeletonBar + ' h-3 w-28'} /><span className={skeletonBar + ' h-2.5 w-24'} />
-  </div>;
-  return <span aria-hidden="true" className={skeletonBar + (column === 3 ? ' offers-skeleton-price ml-auto h-3 w-16' : ' h-3 w-12')} />;
-}
 
 export default function AllegroOffersTable() {
   const host = useRef<HTMLDivElement>(null);
@@ -128,11 +113,10 @@ export default function AllegroOffersTable() {
       </div></nav>
     </ListToolbar>
     {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message px-3 py-2 text-xs empty:hidden" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
-    <div data-offers-table aria-busy={state.loading} className="box-border">
-    <Table onHeaderRow={tableHeaderRow} tableLayout="fixed" className={offerTable} columns={state.loading ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={state.loading ? skeletonRows : state.offers} rowKey={row => String(row.id)} size="small" pagination={false} aria-busy={state.loading} locale={{ emptyText: 'Brak ofert spełniających filtry.' }}
-      onRow={(_, index) => state.loading ? { ...(((index ?? 99) < 6) ? { 'data-offers-skeleton-row': true } : { 'data-offers-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
-      rowSelection={{ selectedRowKeys: state.loading ? [] : selected, onChange: setSelected, renderCell: (_checked, _record, _index, node) => state.loading ? <span className={skeletonBar + ' offers-skeleton-checkbox mx-auto size-4'} /> : node, getCheckboxProps: row => ({ disabled: state.busy || state.loading, 'aria-label': `Zaznacz ofertę ${row.name}` }) }} />
-    </div>
+    <MarketplaceOffersTable loading={state.loading} columns={columns} dataSource={state.offers}
+      rowSelection={{ selectedRowKeys: selected, onChange: setSelected, getCheckboxProps: row => ({
+        disabled: state.busy, 'aria-label': `Zaznacz ofertę ${row.name}`,
+      }) }} />
   </div><Modal open={!!removal} centered styles={{ wrapper: { ...operationBounds, width: 'auto', alignItems: 'center' } }} title={removal?.action === 'end' ? 'Zakończyć zaznaczone oferty?' : removal?.action === 'hide-ended' ? 'Usunąć zakończone oferty z listy Sellnexo?' : 'Trwale usunąć zaznaczone szkice?'} onCancel={() => setRemoval(null)} okText={removal?.action === 'end' ? 'Zakończ oferty' : removal?.action === 'hide-ended' ? 'Usuń z listy Sellnexo' : 'Usuń szkice'} cancelText="Anuluj" okButtonProps={{ danger: true }} onOk={() => { if (!removal) return; const { rows, action } = removal; setRemoval(null); setSelected([]); void controller.current?.remove(rows.map(row => String(row.id)), action); }}>
     <Alert showIcon type="warning" message={removal?.action === 'end' ? 'Oferty przestaną być dostępne do zakupu i trafią do zakończonych.' : removal?.action === 'hide-ended' ? 'Zaznaczone oferty znikną z listy zakończonych w Sellnexo, także po odświeżeniu. Oferty pozostaną na Allegro. Produkty i zamówienia pozostaną bez zmian.' : 'Szkice zostaną trwale usunięte z Allegro. Tej operacji nie można cofnąć.'} />
     <List dataSource={removal?.rows || []} style={{ maxHeight: '40vh', overflowY: 'auto' }} renderItem={row => <List.Item>{row.name} · Allegro ID: {row.id} · SKU: {row.external?.id || '—'}</List.Item>} />

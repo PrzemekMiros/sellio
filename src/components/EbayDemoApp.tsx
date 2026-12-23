@@ -1,4 +1,4 @@
-import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerTable, offerCount, offerCountColors } from './allegro/offer-layout';
+import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerCount, offerCountColors } from './allegro/offer-layout';
 import CatalogFiltersLayout from './ui/CatalogFiltersLayout';
 import CatalogPagination from './ui/CatalogPagination';
 import { useEffect, useRef, useState, type Key } from 'react';
@@ -8,7 +8,7 @@ import { ProTable } from '@ant-design/pro-table';
 import AdminAntProvider from './ui/AdminAntProvider';
 import CurrentPage from './ui/CurrentPage';
 import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from './ui/ListToolbar';
-import { tableHeaderRow } from './ui/table-layout';
+import MarketplaceOffersTable from './ui/MarketplaceOffersTable';
 import EbayListingEditor from './EbayListingEditor';
 import { authenticatedFetch } from '../lib/auth';
 import { loadEbayOffers } from '../lib/ebay-offer-loader';
@@ -193,14 +193,14 @@ function Content({ mode, demo = true }: Props) {
         <form className={`offers-ant-search offers-ant-search-inline flex gap-3 p-3 [@media(max-width:600px)]:flex-wrap ${offerSearch}`} onSubmit={event => event.preventDefault()}>{search}</form>
         <nav className={`offers-ant-pagination ${listPaginationLayout}`} aria-label="Strony ofert"><strong>{rows.length} ofert</strong><label className="text-[var(--muted)]" htmlFor="ebay-offers-page-size">Na stronę</label>{sizes}<div className="flex shrink-0 items-center gap-2"><Button className="w-[42px]" aria-label="Poprzednia strona" disabled={loading || currentPage === 1} onClick={() => setPage(currentPage - 1)} icon={<LeftOutlined className="text-xs" />} /><CurrentPage page={currentPage} /><Button className="w-[42px]" aria-label="Następna strona" disabled={loading || currentPage * pageSize >= rows.length} onClick={() => setPage(currentPage + 1)} icon={<RightOutlined className="text-xs" />} /></div></nav>
       </ListToolbar>
-      <div data-offers-table><Table<Row> onHeaderRow={tableHeaderRow} tableLayout="fixed" className={offerTable} loading={loading} dataSource={visible} rowKey="id" size="small" pagination={false} rowSelection={selection} locale={{ emptyText: 'Brak ofert spełniających filtry.' }} columns={[
+      <MarketplaceOffersTable<Row> loading={loading} dataSource={visible} rowSelection={selection} columns={[
         { title: 'Zdjęcie', width: offerColumnWidths.image, className: 'offer-column-image max-[991px]:!hidden', render: (_, row) => row.imageUrl ? <img className={`offer-thumbnail ${offerThumbnail}`} src={row.imageUrl} alt={`Zdjęcie produktu: ${row.name}`} loading="lazy" /> : <span className={`offer-thumbnail offer-no-image ${offerThumbnail} !grid place-items-center text-[var(--muted)]`} aria-label="Brak zdjęcia">—</span> },
         { title: 'Tytuł oferty / identyfikatory', width: offerColumnWidths.title, render: (_, row) => <>{!demo && row.remote ? (row.listingId && /^\d+$/.test(row.listingId) ? <Button type="link" className={`offer-title ${offerTitle}`} href={`https://www.${environment === 'sandbox' ? 'sandbox.' : ''}ebay.com/itm/${row.listingId}`} target="_blank" rel="noopener noreferrer" title="Otwórz ofertę na eBay">{row.name}</Button> : <span className={`offer-title ${offerTitle}`} title="Edycja ofert Inventory nie jest jeszcze dostępna">{row.name}</span>) : <Button type="link" className={`offer-title ${offerTitle}`} onClick={() => open(row)}>{row.name}</Button>}<small>ID: {row.listingId || row.id} · Sygnatura: {row.sku}</small></> },
         { title: 'Ilość w ofercie', width: offerColumnWidths.stock, className: 'offer-column-stock max-[767px]:!hidden', render: (_, row) => `${row.quantity} szt.` },
         { title: 'Cena', width: offerColumnWidths.price, align: 'right', render: (_, row) => price(row.price, row.currency) },
         { title: 'Status', width: offerColumnWidths.status, className: 'offer-column-status max-[991px]:!hidden', render: (_, row) => <div className="offer-status flex flex-col items-start gap-1.5">{badge(row.status)}{row.status === 'draft' && <Button disabled={!demo && row.remote} title={!demo && row.remote ? 'Edycja szkiców Inventory nie jest jeszcze dostępna' : undefined} onClick={() => open(row)}>Popraw szkic</Button>}</div> },
         { title: 'Czas trwania', width: offerColumnWidths.duration, className: 'offer-duration max-[767px]:!hidden', render: () => <>{demo ? 'Dane demonstracyjne' : '—'}<small>Brak dat publikacji</small></> },
-      ]} /></div>
+      ]} />
     </div>}
     <p className="ao-source-note !mt-3 !text-xs">{demo ? 'Wersja demonstracyjna eBay. Zmiany zapisują się w tej przeglądarce; publikacja jest symulacją.' : `Podgląd aktywnych aukcji eBay${environment === 'sandbox' ? ' — środowisko testowe' : ''} działa także przy wyłączonej synchronizacji produktów. Nie zmienia cen ani stanów i nie przejmuje obsługi od Base.com. Szkice zapisujemy na serwerze. Publikacja i zmiana ofert eBay są jeszcze niedostępne.`}</p>
     <Modal open={ending} title="Zakończyć zaznaczone oferty w demo?" okText="Zakończ oferty" cancelText="Anuluj" onCancel={() => setEnding(false)} onOk={() => { changeStatus('ended'); setEnding(false); }}><Typography.Text>Aktywne oferty zostaną oznaczone jako zakończone w tej przeglądarce.</Typography.Text></Modal>

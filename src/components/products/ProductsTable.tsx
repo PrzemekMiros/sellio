@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
-import { type ProductFilters } from '../../lib/product-filters';
+import { catalogIssue, issueLabels, type ProductIssue, type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
@@ -58,12 +58,16 @@ const skeletonColumns: SkeletonColumn[] = ['product', 'store', 'price', 'stock',
 export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
   const [query, setQuery] = useState('');
+  const [fromDashboard, setFromDashboard] = useState(false);
+  const [issue, setIssue] = useState<ProductIssue>();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [advancedFilters, setAdvancedFilters] = useState<ProductFilters>({});
   const filterCount = Object.values(advancedFilters).filter(value => value != null && value !== '').length;
   const [store, setStore] = useState<string | undefined>();
   const [storeRestored, setStoreRestored] = useState(false);
   useEffect(() => {
+    const selectedIssue = catalogIssue(location.search);
+    if (selectedIssue) { setFromDashboard(true); setIssue(selectedIssue); return; }
     try { setStore(sessionStorage.getItem(`${location.pathname.startsWith('/demo') ? 'demo' : 'admin'}:products:warehouse`) || undefined); }
     catch { /* Optional browser storage. */ }
     setStoreRestored(true);
@@ -76,8 +80,13 @@ export default function ProductsTable() {
       else sessionStorage.removeItem(key);
     } catch { /* Storage can be unavailable in private browser contexts. */ }
   }, [store, storeRestored]);
-  const [status, setStatus] = useTablePreference('status', '');
-  const [stock, setStock] = useTablePreference('stock', '');
+  // A dashboard drill-down covers all stores and must not overwrite saved catalog filters.
+  const savedStatus = useTablePreference('status', '');
+  const savedStock = useTablePreference('stock', '');
+  const dashboardStatus = useState('');
+  const dashboardStock = useState('');
+  const [status, setStatus] = fromDashboard ? dashboardStatus : savedStatus;
+  const [stock, setStock] = fromDashboard ? dashboardStock : savedStock;
   const [sort, setSort] = useState<{ key: 'price' | 'stock_quantity'; order: 'ascend' | 'descend' }>();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useTablePreference('pageSize', 50);
@@ -143,10 +152,10 @@ export default function ProductsTable() {
     if (!state.ready) return;
     const timer = window.setTimeout(() => {
       void productTable.actions.query?.({ page, pageSize, search: query, store, status, stock,
-        sort: sort?.key, direction: sort?.order === 'descend' ? 'desc' : 'asc', filters: advancedFilters });
+        sort: sort?.key, direction: sort?.order === 'descend' ? 'desc' : 'asc', filters: { ...advancedFilters, issue } });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [state.ready, page, pageSize, query, store, status, stock, sort, advancedFilters]);
+  }, [state.ready, page, pageSize, query, store, status, stock, sort, advancedFilters, issue]);
   useEffect(() => { if (state.ready) productTable.actions.view(rows.map(productKey)); }, [rows, state.ready]);
   useEffect(() => {
     if (!state.loading) setPage(current => Math.min(current, Math.max(1, Math.ceil(state.total / pageSize))));
@@ -220,6 +229,13 @@ export default function ProductsTable() {
         </Button>
         </div>
       </div>
+      {issue && <div><Tag color="warning" closable onClose={() => {
+        const url = new URL(location.href);
+        url.searchParams.delete('issue');
+        history.replaceState(history.state, '', url);
+        setIssue(undefined);
+        filterChanged();
+      }}>{issueLabels[issue]}</Tag></div>}
       <div hidden={!filtersOpen}>
         <ProductFiltersPanel products={state.products} facets={state.facets} value={advancedFilters} disabled={locked} onChange={value => { setAdvancedFilters(value); filterChanged(); }} />
       </div>
