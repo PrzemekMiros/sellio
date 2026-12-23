@@ -3,7 +3,7 @@ import { ebayMessaging } from '../lib/ebay-messaging-adapter';
 import { decodeMessageText } from '../lib/message-text';
 import { messageLayout } from './ui/allegro-messages-layout';
 import { createPortal } from 'react-dom';
-import { Fragment, useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Fragment, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Alert, Avatar, Badge, Button, Drawer, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Spin, Tag, Tooltip, Typography, theme } from 'antd';
 import { BulbOutlined, CheckCircleOutlined, ClockCircleOutlined, DownOutlined, LeftOutlined, LoadingOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
@@ -20,6 +20,8 @@ import MessageCommerceContext from './messages/MessageCommerceContext';
 import TranslatedMessage from './messages/TranslatedMessage';
 import { LanguageControls, ReplyTranslation } from './messages/TranslationControls';
 import { replyTemplates } from './messages/reply-templates';
+
+const useHistoryLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 type Thread = { id: string; conversationOffset?: number; title?: string; latestMessageId?: string; lastMessageDateTime?: string; lastMessageText?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
 type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string; status?: string }[] };
@@ -97,7 +99,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const repliedTag = <Tag className={`am-replied ${messageLayout['am-reply-status']}`} icon={<CheckCircleOutlined aria-hidden="true" />} style={{ color: 'color-mix(in srgb, var(--success) 30%, var(--text))', backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--surface))', borderColor: 'color-mix(in srgb, var(--success) 30%, var(--surface))' }}>Odpowiedziano</Tag>;
   const [threads, setThreads] = useState<Thread[]>([]), [messages, setMessages] = useState<Message[]>([]);
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
-  const [busy, setBusy] = useState(true), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
+  const [historyLoad, setHistoryLoad] = useState<'auto' | 'manual' | null>('auto'), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'warning'; text: string } | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const pageSize = isEbay && !preview ? 25 : 20;
@@ -130,10 +132,14 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const filteredPagers = useRef(new Map<string, ReturnType<typeof createFilteredMessagePager<Thread>>>());
   const listCache = useRef(createMessageListCache<any>());
   const cacheStarted = useRef(Date.now());
-  const loadRevision = useRef(0);
+  const listRevision = useRef(0);
+  const historyRevision = useRef(0);
   const [pendingFilter, setPendingFilter] = useState<string | null>(null);
   const readLatest = useCallback((id: string) => api(`/${encodeURIComponent(id)}/messages?offset=0&limit=1`), [preview, isEbay]);
   function invalidateList() {
+    listRevision.current++;
+    setPendingFilter(null);
+    setPartialThreads([]);
     listCache.current.clear();
     filteredPagers.current.clear();
     knownTotals.current.clear();
@@ -158,12 +164,16 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const setFiles = (value: File[]) => { if (selected) setDraftFiles(previous => ({ ...previous, [selected.id]: value })); };
   const hasDraft = (id: string) => !!drafts[id]?.trim() || !!draftFiles[id]?.length;
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
-  const locked = busy || sending || aiGenerating || olderBusy;
+  const busy = historyLoad !== null;
+  const listBusy = pendingFilter !== null;
+  const rowLocked = historyLoad === 'manual' || sending || aiGenerating || olderBusy;
+  const locked = busy || rowLocked;
+  const listLocked = listBusy || locked;
   useImperativeHandle(actionsRef, () => ({ openList: () => setListOpen(true), openCompose: () => { if (!locked) setCompose(true); } }), [locked]);
   useEffect(() => { onBusyChange?.(locked); }, [locked, onBusyChange]);
   const latestBuyer = messages.find(message => message.author.login === selected?.interlocutor.login && message.text.trim());
   const translation = useTranslation({ threadId: selected?.id || '', marketplace, demo: preview, source: text, latestBuyerText: latestBuyer?.text || '' });
-  const replyStatus = useReplyStatus(threads, selected, messages, !busy && !isEbay && !preview && !isLocalPreview(), readLatest);
+  const replyStatus = useReplyStatus(threads, selected, messages, !listBusy && !busy && !isEbay && !preview && !isLocalPreview(), readLatest);
   const replyStates = threads.map(thread => replyStatus.needsReply(thread));
   const replyCount = !loaded || replyStates.some(status => status === undefined)
     ? null : replyStates.filter(status => status === true).length;
@@ -240,9 +250,12 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       ? { ...item, lastMessageDateTime: latest.createdAt, lastMessageText: latest.text || (latest.attachments?.length ? 'Załącznik' : ''), needsReply: messageNeedsReply(history, item.interlocutor.login) } : item));
   }
   async function load(page = 0, thread: Thread | null = null, openFirst = false, direction: 'first' | 'last' | 'unread' = 'first', sentMessageId?: string, requestedFilter = filter) {
-    const revision = ++loadRevision.current;
-    const cancelled = () => revision !== loadRevision.current || requestsController.current.signal.aborted;
-    if (Date.now() - cacheStarted.current >= 60_000) invalidateList();
+    if (!thread && Date.now() - cacheStarted.current >= 60_000) invalidateList();
+    // Opening a visible row must not cancel an in-progress scan or wait for its next page.
+    const request = thread ? historyRevision : listRevision;
+    const revision = ++request.current;
+    const cancelled = () => revision !== request.current || requestsController.current.signal.aborted;
+    const initialHistory = historyRevision.current;
     let readingConversation = !!thread;
     if (!thread) {
       if (page === 0 || requestedFilter !== filter) { setCountRequested(false); setCountJob(null); setTotalPages(knownTotals.current.get(requestedFilter) ?? null); setCountError(false); }
@@ -250,7 +263,8 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       setPartialThreads([]);
       setBackgroundError('');
     }
-    setBusy(true); setNotice(null);
+    if (thread || openFirst) setHistoryLoad(thread ? 'manual' : 'auto');
+    setNotice(null);
     try {
       let data;
       if (!thread && requestedFilter !== 'all' && !preview && !isLocalPreview()) {
@@ -306,24 +320,24 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         if (!(data.hasMore ?? data.threads.length === pageSize)) rememberTotal(requestedFilter, page / pageSize + (data.threads.length ? 1 : 0));
         if ('warning' in data && typeof data.warning === 'string') setBackgroundError(data.warning);
         if (sentMessageId && !data.threads.some((item: Thread) => item.latestMessageId === sentMessageId)) { select(null); setMessages([]); setListOpen(true); return false; }
-        if (openFirst && data.threads.length) {
+        if (openFirst && initialHistory === historyRevision.current && data.threads.length) {
           const matches = data.threads.filter((item: Thread) => sentMessageId ? item.latestMessageId === sentMessageId : matchesFilter(item) && item.interlocutor.login.toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl')));
           const first = direction === 'last' ? matches.at(-1) : direction === 'unread' ? matches.find((item: Thread) => !item.read) || matches[0] : matches[0];
           if (!first) { setListOpen(true); return true; }
           readingConversation = true;
           const conversation = await api(`/${encodeURIComponent(first.id)}/messages?offset=0`);
           if (!Array.isArray(conversation.messages)) throw new Error('Nie udało się odczytać rozmowy. Wybierz ją ponownie.');
-          if (cancelled()) return false;
+          if (cancelled() || initialHistory !== historyRevision.current) return false;
           updateThreadSummary(first.id, conversation.messages);
           scrollRestore.current = null; setMessages(conversation.messages); setMessageOffset(conversation.nextOffset ?? conversation.messages.length); setHasOlder(conversation.hasMore ?? conversation.messages.length === pageSize); select(first);
         }
       }
       return true;
     } catch (error) {
-      if (cancelled()) return false;
+      if (cancelled() || (openFirst && initialHistory !== historyRevision.current)) return false;
       const accessDenied = [401, 403, 409].includes((error as { status?: number }).status || 0);
       if (!readingConversation || accessDenied) onReplyCountChange?.(null);
-      if (isEbay && !preview) {
+      if (isEbay && !preview && (readingConversation || accessDenied || !loaded)) {
         select(null); setMessages([]);
         // A broken conversation must not erase the successfully loaded inbox.
         // Access failures still clear account data, as before.
@@ -331,10 +345,15 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
       }
       setNotice({ type: 'error', text: (error as Error).message }); return false;
     }
-    finally { if (!cancelled()) { setBusy(false); setPendingFilter(null); } }
+    finally {
+      if (!cancelled()) {
+        if (!thread) { setPendingFilter(null); setPartialThreads([]); }
+        if (thread || (openFirst && initialHistory === historyRevision.current)) setHistoryLoad(null);
+      }
+    }
   }
-  useEffect(() => { requestsController.current = new AbortController(); setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); return () => { loadRevision.current++; requestsController.current.abort(); listCache.current.clear(); filteredPagers.current.clear(); }; }, []);
-  useEffect(() => {
+  useEffect(() => { requestsController.current = new AbortController(); setPreview(initialPreview || isLocalPreview()); void load(0, null, true, 'unread'); return () => { listRevision.current++; historyRevision.current++; requestsController.current.abort(); listCache.current.clear(); filteredPagers.current.clear(); }; }, []);
+  useHistoryLayoutEffect(() => {
     const element = history.current;
     if (!element) return;
     const position = scrollRestore.current;
@@ -346,12 +365,29 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   useEffect(() => {
     const element = history.current;
     if (!element) return;
+    // Keep the first visible message in place when a translation above it changes height.
+    const rows = Array.from(element.querySelectorAll<HTMLElement>('.am-message'));
+    let anchor: HTMLElement | undefined;
+    let top = 0;
+    const remember = () => {
+      if (followLatest.current) return;
+      const edge = element.getBoundingClientRect().top;
+      anchor = rows.find(row => row.getBoundingClientRect().bottom > edge);
+      if (anchor) top = anchor.getBoundingClientRect().top - edge;
+    };
+    remember();
+    element.addEventListener('scroll', remember, { passive: true });
     const observer = new ResizeObserver(() => {
-      if (followLatest.current) element.scrollTop = element.scrollHeight;
+      if (followLatest.current) {
+        element.scrollTop = element.scrollHeight;
+      } else if (anchor) {
+        const shift = anchor.getBoundingClientRect().top - element.getBoundingClientRect().top - top;
+        if (Math.abs(shift) >= 1) element.scrollTop += shift;
+      }
     });
     observer.observe(element);
-    element.querySelectorAll('.am-message').forEach(item => observer.observe(item));
-    return () => observer.disconnect();
+    rows.forEach(row => observer.observe(row));
+    return () => { observer.disconnect(); element.removeEventListener('scroll', remember); };
   }, [messages]);
 
   async function loadOlder() {
@@ -436,7 +472,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
   const filteringReplies = pendingFilter === 'reply';
   const changingFilter = pendingFilter !== null && pendingFilter !== filter;
   const drawerThreads = filteringReplies ? partialThreads.filter(thread => replyStatus.needsReply(thread) === true && matchesQuery(thread)) : changingFilter ? [] : visible;
-  const loadingRows = busy && (!loaded || changingFilter || filteringReplies) && !drawerThreads.length;
+  const loadingRows = (busy || listBusy) && (!loaded || changingFilter || filteringReplies) && !drawerThreads.length;
   const selectedIndex = visible.findIndex(thread => thread.id === selected?.id);
   const previousThread = selectedIndex > 0 ? visible[selectedIndex - 1] : undefined;
   const nextThread = visible[selectedIndex + 1];
@@ -466,7 +502,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           )}
         </div>
       ) : <article className="am-reader relative flex flex-col min-w-0 min-h-0 [@media(min-width:1100px)]:grid [@media(min-width:1100px)]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] [@media(min-width:1100px)]:grid-rows-[minmax(0,1fr)]">
-        <div className={`am-history ${messageLayout["am-history"]} flex-1 min-h-[120px] overflow-auto flex flex-col gap-4 p-[16px_24px] [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(max-width:1200px)]:p-[12px_16px]`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; if (!away) followLatest.current = true; setAwayFromLatest(away); }}>
+        <div className={`am-history ${messageLayout["am-history"]} flex-1 min-h-[120px] overflow-auto [overflow-anchor:none] flex flex-col gap-4 p-[16px_24px] [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(max-width:1200px)]:p-[12px_16px]`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; followLatest.current = !away; setAwayFromLatest(away); }}>
           <header className={`am-reader-heading ${messageLayout["am-reader-heading"]} flex shrink-0 items-center gap-3 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}>
             <Avatar className={`am-avatar ${messageLayout["am-avatar"]} am-reader-avatar`} style={conversationAvatarStyle} size={40}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
             <div className="am-reader-identity min-w-0 flex-1 flex flex-col gap-[5px]">
@@ -478,12 +514,21 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
             </div>
           </header>
           {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
-          {chronological.map((message, index) => <Fragment key={message.id}>
+          {chronological.map((message, index) => <Fragment key={selected.id + '/' + message.id}>
             {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className={`am-day ${messageLayout["am-day"]} flex items-center gap-4 shrink-0`}><span>{dayLabel(message.createdAt)}</span></div>}
             <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => !isEbay && !preview ? <AllegroAttachment key={attachment.url || index} {...attachment} /> : <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
           </Fragment>)}
           {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
         </div>
+        {busy && !sending && <div role="status" aria-label="Wczytywanie historii rozmowy"
+          className="absolute inset-0 z-[2] flex flex-col gap-6 overflow-hidden bg-[var(--surface)] p-6 [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1]">
+          <Skeleton active avatar paragraph={{ rows: 1 }} />
+          {['self-start', 'self-end', 'self-start'].map((side, index) => (
+            <div key={index} className={`${side} w-4/5 rounded-xl border border-[var(--border)] p-4`}>
+              <Skeleton active title={{ width: '35%' }} paragraph={{ rows: 2, width: ['100%', '65%'] }} />
+            </div>
+          ))}
+        </div>}
         {awayFromLatest && <div className={`am-latest ${messageLayout["am-latest"]} relative h-0 [z-index:1] flex justify-center [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:[align-self:end]`}><Button size="small" icon={<DownOutlined aria-hidden="true" />} onClick={() => history.current?.scrollTo({ top: history.current.scrollHeight, behavior: 'smooth' })}>Do najnowszej wiadomości</Button></div>}
         <form className={`am-composer ${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
           <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
@@ -497,26 +542,26 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
             <Modal centered wrapClassName="min-[901px]:!left-[var(--sidebar-width)]" title="Wybierz gotową odpowiedź" open={templatesOpen} onCancel={() => setTemplatesOpen(false)} footer={<Button onClick={() => setTemplatesOpen(false)}>Anuluj</Button>} width={640} destroyOnHidden><Typography.Paragraph type="secondary">Wybierz odpowiedź i dopasuj ją przed wysłaniem.{text.trim() ? ' Wybrana odpowiedź zastąpi obecną treść.' : ''}</Typography.Paragraph><div className="grid gap-3 max-h-[60vh] overflow-y-auto p-1">{replyTemplates.map(template => <Button key={template.id} block disabled={locked} className="!h-auto !whitespace-normal !items-start !justify-start !text-left !px-4 !py-3" onClick={() => { setText(template.text); setTemplatesOpen(false); }}><span className="block min-w-0"><span className="block font-semibold mb-1">{template.title}</span><span className="block text-[var(--muted)] text-[13px] leading-normal">{template.text}</span></span></Button>)}</div></Modal>
           </div>
         </form>
-        {toolbarTarget && createPortal(<Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}><Button type="text" size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || (!previousThread && !offset)} onClick={() => navigate(-1)} /><Button type="text" size="middle" aria-label="Następna rozmowa" icon={<RightOutlined aria-hidden="true" />} disabled={locked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)} /><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={locked} onClick={() => { invalidateList(); void load(0, selected); }} /></Flex>, toolbarTarget)}
+        {toolbarTarget && createPortal(<Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}><Button type="text" size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={listLocked || (!previousThread && !offset)} onClick={() => navigate(-1)} /><Button type="text" size="middle" aria-label="Następna rozmowa" icon={<RightOutlined aria-hidden="true" />} disabled={listLocked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)} /><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={listLocked} onClick={() => { invalidateList(); void load(0, selected); }} /></Flex>, toolbarTarget)}
       </article>}
     </div>
-    <Drawer title={<Flex align="center" gap={10}><span>Rozmowy</span><Tag aria-hidden="true" bordered={false} className="!m-0 !font-normal">{marketplaceName}</Tag></Flex>} aria-label="Rozmowy" closable={{ placement: 'end' }} extra={<Tooltip title="Odśwież listę rozmów"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież listę rozmów" loading={busy} disabled={locked} onClick={() => { invalidateList(); void load(0); }} /></Tooltip>} className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" forceRender={drawerReady} motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width="min(520px, 100vw)" open={listOpen} onClose={() => setListOpen(false)} footer={!loaded ? null : <nav className={`am-pagination ${messageLayout["am-pagination"]} flex flex-wrap items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={locked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={locked || !offset} onClick={() => void load(offset - pageSize)} /><Typography.Text className="whitespace-nowrap" aria-live="polite">{changingFilter || filteringReplies ? '…' : <>Strona {offset / pageSize + 1} z {totalPages === null ? '?' : Math.max(1, totalPages)}</>}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={locked || !hasNextPage} onClick={() => void load(offset + pageSize)} /></Flex></nav>}>
+    <Drawer title={<Flex align="center" gap={10}><span>Rozmowy</span><Tag aria-hidden="true" bordered={false} className="!m-0 !font-normal">{marketplaceName}</Tag></Flex>} aria-label="Rozmowy" closable={{ placement: 'end' }} extra={<Tooltip title="Odśwież listę rozmów"><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież listę rozmów" loading={listBusy} disabled={listLocked} onClick={() => { invalidateList(); void load(0); }} /></Tooltip>} className={`am-conversations-drawer ${messageLayout["am-conversations-drawer"]}`} rootClassName="am-conversations-overlay" forceRender={drawerReady} motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }} width="min(520px, 100vw)" open={listOpen} onClose={() => setListOpen(false)} footer={!loaded ? null : <nav className={`am-pagination ${messageLayout["am-pagination"]} flex flex-wrap items-center justify-between gap-2 p-[12px_16px]`} aria-label="Strony rozmów"><Button size="middle" disabled={listLocked || !offset} onClick={() => void load(0)}>Pierwsza</Button><Flex gap={8} align="center"><Button size="middle" icon={<LeftOutlined />} aria-label="Poprzednia strona rozmów" disabled={listLocked || !offset} onClick={() => void load(offset - pageSize)} /><Typography.Text className="whitespace-nowrap" aria-live="polite">{changingFilter || filteringReplies ? '…' : <>Strona {offset / pageSize + 1} z {totalPages === null ? '?' : Math.max(1, totalPages)}</>}</Typography.Text><Button size="middle" icon={<RightOutlined aria-hidden="true" />} aria-label="Następna strona rozmów" disabled={listLocked || !hasNextPage} onClick={() => void load(offset + pageSize)} /></Flex></nav>}>
       <div className={`am-filters ${messageLayout["am-filters"]} grid shrink-0 gap-3 p-4`}>
         {backgroundError && <Alert showIcon type="warning" message={backgroundError} />}
         {notice?.type === 'error' && <Alert type="error" showIcon message={notice.text} />}
         <Input data-filter-selected={!!query.trim()} size="middle" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj na tej stronie…" value={query} onChange={event => setQuery(event.target.value)} />
-        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={pendingFilter ?? filter} disabled={sending || aiGenerating || olderBusy} onChange={value => { if (preview || isLocalPreview()) setFilter(String(value)); else void load(0, null, false, 'first', undefined, String(value)); }} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'reply', label: 'Odpowiedz' }]} />
+        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={pendingFilter ?? filter} disabled={locked} onChange={value => { if (preview || isLocalPreview()) setFilter(String(value)); else void load(0, null, false, 'first', undefined, String(value)); }} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'reply', label: 'Odpowiedz' }]} />
         {filteringReplies || changingFilter || (busy && !loaded) ? (
           <div className="flex min-h-5 items-center justify-center" role="status" aria-label={filteringReplies ? 'Wyszukiwanie rozmów wymagających odpowiedzi' : 'Pobieranie listy rozmów'}>
             <Spin size="small" />
           </div>
         ) : loaded && <Typography.Text type="secondary" role="status">{visible.length} z {threads.length} rozmów na tej stronie</Typography.Text>}
         {countError && <Alert type="warning" showIcon message="Nie udało się policzyć wszystkich stron." action={<Button size="small" disabled={locked} onClick={() => { setCountError(false); setCountJob(previous => previous ? { ...previous } : null); }}>Ponów liczenie</Button>} />}
-        {loaded && totalPages === null && countJob && !countRequested && <Button size="small" type="text" className="justify-self-start" disabled={busy} onClick={() => setCountRequested(true)}>Policz wszystkie strony</Button>}
+        {loaded && totalPages === null && countJob && !countRequested && <Button size="small" type="text" className="justify-self-start" disabled={listLocked} onClick={() => setCountRequested(true)}>Policz wszystkie strony</Button>}
         {countRequested && totalPages === null && !countError && <span role="status" aria-label="Liczenie stron" className="flex justify-center"><Spin size="small" /></span>}
       </div>
-      <div className={`am-thread-list ${messageLayout["am-thread-list"]} flex flex-1 flex-col gap-2 min-h-0 overflow-auto p-3`} aria-busy={busy}>
-        {loadingRows ? <div className={`am-loading ${messageLayout["am-loading"]} p-[24px_12px] grid gap-6`} role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : drawerThreads.map(thread => <button key={thread.id} className={`am-thread ${messageLayout["am-thread"]} relative flex shrink-0 w-full items-center gap-3 px-4 py-3`} disabled={locked} aria-pressed={selected?.id === thread.id} onClick={async () => { if (await load(0, thread)) setListOpen(false); }}>
+      <div className={`am-thread-list ${messageLayout["am-thread-list"]} flex flex-1 flex-col gap-2 min-h-0 overflow-auto p-3`} aria-busy={busy || listBusy}>
+        {loadingRows ? <div className={`am-loading ${messageLayout["am-loading"]} p-[24px_12px] grid gap-6`} role="status" aria-label="Ładowanie rozmów"><Skeleton active avatar paragraph={{ rows: 2 }} /><Skeleton active avatar paragraph={{ rows: 2 }} /></div> : drawerThreads.map(thread => <button key={thread.id} className={`am-thread ${messageLayout["am-thread"]} relative flex shrink-0 w-full items-center gap-3 px-4 py-3`} disabled={rowLocked} aria-pressed={selected?.id === thread.id} onClick={async () => { if (await load(0, thread)) setListOpen(false); }}>
           <Avatar className={`am-avatar ${messageLayout["am-avatar"]}`} style={conversationAvatarStyle} size={40}>{thread.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar><span className={`am-thread-copy ${messageLayout["am-thread-copy"]} grid gap-1.5 flex-1 min-w-0`}><strong title={thread.interlocutor.login}>{thread.interlocutor.login}</strong>
             <span className="am-thread-meta flex items-center gap-2">
               {thread.lastMessageDateTime && Number.isFinite(Date.parse(thread.lastMessageDateTime)) && <time className="am-thread-date shrink-0 text-[11px] text-muted" dateTime={thread.lastMessageDateTime} title="Ostatnia wiadomość">{new Date(thread.lastMessageDateTime).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time>}
@@ -531,7 +576,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
             {thread.lastMessageText && <span className="am-thread-preview" title={thread.lastMessageText}>{thread.lastMessageText}</span>}
             {hasDraft(thread.id) && <span>Szkic odpowiedzi</span>}</span>{!thread.read && <Tooltip title="Nieprzeczytana wiadomość"><Badge color={token.colorPrimary} aria-label="Nieprzeczytana wiadomość" /></Tooltip>}<RightOutlined aria-hidden="true" className="text-xs text-muted" />
         </button>)}
-        {!busy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); if (preview || isLocalPreview()) setFilter('all'); else void load(0, null, false, 'first', undefined, 'all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
+        {!busy && !listBusy && !visible.length && <div className={`am-empty ${messageLayout["am-empty"]} p-[24px_12px]`}><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={query || filter !== 'all' ? 'Brak pasujących rozmów na tej stronie' : loaded ? 'Brak rozmów na tej stronie' : 'Nie udało się wczytać rozmów'} />{query || filter !== 'all' ? <Button onClick={() => { setQuery(''); if (preview || isLocalPreview()) setFilter('all'); else void load(0, null, false, 'first', undefined, 'all'); }}>Wyczyść filtry</Button> : !loaded && <Button onClick={() => void load(offset)}>Spróbuj ponownie</Button>}{hasNextPage && <Button onClick={() => void load(offset + pageSize)}>Sprawdź kolejną stronę</Button>}</div>}
       </div>
     </Drawer>
     <Modal title="Nowa wiadomość do kupującego" className={messageLayout['am-compose-modal']} open={compose} onCancel={() => { if (!sending) setCompose(false); }} footer={null} maskClosable={!sending} closable={!sending} keyboard={!sending} width={600}>

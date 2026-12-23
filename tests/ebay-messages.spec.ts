@@ -368,3 +368,53 @@ test('shared demo inbox still translates locally and never sends marketplace mes
   await expect(page.locator('.am-message-own').last()).toContainText('Odpowiedź demonstracyjna');
   expect(remote).toEqual([]);
 });
+
+test('delayed translation keeps the visible eBay message anchored while reading older history', async ({ page }) => {
+  const user = { id: 'fixture-owner', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  const account = { id: 'seller', username: 'test-shop' };
+  const messages = Array.from({ length: 18 }, (_, i) => ({
+    id: 'm' + i, text: 'Bonjour, pouvez-vous confirmer la livraison du colis numéro ' + i + ' ?',
+    sender: 'buyer', recipient: account.username, createdAt: new Date(Date.UTC(2026, 11, 22, 10, i)).toISOString(),
+    read: true, attachments: [],
+  }));
+  let resume!: () => void;
+  const paused = new Promise<void>(resolve => { resume = resolve; });
+  let started = false;
+  await page.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.pathname === '/v1/admin/ebay/messages') {
+      return route.fulfill({ json: url.searchParams.has('conversationId')
+        ? { account, total: messages.length, offset: 0, messages }
+        : { account, total: 1, offset: 0, conversations: [{ id: 'c1', title: 'Dostawa', unread: 1, latest: messages.at(-1) }] } });
+    }
+    if (url.pathname === '/v1/admin/ai/message-translations') {
+      const first = request.postDataJSON().text === messages[0].text;
+      if (first) { started = true; await paused; }
+      return route.fulfill({ json: { sourceLanguage: 'fr', text: first ? 'Potwierdzenie dostawy. '.repeat(30) : 'Proszę potwierdzić dostawę zamówienia.' } });
+    }
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    if (url.origin === 'http://localhost:4326') return route.continue();
+    return route.abort();
+  });
+  await page.goto('/admin/wiadomosci/ebay');
+  const history = page.locator('.am-history');
+  const rows = history.locator('.am-message');
+  await expect(rows).toHaveCount(18);
+  await history.evaluate(el => { el.scrollTop = 0; });
+  await expect.poll(() => started).toBe(true);
+  await expect(rows.first().getByRole('status', { name: 'Tłumaczenie wiadomości' })).toBeVisible();
+  await expect(rows.nth(1).locator('.am-message-languages')).toBeVisible();
+  const top = () => rows.nth(1).evaluate(el => el.getBoundingClientRect().top);
+  await history.evaluate(el => { el.scrollTop = el.querySelectorAll('.am-message')[1].getBoundingClientRect().top - el.getBoundingClientRect().top + 2; });
+  await expect(page.getByRole('button', { name: 'Do najnowszej wiadomości' })).toBeVisible();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const before = await top();
+  resume();
+  await expect(rows.first()).toContainText('Potwierdzenie dostawy');
+  await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2);
+  await expect(rows.first().getByRole('status')).toHaveCount(0);
+});

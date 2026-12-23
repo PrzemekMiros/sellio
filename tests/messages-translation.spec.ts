@@ -148,6 +148,8 @@ test('translation rejects stale results, retains edits across threads and blocks
   });
   const sends: string[] = [];
   const requests: string[] = [];
+  let releaseHistory!: () => void;
+  const historyGate = new Promise<void>(resolve => { releaseHistory = resolve; });
   let releaseFirst: (() => void) | undefined;
   let failed = false;
   await page.route('**/v1/admin/**', async route => {
@@ -162,6 +164,7 @@ test('translation rejects stale results, retains edits across threads and blocks
     if (request.url().includes('/messaging/')) {
       if (request.method() === 'POST') { sends.push(request.postDataJSON().text); return route.fulfill({ json: { id: 'sent' } }); }
       if (request.url().includes('/messages?')) {
+        if (request.url().includes('/t2/') && !request.url().includes('limit=1')) await historyGate;
         const buyer = request.url().includes('/t2/') ? 'buyer_two' : 'buyer_one';
         return route.fulfill({ json: { messages: [
           { id: 'attachment-buyer', text: '  \n ', author: { login: buyer }, createdAt: '2026-12-18T10:02:00Z', attachments: [{ fileName: 'photo.jpg' }] },
@@ -192,15 +195,23 @@ test('translation rejects stale results, retains edits across threads and blocks
   await expect(incoming).toContainText('Czy przesyłka dotrze jutro?');
   await source.fill('Pierwszy szkic');
   await expect.poll(() => !!releaseFirst).toBe(true);
+  await expect(page.getByRole('status', { name: 'Aktualizuję tłumaczenie' })).toBeVisible();
+  const previewHeight = () => page.locator('.am-reply-translation').evaluate(el => el.getBoundingClientRect().height);
+  const pendingHeight = await previewHeight();
   await source.fill('Drugi szkic');
   await source.press('Control+Enter');
   expect(sends).toEqual([]);
   await expect(english).toHaveValue('English: Drugi szkic');
+  await expect.poll(async () => Math.abs(await previewHeight() - pendingHeight)).toBeLessThan(3);
   releaseFirst!();
   await expect(english).toHaveValue('English: Drugi szkic');
   await english.fill('My reviewed reply.');
   await page.getByRole('button', { name: 'Następna rozmowa', exact: true }).click();
+  const historyLoader = page.getByRole('status', { name: 'Wczytywanie historii rozmowy' });
+  await expect(historyLoader).toBeVisible();
+  releaseHistory();
   await expect(page.getByLabel('Odpowiedź do buyer_two')).toBeVisible();
+  await expect(historyLoader).toHaveCount(0);
   await expect(source).toHaveValue('');
   await page.getByRole('button', { name: 'Poprzednia rozmowa', exact: true }).click();
   await expect(english).toHaveValue('My reviewed reply.');

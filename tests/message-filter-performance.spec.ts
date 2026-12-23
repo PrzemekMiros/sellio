@@ -120,9 +120,27 @@ for (const channel of ['allegro', 'ebay']) test(channel + ': filter switches reu
 
     // Expiration invalidates both provider pages and the filtered-page cache.
     const beforeExpiry = requests;
+    holdNextPage = true;
+    const previousRelease = releasePage;
     await page.clock.setFixedTime(new Date(Date.now() + 61_000));
     await drawer.getByText('Odpowiedz', { exact: true }).click();
+    await expect.poll(() => releasePage !== previousRelease).toBe(true);
+    const row = drawer.getByRole('button', { name: /buyer_3\b/ });
+    await expect(row).toBeEnabled();
+    await row.click();
+    await expect(drawer).toBeHidden();
+    const reply = page.getByLabel('Odpowiedź do buyer_3', { exact: true });
+    await expect(reply).toBeEditable();
+    await reply.fill('Dziękuję za wiadomość.');
+    await expect(page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
+    await expect(drawer.locator('.am-thread-list')).toHaveAttribute('aria-busy', 'true');
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    releasePage!();
     await expect(drawer.locator('.am-thread-list')).toHaveAttribute('aria-busy', 'false');
+    await expect(buyers).toHaveText(expected(3));
+    await expect(row).toHaveAttribute('aria-pressed', 'true');
+    await expect(reply).toHaveValue('Dziękuję za wiadomość.');
     expect(requests).toBeGreaterThan(beforeExpiry);
     await expect(drawer.locator('.am-thread')).toHaveCount(pageSize);
   }

@@ -1,7 +1,8 @@
 import { messageLayout } from '../ui/allegro-messages-layout';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Typography } from 'antd';
+import { Button, Skeleton, Typography } from 'antd';
 import type { Translate, Translation } from './translation';
+import { isPolishMessage } from '../../lib/polish-message.mjs';
 import LanguageBadge from './LanguageBadge';
 
 export default function TranslatedMessage({ text, enabled, eager, translate }: { text: string; enabled: boolean; eager: boolean; translate: Translate }) {
@@ -29,11 +30,31 @@ export default function TranslatedMessage({ text, enabled, eager, translate }: {
     return () => { active = false; };
   }, [text, hasText, enabled, visible, translate, retry]);
   if (!hasText) return null;
+  const sourceLanguage = result?.sourceLanguage ?? (isPolishMessage(text) ? 'pl' : undefined);
+  const pending = enabled && !sourceLanguage && !error;
   const translated = enabled && result && result.sourceLanguage !== 'pl';
-  return <div ref={host}>
-    {enabled && result && <div className={`am-message-languages ${messageLayout["am-message-languages"]} flex flex-wrap items-center gap-[6px] mb-2`}><LanguageBadge language={result.sourceLanguage} />{translated && !original && <><span aria-hidden="true">→</span><LanguageBadge language="pl" /></>}{translated && <Button type="link" size="small" onClick={() => setOriginal(value => !value)}>{original ? 'Pokaż tłumaczenie' : 'Pokaż oryginał'}</Button>}</div>}
-    <p>{translated && !original ? result.text : text}</p>
-    {enabled && visible && !result && !error && <Typography.Text type="secondary" className={`am-translation-status ${messageLayout["am-translation-status"]} block`}>Tłumaczenie…</Typography.Text>}
+  return <div ref={host} aria-busy={pending}>
+    {enabled && (pending || sourceLanguage) && (
+      <div className={`am-message-languages ${messageLayout["am-message-languages"]} flex min-h-6 flex-wrap items-center gap-[6px] mb-2`}>
+        {pending ? (
+          <span role="status" aria-label="Tłumaczenie wiadomości" className="flex items-center gap-2">
+            <Skeleton.Button active={visible} size="small" className="!h-3 !min-w-0 !w-11" />
+            <Skeleton.Button active={visible} size="small" className="!h-3 !min-w-0 !w-14" />
+          </span>
+        ) : sourceLanguage && <LanguageBadge language={sourceLanguage} />}
+        {translated && !original && <><span aria-hidden="true">→</span><LanguageBadge language="pl" /></>}
+        {(translated || pending) && (
+          <Button type="link" size="small" onClick={() => setOriginal(value => !value)}>
+            {original ? 'Pokaż tłumaczenie' : 'Pokaż oryginał'}
+          </Button>
+        )}
+      </div>
+    )}
+    {pending && !original ? (
+      <p aria-hidden="true" className="select-none">
+        <span className="box-decoration-clone rounded bg-[var(--border)] text-transparent motion-safe:animate-pulse">{text}</span>
+      </p>
+    ) : <p>{translated && !original ? result.text : text}</p>}
     {enabled && error && <div className={`am-translation-error ${messageLayout["am-translation-error"]} mt-2`}><Typography.Text type="secondary">{error}</Typography.Text><Button type="link" size="small" onClick={() => setRetry(value => value + 1)}>Ponów tłumaczenie</Button></div>}
   </div>;
 }
