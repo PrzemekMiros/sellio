@@ -48,7 +48,7 @@ export const messageLayout = {
   ].join(' '),
   "am-demo": [
     "[&_.am-workspace]:h-[max(640px,calc(100dvh_-_246px))]",
-    "[@media(max-width:700px)]:[&_.am-workspace]:h-[max(600px,calc(100dvh_-_270px))]",
+    "[@media(max-width:700px)]:[&_.am-workspace]:h-[max(600px,calc(100dvh_-_300px))]",
   ].join(' '),
   "am-conversations-drawer": [
     "[&_.ant-drawer-body]:!flex [&_.ant-drawer-body]:!flex-col [&_.ant-drawer-body]:min-h-0 [&_.ant-drawer-body]:!p-0 [&_.ant-drawer-body]:!overflow-hidden",

@@ -169,7 +169,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
     ? null : replyStates.filter(status => status === true).length;
   useEffect(() => { onReplyCountChange?.(replyCount); }, [replyCount, onReplyCountChange]);
 
-  const matchesFilter = (thread: Thread) => filter === 'all' || (filter === 'unread' ? !thread.read : replyStatus.needsReply(thread) === true);
+  const matchesFilter = (thread: Thread) => filter === 'all' || replyStatus.needsReply(thread) === true;
 
   async function api(path: string, init?: RequestInit) {
     if (init?.method && init.method !== 'GET') {
@@ -261,7 +261,6 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
             setScannedThreads(previous => previous === null ? null : providerOffset + batch.threads.length);
             return { items: batch.threads, nextOffset: batch.nextOffset ?? providerOffset + batch.threads.length, hasMore: batch.hasMore ?? batch.threads.length === pageSize };
           }, async item => {
-            if (requestedFilter === 'unread') return !item.read;
             if (typeof item.needsReply !== 'boolean') {
               const latest = await api(`/${encodeURIComponent(item.id)}/messages?offset=0&limit=1`);
               const status = messageNeedsReply(latest.messages, item.interlocutor.login);
@@ -488,7 +487,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
         {backgroundError && <Alert showIcon type="warning" message={backgroundError} />}
         {notice?.type === 'error' && <Alert type="error" showIcon message={notice.text} />}
         <Input data-filter-selected={!!query.trim()} size="middle" allowClear prefix={<SearchOutlined />} aria-label="Szukaj rozmówcy na tej stronie" placeholder="Szukaj na tej stronie…" value={query} onChange={event => setQuery(event.target.value)} />
-        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={pendingFilter ?? filter} disabled={sending || aiGenerating || olderBusy} onChange={value => { if (preview || isLocalPreview()) setFilter(String(value)); else void load(0, null, false, 'first', undefined, String(value)); }} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'unread', label: 'Nieprzeczytane' }, { value: 'reply', label: 'Odpowiedz' }]} />
+        <Segmented block size="middle" className="[&_.ant-segmented-item-label]:!px-2 max-[380px]:[&_.ant-segmented-item-label]:!px-1 max-[380px]:[&_.ant-segmented-item-label]:!text-[11px]" aria-label="Filtr rozmów" value={pendingFilter ?? filter} disabled={sending || aiGenerating || olderBusy} onChange={value => { if (preview || isLocalPreview()) setFilter(String(value)); else void load(0, null, false, 'first', undefined, String(value)); }} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'reply', label: 'Odpowiedz' }]} />
         <Typography.Text type="secondary" role="status">{visible.length} z {threads.length} rozmów na tej stronie</Typography.Text>
         {scannedThreads !== null && <Typography.Text role="status" type="secondary">Uzupełniam listę pasujących rozmów… Pobrano {scannedThreads} rozmów do sprawdzenia.</Typography.Text>}
         {countError && <Alert type="warning" showIcon message="Nie udało się policzyć wszystkich stron." action={<Button size="small" disabled={locked} onClick={() => { setCountError(false); setCountJob(previous => previous ? { ...previous } : null); }}>Ponów liczenie</Button>} />}

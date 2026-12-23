@@ -48,8 +48,7 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   await expect(drawer.getByText('Strona 2 z 2', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
-  await drawer.getByText('Nieprzeczytane', { exact: true }).click();
-  await expect(drawer.getByRole('radio', { name: 'Nieprzeczytane', exact: true })).toBeChecked();
+  await expect(drawer.getByRole('radio', { name: 'Nieprzeczytane', exact: true })).toHaveCount(0);
   await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
   await page.keyboard.press('Escape');
   await expect(page.locator('#am-reply')).toHaveValue('Zachowany szkic');

@@ -5,6 +5,8 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  let listStarted = 0;
+  const history: string[] = [];
   let answered = false, fail = true;
   const sentPhotos: string[][] = [];
   const account = { id: 'shop', username: 'shop' };
@@ -23,6 +25,9 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
         return route.fulfill({ status: 201, json: { messageId: 'sent' } });
       }
       const id = url.searchParams.get('conversationId') || url.pathname.match(/threads\/(t\d+)\/messages/)?.[1];
+      if (!id && !listStarted) listStarted = Date.now();
+      if (id && url.searchParams.get('limit') !== '1') history.push(id);
+      await new Promise(resolve => setTimeout(resolve, 25));
       if (id) {
         const row = message(id);
         return route.fulfill({ json: marketplace === 'ebay' ? { account, total: 1, messages: [row] } : { messages: [{ ...row, author: { login: row.sender } }] } });
@@ -38,18 +43,28 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   });
   await page.goto(`/admin/wiadomosci/${marketplace}`);
   await expect(page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply')).toBeEnabled();
+  const ready = Date.now();
+  expect(history).toEqual(['t2']);
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Rozmowy', exact: true });
   const rows = drawer.locator('.am-thread');
+  await expect(rows).toHaveCount(2);
+  await expect(drawer.locator('.ant-segmented-item-label')).toHaveText(['Wszystkie', 'Odpowiedz']);
+  const widths = await drawer.locator('.ant-segmented-item').evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+  expect(Math.abs(widths[0] - widths[1])).toBeLessThan(1);
+  const opened = Date.now();
   await expect(rows.nth(0)).toContainText('Wymaga odpowiedzi');
   await expect(rows.nth(1)).toContainText('Odpowiedziano');
   const badge = page.locator(`.ant-tabs-tab[data-node-key="${marketplace}"] .ant-badge-count`);
   await expect(badge).toHaveAttribute('title', '1');
   await drawer.getByText('Odpowiedz', { exact: true }).click();
   await expect(rows).toHaveCount(1);
+  const switching = Date.now();
   await rows.nth(0).click();
   const heading = page.locator('.am-reader-heading');
   await expect(heading).toContainText('Wymaga odpowiedzi');
+  expect(history).toEqual(['t2', 't1']);
+  console.log({ marketplace, firstMs: ready - listStarted, drawerMs: opened - ready, switchMs: Date.now() - switching });
   await page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply').fill('Sprawdzę szczegóły.');
   const fileInput = page.getByLabel('Dodaj zdjęcia do wiadomości');
   const photo = { name: 'zdjecie.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0AAAAABJRU5ErkJggg==', 'base64') };

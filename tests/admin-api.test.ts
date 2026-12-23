@@ -333,6 +333,58 @@ test('Allegro attachment preview uses the shared account and checks the image by
   } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
 });
 
+test('Allegro status cache isolates owners, expires and evicts old entries', async () => {
+  const { createAllegroReplyStatusCache } = await import('../backend/lib/allegro-reply-status.ts');
+  let time = 0;
+  const cache = createAllegroReplyStatusCache(() => time, 2);
+  const createdAt = '2026-12-22T10:00:00Z';
+  const save = (owner: string, login: string) => cache.remember(owner, 'same-id', [{ createdAt, author: { login } }]);
+  function read(owner: string) {
+    const row = { id: 'same-id', lastMessageDateTime: createdAt, interlocutor: { login: 'buyer' }, needsReply: undefined };
+    cache.apply(owner, [row]);
+    return row.needsReply;
+  }
+  save('a', 'buyer');
+  assert.equal(read('b'), undefined);
+  save('b', 'seller');
+  assert.equal(read('b'), false);
+  assert.equal(read('a'), true);
+  save('c', 'buyer');
+  assert.equal(read('a'), undefined);
+  time += 600_001;
+  assert.equal(read('c'), undefined);
+});
+
+test('Allegro lists reuse the latest author only for unchanged conversations', async () => {
+  const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const createdAt = '2026-12-22T10:00:00Z';
+  let stamp = createdAt;
+  const apiMock = mock.method(AllegroOAuth.prototype, 'api', async (_owner: string, path: string, init: RequestInit) => {
+    if (init.method === 'POST') return Response.json({ id: 'sent' });
+    if (path.includes('/messages?')) return Response.json({ messages: [
+      { createdAt, author: { login: 'Buyer' } },
+      { createdAt: '2026-12-21T10:00:00Z', author: { login: 'shop' } },
+    ] });
+    return Response.json({ threads: [{ id: 'cache-test', interlocutor: { login: 'buyer' }, lastMessageDateTime: stamp }] });
+  });
+  const get = async (suffix = '', init: RequestInit = {}) => handler(new Request('https://panel.example.com/v1/admin/allegro/messaging/threads' + suffix, {
+    ...init, headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+  }));
+  const pending = async () => (await (await get()).json()).threads[0].needsReply;
+  try {
+    assert.equal(await pending(), undefined);
+    await get('/cache-test/messages?offset=20');
+    assert.equal(await pending(), undefined);
+    await get('/cache-test/messages?limit=1');
+    assert.equal(await pending(), true);
+    stamp = '2026-12-22T10:01:00Z';
+    assert.equal(await pending(), undefined);
+    stamp = createdAt;
+    assert.equal((await get('/cache-test/messages', { method: 'POST', body: JSON.stringify({ text: 'OK' }) })).status, 200);
+    assert.equal(await pending(), undefined);
+  } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
+});
+
 test('Allegro message pagination accepts later offsets and rejects unsafe page numbers', async () => {
   const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
   const calls: unknown[] = [];

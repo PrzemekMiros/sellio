@@ -53,6 +53,22 @@ test('cancelled background counting stops status checks and a later retry succee
   assert.equal(checks, 1);
 });
 
+test('lookahead stops after confirming another page and resumes inside the final batch', async () => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: String(i) }));
+  let fetches = 0;
+  const checked: string[] = [];
+  const read = createFilteredMessagePager(2, async () => {
+    fetches++;
+    return { items: rows, nextOffset: 10, hasMore: false };
+  }, async row => { checked.push(row.id); return true; }, 3);
+  assert.deepEqual((await read(0)).threads, rows.slice(0, 2));
+  assert.deepEqual(checked, ['0', '1', '2']);
+  assert.equal(await read.countPages(() => false), 5);
+  assert.deepEqual((await read(4)).threads, rows.slice(8));
+  assert.deepEqual(checked, rows.map(row => row.id));
+  assert.equal(fetches, 1);
+});
+
 test('parallel status checks are bounded and preserve provider order', async () => {
   let active = 0, maximum = 0;
   const items = Array.from({ length: 10 }, (_, index) => ({ id: String(index) }));

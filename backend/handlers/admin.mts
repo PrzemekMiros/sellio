@@ -1,6 +1,7 @@
 import { productSyncEnabled, saveProductSync, productSyncMessage, type SyncProvider } from '../lib/product-sync.ts';
 import { allegroCommerceContext, MessageContextError } from '../lib/message-commerce-context.ts';
 import { getStore } from '../lib/app-store.ts';
+import { createAllegroReplyStatusCache } from '../lib/allegro-reply-status.ts';
 import { imageExtension, uploadProductImage } from '../lib/product-media.ts';
 import { productUpdate } from '../lib/product-update.ts';
 import { databaseRequest } from '../lib/database-store.ts';
@@ -33,6 +34,7 @@ import { readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } f
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
+const allegroReplyStatus = createAllegroReplyStatusCache();
 const draftBlobs = getStore({ name: 'sellio-connector', consistency: 'strong' });
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -522,10 +524,15 @@ export default async (request: Request) => {
       const limit = Number(url.searchParams.get('limit') || 20);
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) return json({ error: 'Nieprawidłowy limit wiadomości.' }, 400);
       const path = '/messaging/threads' + (messaging[1] ? `/${messaging[1]}/messages` : '') + (request.method === 'GET' ? `?limit=${limit}&offset=${offset}` : '');
+      if (request.method === 'POST') allegroReplyStatus.forget(accountId, messaging[1]);
       const response = await service.api(accountId, path, init);
       const data = await response.json().catch(() => null);
       if (!response.ok) return json({ error: response.status === 403 ? 'Brak uprawnień do wiadomości. Połącz ponownie konto Allegro w Integracjach, udzielając dostępu do Centrum wiadomości.' : 'Nie udało się obsłużyć wiadomości Allegro.' }, response.status);
       if (!data) return json({ error: 'Nieprawidłowa odpowiedź Allegro.' }, 502);
+      if (!messaging[1] && Array.isArray(data.threads)) allegroReplyStatus.apply(accountId, data.threads);
+      if (messaging[1] && request.method === 'GET' && offset === 0 && Array.isArray(data.messages)) {
+        allegroReplyStatus.remember(accountId, messaging[1], data.messages);
+      }
       return json(data, response.status);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Błąd wiadomości Allegro.' }, error instanceof AllegroError || error instanceof MessageAttachmentError ? error.status : 502); }
   }
