@@ -999,15 +999,29 @@ function prepareRepublication() {
   records.set('allegro-draft:owner-1:wp_own:product-1', { ...sampleDraft(), title: 'Lampa robocza LED 12V', categoryId: '123', ean: '5901234567890', description: 'Opis produktu', images: ['https://example.com/image.jpg'], condition: 'new', shippingRatesId: 'ship', returnPolicyId: 'return', warrantyId: 'warranty', handlingTime: 'PT24H', responsibleProducerName: 'ACME' });
   records.set(publicationKey, { state: 'submitted', offerId: '19203702604', sellerId: 'seller-1' });
 }
+const categoryParametersPath = '/sale/categories/123/parameters';
 test('publication queues a snapshot and never writes to Allegro during the HTTP request', async t => {
   prepareRepublication(); records.delete(publicationKey);
   t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
-  t.mock.method(AllegroOAuth.prototype, 'api', async () => { throw new Error('No provider write in request'); });
+  const api = t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({ parameters: [] }));
   const response = await handler(republishRequest());
+  assert.deepEqual(api.mock.calls.map(({ arguments: [, path, init] }) => [init?.method ?? 'GET', path]), [['GET', categoryParametersPath]]);
   assert.equal(response.status, 202);
   assert.equal((await response.json()).job.kind, 'allegro.offer.publish');
   assert.equal(queued[0].p_input.body.name, 'Lampa robocza LED 12V');
   assert.equal(queued[0].p_input.publicationKey, publicationKey);
+});
+
+test('publication rejects a missing required category parameter before enqueueing', async t => {
+  prepareRepublication(); records.delete(publicationKey);
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({
+    parameters: [{ id: '987', name: 'Barwa światła', type: 'string', required: true }],
+  }));
+  const response = await handler(republishRequest());
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Barwa światła/);
+  assert.equal(queued.length, 0);
 });
 
 for (const status of ['ACTIVE', 'ACTIVATING', 'INACTIVE', 'ENDED', '404', '403', '500', 'malformed', 'network']) {
@@ -1034,6 +1048,7 @@ test('confirmed replacement is atomic, preserves history and cannot publish twic
   t.mock.method(AllegroOAuth.prototype, 'api', async (_: string, path: string, init?: RequestInit) => {
     if (init?.method === 'POST') { posts++; return Response.json({ id: '222', publication: { status: 'ACTIVE' } }); }
     if (path === '/me') return Response.json({ id: 'seller-1', login: 'Shop' });
+    if (path === categoryParametersPath) return Response.json({ parameters: [] });
     return Response.json({}, { status: 404 });
   });
   const responses = await Promise.all([handler(republishRequest(true)), handler(republishRequest(true))]);
@@ -1054,6 +1069,7 @@ for (const failure of ['rejected', 'rate-limited', 'timeout', 'different-account
         return Response.json({ errors: [{ message: 'Rejected' }] }, { status: 422 });
       }
       if (path === '/me') return Response.json({ id: failure === 'different-account' ? 'other-seller' : 'seller-1' });
+      if (path === categoryParametersPath) return Response.json({ parameters: [] });
       return failure === 'reactivated' ? Response.json({ id: '19203702604', publication: { status: 'ACTIVE' } }) : Response.json({}, { status: 404 });
     });
     await handler(republishRequest(true));
