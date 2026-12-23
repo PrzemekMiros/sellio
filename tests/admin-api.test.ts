@@ -57,15 +57,15 @@ test('eBay AI drafts resolve account and conversation page, include purchases, a
     }
     return baseFetch(input, init);
   });
-  const request = (conversationOffset: unknown = 25, organization?: string) => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
+  const request = (conversationOffset: unknown = 25, organization?: string, threadId: unknown = 'c/1') => new Request('https://panel.example.com/v1/admin/ai/message-replies', {
     method: 'POST', headers: { authorization: 'Bearer fixture', ...(organization ? { 'X-Organization-Id': organization } : {}) },
-    body: JSON.stringify({ marketplace: 'ebay', threadId: 'c1', conversationOffset, recipient: 'buyer', accountId: 'foreign',
+    body: JSON.stringify({ marketplace: 'ebay', threadId, conversationOffset, recipient: 'buyer', accountId: 'foreign',
       messages: [{ author: 'buyer', text: 'Status?' }], orderContext: { status: 'FORGED' } }),
   });
   assert.equal((await handler(request(25, 'foreign'))).status, 403);
   assert.equal(contextCalls.length, 0);
   assert.equal((await handler(request())).status, 200);
-  assert.deepEqual(contextCalls, [['owner-1', 'c1', 25, 0]]);
+  assert.deepEqual(contextCalls, [['owner-1', 'c/1', 25, 0]]);
   assert.equal(payloads[0].orderContext.orders[0].status, 'FULFILLED');
   assert.equal(payloads[0].orderContext.orders[0].relatedToConversation, false);
   assert.equal(payloads[0].orderContext.orders[0].products[0].quantity, 2);
@@ -73,6 +73,7 @@ test('eBay AI drafts resolve account and conversation page, include purchases, a
   assert.equal(payloads[0].orderContext.referencedOffers[0].name, 'Lampa');
   assert.ok(!JSON.stringify(payloads[0]).includes('FORGED'));
   for (const invalid of [-1, 1, '25', 100025]) assert.equal((await handler(request(invalid))).status, 400);
+  for (const invalid of ['', 'c 1', 'c\u00001', 'x'.repeat(257), 123]) assert.equal((await handler(request(25, undefined, invalid))).status, 400);
   assert.equal(contextCalls.length, 1);
   unavailable = true;
   const failed = await handler(request());
@@ -191,15 +192,19 @@ test('message purchase context rejects foreign tenants, uses resolved owner and 
     calls.push(`${owner}:${thread}`); return { products: [], orders: [], warnings: [], nextOffset: null, scope: '' };
   });
   const headers = { authorization: 'Bearer fixture' };
-  const endpoint = 'https://panel.example.com/v1/admin/ebay/messaging-context?threadId=c1&buyer=foreign&accountId=foreign';
+  const endpoint = 'https://panel.example.com/v1/admin/ebay/messaging-context?threadId=c%2F1&buyer=foreign&accountId=foreign';
   try {
     assert.equal((await handler(new Request(endpoint))).status, 401);
     assert.equal((await handler(new Request(endpoint, { headers: { ...headers, 'X-Organization-Id': 'foreign' } }))).status, 403);
     assert.equal(calls.length, 0);
     assert.equal((await handler(new Request(endpoint, { headers }))).status, 200);
-    assert.deepEqual(calls, ['owner-1:c1']);
+    assert.deepEqual(calls, ['owner-1:c/1']);
     assert.equal((await handler(new Request(endpoint, { headers, method: 'POST' }))).status, 405);
     assert.equal((await handler(new Request(`${endpoint}&offset=-1`, { headers }))).status, 400);
+    for (const invalid of ['', 'c 1', 'c\u00001', 'x'.repeat(257)]) {
+      const url = new URL(endpoint); url.searchParams.set('threadId', invalid);
+      assert.equal((await handler(new Request(url, { headers }))).status, 400);
+    }
     assert.equal(calls.length, 1);
   } finally { statusMock.mock.restore(); contextMock.mock.restore(); }
 });

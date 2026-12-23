@@ -431,7 +431,10 @@ export default async (request: Request) => {
     const threadId = url.searchParams.get('threadId') || '';
     const offset = Number(url.searchParams.get('offset') || 0);
     const conversationOffset = Number(url.searchParams.get('conversationOffset') || 0);
-    if (!/^[\w-]{1,256}$/.test(threadId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000
+    const validThreadId = commerceContext[1] === 'ebay'
+      ? threadId.length > 0 && threadId.length <= 256 && !/[\s\u0000-\u001f]/u.test(threadId)
+      : /^[\w-]{1,256}$/.test(threadId);
+    if (!validThreadId || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000
       || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) return json({ error: 'Nieprawidłowe parametry rozmowy.' }, 400);
     try {
       if (commerceContext[1] === 'allegro') {
@@ -611,7 +614,7 @@ export default async (request: Request) => {
         context = await allegroCommerceContext(service, owner, input.threadId, 0);
       } else if (input.marketplace === 'ebay') {
         const conversationOffset = input.conversationOffset ?? 0;
-        if (typeof input.threadId !== 'string' || !/^[\w-]{1,256}$/.test(input.threadId)
+        if (typeof input.threadId !== 'string' || !input.threadId.length || input.threadId.length > 256 || /[\s\u0000-\u001f]/u.test(input.threadId)
           || !Number.isSafeInteger(conversationOffset) || conversationOffset < 0 || conversationOffset > 100000 || conversationOffset % 25) {
           return json({ error: 'Wybierz prawidłową rozmowę eBay.' }, 400);
         }
