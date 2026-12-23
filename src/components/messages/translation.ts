@@ -1,4 +1,5 @@
 import { authenticatedFetch } from '../../lib/auth';
+import { isPolishMessage } from '../../lib/polish-message.mjs';
 import { isLocalAIEnvironment } from '../../lib/local-ai';
 import { replyTemplates } from './reply-templates';
 
@@ -38,6 +39,7 @@ export function createTranslator(demo: boolean): Translate {
     const cached = cache.get(key);
     if (cached) return cached;
     const request = (async (): Promise<Translation> => {
+      if (target === 'pl' && isPolishMessage(text)) return { text, sourceLanguage: 'pl' };
       if (demo) {
         const template = replyTemplates.find(item => item.text === text.trim());
         if (target !== 'pl' && template) return { text: template.translations[target], sourceLanguage: 'pl' };
@@ -47,7 +49,6 @@ export function createTranslator(demo: boolean): Translate {
           }
         }
         if (target === 'pl' && examples[text]) return { text: examples[text], sourceLanguage: /^(Guten|Vielen)/.test(text) ? 'de' : /^(Bonjour|Je l|Avec plaisir|Merci pour)/.test(text) ? 'fr' : 'en' };
-        if (target === 'pl' && /[ąćęłńóśźż]|\b(czy|tak|nie|prosze)\b/i.test(text)) return { text, sourceLanguage: 'pl' };
         if (!isLocalAIEnvironment()) throw new Error('Demo obsługuje gotowe tłumaczenia. Użyj „Wstaw odpowiedź”. Własne teksty wymagają skonfigurowanego Email responder w panelu.');
       }
       const response = await (demo ? fetch('/__local/ai/message-translations', {

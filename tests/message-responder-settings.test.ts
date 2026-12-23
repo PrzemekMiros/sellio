@@ -6,6 +6,14 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({ 
 process.env.SELLIO_AI_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 const ai = await import('../backend/lib/ai-descriptions.ts');
 
+test('Polish input needs neither AI credentials nor provider calls when target is Polish', async () => {
+  const fetcher = (async () => { throw new Error('Unexpected AI request'); }) as typeof fetch;
+  for (const text of ['Dzień dobry, kiedy dotrze przesyłka?', 'Dzien dobry, kiedy bedzie dostawa?', 'Dziękuję!']) {
+    assert.deepEqual(await ai.translateMessageText({ text, target: 'pl' }, null, fetcher), { text, sourceLanguage: 'pl' });
+  }
+  await assert.rejects(() => ai.translateMessageText({ text: 'Dziękuję!', target: 'en' }, null, fetcher), /Email responder/);
+});
+
 test('reply patterns persist, validate, and enter drafts but never translations', async () => {
   const scope = 'reply-patterns';
   const examples = [{ topic: 'Faktura', reply: 'Proszę podać dane do faktury na biuro@example.com.' }];

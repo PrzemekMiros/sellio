@@ -1,5 +1,36 @@
 import { test, expect } from '@playwright/test';
 
+test('live Allegro skips translation API for Polish messages and language detection', async ({ page }) => {
+  await page.route('**/src/components/AllegroMessages.tsx*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll('isLocalPreview()', 'false').replace('useState(initialPreview)', 'useState(false)').replace('setPreview(initialPreview || false)', 'setPreview(false)') });
+  });
+  await page.route('**/src/lib/auth.ts*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('async function authenticatedFetch(url, init = {}) {', 'async function authenticatedFetch(url, init = {}) { return fetch(url, init);') });
+  });
+  const translations: string[] = [];
+  const texts = ['Dzień dobry, kiedy dotrze przesyłka?', 'Dzien dobry, kiedy bedzie dostawa?', 'Dziękuję!'];
+  await page.route('**/v1/admin/**', route => {
+    const url = route.request().url();
+    if (url.includes('/message-translations')) {
+      translations.push(route.request().postDataJSON().text);
+      return route.fulfill({ status: 409, json: { error: 'AI is not configured' } });
+    }
+    if (url.includes('/messages?')) return route.fulfill({ json: { messages: texts.map((text, index) => ({ id: `m${index}`, text, author: { login: 'buyer' }, createdAt: `2026-12-18T10:0${index}:00Z` })) } });
+    if (url.includes('/messaging/threads')) return route.fulfill({ json: { threads: [{ id: 't1', interlocutor: { login: 'buyer' }, read: true }] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto('/admin/wiadomosci/allegro');
+  await expect(page.locator('.am-message')).toHaveCount(3);
+  await expect(page.locator('.am-message-languages')).toHaveCount(3);
+  for (const text of texts) await expect(page.locator('.am-history')).toContainText(text);
+  await page.locator('#am-reply').fill('Tak, zamówienie wyślemy dzisiaj.');
+  await expect(page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true })).toBeEnabled();
+  await expect(page.locator('.am-translation-status, .am-translation-error, .am-reply-translation')).toHaveCount(0);
+  expect(translations).toEqual([]);
+});
+
 for (const channel of ['allegro', 'ebay']) {
   test(`${channel}: Hungarian replies translate, persist the language and display the incoming language`, async ({ page }) => {
     await page.goto(`/demo/wiadomosci/${channel}`);

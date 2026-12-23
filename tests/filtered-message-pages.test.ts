@@ -52,3 +52,16 @@ test('cancelled background counting stops status checks and a later retry succee
   assert.equal(await read.countPages(() => false), 1);
   assert.equal(checks, 1);
 });
+
+test('parallel status checks are bounded and preserve provider order', async () => {
+  let active = 0, maximum = 0;
+  const items = Array.from({ length: 10 }, (_, index) => ({ id: String(index) }));
+  const read = createFilteredMessagePager(20, async () => ({ items, nextOffset: 10, hasMore: false }), async item => {
+    maximum = Math.max(maximum, ++active);
+    await new Promise(resolve => setTimeout(resolve, (10 - Number(item.id)) * 2));
+    active--;
+    return true;
+  }, 3);
+  assert.deepEqual((await read(0)).threads, items);
+  assert.equal(maximum, 3);
+});

@@ -2873,6 +2873,55 @@ body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"
 
 /* Message-specific motion, scrollbars and sanitized email typography.
    Screen layout lives in the Tailwind slots beside the components. */
+.am-channel-actions .ant-btn {
+  height: 38px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.am-channel-actions .ant-btn-icon-only { width: 38px; }
+.am-channel-actions > .ant-btn-color-primary { color: var(--text); }
+:root .am-channel-actions > .ant-btn.am-select-conversation:hover:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+:root .am-channel-actions > .ant-btn.am-select-conversation:active:not(:disabled) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, var(--surface));
+}
+.am-conversation-controls {
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 3%, var(--surface));
+}
+.am-channel-actions .am-conversation-controls .ant-btn {
+  width: 34px;
+  height: 32px;
+  border-radius: 6px;
+}
+.am-conversation-controls .ant-btn:last-child {
+  margin-left: 4px;
+  border-left: 1px solid var(--border);
+}
+@media (max-width: 480px) {
+  .am-channel-actions.ant-flex {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .am-channel-actions .am-channel-navigation {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+.am-thread-status[data-status="pending"] { color: #cf1322; }
+.am-thread-status[data-status="replied"] { color: #15803d; }
+:root[data-theme="dark"] .am-thread-status[data-status="pending"] { color: #ff7875; }
+:root[data-theme="dark"] .am-thread-status[data-status="replied"] { color: #73d13d; }
+
 .am-conversations-overlay .am-drawer-slide-appear,
 .am-conversations-overlay .am-drawer-slide-enter { transform:translate3d(100%,0,0); }
 .am-conversations-overlay .am-drawer-slide-appear-active,
@@ -2886,7 +2935,10 @@ body.admin-panel .ant-btn:is([data-filter-selected="true"], [aria-pressed="true"
   .am-conversations-overlay .am-drawer-slide-leave-active { will-change: transform; animation: am-conversations-out .24s cubic-bezier(.4,0,.2,1) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .am-conversations-overlay .ant-drawer-content-wrapper { animation: none !important; transform: none !important; }
+  /* Keep the requested slide, shortened without any extra effects. */
+  .am-conversations-overlay .am-drawer-slide-appear-active,
+  .am-conversations-overlay .am-drawer-slide-enter-active { animation: am-conversations-in .18s ease-out both; }
+  .am-conversations-overlay .am-drawer-slide-leave-active { animation: am-conversations-out .18s ease-in both; }
   .am-conversations-overlay .ant-drawer-mask { animation: none !important; transition: none !important; }
 }
 @keyframes am-conversations-in { from { transform: translate3d(100%,0,0); } to { transform: translate3d(0,0,0); } }

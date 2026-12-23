@@ -1,5 +1,36 @@
 import { test, expect } from '@playwright/test';
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`drawer moves through intermediate positions (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/demo/wiadomosci/allegro');
+    await expect(page.locator('#am-reply')).toBeEnabled();
+    const sample = async (opening: boolean) => page.evaluate(async (opening) => {
+      const positions: number[] = [];
+      if (opening) Array.from(document.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Wybierz rozmowę')!.click();
+      else (document.querySelector('.am-conversations-overlay .ant-drawer-close') as HTMLElement).click();
+      const start = performance.now();
+      while (performance.now() - start < 650) {
+        await new Promise(requestAnimationFrame);
+        const panel = document.querySelector('.am-conversations-overlay .ant-drawer-content-wrapper');
+        if (panel && getComputedStyle(panel).display !== 'none') {
+          positions.push(panel.getBoundingClientRect().x);
+        }
+      }
+      return positions;
+    }, opening);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      for (const opening of [true, false]) {
+        const positions = await sample(opening);
+        const edge = page.viewportSize()!.width - 520;
+        const intermediate = positions.filter(x => x > edge + 2 && x < edge + 518);
+        expect(intermediate.length).toBeGreaterThan(2);
+        await expect(page.getByRole('dialog', { name: 'Rozmowy', exact: true })).toBeVisible({ visible: opening });
+      }
+    }
+  });
+}
+
 test('conversation drawer preserves drafts when switching conversations and filters', async ({page}) => {
   await page.goto('/demo/wiadomosci/allegro');
   const reply = page.locator('#am-reply');
@@ -24,10 +55,17 @@ for (const channel of ['allegro', 'ebay']) {
   test(`${channel}: reply filter uses reply status, search and responsive drawer`, async ({page}) => {
     await page.goto(`/demo/wiadomosci/${channel}`);
     await expect(page.locator(channel === 'allegro' ? '#am-reply' : '#ebay-reply')).toBeEnabled();
+    // Both fixtures have three unread conversations, but four requiring replies.
+    const channelBadge = page.locator(`.ant-tabs-tab[data-node-key="${channel}"] .ant-badge-count`);
+    await expect(channelBadge).toHaveAttribute('title', '4');
     await page.getByRole('button', {name:'Wybierz rozmowę',exact:true}).click();
     const drawer = page.getByRole('dialog', {name:'Rozmowy',exact:true});
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveCSS('width','520px');
+    const firstThread = drawer.locator('.am-thread').first();
+    await expect(firstThread.locator('time')).toHaveAttribute('datetime', /^2026-12-18T/);
+    await expect(firstThread.locator('time')).toContainText('18.12.2026');
+    await expect(firstThread.locator('.am-thread-preview')).not.toBeEmpty();
     await drawer.evaluate(element => {
       (window as any).filterChangeColors = [];
       element.addEventListener('change', event => {
@@ -38,28 +76,34 @@ for (const channel of ['allegro', 'ebay']) {
         }
       });
     });
+    const expectedFilterColors: string[] = [];
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      const textColor = await drawer.locator('.am-thread strong').first().evaluate(element => getComputedStyle(element).color);
       for (const index of [1, 2, 0]) {
         const option = drawer.locator('.ant-segmented-item').nth(index);
         await option.click();
         await expect(option).toHaveClass(/ant-segmented-item-selected/);
         await option.hover();
-        await expect(option.locator('.ant-segmented-item-label')).toHaveCSS('color', 'rgb(255, 255, 255)');
+        await expect(option.locator('.ant-segmented-item-label')).toHaveCSS('color', textColor);
+        expectedFilterColors.push(textColor);
       }
       await drawer.screenshot({path:`test-results/${channel}-drawer-${theme}.png`});
     }
-    expect(await page.evaluate(() => (window as any).filterChangeColors)).toEqual(Array(6).fill('rgb(255, 255, 255)'));
+    expect(await page.evaluate(() => (window as any).filterChangeColors)).toEqual(expectedFilterColors);
     await page.evaluate(() => document.documentElement.dataset.theme = 'light');
     await expect(drawer.getByRole('radio',{name:'Szkice',exact:true})).toHaveCount(0);
-    await expect(drawer.locator('.am-thread')).toHaveCount(channel === 'allegro' ? 4 : 5);
+    await expect(drawer.locator('.am-thread')).toHaveCount(6);
+    await expect(drawer.locator('.am-thread-status').filter({ hasText: 'Odpowiedziano' })).toHaveCount(2);
     await drawer.getByText('Odpowiedz',{exact:true}).click();
     await expect(drawer.locator('.am-thread')).toHaveCount(4);
+    await expect(channelBadge).toHaveAttribute('title', '4');
     // Read messages can still require a reply; the two filters are independent.
     await expect(drawer.getByRole('button',{name: channel === 'allegro' ? /kasia_85/ : /anna_garden_pl/})).toBeVisible();
     const search = drawer.getByRole('textbox',{name:/Szukaj rozmówcy/});
     await search.fill(channel === 'allegro' ? 'alex_uk' : 'garden_fan_uk');
     await expect(drawer.locator('.am-thread')).toHaveCount(1);
+    await expect(channelBadge).toHaveAttribute('title', '4');
     await search.fill('');
     await drawer.screenshot({path:`test-results/${channel}-drawer-desktop.png`});
     await page.setViewportSize({width:320,height:800});
@@ -75,6 +119,8 @@ for (const channel of ['allegro', 'ebay']) {
 test('reply disappears from reply filter after sending; drawer animates and respects reduced motion', async ({page}) => {
   await page.goto('/demo/wiadomosci/allegro');
   await expect(page.locator('#am-reply')).toBeEnabled();
+  const channelBadge = page.locator('.ant-tabs-tab[data-node-key="allegro"] .ant-badge-count');
+  await expect(channelBadge).toHaveAttribute('title', '4');
   await page.evaluate(() => {
     (window as any).drawerAnimations = [];
     document.addEventListener('animationstart', event => {
@@ -92,6 +138,7 @@ test('reply disappears from reply filter after sending; drawer animates and resp
   await page.locator('#am-reply').fill('Tak, zamówienie wyślemy dzisiaj.');
   await page.getByRole('button',{name:'Dodaj odpowiedź w demo',exact:true}).click();
   await expect(page.locator('#am-reply')).toHaveValue('');
+  await expect(channelBadge).toHaveAttribute('title', '3');
   await open.click();
   await expect(drawer.getByRole('radio',{name:'Odpowiedz',exact:true})).toBeChecked();
   await expect(drawer.locator('.am-thread')).toHaveCount(3);
@@ -105,5 +152,5 @@ test('reply disappears from reply filter after sending; drawer animates and resp
   await open.click();
   await expect(drawer).toBeVisible();
   await expect(drawer.locator('..')).toHaveCSS('animation-name','none');
-  expect(await page.evaluate(() => (window as any).drawerAnimations)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).drawerAnimations)).toEqual(['am-conversations-in']);
 });

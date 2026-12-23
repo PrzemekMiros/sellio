@@ -3,6 +3,7 @@ export function createFilteredMessagePager<T extends { id: string }>(
   size: number,
   fetchPage: (offset: number) => Promise<{ items: T[]; nextOffset: number; hasMore: boolean }>,
   matches: (item: T) => Promise<boolean>,
+  concurrency = 1,
 ) {
   type Cursor = { offset: number; buffer: T[]; more: boolean; seen: Set<string> };
   const starts = new Map<number, Cursor>([[0, { offset: 0, buffer: [], more: true, seen: new Set() }]]);
@@ -18,11 +19,16 @@ export function createFilteredMessagePager<T extends { id: string }>(
       if (cancelled()) throw new Error('Liczenie stron przerwane.');
       const batch = await fetchPage(cursor.offset);
       if (batch.hasMore && batch.nextOffset <= cursor.offset) throw new Error('Nieprawidłowa paginacja rozmów.');
-      for (const item of batch.items) {
+      for (let index = 0; index < batch.items.length; index += concurrency) {
         if (cancelled()) throw new Error('Liczenie stron przerwane.');
-        if (cursor.seen.has(item.id)) continue;
-        cursor.seen.add(item.id);
-        if (await matches(item)) cursor.buffer.push(item);
+        const group = batch.items.slice(index, index + concurrency).filter(item => {
+          if (cursor.seen.has(item.id)) return false;
+          cursor.seen.add(item.id);
+          return true;
+        });
+        const selected = await Promise.all(group.map(matches));
+        if (cancelled()) throw new Error('Liczenie stron przerwane.');
+        group.forEach((item, index) => { if (selected[index]) cursor.buffer.push(item); });
       }
       cursor.offset = batch.nextOffset;
       cursor.more = batch.hasMore;

@@ -1,4 +1,5 @@
 import { validateResponderExamples } from '../../src/lib/responder-examples.mjs';
+import { isPolishMessage } from '../../src/lib/polish-message.mjs';
 import { getStore } from './app-store.ts';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 
@@ -258,6 +259,7 @@ export async function translateMessage(scope: string, input: Record<string, unkn
 /** Server-only translation shared by the authenticated API and localhost development. */
 export async function translateMessageText(input: Record<string, unknown>, record: { apiKey: string; model: string } | null, fetcher: typeof fetch = fetch) {
   if (!input || typeof input.text !== 'string' || !input.text.trim() || input.text.length > 10_000 || !['pl', 'en', 'de', 'fr', 'it', 'hu', 'es'].includes(String(input.target))) throw new AIError('Podaj tekst do 10 000 znaków i język polski, angielski, niemiecki, francuski, włoski, węgierski lub hiszpański.', 422);
+  if (input.target === 'pl' && isPolishMessage(input.text)) return { text: input.text, sourceLanguage: 'pl' as const };
   if (!record?.apiKey || !record.model) throw new AIError('Skonfiguruj klucz API i model w Ustawienia → Email responder, aby korzystać z tłumaczeń.', 409);
   // Protect literal identifiers, URLs, email addresses and numbers instead of trusting a prompt alone.
   if (input.text.includes('__KEEP_')) throw new AIError('Tekst zawiera zarezerwowany znacznik tłumaczenia.', 422);
