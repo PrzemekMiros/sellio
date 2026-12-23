@@ -14,6 +14,7 @@ import { messageNeedsReply } from '../lib/message-reply-status';
 import { createMessageListCache } from '../lib/message-list-cache';
 import { createFilteredMessagePager } from '../lib/filtered-message-pages';
 import { messageRequest } from '../lib/message-attachments';
+import AllegroAttachment from './messages/AllegroAttachment';
 import MessageAttachments from './messages/MessageAttachments';
 import MessageCommerceContext from './messages/MessageCommerceContext';
 import TranslatedMessage from './messages/TranslatedMessage';
@@ -21,7 +22,7 @@ import { LanguageControls, ReplyTranslation } from './messages/TranslationContro
 import { replyTemplates } from './messages/reply-templates';
 
 type Thread = { id: string; conversationOffset?: number; title?: string; latestMessageId?: string; lastMessageDateTime?: string; lastMessageText?: string; needsReply?: boolean; interlocutor: { login: string }; read: boolean };
-type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string }[] };
+type Message = { id: string; text: string; createdAt: string; author: { login?: string }; attachments?: { fileName: string; url?: string; status?: string }[] };
 const demoThreads: Thread[] = [
   { id: 'demo-1', interlocutor: { login: 'anna_kowalska' }, read: false },
   { id: 'demo-2', interlocutor: { login: 'marek_nowak' }, read: false },
@@ -462,7 +463,7 @@ export default function AllegroMessages({ initialPreview = false, marketplace = 
           {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
           {chronological.map((message, index) => <Fragment key={message.id}>
             {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className={`am-day ${messageLayout["am-day"]} flex items-center gap-4 shrink-0`}><span>{dayLabel(message.createdAt)}</span></div>}
-            <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
+            <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => !isEbay && !preview ? <AllegroAttachment key={attachment.url || index} {...attachment} /> : <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
           </Fragment>)}
           {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
         </div>

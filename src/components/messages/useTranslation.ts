@@ -1,7 +1,8 @@
+import { messageLanguages, type MessageLanguage } from '../../lib/message-languages';
 import { useEffect, useMemo, useState } from 'react';
 import { createTranslator, type Translation, replyLanguageLabels } from './translation';
 
-export type LanguageMode = 'auto' | 'en' | 'de' | 'fr' | 'it' | 'hu' | 'es' | 'pl' | 'original';
+export type LanguageMode = 'auto' | MessageLanguage | 'original';
 type Reply = { source: string; text: string };
 
 export function useTranslation({ threadId, marketplace, demo, source, latestBuyerText }: {
@@ -19,7 +20,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
     if (!threadId) return;
     try {
       const value = localStorage.getItem(key);
-      if (value && ['auto', 'en', 'de', 'fr', 'it', 'hu', 'es', 'pl', 'original'].includes(value)) setPreferences(previous => ({ ...previous, [key]: value as LanguageMode }));
+      if (value && ['auto', ...messageLanguages, 'original'].includes(value)) setPreferences(previous => ({ ...previous, [key]: value as LanguageMode }));
     } catch { /* The preference still works in memory. */ }
   }, [key, threadId]);
   const setMode = (value: LanguageMode) => {
@@ -35,7 +36,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
   }, [latestBuyerText, mode, translate, retry]);
   const currentDetection = detected?.source === latestBuyerText ? detected : undefined;
   const language = mode === 'auto' ? currentDetection?.result?.sourceLanguage : mode;
-  const targetLanguage = language === 'en' || language === 'de' || language === 'fr' || language === 'it' || language === 'hu' || language === 'es' ? language : undefined;
+  const targetLanguage = language && language !== 'pl' && language !== 'original' && language !== 'other' ? language : undefined;
   const needsTranslation = !!targetLanguage;
   const targetLabel = targetLanguage ? replyLanguageLabels[targetLanguage] : '';
   const replyKey = `${key}:${targetLanguage || 'original'}`;

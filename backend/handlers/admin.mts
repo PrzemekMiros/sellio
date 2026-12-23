@@ -1,7 +1,7 @@
 import { productSyncEnabled, saveProductSync, productSyncMessage, type SyncProvider } from '../lib/product-sync.ts';
 import { allegroCommerceContext, MessageContextError } from '../lib/message-commerce-context.ts';
 import { getStore } from '../lib/app-store.ts';
-import { uploadProductImage } from '../lib/product-media.ts';
+import { imageExtension, uploadProductImage } from '../lib/product-media.ts';
 import { productUpdate } from '../lib/product-update.ts';
 import { databaseRequest } from '../lib/database-store.ts';
 import { resolveTenant, TenantError } from '../lib/tenant-context.ts';
@@ -454,6 +454,35 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await allegroMessageRecipient(service, accountId, url.searchParams.get('orderId') || ''));
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się pobrać kupującego.' }, error instanceof AllegroError ? error.status : 502); }
+  }
+  const attachment = url.pathname.match(/^\/v1\/admin\/allegro\/messaging\/message-attachments\/([a-zA-Z0-9_-]{1,200})$/);
+  if (attachment) {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const owner = await resolveSharedAccountId(service, user.id, getMembers);
+      const response = await service.api(owner, '/messaging/message-attachments/' + attachment[1], { headers: { Accept: '*/*' } });
+      if (!response.ok || !response.body) return json({ error: 'Allegro nie udostępniło zdjęcia.' }, response.status === 404 ? 404 : 502);
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 10 * 1024 * 1024) {
+          await reader.cancel();
+          return json({ error: 'Zdjęcie przekracza limit podglądu 10 MB.' }, 413);
+        }
+        chunks.push(value);
+      }
+      const bytes = Buffer.concat(chunks);
+      const type = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].find(type => imageExtension(bytes, type));
+      if (!type) return json({ error: 'Nieobsługiwany format zdjęcia.' }, 415);
+      return new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+    } catch {
+      return json({ error: 'Nie udało się pobrać zdjęcia z Allegro.' }, 502);
+    }
   }
   if (url.pathname === '/v1/admin/allegro/messaging/messages') {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);

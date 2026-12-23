@@ -1,5 +1,8 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { replyLanguages } from '../src/lib/message-languages.ts';
+import { isPolishMessage } from '../src/lib/polish-message.mjs';
+import { replyTemplates } from '../src/components/messages/reply-templates.ts';
 
 const records = new Map<string, unknown>();
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({ get: async (key: string) => records.get(key) || null, setJSON: async (key: string, value: unknown) => { records.set(key, value); } }) } });
@@ -113,18 +116,31 @@ test('translation preserves identifiers and uses responder credentials without b
   assert.equal(translated.text, 'Order AB-123 costs 49,99 EUR. Link: https://example.test/AB-123');
   await assert.rejects(() => ai.translateMessage(scope, { text: original, target: 'en' }, (async () => Response.json({ output_text: JSON.stringify({ text: 'Changed number 99', sourceLanguage: 'pl' }) })) as typeof fetch), /identyfikator/);
   await assert.rejects(() => ai.translateMessage(scope, { text: 'a'.repeat(10001), target: 'en' }), /10 000/);
-  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pt' }), /francuski/);
+  await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'invalid' },
+    (async () => { throw new Error('Unsupported language reached the provider'); }) as typeof fetch), /obsługiwany język/);
   await assert.rejects(() => ai.translateMessage('unconfigured', { text: 'Hello', target: 'pl' }), /Email responder/);
   await assert.rejects(() => ai.translateMessage(scope, { text: 'Hello', target: 'pl' }, (async () => Response.json({ status: 'incomplete', output_text: JSON.stringify({ text: 'Dzień dobry', sourceLanguage: 'en' }) })) as typeof fetch), /pełnego/);
 });
 
-test('translation accepts German, French, Italian, Hungarian and Spanish as source and target languages', async () => {
+test('every demo reply has a distinct translation that bypasses the Polish shortcut', () => {
+  const seen = new Set<string>();
+  for (const template of replyTemplates) {
+    for (const code of replyLanguages) {
+      const text = template.translations[code].trim();
+      assert.ok(text && !seen.has(text), template.id + ' ' + code);
+      assert.equal(isPolishMessage(text), false, template.id + ' ' + code);
+      seen.add(text);
+    }
+  }
+});
+
+test('translation accepts all supported reply languages as source and target languages', async () => {
   const scope = 'multilingual-test';
   await ai.saveMessageResponderSettings(scope, { apiKey: 'test-translation-key-1234567', model: 'translation-model' });
-  for (const language of ['de', 'fr', 'it', 'hu', 'es']) {
+  for (const language of ['en', 'cs', 'de', 'fr', 'it', 'hu', 'es', 'sk', 'ro', 'nl', 'uk', 'bg', 'lt', 'sv', 'pt']) {
     for (const target of ['pl', language]) {
       const sourceLanguage = target === 'pl' ? language : 'pl';
-      const result = await ai.translateMessage(scope, { text: 'Example', target }, (async (_url, init) => {
+      const result = await ai.translateMessage(scope, { text: sourceLanguage === 'cs' ? 'Dobrý den, kdy bude objednávka na adrese?' : 'Example', target }, (async (_url, init) => {
         const body = JSON.parse(String(init?.body));
         assert.equal(JSON.parse(body.input).target, target);
         assert.ok(body.text.format.schema.properties.sourceLanguage.enum.includes(language));

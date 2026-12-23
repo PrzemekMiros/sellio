@@ -1,12 +1,22 @@
+import { replyLanguages, sourceLanguages, type MessageLanguage, type SourceLanguage } from '../../lib/message-languages';
 import { authenticatedFetch } from '../../lib/auth';
 import { isPolishMessage } from '../../lib/polish-message.mjs';
 import { isLocalAIEnvironment } from '../../lib/local-ai';
 import { replyTemplates } from './reply-templates';
 
-export type Translation = { text: string; sourceLanguage: 'pl' | 'en' | 'de' | 'fr' | 'it' | 'hu' | 'es' | 'other' };
-export type Translate = (text: string, target: 'pl' | 'en' | 'de' | 'fr' | 'it' | 'hu' | 'es') => Promise<Translation>;
+export type Translation = { text: string; sourceLanguage: SourceLanguage };
+export type Translate = (text: string, target: MessageLanguage) => Promise<Translation>;
 export const demoPolishReply = replyTemplates[0].text;
-export const replyLanguageLabels = { en: 'po angielsku', de: 'po niemiecku', fr: 'po francusku', it: 'po włosku', hu: 'po węgiersku', es: 'po hiszpańsku' };
+export const replyLanguageLabels = { en: 'po angielsku', cs: 'po czesku', de: 'po niemiecku', fr: 'po francusku', it: 'po włosku', hu: 'po węgiersku', es: 'po hiszpańsku',
+  sk: 'po słowacku',
+  ro: 'po rumuńsku',
+  nl: 'po niderlandzku',
+  uk: 'po ukraińsku',
+  bg: 'po bułgarsku',
+  lt: 'po litewsku',
+  sv: 'po szwedzku',
+  pt: 'po portugalsku',
+};
 const demoReplies = replyTemplates[0].translations;
 const examples: Record<string, string> = {
   [demoReplies.de]: demoPolishReply,
@@ -44,7 +54,7 @@ export function createTranslator(demo: boolean): Translate {
         const template = replyTemplates.find(item => item.text === text.trim());
         if (target !== 'pl' && template) return { text: template.translations[target], sourceLanguage: 'pl' };
         if (target === 'pl') {
-          for (const item of replyTemplates) for (const language of ['en', 'de', 'fr', 'it', 'hu', 'es'] as const) {
+          for (const item of replyTemplates) for (const language of replyLanguages) {
             if (item.translations[language] === text.trim()) return { text: item.text, sourceLanguage: language };
           }
         }
@@ -57,7 +67,7 @@ export function createTranslator(demo: boolean): Translate {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, target }), signal: AbortSignal.timeout(35000),
       }));
       const data = await response.json().catch(() => null);
-      if (!response.ok || typeof data?.text !== 'string' || !data.text.trim() || !['pl', 'en', 'de', 'fr', 'it', 'hu', 'es', 'other'].includes(data.sourceLanguage)) throw new Error(data?.error || 'Nie udało się przetłumaczyć wiadomości. Spróbuj ponownie.');
+      if (!response.ok || typeof data?.text !== 'string' || !data.text.trim() || !sourceLanguages.includes(data.sourceLanguage)) throw new Error(data?.error || 'Nie udało się przetłumaczyć wiadomości. Spróbuj ponownie.');
       return data;
     })();
     cache.set(key, request);

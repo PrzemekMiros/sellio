@@ -313,6 +313,26 @@ test('eBay message reads require authentication, tenant access and the resolved 
   } finally { statusMock.mock.restore(); pageMock.mock.restore(); replyMock.mock.restore(); }
 });
 
+test('Allegro attachment preview uses the shared account and checks the image bytes', async () => {
+  const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
+  const bytes = Uint8Array.of(255, 216, 255, 224);
+  const apiMock = mock.method(AllegroOAuth.prototype, 'api', async (owner: string, path: string, init: RequestInit) => {
+    assert.equal(owner, 'owner-1');
+    assert.equal(new Headers(init.headers).get('accept'), '*/*');
+    if (path === '/messaging/message-attachments/photo-1') return new Response(bytes);
+    return new Response('<html>', { headers: { 'Content-Type': 'image/jpeg' } });
+  });
+  try {
+    const request = (id: string) => new Request('https://panel.example.com/v1/admin/allegro/messaging/message-attachments/' + id, { headers: { authorization: 'Bearer fixture' } });
+    const result = await handler(request('photo-1'));
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('content-type'), 'image/jpeg');
+    assert.match(result.headers.get('cache-control')!, /no-store/);
+    assert.deepEqual(new Uint8Array(await result.arrayBuffer()), bytes);
+    assert.equal((await handler(request('invalid'))).status, 415);
+  } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
+});
+
 test('Allegro message pagination accepts later offsets and rejects unsafe page numbers', async () => {
   const statusMock = mock.method(AllegroOAuth.prototype, 'status', async () => ({ configured: true, connected: true, account: null }));
   const calls: unknown[] = [];

@@ -32,21 +32,37 @@ test('live Allegro skips translation API for Polish messages and language detect
 });
 
 for (const channel of ['allegro', 'ebay']) {
-  test(`${channel}: Hungarian replies translate, persist the language and display the incoming language`, async ({ page }) => {
+  for (const [label, adverb, greeting, flag] of [
+    ['Węgierski', 'po węgiersku', 'Köszönöm az üzenetét'],
+    ['Słowacki', 'po słowacku', 'Ďakujem za správu', 'sk'],
+    ['Rumuński', 'po rumuńsku', 'Vă mulțumesc pentru mesaj', 'ro'],
+    ['Niderlandzki', 'po niderlandzku', 'Bedankt voor uw bericht', 'nl'],
+    ['Ukraiński', 'po ukraińsku', 'Дякую за повідомлення', 'ua'],
+    ['Bułgarski', 'po bułgarsku', 'Благодаря за съобщението', 'bg'],
+    ['Litewski', 'po litewsku', 'Dėkoju už žinutę', 'lt'],
+    ['Szwedzki', 'po szwedzku', 'Tack för ditt meddelande', 'se'],
+    ['Portugalski', 'po portugalsku', 'Agradeço a sua mensagem', 'pt'],
+    ['Czeski', 'po czesku', 'Děkuji za zprávu'],
+  ]) test(`${channel}: ${label} replies translate, persist the language and display the incoming language`, async ({ page }) => {
     await page.goto(`/demo/wiadomosci/${channel}`);
     await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
-    await page.getByRole('option', { name: 'Węgierski · piszę po polsku', exact: true }).click();
+    await page.getByRole('option', { name: `${label} · piszę po polsku`, exact: true }).click();
     await page.getByRole('button', { name: 'Wstaw', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: /^Sprawdzenie informacji/ }).click();
-    await expect(page.getByRole('textbox', { name: 'Odpowiedź po węgiersku do wysłania' })).toHaveValue(/Köszönöm az üzenetét/);
-    await page.getByRole('button', { name: 'Dodaj po węgiersku w demo', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: `Odpowiedź ${adverb} do wysłania` })).toHaveValue(new RegExp(greeting));
+    await page.getByRole('button', { name: `Dodaj ${adverb} w demo`, exact: true }).click();
     const sent = page.locator('.am-message-own').last();
     await expect(sent).toContainText('Dziękuję za wiadomość');
-    await expect(sent.locator('[title="Język: Węgierski"]')).toBeVisible();
+    await expect(sent.locator(`[title="Język: ${label}"]`)).toBeVisible();
+    if (flag) {
+      const image = sent.locator(`img[src="/images/message-flags/${flag}.svg"]`);
+      await expect(image).toBeVisible();
+      await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
     await sent.getByRole('button', { name: 'Pokaż oryginał' }).click();
-    await expect(sent).toContainText('Köszönöm az üzenetét');
+    await expect(sent).toContainText(greeting);
     await page.reload();
-    await expect(page.locator('.am-language-controls .ant-select-selection-item')).toHaveText('Węgierski · piszę po polsku');
+    await expect(page.locator('.am-language-controls .ant-select-selection-item')).toHaveText(`${label} · piszę po polsku`);
   });
 }
 

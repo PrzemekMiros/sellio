@@ -62,6 +62,9 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
   const threads = Array.from({ length: 65 }, (_, i) => ({ id: `t${i + 1}`, interlocutor: { login: `klient_${String(i + 1).padStart(3, '0')}` }, read: false }));
   const offsets: Record<string, number[]> = {};
+  const photo = await page.screenshot({ type: 'jpeg', clip: { x: 0, y: 0, width: 32, height: 24 } });
+  let downloads = 0;
+  const fileName = 'IMAGE 2026-12-23 13:48:44.jpeg';
   const errors: string[] = [];
   let failHistory = true;
   let failList = false;
@@ -81,7 +84,13 @@ test('Allegro paginates conversations and history on demand and preserves drafts
       }
       if (id === 't65' && offset === 20 && failHistory) { failHistory = false; return route.fulfill({ status: 503, json: { error: 'Nie udało się odczytać całej historii.' } }); }
       const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
+      if (id === 't1') Object.assign(messages[0], { attachments: [{ fileName, status: 'SAFE', url: 'https://upload.allegro.pl/message-center/message-attachments/photo-1 ' }] });
       return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
+    }
+    if (url.pathname === '/v1/admin/allegro/messaging/message-attachments/photo-1') {
+      expect(request.headers().authorization).toBe(`Bearer ${token}`);
+      downloads++;
+      return route.fulfill({ contentType: 'image/jpeg', body: photo });
     }
     if (url.pathname.endsWith('/messaging-context')) return route.fulfill({ json: { products: [], orders: [], warnings: [], nextOffset: null, scope: 'No purchases in this fixture.' } });
     if (url.pathname === '/v1/admin/ai/message-translations') {
@@ -97,6 +106,13 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   await expect(page.locator('.am-message')).toHaveCount(20);
   expect(offsets.threads[0]).toBe(0);
   expect(offsets.t1).toEqual([0]);
+  expect(downloads).toBe(0);
+  await page.getByRole('button', { name: fileName }).click();
+  const preview = page.getByRole('dialog', { name: fileName });
+  await expect(preview.getByRole('img', { name: fileName })).toHaveJSProperty('naturalWidth', 32);
+  expect(downloads).toBe(1);
+  await preview.getByRole('button', { name: 'Close' }).click();
+  await expect(preview).toBeHidden();
   await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toBeVisible();
   await page.locator('#am-reply').fill('Niedokończona odpowiedź');
   await expect(page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true })).toBeEnabled();
