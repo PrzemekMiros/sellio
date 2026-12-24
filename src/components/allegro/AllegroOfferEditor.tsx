@@ -12,7 +12,7 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { DeleteOutlined, SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@ant-design/icons";
 import { authenticatedFetch } from "../../lib/auth";
 import { useRef } from "react";
 import { parameterField, parameterRequired, type AllegroDraft } from "../../lib/allegro-drafts";
@@ -29,7 +29,6 @@ export interface EditorState {
   templateError: string;
   settings: Record<string, { id: string; name: string }[]> | null;
   change: (draft: AllegroDraft) => void;
-  remove: (draft: AllegroDraft) => void;
 }
 const grid = "grid min-w-0 grid-cols-1 gap-x-5 md:grid-cols-2 xl:grid-cols-3";
 const fieldHelp: Partial<Record<keyof AllegroDraft, string>> = {
@@ -249,7 +248,7 @@ function Offer({
     >
       <Card styles={{ body: { padding: 20 } }}>
         <Form layout="vertical" disabled={busy} component="div">
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_140px_160px_auto]">
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_140px_160px]">
             <div className="flex min-w-0 items-center gap-3">
               {product?.images?.[0]?.url && (
                 <img
@@ -290,14 +289,6 @@ function Offer({
               />,
             )}
             {input("price", "Cena (PLN)")}
-            <Button
-              danger
-              type="text"
-              icon={<DeleteOutlined />}
-              onClick={() => state.remove(draft)}
-            >
-              Usuń
-            </Button>
           </div>
           <Collapse
             activeKey={expanded}

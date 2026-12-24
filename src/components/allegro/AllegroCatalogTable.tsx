@@ -1,9 +1,10 @@
 import { tableSkeleton } from '../ui/table-skeleton';
 import AllegroListingSettings from './AllegroListingSettings';
 import { tableHeaderRow } from '../ui/table-layout';
-import CatalogPagination from '../ui/CatalogPagination';
+import ListToolbar from '../ui/ListToolbar';
+import ListPagination from '../ui/ListPagination';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Select, Tag } from 'antd';
+import { Button, Tag } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { tableSkeletonRowCount } from '../../lib/table-skeleton';
@@ -54,19 +55,16 @@ export default function AllegroCatalogTable() {
   const dataSource = loadingRows ? skeletonRows.map(row => ({ id: row.id } as AllegroCatalogRow)) : state.rows;
   return <AdminAntProvider>
     <AllegroListingSettings />
-    <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-3 py-2 text-[.8rem]">
+    <ListToolbar>
       <span className="text-[var(--muted)]" role="status">{state.selected.length} zaznaczonych</span>
-      <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-        <strong className="whitespace-nowrap">{loadingRows ? '—' : state.total} produktów</strong>
-        <label htmlFor="allegro-page-size" className="text-[var(--muted)]">Na stronę</label>
-        <Select id="allegro-page-size" aria-label="rozmiar strony" className="!h-9 !w-20" disabled={locked} value={state.pageSize} options={[25,50,100].map(value => ({ value, label: String(value) }))} onChange={size => {
+      <ListPagination id="allegro-page-size" unit="produktów" total={loadingRows ? '—' : state.total}
+        page={state.page} pageSize={state.pageSize} sizes={[25, 50, 100]} disabled={locked} hasNext={state.page * state.pageSize < state.total}
+        onSize={size => {
           const field = document.querySelector<HTMLSelectElement>('[data-allegro-listing] [data-page-size]');
           if (field) { field.value = String(size); field.dispatchEvent(new Event('change', { bubbles: true })); }
-        }} />
-        <CatalogPagination current={state.page} pageSize={state.pageSize} total={state.total} disabled={locked}
-          onChange={page => window.dispatchEvent(new CustomEvent('allegro:table-page', { detail: { page } }))} />
-      </div>
-    </div>
+        }}
+        onPage={page => window.dispatchEvent(new CustomEvent('allegro:table-page', { detail: { page } }))} />
+    </ListToolbar>
     <div aria-busy={loadingRows} data-allegro-table className={`al-catalog-table relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
     <ProTable<AllegroCatalogRow> onHeaderRow={tableHeaderRow} components={{ body: { wrapper: (props: any) => <tbody {...props} data-products /> } }} columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })) : columns} dataSource={dataSource} rowKey="id" search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }} options={false} toolBarRender={false} pagination={false} scroll={{ x: 920 }} locale={{ emptyText: 'Brak produktów spełniających filtry.' }} rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: true, onChange: keys => { const ids = keys.map(String); setState(current => ({ ...current, selected: ids })); window.dispatchEvent(new CustomEvent('allegro:table-selection', { detail: { ids } })); }, renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node, getCheckboxProps: row => ({ disabled: locked, 'aria-label': `Zaznacz ${row.name || row.id}` }) }} tableAlertRender={false} onRow={(_, index) => loadingRows ? { ...(((index ?? 99) < 6) ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}} />
   </div></AdminAntProvider>;

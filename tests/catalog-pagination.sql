@@ -11,7 +11,7 @@ insert into public.app_records(namespace,record_key,payload) values
  ('sellio-connector','product:test-b:foreign','{"id":"foreign","name":"Private"}'),
  ('sellio-connector','product:test-a:variant','{"id":"variant","parent_id":"120","name":"Variant","price":"invalid"}');
 do $$
-declare result jsonb; second jsonb;
+declare result jsonb; second jsonb; issue_key text;
 begin
  result := public.catalog_page(array['test-a']);
  if (result->>'total')::int <> 121 or jsonb_array_length(result->'products') <> 50 then raise exception 'page size/count'; end if;
@@ -43,6 +43,12 @@ begin
  if result->>'total' <> '1' or result#>>'{products,0,id}' <> 'variant' then raise exception 'quality filter'; end if;
  update public.app_records set payload = payload || '{"sku":" ","weight":"1,5","global_unique_id":"12345678","dimensions":{"length":1,"height":3,"width":2}}' where record_key='product:test-a:120';
  if (public.catalog_quality(array['test-a']) ->> 'affected')::int <> 120 then raise exception 'override and fallback fields'; end if;
+ foreach issue_key in array array['sku','ean','weight','dimensions','price','image','description'] loop
+   result := public.catalog_page(array['test-a'],p_filters=>jsonb_build_object('issue',issue_key));
+   if result->>'total' is distinct from public.catalog_quality(array['test-a'])->'counts'->>issue_key
+      or exists (select 1 from jsonb_array_elements(result->'products') p where p->>'id'='120')
+   then raise exception 'wrong results for %', issue_key; end if;
+ end loop;
  if public.catalog_issues('{"description":"<p>&nbsp;</p>","weight":0,"price":-1,"dimensions":{"width":2}}') @> array['description','dimensions','price','weight'] is not true then raise exception 'invalid fields'; end if;
  if has_function_privilege('authenticated','public.catalog_quality(text[])','execute') then raise exception 'quality RPC permission'; end if;
  if has_function_privilege('authenticated','public.catalog_page(text[],text,text,text,jsonb,text,boolean,integer,integer)','execute') then raise exception 'client RPC permission'; end if;

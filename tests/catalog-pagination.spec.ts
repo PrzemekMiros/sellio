@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('catalog pages, global filters, sorting and lazy product details', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
+    localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
       store: { id: 'local-store', external_id: 'wp_local', name: 'Test', credentials: { backend_url: location.origin } },
       products: Array.from({ length: 120 }, (_, i) => ({ id: String(i+1), name: `Product ${String(i+1).padStart(3,'0')}`,
         sku: `SKU-${i+1}`, regular_price: String(i+1), stock_quantity: i+1, status: 'publish',
@@ -10,10 +10,12 @@ test('catalog pages, global filters, sorting and lazy product details', async ({
     }));
   });
   await page.goto('/admin/produkty/lista');
+  await page.getByLabel('Filtruj produkty', {exact:true}).fill('SKU-');
+  await expect(page.getByRole('navigation', { name: 'Strony produktów' })).toContainText('120 produktów');
   const rows = page.locator('[data-products-table] tbody tr.ant-table-row');
   await expect(rows).toHaveCount(50);
   await expect(page.getByRole('button', {name:'Product 001',exact:true})).toBeEnabled();
-  await page.locator('.ant-pagination-item-2').click();
+  await page.getByRole('button', { name: 'Następna strona' }).click();
   await expect(page.getByRole('button', {name:'Product 051',exact:true})).toBeEnabled();
   await expect(rows).toHaveCount(50);
   await page.getByRole('columnheader', { name: 'Cena' }).click();

@@ -1,7 +1,7 @@
 import { tableSkeleton } from '../ui/table-skeleton';
 import { tableHeaderRow } from '../ui/table-layout';
-import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from '../ui/ListToolbar';
-import CatalogPagination from '../ui/CatalogPagination';
+import ListToolbar, { ListActionArrow, listActionLayout } from '../ui/ListToolbar';
+import ListPagination from '../ui/ListPagination';
 import { catalogTableLayout, catalogTitleCell, catalogTitleLink, expandedFilterButton } from './catalog-layout';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
@@ -185,7 +185,7 @@ export default function ProductsTable() {
   }, [state.total, state.loading, pageSize]);
   const filterChanged = () => { setPage(1); productTable.actions.select([]); };
   function changeAdvancedFilters(next: ProductFilters) {
-    if (fromDashboard && next.issue !== issue) {
+    if (next.issue !== issue) {
       const url = new URL(location.href);
       if (next.issue) url.searchParams.set('issue', String(next.issue));
       else url.searchParams.delete('issue');
@@ -273,13 +273,10 @@ export default function ProductsTable() {
           {key:'delete',label:'Usuń zaznaczone',danger:true,disabled:locked || !state.selected.length,onClick:()=>void productTable.actions.remove()},
           {key:'clear',label:'Wyczyść zaznaczenie',disabled:locked || !state.selected.length,onClick:()=>productTable.actions.select([])},
         ]}}><Button disabled={locked} className={listActionLayout}>Akcje <ListActionArrow /></Button></Dropdown>
-        <div className={listPaginationLayout}>
-          <strong className="whitespace-nowrap">{loadingRows ? '—' : state.total} produktów</strong>
-          <label htmlFor="products-page-size" className="text-[var(--muted)]">Na stronę</label>
-          <Select id="products-page-size" aria-label="rozmiar strony" className="!w-20 shrink-0" disabled={locked} value={pageSize} options={[20,50].map(value=>({value,label:String(value)}))} onChange={size=>{setPageSize(size);setPage(1);}} />
-          <CatalogPagination current={page} pageSize={pageSize} total={state.total} disabled={locked}
-            onChange={value => { productTable.actions.select([]); setPage(value); }} />
-        </div>
+        <ListPagination id="products-page-size" unit="produktów" total={loadingRows ? '—' : state.total}
+          page={page} pageSize={pageSize} sizes={[20, 50]} disabled={locked} hasNext={page * pageSize < state.total}
+          onSize={size => { setPageSize(size); setPage(1); }}
+          onPage={value => { productTable.actions.select([]); setPage(value); }} />
       </ListToolbar>
       <div ref={tableHost} aria-busy={loadingRows || state.busy} data-products-table className={`products-catalog-table ${catalogTableLayout} relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
       <ProTable<CatalogProduct> onHeaderRow={tableHeaderRow} tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={skeletonColumns[index]} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}

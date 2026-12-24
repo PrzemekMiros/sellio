@@ -1,12 +1,11 @@
 import MarketplaceOffersTable from '../ui/MarketplaceOffersTable';
-import { LeftOutlined, RightOutlined } from '@ant-design/icons';
-import ListToolbar, { ListActionArrow, listActionLayout, listPaginationLayout } from '../ui/ListToolbar';
+import ListToolbar, { ListActionArrow, listActionLayout } from '../ui/ListToolbar';
 import { offerColumnWidths, offerPrice, offerPanel, offerStatuses, offerSearch, offerThumbnail, offerTitle, offerCount, offerCountColors } from './offer-layout';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, ConfigProvider, Dropdown, Input, List, Modal, Select, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import AdminAntProvider from '../ui/AdminAntProvider';
-import CurrentPage from '../ui/CurrentPage';
+import ListPagination from '../ui/ListPagination';
 import { createOffersController, initialOffersState } from '../../lib/allegro-offers-controller';
 
 
@@ -105,12 +104,9 @@ export default function AllegroOffersTable() {
         <Input data-filter-selected={!!query.trim()} aria-label="Filtruj oferty" placeholder="Filtruj produkty po nazwie lub SKU" allowClear value={query} onChange={event => { setQuery(event.target.value); controller.current?.search(event.target.value); }}
           prefix={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 5 5" /></svg>} />
       </form>
-      <nav className={`offers-ant-pagination ${listPaginationLayout}`} aria-label="Strony ofert"><strong>{state.loading && state.total == null ? '—' : state.total ?? state.offers.length} ofert</strong>
-        <label className="text-[var(--muted)]" htmlFor="offers-page-size">Na stronę</label><Select className="!w-20 shrink-0" data-filter-selected="false" id="offers-page-size" aria-label="Na stronę" disabled={state.busy} value={state.pageSize} options={[25, 50, 100].map(value => ({ value, label: String(value) }))} onChange={size => controller.current?.page(1, size)} />
-        <div className="flex shrink-0 items-center gap-2"><Button className="w-[42px]" aria-label="Poprzednia strona" disabled={state.busy || state.page === 1} onClick={() => controller.current?.page(state.page - 1, state.pageSize)} icon={<LeftOutlined className="text-xs" />} />
-        <CurrentPage page={state.page} />
-        <Button className="w-[42px]" aria-label="Następna strona" disabled={state.busy || !hasNext} onClick={() => controller.current?.page(state.page + 1, state.pageSize)} icon={<RightOutlined className="text-xs" />} />
-      </div></nav>
+      <ListPagination id="offers-page-size" unit="ofert" total={state.loading && state.total == null ? '—' : state.total ?? state.offers.length}
+        page={state.page} pageSize={state.pageSize} sizes={[25, 50, 100]} disabled={state.busy} hasNext={hasNext}
+        onSize={size => controller.current?.page(1, size)} onPage={page => controller.current?.page(page, state.pageSize)} />
     </ListToolbar>
     {/Warunk.{0,30}Ochrony Marek|ochron.{0,20}marek|mark.{0,20}chronion/i.test(state.message) && <a className="offers-list-message px-3 py-2 text-xs empty:hidden" href="https://help.allegro.com/pl/sell/a/jak-dbamy-o-ochrone-marek-na-allegro-LR0OEab6vU9" target="_blank" rel="noopener noreferrer">Sprawdź, jak potwierdzić Warunki Ochrony Marek.</a>}
     <MarketplaceOffersTable loading={state.loading} columns={columns} dataSource={state.offers}

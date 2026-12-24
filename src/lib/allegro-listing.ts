@@ -334,14 +334,10 @@ export function initAllegroListing() {
     window.dispatchEvent(new CustomEvent('allegro:editor-update', { detail: {
       drafts: editing, products, categories, templates: offerTemplates, templateError: templateLoadError, settings: allegroSettings,
       change: () => markDirty(),
-      remove: async (draft: AllegroDraft) => {
-        if (busy || (dirty && !await confirmListing('Usunąć ten produkt z formularza? Niezapisane zmiany tego szkicu zostaną utracone.'))) return;
-        editing = editing.filter(item => item !== draft); renderEditor(); if (!editing.length) backToCatalog(true);
-      },
     } }));
   }
-  async function backToCatalog(force = false) {
-    if (!force && dirty && !await confirmListing('Wrócić do listy bez zapisania zmian? Zapisane wcześniej szkice pozostaną dostępne.')) return;
+  async function backToCatalog() {
+    if (dirty && !await confirmListing('Wrócić do listy bez zapisania zmian? Zapisane wcześniej szkice pozostaną dostępne.')) return;
     dirty = false; get('catalog').hidden = false; get('editor').hidden = true; root!.querySelector('[data-step="editor"]')!.removeAttribute('aria-current'); root!.querySelector('[data-step="catalog"]')!.setAttribute('aria-current', 'step'); render(); field('search').focus();
   }
   const clearFieldIssue = (control: HTMLElement) => {

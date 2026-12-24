@@ -34,6 +34,18 @@ import { readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } f
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
+// Older catalog_matches silently accepts unknown keys. Check once per API process,
+// retrying after a missing migration so applying it does not require a restart.
+let issueFilterReady = false;
+async function supportsCatalogIssues() {
+  if (!issueFilterReady) {
+    const probe = await databaseRequest('rpc/catalog_matches', {
+      method: 'POST', body: JSON.stringify({ p: { sku: 'present' }, f: { issue: 'sku' } }),
+    });
+    issueFilterReady = (await probe.json()) === false;
+  }
+  return issueFilterReady;
+}
 
 // Each marker applies only to the last message the operator saw.
 function closureKey(owner: string, channel: string, thread: string, version: string) {
@@ -343,6 +355,9 @@ export default async (request: Request) => {
       if (quality) {
         const response = await databaseRequest('rpc/catalog_quality', { method: 'POST', body: JSON.stringify({ p_stores: ids }) });
         return json(await response.json());
+      }
+      if (filters.issue && !await supportsCatalogIssues()) {
+        return json({ error: 'Filtr „Braki i błędy” wymaga aktualizacji bazy danych. Zastosuj migrację 20261223170000_catalog_quality.sql.' }, 503);
       }
       const response = await databaseRequest('rpc/catalog_page', { method: 'POST', body: JSON.stringify({
         p_stores: ids, p_search: (url.searchParams.get('search') || '').slice(0,200),

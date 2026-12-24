@@ -49,7 +49,7 @@ test('server fallback shows Ant progress before the table module loads', async (
       '[data-products-filters] .ant-select-selection-item',
       '[data-products-actions] > [role="status"]',
       '[data-products-actions] .ant-btn',
-      '[data-products-actions] .ant-pagination-item a',
+      '[data-products-actions] [aria-current="page"]',
       '[data-products-table] .ant-table-thead th:nth-child(2)',
     ];
     return selectors.map(selector => {
@@ -194,8 +194,8 @@ test('price and stock sorting works across pages and resets', async ({ page }) =
 test('live filters, selection across pages and responsive containment', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
   await fixture(page);
-  await expect(page.locator('.ant-pagination')).toHaveCount(1);
-  await expect(page.locator('[data-products-actions] .ant-pagination')).toBeVisible();
+  await expect(page.locator('nav[aria-label="Strony produktów"]')).toHaveCount(1);
+  await expect(page.locator('[data-products-actions] nav[aria-label="Strony produktów"]')).toBeVisible();
   await expect(page.locator('.ant-pro-table-list-toolbar-setting-items')).toHaveCount(0);
   await expect(page.locator('.ant-table-thead .ant-table-filter-trigger')).toHaveCount(0);
   await expect(page.getByRole('columnheader', { name: 'Stan', exact: true })).toBeVisible();
@@ -214,7 +214,7 @@ test('live filters, selection across pages and responsive containment', async ({
   await page.getByTitle('50', {exact:true}).click();
   await expect(page.locator('.ant-table-tbody .ant-table-row')).toHaveCount(50);
   await page.getByLabel('Zaznacz Kurtka A', {exact:true}).check();
-  await page.locator('.ant-pagination-next button').click();
+  await page.getByRole('button', { name: 'Następna strona' }).click();
   await page.getByLabel('Zaznacz Kurtka B', {exact:true}).check();
   await expect(page.getByText('2 zaznaczonych', {exact:true})).toBeVisible();
   await page.getByLabel('Filtruj produkty', {exact:true}).fill('KURTKA');

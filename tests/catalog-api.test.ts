@@ -1,6 +1,7 @@
 import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 const calls: Array<{path:string; body:any}> = [];
+let legacyMatches = true;
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => key === 'store:owned' ? { owner_id:'user', metadata:{} } : { owner_id:'other', metadata:{} },
 }) } });
@@ -15,6 +16,7 @@ mock.module('../backend/lib/database-store.ts', { namedExports: { databaseReques
     return Response.json(query.searchParams.get('organization_id') === 'eq.org' && query.searchParams.get('external_id') === 'eq.owned' ? [{id:'owned'}] : []);
   }
   calls.push({path,body:JSON.parse(String(init.body))});
+  if (path === 'rpc/catalog_matches') return Response.json(legacyMatches);
   return Response.json(path.endsWith('catalog_page') ? {products:[],total:120,facets:{}} : {product:{id:'1',description:'Full'}});
 } } });
 process.env.PUBLIC_SUPABASE_URL = 'https://db.example.invalid';
@@ -31,6 +33,19 @@ test('one RPC receives validated global pagination and filters',async () => {
   assert.equal(response.status,200); assert.equal(calls.length,1);
   assert.equal(calls[0].body.p_offset,50); assert.equal(calls[0].body.p_desc,true);
   assert.deepEqual(calls[0].body.p_filters,{price_min:5});
+});
+test('issue filters reject a legacy matcher and recover after the migration', async () => {
+  const filters = { issue: 'weight', sku: 'ABC' };
+  const path = '/v1/admin/catalog/products?' + new URLSearchParams({ stores: '["owned"]', filters: JSON.stringify(filters) });
+  const unavailable = await request(path);
+  assert.equal(unavailable.status, 503);
+  assert.match((await unavailable.json()).error, /catalog_quality/);
+  assert.deepEqual(calls, [{ path: 'rpc/catalog_matches', body: { p: { sku: 'present' }, f: { issue: 'sku' } } }]);
+  legacyMatches = false;
+  assert.equal((await request(path)).status, 200);
+  assert.equal((await request(path + '&offset=50')).status, 200);
+  assert.deepEqual(calls.slice(1).map(call => call.path), ['rpc/catalog_matches', 'rpc/catalog_page', 'rpc/catalog_page']);
+  assert.deepEqual(calls.at(-1)?.body.p_filters, filters);
 });
 test('denies foreign stores before database query',async () => {
   const response=await request('/v1/admin/catalog/products?'+new URLSearchParams({stores:JSON.stringify(['owned','foreign'])}));

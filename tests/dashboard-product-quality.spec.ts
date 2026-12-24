@@ -1,5 +1,32 @@
 import { test, expect } from '@playwright/test';
 
+test('direct product list filters beyond page one and keeps the selected issue on reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    const products = Array.from({ length: 60 }, (_, i) => ({
+      id: 'item-' + i, name: 'Test ' + i, sku: i === 59 ? '' : 'SKU-' + i, status: 'publish',
+    }));
+    localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
+      store: { id: 'local-store', external_id: 'wp_local', name: 'Sklep', credentials: {} }, products,
+    }));
+  });
+  await page.goto('/admin/produkty/lista');
+  const rows = page.locator('[data-products-table] .ant-table-row:not([aria-hidden])');
+  await expect(rows).toHaveCount(50);
+  await expect(page.getByText('Test 59', { exact: true })).toHaveCount(0);
+  await page.locator('[aria-controls="products-advanced-filters"]').click();
+  await page.locator('#product-filter-issue').press('ArrowDown');
+  await page.locator('.ant-select-item-option[title="Brak SKU"]').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Test 59');
+  await expect(page).toHaveURL(/issue=sku/);
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Test 59');
+  await page.locator('#products-advanced-filters .ant-tag-close-icon').click();
+  await expect(page).not.toHaveURL(/issue=/);
+  await expect(rows).toHaveCount(50);
+});
+
 for (const width of [1440, 390]) {
   test('dashboard product issues filter the entire catalog at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });

@@ -12,7 +12,13 @@ const stockOptions = [
   { value: 'unknown', label: 'Nieokreślony stan' },
 ];
 
-const statusOptions = [{ value: 'listed', label: 'Wystawiony' }, { value: 'activating', label: 'W kolejce' }, { value: 'draft', label: 'Szkic' }, { value: 'missing', label: 'Brak oferty' }, { value: 'checking', label: 'Sprawdzanie' }, { value: 'no-sku', label: 'Brak indeksu' }, { value: 'disconnected', label: 'Połącz konto' }];
+const statusOptions = [
+  { value: 'listed', label: 'Wystawiony' },
+  { value: 'activating', label: 'W kolejce' },
+  { value: 'draft', label: 'Szkic' },
+  { value: 'missing', label: 'Brak oferty' },
+  { value: 'checking', label: 'Sprawdzanie' },
+];
 
 export default function AllegroCatalogFilters() {
   const storeRef = useRef<HTMLSelectElement>(null);
