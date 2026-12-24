@@ -1,5 +1,6 @@
 ---
 import ConsentHead from '../components/consent/ConsentHead.astro';
+import LandingIcons from '../components/landing/LandingIcons.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
 const connectorEvents = [
@@ -50,7 +51,7 @@ const orderExample = `{
     <meta name="viewport" content="width=device-width" />
     <title>Dokumentacja systemu i integracji · Sellnexo</title>
     <meta name="description" content="Dokumentacja Sellnexo: integracje, synchronizacja produktów, wiadomości Allegro i eBay, AI, pakowanie oraz zadania w tle." />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <LandingIcons />
   </head>
   <body class="m-0 bg-[var(--surface-deep)] font-sans text-base leading-7 text-[var(--text)] antialiased [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-4 [&_:focus-visible]:outline-[var(--accent)]">
     <a class="skip-link fixed -top-24 left-4 z-50 bg-[var(--surface)] p-3 focus:top-3" href="#documentation">Przejdź do treści</a>

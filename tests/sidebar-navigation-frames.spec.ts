@@ -13,6 +13,9 @@ for (const theme of ['light', 'dark']) {
         try {
           const response = await fetch(`http://localhost:4321${req.url}`);
           const body = Buffer.from(await response.arrayBuffer());
+          if (streamedDocument && req.url === '/logo-sellnexo-light.png') {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          }
           res.statusCode = response.status;
           res.setHeader('content-type', response.headers.get('content-type') || 'text/plain');
           const menuStart = body.indexOf('<nav aria-label=');
@@ -41,6 +44,11 @@ for (const theme of ['light', 'dark']) {
         const link = page.locator(`#sidebar a[href="${target}"]`);
         await link.scrollIntoViewIfNeeded();
         const previousScroll = await page.locator('#sidebar').evaluate(el => el.scrollTop);
+        // The templates link is low enough to scroll the logo out of view.
+        const logoInView = await page.locator('.brand-word').evaluate(el => el.getBoundingClientRect().top >= 0);
+        if (destination === 'integracje') expect(logoInView).toBe(true);
+        const background = await page.locator('#sidebar').evaluate(el =>
+          getComputedStyle(el).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number));
         const frames: string[] = [];
         cdp.on('Page.screencastFrame', event => {
           frames.push(event.data);
@@ -60,7 +68,7 @@ for (const theme of ['light', 'dark']) {
         const colors = await page.evaluate(async images => {
           const canvas = document.createElement('canvas');
           const context = canvas.getContext('2d')!;
-          const colors: { background: number[]; menuPixels: number }[] = [];
+          const colors: { background: number[]; menuPixels: number; logoPixels: number }[] = [];
           for (const encoded of images) {
             const image = new Image();
             image.src = `data:image/png;base64,${encoded}`;
@@ -74,18 +82,25 @@ for (const theme of ['light', 'dark']) {
             for (let i = 0; i < pixels.length; i += 4) {
               if (pixels[i] > 70 && pixels[i + 1] > 70 && pixels[i + 2] > 70) menuPixels++;
             }
-            colors.push({ background: Array.from(context.getImageData(3, 450, 1, 1).data).slice(0, 3), menuPixels });
+            // Count the white wordmark separately from the orange symbol and collapse button.
+            const logo = context.getImageData(68, 20, 118, 48).data;
+            let logoPixels = 0;
+            for (let i = 0; i < logo.length; i += 4) {
+              if (logo[i] > 180 && logo[i + 1] > 180 && logo[i + 2] > 180) logoPixels++;
+            }
+            colors.push({ background: Array.from(context.getImageData(3, 450, 1, 1).data).slice(0, 3), menuPixels, logoPixels });
           }
           return colors;
         }, frames);
         for (let i = 0; i < frames.length; i++) {
-          if (colors[i].background.join(',') !== '11,14,20' || colors[i].menuPixels < 300) {
+          if (colors[i].background.join(',') !== background.join(',') || colors[i].menuPixels < 300 || (logoInView && colors[i].logoPixels <= 300)) {
             await testInfo.attach(`sidebar-flash-${i}`, {
               body: Buffer.from(frames[i], 'base64'), contentType: 'image/png',
             });
           }
-          expect(colors[i].background, `sidebar background in compositor frame ${i}`).toEqual([11, 14, 20]);
+          expect(colors[i].background, `sidebar background in compositor frame ${i}`).toEqual(background);
           expect(colors[i].menuPixels, `visible menu text/icons in compositor frame ${i}`).toBeGreaterThan(300);
+          if (logoInView) expect(colors[i].logoPixels, `visible Sellnexo wordmark in compositor frame ${i}`).toBeGreaterThan(300);
         }
       } finally {
         await cdp.detach();

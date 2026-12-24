@@ -1,5 +1,6 @@
 ---
 import ConsentHead from '../components/consent/ConsentHead.astro';
+import LandingIcons from '../components/landing/LandingIcons.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import '../styles/palette.css';
 const contactEmail = import.meta.env.PUBLIC_ALLEGRO_CONTACT_EMAIL?.trim() || '';
@@ -19,7 +20,7 @@ const permissions = [
     <title>Sellnexo - dokumentacja integracji Allegro</title>
     <meta name="description" content="Funkcje, uprawnienia OAuth, ochrona danych i weryfikacja integracji Sellnexo z Allegro API." />
     <link rel="canonical" href={new URL('/integracja-allegro/', Astro.site)} />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <LandingIcons />
   </head>
   <body>
     <main>
