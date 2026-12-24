@@ -9,7 +9,7 @@ import { resolveTenant, TenantError } from '../lib/tenant-context.ts';
 import { deleteUserActivity, readActivity, writeActivity } from '../lib/activity-history.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import { prestaStock } from '../lib/prestashop-stock.ts';
-import { normalizeDraft, publicationIssues, missingParameters } from '../../src/lib/allegro-drafts.ts';
+import { normalizeDraft, publicationIssues, parameterIssues } from '../../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct, type AllegroTemplate } from '../../src/lib/allegro-templates.ts';
 import { AllegroOAuth, AllegroError, oauthCookie } from '../lib/allegro-oauth.ts';
 import { EbayOAuth, EbayError, ebayCookie } from '../lib/ebay-oauth.ts';
@@ -1201,10 +1201,11 @@ export default async (request: Request) => {
         if (!account.connected || !account.account?.id) throw new AllegroError('Połącz konto Allegro.', 409);
         if (replacement && account.account.id !== replacement.sellerId) throw new AllegroError('Konto Allegro zmieniło się podczas publikacji.', 409);
         const { parameters } = await loadAllegroParameters(service, accountId, checkedDraft.categoryId);
-        const missing = missingParameters(checkedDraft, parameters);
-        if (missing.length) return json({ error: `Uzupełnij parametry kategorii: ${missing.map(d => d.name).join(', ')}.` }, 400);
+        const invalid = parameterIssues(checkedDraft, parameters);
+        if (invalid.length) return json({ error: `Popraw parametry kategorii: ${invalid.map(({ parameter, reason }) => parameter.name + ' — ' + reason).join(' · ')}` }, 400);
         return json(await enqueueOperation(user.id, accountId, 'allegro.offer.publish', publicationKey, {
           organizationId: tenant.organization_id, publicationKey, productId: draftMatch[2], previousPublication: existing || null, expectedPublication: expectedPublication || null,
+          parameterDefinitions: parameters.map(({ id, name }) => ({ id, name })),
           body: offerPayload(checkedDraft, scopeOwnerId, draftMatch[1]),
         }, account.account.id, request.headers.get('Idempotency-Key') || undefined), 202);
       } catch (error) {

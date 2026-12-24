@@ -5,7 +5,8 @@ export type AllegroParameter = {
 export type AllegroParameterDefinition = {
   id: string; name: string; type: string; required?: boolean; requiredForProduct?: boolean; unit?: string | null;
   options?: { describesProduct?: boolean; customValuesEnabled?: boolean; ambiguousValueId?: string | null };
-  restrictions?: { multipleChoices?: boolean; range?: boolean; maxLength?: number; allowedNumberOfValues?: number };
+  restrictions?: { multipleChoices?: boolean; range?: boolean; minLength?: number; maxLength?: number;
+    allowedNumberOfValues?: number; min?: number; max?: number; precision?: number };
   dictionary?: Array<{ id: string; value: string }>;
 };
 export function normalizeParameters(value: unknown): AllegroParameter[] {

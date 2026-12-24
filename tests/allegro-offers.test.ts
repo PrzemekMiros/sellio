@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { offerPayload, offerContentForProduct } from '../backend/lib/allegro-offers.ts';
 import { searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../backend/lib/allegro-catalog.ts';
-import { normalizeDraft, missingParameters, parameterField } from '../src/lib/allegro-drafts.ts';
+import { normalizeDraft, missingParameters, parameterError, parameterField } from '../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
 
@@ -28,6 +28,35 @@ test('category requirements include dedicated fields and distinguish catalog pro
     parameters: [{ id: '3', name: 'Kolor', product: false, values: ['zielony'] }] };
   assert.deepEqual(missingParameters(ready, defs), []);
   assert.equal(missingParameters({ ...ready, categoryId: '4321' }, defs).length, 1);
+});
+
+test('invalid optional parameters are rejected before publication and empty optional values are allowed', () => {
+  const definition = { id: '98', name: 'Szerokość', type: 'float', restrictions: { min: 0, max: 20, precision: 2 } };
+  const check = (values: string[], def = definition) => parameterError({
+    ...draft, parameterCategoryId: draft.categoryId, parameters: [{ id: '98', name: 'Szerokość', product: true, values }],
+  }, def);
+  assert.equal(check([]), undefined);
+  assert.equal(check(['0.25']), undefined);
+  assert.match(check(['3x'])!, /liczbę/);
+  assert.match(check(['1.25'], { ...definition, type: 'integer' })!, /całkowitą/);
+  assert.match(check(['-1'])!, /Minimalna/);
+  assert.match(check(['21'])!, /Maksymalna/);
+  assert.match(check(['2.123'])!, /przecinku/);
+  const text = { ...definition, type: 'string', restrictions: { ...definition.restrictions, minLength: 2, maxLength: 4, allowedNumberOfValues: 2 } };
+  assert.match(check(['x'], text)!, /Minimalna/);
+  assert.match(check(['abcde'], text)!, /Maksymalna/);
+  assert.match(check(['abc','xyz','123'], text)!, /liczba wartości/);
+  assert.equal(check(['abc','xyz'], text), undefined);
+});
+
+test('invalid dictionary choices and reversed ranges identify the field to correct', () => {
+  const params = { ...draft, parameterCategoryId: draft.categoryId, parameters: [
+    { id: '1', name: 'Rozmiar', product: true, rangeValue: { from: '10', to: '2' } },
+    { id: '2', name: 'Producent części', product: true, valuesIds: ['obsolete'] },
+  ] };
+  assert.match(parameterError(params, { id: '1', name: 'Rozmiar', type: 'float', restrictions: { range: true } })!, /większa/);
+  assert.match(parameterError(params, { id: '2', name: 'Producent części', type: 'dictionary',
+    dictionary: [{ id: 'current', value: 'ACME' }] })!, /aktualnej listy/);
 });
 
 test('partial ranges and missing custom dictionary values block publication', () => {

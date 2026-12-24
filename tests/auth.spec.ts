@@ -1,3 +1,4 @@
+import { confirmListingSettings } from './allegro-listing-settings';
 import { test, expect, type Page } from '@playwright/test';
 
 const user = { id: 'user-1', email: 'seller@example.com', user_metadata: { full_name: 'Test Seller' }, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z' };
@@ -528,6 +529,7 @@ test('Allegro retains edits after a failed server save and restores a successful
   });
   await page.goto('/admin/allegro/wystawianie');
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).click();
+  await confirmListingSettings(page);
   await page.locator('[data-field=title]').fill('Szkic na serwerze');
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-offer-feedback]')).toContainText('Serwer zapisu niedostępny');
@@ -539,6 +541,7 @@ test('Allegro retains edits after a failed server save and restores a successful
   await page.reload();
   await page.getByRole('button', { name: 'Zapisane szkice' }).click();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).click();
+  await confirmListingSettings(page);
   await expect(page.locator('[data-field=title]')).toHaveValue('Szkic na serwerze');
 });
 

@@ -16,7 +16,7 @@ import { SearchOutlined } from "@ant-design/icons";
 import AllegroCategorySelect from "./AllegroCategorySelect";
 import { authenticatedFetch } from "../../lib/auth";
 import { useRef } from "react";
-import { parameterField, parameterRequired, type AllegroDraft } from "../../lib/allegro-drafts";
+import { parameterError, parameterField, parameterRequired, type AllegroDraft } from "../../lib/allegro-drafts";
 import type {
   AllegroParameter,
   AllegroParameterDefinition,
@@ -87,17 +87,23 @@ function Offer({
   const [definitions, setDefinitions] = useState<AllegroParameterDefinition[]>(
     [],
   );
-  const [replacement, setReplacement] = useState<{ run: () => void }>();
+  const [notice, setNotice] = useState<{
+    message: string; error: boolean; run?: () => void;
+  }>();
   useEffect(() => {
     const change = (e: Event) => {
       const d = (e as CustomEvent).detail;
-      if (d.id === draft.productId)
-        setReplacement(d.run ? { run: d.run } : undefined);
+      if (d.id === draft.productId) setNotice(d);
     };
-    window.addEventListener("allegro:offer-replacement", change);
-    return () =>
-      window.removeEventListener("allegro:offer-replacement", change);
+    const reset = () => setNotice(undefined);
+    window.addEventListener("allegro:offer-feedback", change);
+    window.addEventListener("allegro:editor-reset", reset);
+    return () => {
+      window.removeEventListener("allegro:offer-feedback", change);
+      window.removeEventListener("allegro:editor-reset", reset);
+    };
   }, [draft.productId]);
+  const tableError = notice?.error && /(?:<|&lt;)table\b/i.test(notice.message);
   const product = state.products.find((p) => String(p.id) === draft.productId);
   const update = (key: keyof AllegroDraft, value: any) => {
     if (busy) return;
@@ -114,6 +120,7 @@ function Offer({
           !(key === "manufacturerCode" && p.id === "224017"),
       );
     (draft as any)[key] = value;
+    setNotice(current => current?.message.startsWith("Popraw przed publikacją:") ? undefined : current);
     setIssues((current) => current.filter((issue) => issue !== key));
     state.change(draft);
     redraw((v) => v + 1);
@@ -129,6 +136,13 @@ function Offer({
     window.addEventListener("allegro:editor-issues", show);
     return () => window.removeEventListener("allegro:editor-issues", show);
   }, [draft.productId]);
+  const fieldErrors = new Map<string, string>();
+  for (const definition of definitions) {
+    const field = parameterField(definition);
+    if (field.startsWith("parameter-") || (!issues.includes(field) && !draft[field as keyof AllegroDraft])) continue;
+    const error = parameterError(draft, definition);
+    if (error) fieldErrors.set(field, error);
+  }
   const item = (
     key: keyof AllegroDraft,
     label: string,
@@ -139,8 +153,8 @@ function Offer({
       label={label}
       required={["quantity", "price", "title", "categoryId", "condition", "shippingRatesId", "returnPolicyId", "warrantyId", "handlingTime", "responsibleProducerName"].includes(key)
         || definitions.some(d => parameterField(d) === key && parameterRequired(d, draft))}
-      validateStatus={issues.includes(key) ? "error" : undefined}
-      help={issues.includes(key) ? fieldHelp[key] || "Uzupełnij pole" : undefined}
+      validateStatus={issues.includes(key) || fieldErrors.has(key) ? "error" : undefined}
+      help={fieldErrors.get(key) || (issues.includes(key) ? fieldHelp[key] || "Uzupełnij pole" : undefined)}
       extra={extra}
     >
       {child}
@@ -248,6 +262,28 @@ function Offer({
       className="min-w-0"
     >
       <Card styles={{ body: { padding: 20 } }}>
+        {notice && (
+          <Alert
+            data-offer-feedback
+            data-error={notice.error}
+            className="!mb-4 [overflow-wrap:anywhere]"
+            type={notice.error ? "error" : notice.run ? "warning" : "info"}
+            role={notice.error ? "alert" : "status"}
+            showIcon
+            message={tableError ? "Publikacja wstrzymana — tabela w opisie oferty" : notice.message}
+            description={tableError ? (
+              <div className="flex flex-col gap-2">
+                <span>Usuń całą tabelę z opisu produktu lub zastąp ją tekstem. Jeśli używasz szablonu, sprawdź też jego treść. Zapisz zmiany, odśwież produkt i ponownie otwórz formularz.</span>
+                <details>
+                  <summary className="cursor-pointer font-medium">Szczegóły błędu</summary>
+                  <div className="mt-1">{notice.message}</div>
+                </details>
+              </div>
+            ) : notice.run ? (
+              <Button disabled={busy} onClick={notice.run}>Utwórz nową ofertę</Button>
+            ) : undefined}
+          />
+        )}
         <Form layout="vertical" disabled={busy} component="div">
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_140px_160px]">
             <div className="flex min-w-0 items-center gap-3">
@@ -401,16 +437,6 @@ function Offer({
             ]}
           />
         </Form>
-        <div
-          data-offer-feedback
-          role="status"
-          className="mt-3 empty:hidden text-sm"
-        />
-        {replacement && (
-          <Button className="mt-3" disabled={busy} onClick={replacement.run}>
-            Utwórz nową ofertę
-          </Button>
-        )}
       </Card>
     </article>
   );
@@ -510,19 +536,22 @@ function Parameters({
             const saved = draft.parameters?.find((p) => p.id === d.id);
             const label = `${d.name}${d.unit ? ` (${d.unit})` : ""}`;
             const multi = d.restrictions?.multipleChoices === true;
-            const invalid = issues.includes(parameterField(d));
+            const error = saved || issues.includes(parameterField(d)) ? parameterError(draft, d) : undefined;
             return (
               <Form.Item
                 key={d.id}
                 label={label}
                 required={parameterRequired(d, draft)}
-                validateStatus={invalid ? "error" : undefined}
-                help={invalid ? "Uzupełnij parametr" : undefined}
+                validateStatus={error ? "error" : undefined}
+                help={error}
               >
                 {d.type === "dictionary" ? (
                   <>
                     <Select
                       aria-label={label}
+                      allowClear
+                      showSearch={multi || d.name.trim().toLocaleLowerCase("pl") === "producent części"}
+                      optionFilterProp="label"
                       mode={multi ? "multiple" : undefined}
                       value={multi ? saved?.valuesIds : saved?.valuesIds?.[0]}
                       options={d.dictionary?.map((x) => ({
@@ -530,7 +559,7 @@ function Parameters({
                         label: x.value,
                       }))}
                       onChange={(v) =>
-                        change(d, { valuesIds: Array.isArray(v) ? v : [v] })
+                        change(d, { valuesIds: Array.isArray(v) ? v : v ? [v] : [] })
                       }
                     />
                     {d.options?.customValuesEnabled &&
@@ -580,12 +609,7 @@ function Parameters({
                       change(d, {
                         values: e.target.value
                           .split("\n")
-                          .map((v) =>
-                            ["integer", "float"].includes(d.type)
-                              ? v.trim().replace(",", ".")
-                              : v.trim(),
-                          )
-                          .filter(Boolean),
+                          .map((v) => ["integer", "float"].includes(d.type) ? v.replace(",", ".") : v),
                       })
                     }
                   />

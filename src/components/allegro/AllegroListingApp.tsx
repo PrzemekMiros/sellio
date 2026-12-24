@@ -1,5 +1,6 @@
-﻿import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Button,
   Card,
   Checkbox,
@@ -66,10 +67,16 @@ function ListingContents() {
     return () => window.removeEventListener("allegro:confirm", confirm);
   }, [modal]);
   const started = useRef(false);
+  const [notice, setNotice] = useState({ message: "", error: false, publication: false });
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice.publication) feedbackRef.current?.scrollIntoView({ block: "center" });
+  }, [notice]);
   useEffect(() => {
     if (!started.current) {
       started.current = true;
-      initAllegroListing();
+      initAllegroListing((message, status) =>
+        setNotice({ message, error: status === "error", publication: status === "publication" }));
     }
   }, []);
   const commonSelect = (
@@ -95,12 +102,20 @@ function ListingContents() {
         <span data-step="catalog" />
         <span data-step="editor" />
       </div>
-      <p
+      <div
+        ref={feedbackRef}
         data-feedback
+        data-error={notice.error}
         role="status"
         aria-live="polite"
         className="empty:hidden text-sm data-[error=true]:text-[var(--danger)]"
-      />
+      >
+        {notice.publication ? (
+          <Alert type="success" showIcon role="presentation" message={notice.message}
+            description={<>Status i wynik sprawdzisz w <Typography.Link href={location.pathname.startsWith("/demo") ? "/demo/zadania" : "/admin/zadania"}>Centrum zadań</Typography.Link>.</>}
+          />
+        ) : notice.message}
+      </div>
       <section data-catalog className="min-w-0">
         <Card styles={{ body: { padding: 0 } }}>
           <AllegroCatalogFilters />

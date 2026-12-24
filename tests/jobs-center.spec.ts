@@ -1,5 +1,23 @@
 import { test, expect } from '@playwright/test';
 
+test('job center shows rejected parameter names and IDs without guessing for old jobs', async ({page}) => {
+  await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
+    export async function previewRequest(url) {
+      const base = {kind:'allegro.offer.publish',status:'failed',error_code:'offer_invalid_parameters',attempts:1,max_attempts:8,progress:0};
+      return Response.json(url.endsWith('/jobs') ? {jobs:[
+        {...base,id:'new-job',invalidParameters:[{id:'45',name:'Producent części'},{id:'98',name:'Rozmiar'}]},
+        {...base,id:'old-job'}
+      ]} : []);
+    }
+  ` }));
+  await page.goto('/admin/zadania');
+  const row = page.getByRole('row', {name:/new-job/});
+  await expect(row.getByText('Producent części')).toBeVisible();
+  await expect(row.getByText('ID 45')).toBeVisible();
+  await expect(row.getByText('Rozmiar')).toBeVisible();
+  await expect(page.getByRole('row', {name:/old-job/})).toContainText('nie zapisano, którego parametru');
+});
+
 test('job center survives reload and only allows safe retry', async ({ page }) => {
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
     const rows = [

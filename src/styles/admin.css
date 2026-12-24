@@ -4594,11 +4594,6 @@ body:has(.product-editor[open]) {
 .al-listing [hidden] {
   @apply hidden!;
 }
-.al-listing [data-offer-feedback].al-republication-feedback {
-  @apply flex flex-wrap items-center gap-3 text-foreground;
-  border-left: 3px solid var(--accent);
-  @apply p-3;
-}
 .al-listing h1,.al-listing h2,.al-listing h3,.al-listing p {
   @apply m-0;
 }

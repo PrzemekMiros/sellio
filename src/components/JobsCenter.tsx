@@ -5,6 +5,7 @@ import { authenticatedFetch } from '../lib/auth';
 import { offerJobMessages } from '../lib/allegro-job-errors';
 
 type Job = { id: string; kind: string; status: string; progress: number; attempts: number; max_attempts: number;
+  invalidParameters?: { id: string; name: string }[];
   next_attempt_at: string; created_at: string; error_code?: string; canRetry: boolean; canReconcile?: boolean; needsOfferId?: boolean; result?: { offerId?: string; imported?: number } };
 const kinds: Record<string, string> = { 'orders.allegro.import': 'Import zamówień Allegro', 'allegro.offer.publish': 'Publikacja oferty Allegro', 'allegro.offer.sync': 'Aktualizacja oferty Allegro', 'catalog.sync': 'Import katalogu sklepu' };
 const labels: Record<string, string> = { queued: 'W kolejce', running: 'W trakcie', retry_wait: 'Oczekuje na ponowienie', succeeded: 'Ukończone', failed: 'Błąd', unknown: 'Wymaga rozstrzygnięcia' };
@@ -12,6 +13,9 @@ const errors: Record<string, string> = { worker_lease_expired: 'Praca przerwana.
 errors.product_sync_disabled = 'Zadanie zatrzymano: synchronizacja produktów jest wyłączona w konfiguracji integracji.';
 errors.catalog_variants_unverified = 'Import przerwany: brak potwierdzenia pełnej listy wariantów. Zaktualizuj moduł PrestaShop do wersji 1.1.2 i ponów import. Poprzedni katalog został zachowany.';
 function jobMessage(job: Job, code: string) {
+  if (code === 'offer_invalid_parameters' && !job.invalidParameters?.length) {
+    return 'Błąd parametrów oferty. W tym zadaniu nie zapisano, którego parametru dotyczy błąd.';
+  }
   if (code === 'integration_requires_attention' && job.kind.startsWith('allegro.offer.')) {
     return 'Brak szczegółów błędu. Sprawdź dane oferty, zdjęcia i połączenie z Allegro.';
   }
@@ -57,7 +61,18 @@ export default function JobsCenter() {
       {error && <Alert type="error" message={error} showIcon />}
       <Table<Job> className="min-w-0 max-w-full [&_.ant-table-cell]:[overflow-wrap:anywhere]" rowKey="id" dataSource={jobs} loading={loading} locale={{ emptyText: loading ? 'Ładowanie zadań…' : 'Brak zadań' }} scroll={{ x: 900 }} pagination={{ pageSize: 20 }} columns={[
         { title: 'Zadanie', dataIndex: 'kind', render: (kind, job) => <><Typography.Text>{kinds[kind] || kind}</Typography.Text><br /><Typography.Text type="secondary" copyable>{job.id}</Typography.Text>{job.result?.offerId && <div>Oferta Allegro: {job.result.offerId}</div>}</> },
-        { title: 'Status', dataIndex: 'status', render: (status, job) => <><Tag color={status === 'succeeded' ? 'success' : status === 'unknown' || status === 'failed' ? 'error' : 'processing'}>{labels[status] || status}</Tag>{job.error_code && <div>{jobMessage(job, job.error_code)}</div>}</> },
+        { title: 'Status', dataIndex: 'status', render: (status, job) => <>
+          <Tag color={status === 'succeeded' ? 'success' : status === 'unknown' || status === 'failed' ? 'error' : 'processing'}>{labels[status] || status}</Tag>
+          {job.error_code && !((job.error_code === 'offer_invalid_parameters' || job.error_code === 'offer_invalid') && job.invalidParameters?.length)
+            && <div>{jobMessage(job, job.error_code)}</div>}
+          {!!job.invalidParameters?.length && <div className="mt-2 grid gap-1">
+            <Typography.Text strong>{job.invalidParameters.length === 1 ? 'Sprawdź parametr' : 'Sprawdź parametry'}</Typography.Text>
+            {job.invalidParameters.map(({ id, name }) => <div key={id} className="flex flex-wrap items-center gap-2">
+              {name && <Tag color="error" className="!m-0 !whitespace-normal">{name}</Tag>}
+              <Typography.Text type="secondary" copyable={{ text: id }}>ID {id}</Typography.Text>
+            </div>)}
+          </div>}
+        </> },
         { title: 'Zapisy', dataIndex: 'progress' },
         { title: 'Próby', render: (_, job) => `${job.attempts}/${job.max_attempts}` },
         { title: 'Kolejna próba', render: (_, job) => job.status === 'retry_wait' ? new Date(job.next_attempt_at).toLocaleString('pl-PL') : '—' },

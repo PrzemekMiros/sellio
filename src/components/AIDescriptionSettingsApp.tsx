@@ -104,7 +104,7 @@ function AIDescriptionSettingsContent() {
                 <li><Typography.Text strong>Przygotuj domyślny prompt.</Typography.Text> Określ język, ton, strukturę opisu i zasady prezentowania cech produktu.</li>
                 <li><Typography.Text strong>Dodaj warianty promptów.</Typography.Text> W sekcji „Zapisane prompty” przygotuj instrukcje dla różnych kategorii lub stylów opisów. </li>
                 <li><Typography.Text strong>Zapisz konfigurację.</Typography.Text> Przycisk zapisuje ustawienia generatora i wszystkie prompty razem.</li>
-                <li><Typography.Text strong>Wygeneruj i sprawdź opis.</Typography.Text> Otwórz generator przy edycji produktu, wybierz prompt i sprawdź gotowy tekst.</li>
+                <li><Typography.Text strong>Wygeneruj i sprawdź.</Typography.Text> Otwórz generator przy edycji produktu, wybierz prompt i sprawdź gotowy tekst.</li>
               </ol>
             </div>
           </SettingsCard>

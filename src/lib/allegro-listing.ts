@@ -1,9 +1,9 @@
 import { authenticatedFetch, isLocalPreview } from './auth';
 import { readTablePreference, writeTablePreference } from './table-preferences';
 import type { WordpressStore } from './wordpress';
-import { normalizeDraft, draftIssues, publicationIssues, missingParameters, parameterField, type AllegroDraft } from './allegro-drafts';
+import { normalizeDraft, draftIssues, publicationIssues, parameterIssues, parameterField, type AllegroDraft } from './allegro-drafts';
 import type { AllegroParameterDefinition } from './allegro-parameters';
-import { combineProductDescription } from './allegro-description';
+import { combineProductDescription, normalizeAllegroText } from './allegro-description';
 
 import { templateForProduct, type AllegroTemplate } from './allegro-templates';
 
@@ -11,7 +11,7 @@ type Product = Record<string, any> & { __storeId?: string };
 type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt' };
 type AllegroSetting = { id: string; name: string };
 type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
-export function initAllegroListing() {
+export function initAllegroListing(feedback: (message: string, status?: 'error' | 'publication') => void) {
   const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
   if (!root) return;
   const get = <T extends HTMLElement = HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
@@ -29,7 +29,7 @@ export function initAllegroListing() {
   window.addEventListener('allegro:table-ready', () => render());
   window.addEventListener('allegro:table-page', event => { page = Math.max(1, (event as CustomEvent<{ page: number }>).detail.page); render(); });
   window.addEventListener('allegro:table-selection', event => { selected = new Set((event as CustomEvent<{ ids: string[] }>).detail.ids); updateSelection(); });
-  window.addEventListener('allegro:table-open', event => openEditor([(event as CustomEvent<{ id: string }>).detail.id]));
+  window.addEventListener('allegro:table-open', event => openListingSettings([(event as CustomEvent<{ id: string }>).detail.id]));
   // The shared products toolbar owns the catalog selection and filtering controls.
   let storePicker = root.querySelector<HTMLSelectElement>('[data-products-store-native]');
   let stores: AllegroStore[] = [], store: AllegroStore | undefined;
@@ -58,7 +58,6 @@ export function initAllegroListing() {
     if (assigned) dirty = true;
     renderEditor();
   }
-  const feedback = (message: string, error = false) => { get('feedback').textContent = message; get('feedback').dataset.error = String(error); };
   const text = (tag: string, value: string, className = '') => { const element = document.createElement(tag); element.textContent = value; element.className = className; return element; };
   const base = (source = store) => `/v1/admin/allegro/stores/${encodeURIComponent(source!.external_id)}/drafts`;
   const endpoint = (path: string, source = store) => `${source!.credentials.backend_url.replace(/\/$/, '')}${path}`;
@@ -197,7 +196,7 @@ export function initAllegroListing() {
         else if (matchedDrafts.has(sku)) draftProductIds.add(String(product.id));
       }
       render();
-    } catch (error) { feedback((error as Error).message, true); }
+    } catch (error) { feedback((error as Error).message, 'error'); }
     finally { for (const product of productsToCheck) checkingSignatures.delete(String(product.sku)); }
   }
   async function loadCatalog() {
@@ -235,7 +234,7 @@ export function initAllegroListing() {
       }
       products = collected; drafts = collectedDrafts;
       feedback('');
-    } catch (error) { loadFailed = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', true); }
+    } catch (error) { loadFailed = true; feedback(error instanceof Error ? error.message : 'Nie udało się wczytać danych.', 'error'); }
     finally { get('data-skeleton').hidden = true; setBusy(false); if (storePicker) storePicker.disabled = !stores.length; window.dispatchEvent(new CustomEvent('allegro:filters-lock', { detail: { locked: false } })); render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
@@ -373,25 +372,29 @@ export function initAllegroListing() {
       try { checked = normalizeDraft(draft); payloads.push(checked); }
       catch (error) { issues.push((error as Error).message); }
       issues.push(...publicationIssues(checked));
+      if (!checked.offerTemplate && checked.description) {
+        try { normalizeAllegroText(checked.description); }
+        catch (error) { issues.push((error as Error).message); }
+      }
       const fields: string[] = issues.map(fieldForIssue).filter(Boolean);
       const metadata = categories.get(draft.productId);
       if (checked.categoryId && metadata?.category !== checked.categoryId) {
         issues.push('Poczekaj na parametry kategorii lub kliknij „Pobierz parametry”');
         fields.push('parameters');
       } else if (checked.categoryId && metadata) {
-        for (const parameter of missingParameters(checked, metadata.definitions)) {
+        for (const { parameter, reason } of parameterIssues(checked, metadata.definitions)) {
           fields.push(parameterField(parameter));
-          issues.push(parameter.name);
+          issues.push(`${parameter.name} — ${reason}`);
         }
       }
       window.dispatchEvent(new CustomEvent('allegro:editor-issues', { detail: { id: draft.productId, fields } }));
       if (issues.length) {
         if (first < 0) first = index;
-        cardFeedback(index, `Do uzupełnienia przed publikacją: ${issues.map(displayIssue).join(', ')}.`);
+        cardFeedback(index, `Popraw przed publikacją: ${issues.map(displayIssue).join(' · ')}`, true);
       } else if (showSuccess) cardFeedback(index, 'Wymagane dane uzupełnione.');
     }
     if (first >= 0) {
-      feedback('Uzupełnij wskazane pola przed wystawieniem ofert.', true);
+      feedback('Uzupełnij wskazane pola przed wystawieniem ofert.', 'error');
       requestAnimationFrame(() => {
         const card = get('offer-cards').children[first];
         const target = card?.querySelector('.ant-form-item-has-error') || card?.querySelector('[data-offer-feedback]');
@@ -403,7 +406,12 @@ export function initAllegroListing() {
     feedback('');
     return payloads;
   }
-  const cardFeedback = (index: number, message: string) => { const target = get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!; target.classList.remove('al-republication-feedback'); target.textContent = message; window.dispatchEvent(new CustomEvent('allegro:offer-replacement', { detail: { id: editing[index].productId } })); };
+  function cardFeedback(index: number, message: string, error = false, run?: () => void) {
+    window.dispatchEvent(new CustomEvent('allegro:offer-feedback', { detail: { id: editing[index].productId, message, error, run } }));
+  }
+  function revealError(index: number) {
+    requestAnimationFrame(() => get('offer-cards').children[index]?.querySelector('[data-offer-feedback]')?.scrollIntoView({ block: 'center' }));
+  }
   function showPreviousOffer(index: number, result: any) {
     const id = result.publication.offerId;
     if (!result.replacementAvailable) {
@@ -411,17 +419,15 @@ export function initAllegroListing() {
       return;
     }
     const previous = result.previousOffer;
-    cardFeedback(index, previous.status === 'ENDED'
+    const message = previous.status === 'ENDED'
       ? `Poprzednia oferta ${id} jest zakończona, ale nadal istnieje. Możesz utworzyć nową ofertę z nowym numerem.`
-      : `Poprzednia oferta ${id} jest niedostępna w API Allegro (usunięta lub zarchiwizowana). Sprawdź, czy konto ${previous.login} jest właściwe.`);
-    const target = get('offer-cards').children[index].querySelector<HTMLElement>('[data-offer-feedback]')!;
-    target.classList.add('al-republication-feedback');
+      : `Poprzednia oferta ${id} jest niedostępna w API Allegro (usunięta lub zarchiwizowana). Sprawdź, czy konto ${previous.login} jest właściwe.`;
     const productId = editing[index].productId;
-    window.dispatchEvent(new CustomEvent('allegro:offer-replacement', { detail: { id: productId, run: () => void (async () => {
+    cardFeedback(index, message, false, async () => {
       index = editing.findIndex(draft => draft.productId === productId);
       if (index < 0) return;
       if (busy) return;
-      if (dirty) { feedback('Najpierw zapisz zmiany w szkicach.', true); return; }
+      if (dirty) { feedback('Najpierw zapisz zmiany w szkicach.', 'error'); return; }
       if (!validateOffers([index])) return;
       if (!await confirmListing(`Utworzyć NOWĄ ofertę „${editing[index].title}” zamiast ${id} na koncie ${previous.login}? Potwierdź, że to właściwe konto Allegro. Nowa oferta otrzyma nowy numer i może wiązać się z opłatami. Poprzedniej oferty nie usuniemy.`)) return;
       setBusy(true);
@@ -435,9 +441,9 @@ export function initAllegroListing() {
         else if (next.job) cardFeedback(index, `Publikacja w Centrum zadań · ${next.job.id}.`);
         else if (next.publication?.offerId) cardFeedback(index, `Nowa oferta przekazana do publikacji · Allegro ID: ${next.publication.offerId}.`);
         else throw new Error('Brak potwierdzenia publikacji. Sprawdź konto Allegro przed ponowieniem.');
-      } catch (error) { cardFeedback(index, `Nie potwierdzono publikacji: ${(error as Error).message}`); }
+      } catch (error) { cardFeedback(index, `Nie potwierdzono publikacji: ${(error as Error).message}`, true); revealError(index); }
       finally { setBusy(false); controls.forEach(control => control.disabled = false); }
-    })() } }));
+    });
   }
   get('check').addEventListener('click', () => {
     if (!busy) validateOffers(undefined, true);
@@ -447,7 +453,7 @@ export function initAllegroListing() {
     if (busy) return;
     let payloads: AllegroDraft[];
     try { payloads = editing.map(draft => normalizeDraft(draft)); }
-    catch (error) { feedback((error as Error).message, true); get<HTMLButtonElement>('check').click(); return; }
+    catch (error) { feedback((error as Error).message, 'error'); get<HTMLButtonElement>('check').click(); return; }
     setBusy(true);
     // Freeze the form while saving so a completed response cannot mark newer edits as saved.
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
@@ -456,23 +462,24 @@ export function initAllegroListing() {
     try {
       for (const [index, draft] of payloads.entries()) {
         try { const source = sourceForProduct(products.find(item => String(item.id) === draft.productId)); const result = await api(`${base(source)}/${encodeURIComponent(draft.productId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, source); drafts.set(draft.productId, result.draft); Object.assign(editing[index], result.draft); saved++; cardFeedback(index, 'Szkic zapisany.'); }
-        catch (error) { cardFeedback(index, `Nie zapisano: ${(error as Error).message}`); }
+        catch (error) { cardFeedback(index, `Nie zapisano: ${(error as Error).message}`, true); }
       }
       dirty = saved !== payloads.length;
       get('save-state').textContent = dirty ? `Zapisano ${saved} z ${payloads.length} szkiców. Ponów zapis pozostałych zmian.` : isLocalPreview() ? 'Zapisano w lokalnym podglądzie' : 'Wszystkie szkice zapisane na koncie';
-      feedback(dirty ? 'Nie wszystkie szkice zostały zapisane. Szczegóły znajdują się przy produktach.' : 'Zapisano szkice. Możesz wrócić do nich po odświeżeniu strony.', dirty);
+      feedback(dirty ? 'Nie wszystkie szkice zostały zapisane. Szczegóły znajdują się przy produktach.' : 'Zapisano szkice. Możesz wrócić do nich po odświeżeniu strony.', dirty ? 'error' : undefined);
     } finally { setBusy(false); controls.forEach(control => control.disabled = false); }
   });
   get('publish').addEventListener('click', async () => {
     if (busy) return;
     const payloads = validateOffers();
     if (!payloads?.length) return;
-    if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', true); return; }
+    if (!allegroConnected) { feedback('Połącz konto Allegro w zakładce Integracje.', 'error'); return; }
     if (!await confirmListing(`Opublikować ${editing.length} ${editing.length === 1 ? 'ofertę' : 'oferty'} na połączonym koncie Allegro? Ta operacja może naliczyć opłaty zgodnie z cennikiem Allegro.`)) return;
     setBusy(true);
     const controls = Array.from(get('editor').querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement | HTMLTextAreaElement>('input,button,select,textarea')).filter(control => !control.disabled);
     controls.forEach(control => control.disabled = true); get('save-state').textContent = 'Zapisywanie szkiców przed publikacją…';
     let published = 0, existingOffers = 0, awaitingConfirmation = 0;
+    const failures: number[] = [];
     try {
       for (const [index, draft] of payloads.entries()) {
         try {
@@ -480,9 +487,11 @@ export function initAllegroListing() {
           const saved = await api(`${base(source)}/${encodeURIComponent(draft.productId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, source);
           drafts.set(draft.productId, saved.draft); Object.assign(editing[index], saved.draft);
         } catch (error) {
-          cardFeedback(index, `Nie zapisano opisu przed publikacją: ${(error as Error).message}`);
+          const reason = (error as Error).message;
+          cardFeedback(index, `Nie zapisano szkicu przed publikacją: ${reason}`, true);
+          revealError(index);
           dirty = true; get('save-state').textContent = 'Nie zapisano wszystkich szkiców';
-          feedback('Publikacja wstrzymana, bo nie udało się zapisać aktualnej treści szkicu. Sprawdź błąd przy produkcie.', true);
+          feedback(`Publikacja wstrzymana. Nie zapisano szkicu „${draft.title}”. ${reason}`, 'error');
           return;
         }
       }
@@ -496,23 +505,42 @@ export function initAllegroListing() {
             if (result.replacementAvailable) awaitingConfirmation++; else existingOffers++;
             showPreviousOffer(index, result); continue;
           }
-          if (result.job) {
-            published++; cardFeedback(index, `Zadanie publikacji. Status i wynik sprawdzisz w Centrum zadań · ${result.job.id}.`); continue;
+          if (result.job?.status === 'failed' || result.job?.status === 'unknown') {
+            const status = result.job.status === 'failed' ? 'Zadanie zakończyło się błędem.' : 'Wynik publikacji jest niepewny.';
+            throw new Error(`${status} Sprawdź zadanie ${result.job.id} w Centrum zadań przed ponowieniem.`);
+          }
+          if (result.job?.id) {
+            published++; cardFeedback(index, `Zlecono publikację · ID zadania: ${result.job.id}`); continue;
           }
           const id = result.publication?.offerId;
-          if (!id) throw new Error('Brak identyfikatora oferty w odpowiedzi.');
+          if (!id) throw new Error('Brak identyfikatora oferty w odpowiedzi. Przed ponowieniem sprawdź Centrum zadań i konto Allegro.');
           published++; cardFeedback(index, `${result.alreadyPublished ? 'Oferta była już utworzona' : 'Przekazano do publikacji'} · Allegro ID: ${id}.`);
-        } catch (error) { cardFeedback(index, `Nie opublikowano: ${(error as Error).message}`); }
+        } catch (error) {
+          const reason = error instanceof TypeError
+            ? 'Nie udało się potwierdzić wyniku. Przed ponowieniem sprawdź Centrum zadań i konto Allegro.'
+            : (error as Error).message;
+          const message = `„${draft.title}” — ${reason}`;
+          failures.push(index);
+          cardFeedback(index, message, true);
+        }
       }
       get('save-state').textContent = `Nowe publikacje: ${published} · Istniejące oferty: ${existingOffers} · Do potwierdzenia: ${awaitingConfirmation}`;
-      feedback(awaitingConfirmation ? 'Sprawdź poprzednie oferty i potwierdź utworzenie nowych przy wybranych produktach.' : published + existingOffers === editing.length ? 'Zakończono zlecanie publikacji. Wyniki sprawdzisz w Centrum zadań. Szczegóły znajdują się przy produktach.' : 'Nie wszystkie oferty zostały obsłużone. Sprawdź komunikaty przy produktach.', published + existingOffers + awaitingConfirmation !== editing.length);
+      if (failures.length) {
+        get('save-state').textContent += ` · Błędy: ${failures.length}`;
+        feedback(`Nie potwierdzono publikacji (${failures.length} z ${editing.length}). Sprawdź wyróżnione oferty.`, 'error');
+        revealError(failures[0]);
+      } else {
+        if (awaitingConfirmation) feedback('Sprawdź poprzednie oferty i potwierdź utworzenie nowych przy wybranych produktach.');
+        else if (published) feedback(published === 1 ? 'Zlecono publikację oferty' : 'Zlecono publikację ofert', 'publication');
+        else feedback(existingOffers === 1 ? 'Oferta już istnieje na Allegro.' : 'Oferty już istnieją na Allegro.');
+      }
     } finally { setBusy(false); controls.forEach(control => control.disabled = false); }
   });
   get<HTMLFormElement>('bulk').addEventListener('submit', event => {
     event.preventDefault(); const data = new FormData(get<HTMLFormElement>('bulk'));
     const category = String(data.get('category') || ''), quantity = String(data.get('quantity') || ''), percent = String(data.get('percent') || ''), price = String(data.get('price') || ''), condition = String(data.get('condition') || '');
     if (!category && !quantity && !percent && !price && !condition) return;
-    if (price && percent) { feedback('Wpisz cenę stałą albo zmianę procentową - wybierz jedno pole.', true); return; }
+    if (price && percent) { feedback('Wpisz cenę stałą albo zmianę procentową - wybierz jedno pole.', 'error'); return; }
     try {
       const updated = editing.map(draft => {
         const next = structuredClone(draft);
@@ -527,7 +555,7 @@ export function initAllegroListing() {
         return normalizeDraft(next);
       });
       editing = updated;
-    } catch (error) { feedback((error as Error).message, true); return; }
+    } catch (error) { feedback((error as Error).message, 'error'); return; }
     markDirty(); renderEditor(); feedback('Zastosowano zmiany w formularzu. Zapisz szkice, aby je zachować.');
   });
   for (const key of ['safetyInformation', 'responsibleProducerName'] as const) {
@@ -629,10 +657,10 @@ export function initAllegroListing() {
           selected = new Set([pendingProductId]);
           openEditor([pendingProductId]);
         } else {
-          feedback('Nie znaleziono produktu wskazanego z katalogu Sellnexo.', true);
+          feedback('Nie znaleziono produktu wskazanego z katalogu Sellnexo.', 'error');
         }
       }
-    } catch (error) { loadFailed = true; feedback((error as Error).message, true); storePicker?.replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
+    } catch (error) { loadFailed = true; feedback((error as Error).message, 'error'); storePicker?.replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
     finally { get('data-skeleton').hidden = true; render(); }
   }
   void initialize();

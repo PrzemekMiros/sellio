@@ -88,26 +88,63 @@ export function parameterRequired(d: AllegroParameterDefinition, draft: AllegroD
   return !!(d.required || (d.requiredForProduct && !draft.allegroProductId));
 }
 
-export function missingParameters(draft: AllegroDraft, definitions: AllegroParameterDefinition[]) {
-  return definitions.filter(d => {
-    const field = parameterField(d);
-    if (field === 'condition') return false; // Checked by publicationIssues.
-    if (field === 'ean' && (draft.ean.trim() || draft.allegroProductId)) return false;
-    if ((field === 'manufacturer' || field === 'manufacturerCode') && draft[field]?.trim()) return false;
-    const saved = draft.parameterCategoryId === draft.categoryId && draft.parameters?.find(p => p.id === d.id);
-    const required = parameterRequired(d, draft);
-    if (!saved) return required;
-    const text = saved.values?.some(value => value.trim());
-    if (d.restrictions?.range) {
-      const from = saved.rangeValue?.from.trim(), to = saved.rangeValue?.to.trim();
-      return !!(required || from || to) && !(from && to);
+export function parameterError(draft: AllegroDraft, d: AllegroParameterDefinition): string | undefined {
+  const field = parameterField(d);
+  if (field === 'condition' || (field === 'ean' && draft.allegroProductId)) return;
+  const direct = field === 'manufacturer' || field === 'manufacturerCode' || field === 'ean'
+    ? draft[field]?.trim() : undefined;
+  const saved = draft.parameterCategoryId === draft.categoryId ? draft.parameters?.find(p => p.id === d.id) : undefined;
+  const required = parameterRequired(d, draft);
+  const rules = d.restrictions || {};
+  const ids = saved?.valuesIds?.filter(id => id.trim()) || [];
+  let values = direct ? [direct] : saved?.values?.map(v => v.trim()).filter(Boolean) || [];
+  if (rules.range) {
+    const from = saved?.rangeValue?.from.trim(), to = saved?.rangeValue?.to.trim();
+    if (!required && !from && !to) return;
+    if (!from || !to) return 'Podaj obie granice zakresu.';
+    values = [from, to];
+  } else if (d.type === 'dictionary') {
+    if (direct) {
+      if (d.dictionary?.length && !d.options?.customValuesEnabled &&
+        !d.dictionary.some(entry => entry.value.trim().toLocaleLowerCase('pl') === direct.toLocaleLowerCase('pl')))
+        return 'Wybierz wartość z listy dla tej kategorii.';
+      return;
     }
-    if (d.type === 'dictionary') {
-      const ids = saved.valuesIds?.filter(id => id.trim()) || [];
-      if (!ids.length) return required;
-      if (d.dictionary?.length && ids.some(id => !d.dictionary!.some(entry => entry.id === id))) return true;
-      return !!(d.options?.customValuesEnabled && ids.includes(d.options.ambiguousValueId || '') && !text);
+    if (!ids.length) return required || values.length ? 'Wybierz wartość z listy.' : undefined;
+    if (!rules.multipleChoices && ids.length > 1) return 'Wybierz tylko jedną wartość.';
+    if (new Set(ids).size !== ids.length) return 'Usuń powtarzające się wartości.';
+    if (d.dictionary?.length && ids.some(id => !d.dictionary!.some(entry => entry.id === id)))
+      return 'Wybierz ponownie wartość z aktualnej listy.';
+    if (d.options?.customValuesEnabled && ids.includes(d.options.ambiguousValueId || '') && !values.length)
+      return 'Wpisz własną wartość dla wybranej opcji.';
+    return;
+  }
+  if (!values.length) return required ? 'Uzupełnij parametr.' : undefined;
+  if (!rules.range && rules.allowedNumberOfValues != null && values.length > rules.allowedNumberOfValues)
+    return `Maksymalna liczba wartości: ${rules.allowedNumberOfValues}.`;
+  for (const value of values) {
+    if (d.type === 'integer' || d.type === 'float') {
+      if (d.type === 'integer' && !/^-?\d+$/.test(value)) return 'Wpisz liczbę całkowitą.';
+      if (!/^-?\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value))) return 'Wpisz prawidłową liczbę.';
+      if (rules.min != null && Number(value) < rules.min) return `Minimalna wartość: ${rules.min}.`;
+      if (rules.max != null && Number(value) > rules.max) return `Maksymalna wartość: ${rules.max}.`;
+      if (rules.precision != null && (value.split('.')[1]?.length || 0) > rules.precision)
+        return `Maksymalna liczba miejsc po przecinku: ${rules.precision}.`;
+    } else {
+      if (rules.minLength != null && value.length < rules.minLength) return `Minimalna liczba znaków: ${rules.minLength}.`;
+      if (rules.maxLength != null && value.length > rules.maxLength) return `Maksymalna liczba znaków: ${rules.maxLength}.`;
     }
-    return required && !text;
+  }
+  if (rules.range && Number(values[0]) > Number(values[1])) return 'Wartość „Od” nie może być większa niż „Do”.';
+}
+
+export function parameterIssues(draft: AllegroDraft, definitions: AllegroParameterDefinition[]) {
+  return definitions.flatMap(parameter => {
+    const reason = parameterError(draft, parameter);
+    return reason ? [{ parameter, reason }] : [];
   });
+}
+
+export function missingParameters(draft: AllegroDraft, definitions: AllegroParameterDefinition[]) {
+  return parameterIssues(draft, definitions).map(issue => issue.parameter);
 }

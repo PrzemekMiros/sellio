@@ -1084,6 +1084,21 @@ test('publication queues a snapshot and never writes to Allegro during the HTTP 
   assert.equal(queued[0].p_input.publicationKey, publicationKey);
 });
 
+test('publication checks saved optional values against current category limits before enqueueing', async t => {
+  prepareRepublication(); records.delete(publicationKey);
+  const key = 'allegro-draft:owner-1:wp_own:product-1';
+  records.set(key, { ...records.get(key), parameterCategoryId: '123',
+    parameters: [{ id: '987', name: 'Liczba sztuk', product: true, values: ['21'] }] });
+  t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));
+  t.mock.method(AllegroOAuth.prototype, 'api', async () => Response.json({
+    parameters: [{ id: '987', name: 'Liczba sztuk', type: 'integer', restrictions: { max: 20 } }],
+  }));
+  const response = await handler(republishRequest());
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /Liczba sztuk.*20/);
+  assert.equal(queued.length, 0);
+});
+
 test('publication rejects a missing required category parameter before enqueueing', async t => {
   prepareRepublication(); records.delete(publicationKey);
   t.mock.method(AllegroOAuth.prototype, 'status', async () => ({ connected: true, account: { id: 'seller-1' } }));

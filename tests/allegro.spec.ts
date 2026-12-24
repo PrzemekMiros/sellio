@@ -1,3 +1,4 @@
+import { confirmListingSettings } from './allegro-listing-settings';
 import { test, expect } from '@playwright/test';
 
 test('listing loads products without a store and opens their offer form', async ({ page }) => {
@@ -73,6 +74,7 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await page.getByRole('button', { name: 'Zapisane szkice' }).click();
   await expect(page.locator('[data-products] tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).first().click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Nowy tytuł lampy');
   await expect(page.locator('[data-field=categoryId]')).toContainText('12345');
@@ -84,6 +86,7 @@ test('filters, selection, bulk changes and drafts survive reload without changin
 test('offer header stays separated and actions do not cover the expanded form', async ({ page }) => {
   await catalog(page);
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   for (const width of [1440, 1024, 768, 320]) {
     await page.setViewportSize({ width, height: 900 });
@@ -108,6 +111,7 @@ test('validation, unsaved changes and mobile layout', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/allegro-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.locator('[data-field=price]').fill('-20');
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-feedback]')).toContainText('Cena musi');
@@ -145,6 +149,7 @@ test('catalog matching persists the chosen product and category in a draft', asy
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await page.getByRole('button', { name: 'Szukaj w Allegro' }).click();
   await page.getByRole('button', { name: 'Lampa LED katalogowa · kategoria 9876' }).click();
@@ -152,6 +157,7 @@ test('catalog matching persists the chosen product and category in a draft', asy
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.locator('[data-field=categoryId]')).toContainText('9876');
   await expect(page.getByText('Wybrany produkt Allegro: 12345678-1234-1234-1234-123456789012')).toBeVisible();
@@ -168,6 +174,7 @@ test('manufacturer and manufacturer code persist independently of category metad
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await page.getByRole('combobox', { name: 'Kategoria Allegro', exact: true }).fill('12345');
   await page.getByRole('option', { name: /#12345/ }).click();
@@ -178,6 +185,7 @@ test('manufacturer and manufacturer code persist independently of category metad
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.getByLabel('Producent', { exact: true })).toHaveValue('Producent testowy');
   await expect(page.getByLabel('Kod producenta', { exact: true })).toHaveValue('LED-001');
@@ -204,6 +212,7 @@ test('SKU and offer template persist without description or image textareas', as
   });
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.locator('[data-field=description], [data-field=images]')).toHaveCount(0);
   await expect(page.locator('[data-field=shippingRatesId]')).toHaveCount(1);
@@ -214,6 +223,7 @@ test('SKU and offer template persist without description or image textareas', as
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.getByLabel('SKU', { exact: true })).toHaveValue('LED-NEW');
   await expect(page.getByLabel('Szablon oferty', { exact: true })).toHaveValue('template-1');
@@ -229,6 +239,7 @@ test('manufacturer fields remain visible and save after category API failure', a
     localStorage.setItem(key, JSON.stringify(data));
   });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await expect(page.getByLabel('Producent', { exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.getByLabel('Producent', { exact: true })).toBeVisible();
@@ -242,6 +253,7 @@ test('manufacturer fields remain visible and save after category API failure', a
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await expect(page.getByLabel('Producent', { exact: true })).toHaveValue('ACME');
   await expect(page.getByLabel('Kod producenta', { exact: true })).toHaveValue('AC-001');
   await page.screenshot({ path: 'test-results/allegro-manufacturer-api-failure.png' });
@@ -264,6 +276,7 @@ test('GPSR safety information is edited only in common settings and survives rel
   }
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByRole('button', { name: 'Edytuj ofertę' }).first().click();
   await expect(page.locator('[data-field=safetyInformation]')).toHaveCount(0);
   await expect(page.locator('[data-common=safetyInformation]')).toHaveValue('Odłącz zasilanie przed czyszczeniem.\nPrzechowuj w suchym miejscu.');

@@ -1,3 +1,4 @@
+import { confirmListingSettings } from './allegro-listing-settings';
 ﻿import { test, expect } from "@playwright/test";
 for (const mode of ["light", "dark"]) {
   test(`Ant listing edits, bulk updates and saved drafts work in ${mode}`, async ({
@@ -141,6 +142,7 @@ for (const mode of ["light", "dark"]) {
       .getByRole("button", { name: "Formularz wystawiania", exact: true })
       .first()
       .click();
+    await confirmListingSettings(page);
     await page
       .locator("[data-product-id=lamp]")
       .getByText("Parametry i dane oferty", { exact: true })
@@ -175,17 +177,36 @@ for (const mode of ["light", "dark"]) {
     expect(errors).toEqual([]);
   });
 }
+test("cancelling single product settings keeps the catalog and forgets the previous row", async ({ page }) => {
+  await page.goto("/demo/allegro/wystawianie");
+  const buttons = page.getByRole("button", { name: "Formularz wystawiania", exact: true });
+  await buttons.first().click();
+  const dialog = page.getByRole("dialog", { name: "Ustawienia wystawiania" });
+  await dialog.getByRole("button", { name: "Anuluj" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("[data-allegro-listing] [data-editor]")).toBeHidden();
+  const id = await page.locator("[data-allegro-table] tr.ant-table-row").nth(1).getAttribute("data-row-key");
+  await buttons.nth(1).click();
+  await confirmListingSettings(page);
+  await expect(page.locator("[data-offer-cards] [data-product-id]")).toHaveAttribute("data-product-id", id!);
+});
+
 test("category search selects by name or ID, loads parameters and saves the ID", async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem("category-seeded")) return;
     sessionStorage.setItem("category-seeded", "true");
     localStorage.setItem("sellnexo-public-demo-v2", JSON.stringify({
       store: { id: "local-store", external_id: "wp_local", name: "Sklep", credentials: {} }, products: [],
-      allegroCategoryParameters: { "9876": [{ id: "44", name: "Kolor lampy", type: "string" }] },
+      allegroCategoryParameters: {
+        "9876": [{ id: "44", name: "Kolor lampy", type: "string" }],
+        "12345": [{ id: "45", name: "Producent części", type: "dictionary", required: true,
+          dictionary: [{ id: "45_1", value: "nieznany producent" }, { id: "45_2", value: "Bosch" }] }],
+      },
     }));
   });
   await page.goto("/demo/allegro/wystawianie");
   await page.getByRole("button", { name: "Formularz wystawiania", exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByText("Parametry i dane oferty", { exact: true }).click();
   const field = page.getByRole("combobox", { name: "Kategoria Allegro", exact: true });
   await field.fill("lampy");
@@ -197,10 +218,18 @@ test("category search selects by name or ID, loads parameters and saves the ID",
   await field.fill("12345");
   await page.getByRole("option", { name: /Krzesła ogrodowe/ }).click();
   await expect(page.getByText("Kolor lampy", { exact: true })).toHaveCount(0);
+  const manufacturer = page.getByRole("combobox", { name: "Producent części", exact: true });
+  await manufacturer.fill("osc");
+  const options = page.locator(".ant-select-dropdown:visible .ant-select-item-option-content");
+  await expect(options).toHaveText(["Bosch"]);
+  await manufacturer.press("Enter");
+  await expect(page.locator('.ant-select[aria-label="Producent części"]')).toContainText("Bosch");
   await page.getByRole("button", { name: "Zapisz szkice", exact: true }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sellnexo-public-demo-v2")!).allegroDrafts?.[0]?.categoryId)).toBe("12345");
   await page.reload();
   await page.getByRole("button", { name: "Formularz wystawiania", exact: true }).first().click();
+  await confirmListingSettings(page);
   await page.getByText("Parametry i dane oferty", { exact: true }).click();
   await expect(page.locator("[data-field=categoryId]")).toContainText("Krzesła ogrodowe");
+  await expect(page.locator('.ant-select[aria-label="Producent części"]')).toContainText("Bosch");
 });

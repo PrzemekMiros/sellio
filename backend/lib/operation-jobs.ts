@@ -1,5 +1,6 @@
 import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
 import { offerRejectionCode, offerValidationCode } from '../../src/lib/allegro-job-errors.ts';
+import { invalidOfferParameters } from './allegro-parameter-errors.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { databaseRequest } from './database-store.ts';
 import { getStore } from './app-store.ts';
@@ -185,8 +186,11 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
       }
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500 && response.status !== 408) {
-          await save({ ...checkpoint, sent: false });
-          const code = await offerRejectionCode(response);
+          const validation = response.status === 400 || response.status === 422;
+          const errors = validation ? (await response.json().catch(() => null))?.errors : undefined;
+          const code = validation ? offerValidationCode(errors) : await offerRejectionCode(response);
+          const invalidParameters = invalidOfferParameters(errors, preparedBody, input.parameterDefinitions);
+          await save({ ...checkpoint, sent: false, invalidParameters });
           if (code) { await finish('failed', code); return; }
           const error = new AllegroError('Provider rejected operation', response.status);
           const retryAfter = response.headers.get('retry-after');
@@ -214,6 +218,8 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
     if (!response.ok) { await finish('unknown', 'provider_result_unknown'); return; }
     const remote = await response.json();
     if (Array.isArray(remote.validation?.errors) && remote.validation.errors.length) {
+      const invalidParameters = invalidOfferParameters(remote.validation.errors, remote, input.parameterDefinitions);
+      await save({ ...checkpoint, invalidParameters });
       await finish('unknown', offerValidationCode(remote.validation.errors)); return;
     }
     // A manually supplied candidate must match more than a reused SKU.

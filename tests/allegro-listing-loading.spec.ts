@@ -1,3 +1,4 @@
+import { confirmListingSettings } from './allegro-listing-settings';
 import { test, expect } from '@playwright/test';
 
 test('listing finishes loading with the products toolbar and preserves drafts', async ({ page }) => {
@@ -18,6 +19,7 @@ test('listing finishes loading with the products toolbar and preserves drafts', 
   await expect(page.getByRole('combobox', {name:'Filtruj dostępność'})).toBeVisible();
   await expect(page.locator('[data-products]')).toContainText('Produkt testowy');
   await page.getByRole('row', { name: /Produkt testowy/ }).getByRole('button', { name: 'Formularz wystawiania', exact: true }).click();
+  await confirmListingSettings(page);
   await expect(page.locator('[data-field=title]')).toHaveValue('Zapisany tytuł szkicu');
   expect(errors).toEqual([]);
 });
