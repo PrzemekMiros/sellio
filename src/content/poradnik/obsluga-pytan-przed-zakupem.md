@@ -7,11 +7,10 @@ minutes: 5
 icon: "store"
 featured: false
 tags: ["obsługa klienta","procesy sprzedaży","pytania klientów","wiedza produktowa"]
+cover:
+  src: /images/poradnik/obsluga-pytan-przed-zakupem.png
+  alt: "Pracownicy obsługi klienta sprawdzają szczegóły buta przed udzieleniem odpowiedzi kupującemu."
 ---
-
-![Zespół porządkuje pytania klientów przed zakupem i sprawdza informacje o produktach.](/images/poradnik/obsluga-pytan-przed-zakupem.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego pytania przed zakupem wymagają własnego procesu
 

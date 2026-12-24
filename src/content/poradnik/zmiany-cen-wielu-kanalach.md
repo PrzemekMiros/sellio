@@ -7,6 +7,9 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["ceny produktów","sprzedaż wielokanałowa","katalog produktów","kontrola danych"]
+cover:
+  src: /images/poradnik/zmiany-cen-wielu-kanalach.png
+  alt: "Aktualizacja ceny produktu w sklepie i kanałach sprzedaży internetowej."
 ---
 
 Cena zmieniona w jednym kanale, ale nie w pozostałych, może prowadzić do pomyłek w obsłudze i utrudniać ocenę rentowności. Problem często nie wynika z samej decyzji cenowej, lecz z braku jasnego planu: które produkty obejmuje zmiana, gdzie obowiązują wyjątki i kto sprawdza publikację. Poniższy proces pomaga przeprowadzić aktualizację w sposób kontrolowany, niezależnie od używanego oprogramowania.

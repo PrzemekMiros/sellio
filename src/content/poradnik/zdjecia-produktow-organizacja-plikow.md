@@ -7,11 +7,10 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["zdjęcia produktów","katalog produktów","jakość danych","sprzedaż wielokanałowa"]
+cover:
+  src: /images/poradnik/zdjecia-produktow-organizacja-plikow.png
+  alt: "Osoba porządkuje fotografie produktów, próbki kolorów i foldery na biurku."
 ---
-
-![Osoba porządkuje fotografie produktów, próbki kolorów i foldery na biurku.](/images/poradnik/zdjecia-produktow-organizacja-plikow.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego zdjęcia wymagają własnego procesu
 

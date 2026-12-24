@@ -7,11 +7,10 @@ minutes: 5
 icon: "store"
 featured: false
 tags: ["sprzedaż wielokanałowa","rozliczenia operacyjne","marketplace","procesy"]
+cover:
+  src: /images/poradnik/uzgadnianie-zamowien-wyplat-kanaly-sprzedazy.png
+  alt: "Osoba porównuje zestawienie zamówień z raportem wypłat i oznacza pozycje wymagające wyjaśnienia."
 ---
-
-![Osoba porównuje zestawienie zamówień z raportem wypłat i oznacza pozycje wymagające wyjaśnienia.](/images/poradnik/uzgadnianie-zamowien-wyplat-kanaly-sprzedazy.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego warto uzgadniać zamówienia z wypłatami
 

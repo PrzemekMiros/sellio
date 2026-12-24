@@ -7,6 +7,9 @@ minutes: 5
 icon: "truck"
 featured: false
 tags: ["zwroty","logistyka","magazyn","kontrola jakości"]
+cover:
+  src: /images/poradnik/obsluga-zwrotow-przyjecie-ocena-produktow.png
+  alt: "Pracownica sprawdza stan zwróconego swetra po otwarciu paczki."
 ---
 
 Zwrot produktu uruchamia kilka powiązanych działań: trzeba rozpoznać przesyłkę, ocenić jej zawartość, ustalić dalszą ścieżkę towaru i przekazać informację osobie odpowiedzialnej za obsługę klienta lub rozliczenie zamówienia. Gdy każdy pracownik robi to inaczej, paczki czekają bez przypisania, a produkt może wrócić do sprzedaży, zanim ktoś sprawdzi jego stan.

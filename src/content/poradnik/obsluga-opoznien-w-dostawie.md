@@ -7,11 +7,10 @@ minutes: 5
 icon: "truck"
 featured: false
 tags: ["wysyłka","obsługa zamówień","opóźnienia","procedury"]
+cover:
+  src: /images/poradnik/obsluga-opoznien-w-dostawie.png
+  alt: "Pracownik e-commerce sprawdza opóźnioną przesyłkę przy stole z przygotowanymi paczkami."
 ---
-
-![Pracownik e-commerce sprawdza opóźnioną przesyłkę przy stole z przygotowanymi paczkami.](/images/poradnik/obsluga-opoznien-w-dostawie.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 Opóźnienie dostawy nie zawsze oznacza, że paczka zaginęła. Może wynikać z braku aktualizacji statusu, problemu z doręczeniem albo błędu w danych przesyłki. Chaos zaczyna się wtedy, gdy nikt nie wie, kto sprawdza sprawę, kiedy skontaktować się z kupującym i gdzie zapisać ustalenia. Pomaga krótka, powtarzalna procedura: wykryj wyjątek, ustal fakty, podejmij działanie, przekaż informację i zamknij sprawę.
 

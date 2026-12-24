@@ -7,11 +7,10 @@ minutes: 5
 icon: "truck"
 featured: false
 tags: ["zewnętrzny magazyn","fulfillment","realizacja zamówień","integracja procesów"]
+cover:
+  src: /images/poradnik/wspolpraca-z-zewnetrznym-magazynem.png
+  alt: "Sklep internetowy przekazuje realizację zamówień do zewnętrznego magazynu."
 ---
-
-![Ilustracja przekazania realizacji zamówień ze sklepu internetowego do zewnętrznego magazynu.](/images/poradnik/wspolpraca-z-zewnetrznym-magazynem.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego przekazanie magazynu wymaga przygotowania
 

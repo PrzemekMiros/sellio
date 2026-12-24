@@ -7,6 +7,9 @@ minutes: 5
 icon: "store"
 featured: false
 tags: ["organizacja pracy","procedury","zespół","ciągłość działania"]
+cover:
+  src: /images/poradnik/zastepstwo-w-ecommerce-nieobecnosc.png
+  alt: "Pracownica przed urlopem przekazuje listę zadań osobie na zastępstwie."
 ---
 
 ## Dlaczego zastępstwo warto zaplanować wcześniej

@@ -5,6 +5,9 @@ category: "Produkty i magazyn"
 date: "2026-12-05"
 minutes: 3
 icon: "box"
+cover:
+  src: /images/poradnik/jak-przygotowac-katalog-produktow.png
+  alt: "Pracownica porównuje warianty plecaków z kartami w katalogu produktów."
 ---
 Integracja nie uporządkuje automatycznie niespójnego katalogu. Zanim zaczniesz przesyłać produkty między systemami, sprawdź identyfikatory, warianty oraz sposób zapisu cen i dostępności.
 

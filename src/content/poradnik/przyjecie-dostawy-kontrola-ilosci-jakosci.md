@@ -7,11 +7,10 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["przyjęcie dostawy","kontrola jakości","magazyn","zapasy","procedury"]
+cover:
+  src: /images/poradnik/przyjecie-dostawy-kontrola-ilosci-jakosci.png
+  alt: "Pracownik magazynu sprawdza uszkodzony karton oddzielony od pozostałych paczek."
 ---
-
-![Pracownik magazynu sprawdza dostawę przy stole, a uszkodzone opakowanie odkłada do osobnej kontroli.](/images/poradnik/przyjecie-dostawy-kontrola-ilosci-jakosci.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego warto uporządkować przyjęcie dostawy
 

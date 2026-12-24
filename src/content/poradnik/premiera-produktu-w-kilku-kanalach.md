@@ -7,11 +7,10 @@ minutes: 5
 icon: "store"
 featured: false
 tags: ["premiera produktu","sprzedaż wielokanałowa","planowanie","koordynacja zespołu","procesy"]
+cover:
+  src: /images/poradnik/premiera-produktu-w-kilku-kanalach.png
+  alt: "Zespół wprowadza nowy model buta do sprzedaży w kilku kanałach jednocześnie."
 ---
-
-![Zespół planuje premierę produktu, koordynując przygotowanie oferty, zapas i publikację w kilku kanałach sprzedaży.](/images/poradnik/premiera-produktu-w-kilku-kanalach.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 Premiera produktu w kilku kanałach to nie tylko przygotowanie opisu i publikacja ofert. Trzeba ustalić, kto odpowiada za każdy etap, kiedy oferta może być widoczna oraz jak zespół zareaguje na pierwsze zamówienia lub problemy. Bez wspólnego planu jeden kanał może ruszyć wcześniej, niż magazyn jest gotowy, albo oferta może zawierać inne informacje niż pozostałe.
 

@@ -3,7 +3,8 @@ import GuideLayout from '../../layouts/GuideLayout.astro';
 import GuideArt from '../../components/landing/GuideArt.astro';
 import { guides, formatGuideDate } from '../../lib/guides';
 const featured = guides.find(guide => guide.frontmatter.featured) ?? guides[0];
-const remaining = guides.filter(guide => guide.slug !== featured.slug);
+const categories = [...new Set(guides.map(guide => guide.frontmatter.category))].sort((a, b) => a.localeCompare(b, 'pl'));
+const pageSize = 9;
 ---
 <GuideLayout title="Poradnik sprzedawcy" description="Praktyczne poradniki o sprzedaży online, produktach, magazynie i obsłudze zamówień. Uporządkuj codzienną pracę z Sellnexo.">
   <div class="marketing-background guide-hero">
@@ -14,13 +15,129 @@ const remaining = guides.filter(guide => guide.slug !== featured.slug);
   </div>
   <div class="guide-archive-paper">
   <div class="container guide-archive">
-    <section aria-label="Polecany poradnik"><a href={featured.href} class="guide-featured"><GuideArt icon={featured.frontmatter.icon} /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
-    <section class="guide-latest" aria-labelledby="latest-title"><div class="guide-section-heading flex flex-wrap justify-between items-center gap-4 mb-7"><h2 id="latest-title">Więcej praktycznej wiedzy</h2><span>Liczba artykułów: {guides.length}</span></div><div class="guide-grid">{remaining.map(guide => <a href={guide.href} class="guide-card"><GuideArt icon={guide.frontmatter.icon} /><div class="guide-card-copy"><span class="guide-category">{guide.frontmatter.category}</span><h3>{guide.frontmatter.title}</h3><p>{guide.frontmatter.description}</p><div class="guide-meta"><time datetime={guide.frontmatter.date}>{formatGuideDate(guide.frontmatter.date)}</time><span>{guide.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Czytaj dalej <span aria-hidden="true">↗</span></span></div></a>)}</div></section>
+    <section id="polecany" aria-label="Polecany poradnik"><a href={featured.href} class="guide-featured"><GuideArt meta={featured.frontmatter} eager /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
+    <section class="guide-latest" aria-label="Artykuły poradnika" tabindex="-1">
+      <div class="guide-section-heading flex flex-wrap justify-between items-center gap-4 mb-7">
+        <div class="guide-filters flex flex-wrap gap-2" role="group" aria-label="Filtruj według kategorii" hidden>
+          {['', ...categories].map(category => (
+            <button type="button" value={category} aria-pressed={category === ''} aria-controls="guide-results">
+              {category || 'Wszystkie'}
+            </button>
+          ))}
+        </div>
+        <span role="status">Liczba artykułów: <strong>{guides.length}</strong></span>
+      </div>
+      <div class="guide-grid" id="guide-results">
+        {guides.map(guide => (
+          <a href={guide.href} class="guide-card" data-category={guide.frontmatter.category}>
+            <GuideArt meta={guide.frontmatter} /><div class="guide-card-copy"><span class="guide-category">{guide.frontmatter.category}</span><h3>{guide.frontmatter.title}</h3><p>{guide.frontmatter.description}</p><div class="guide-meta"><time datetime={guide.frontmatter.date}>{formatGuideDate(guide.frontmatter.date)}</time><span>{guide.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Czytaj dalej <span aria-hidden="true">↗</span></span></div></a>
+        ))}
+      </div>
+      <nav class="guide-pagination flex flex-wrap justify-center gap-2 mt-10" aria-label="Strony poradnika" data-size={pageSize} hidden>
+        <button type="button" value="prev" aria-label="Poprzednia strona">←</button>
+        {Array.from({ length: Math.ceil(guides.length / pageSize) }, (_, index) => (
+          <button type="button" value={index + 1} aria-label={`Strona ${index + 1}`}>{index + 1}</button>
+        ))}
+        <button type="button" value="next" aria-label="Następna strona">→</button>
+      </nav>
+    </section>
   </div>
   </div>
 </GuideLayout>
 
+<script>
+  const filters = document.querySelector<HTMLElement>('.guide-filters')!;
+  const buttons = filters.querySelectorAll('button');
+  const cards = document.querySelectorAll<HTMLAnchorElement>('#guide-results .guide-card');
+  const count = document.querySelector('.guide-section-heading strong')!;
+
+  const section = document.querySelector<HTMLElement>('.guide-latest')!;
+  const pagination = section.querySelector<HTMLElement>('.guide-pagination')!;
+  const pageSize = Number(pagination.dataset.size);
+  const pages = pagination.querySelectorAll('button');
+  let page = 1;
+
+  function renderArchive() {
+    const params = new URLSearchParams(location.search);
+    const category = Array.from(buttons).find(button => button.value === params.get('kategoria'))?.value ?? '';
+    const requested = Number(params.get('strona'));
+    const matches = Array.from(cards).filter(card => !category || card.dataset.category === category);
+    const last = Math.max(1, Math.ceil(matches.length / pageSize));
+    page = Number.isInteger(requested) ? Math.min(last, Math.max(1, requested)) : 1;
+    const visible = new Set(matches.slice((page - 1) * pageSize, page * pageSize));
+    for (const card of cards) card.hidden = !visible.has(card);
+    count.textContent = String(matches.length);
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.value === category));
+    pagination.hidden = last === 1;
+    for (const button of pages) {
+      const { value } = button;
+      button.hidden = Number(value) > last;
+      button.disabled = (value === 'prev' && page === 1) || (value === 'next' && page === last);
+      if (Number(value) === page) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+  }
+
+  function navigate(url: URL) {
+    if (url.href === location.href) return;
+    history.pushState(null, '', url);
+    renderArchive();
+  }
+
+  for (const button of pages) {
+    button.addEventListener('click', () => {
+      const target = button.value === 'prev' ? page - 1 : button.value === 'next' ? page + 1 : Number(button.value);
+      const url = new URL(location.href);
+      if (target === 1) url.searchParams.delete('strona');
+      else url.searchParams.set('strona', String(target));
+      navigate(url);
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('strona');
+      if (button.value) url.searchParams.set('kategoria', button.value);
+      else url.searchParams.delete('kategoria');
+      navigate(url);
+    });
+  }
+  window.addEventListener('popstate', renderArchive);
+  renderArchive();
+  filters.hidden = false;
+</script>
+
 <style>
+  @media (min-width:1024px) {
+    #guide-results { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  .guide-archive [hidden] { display:none; }
+  .guide-latest { scroll-margin-top:24px; }
+  .guide-pagination button { min-width:44px; padding:0; border-radius:12px; }
+  .guide-pagination button:disabled { opacity:.4; cursor:default; }
+  .guide-latest button {
+    background:var(--paper);
+    color:var(--ink);
+    border:1px solid var(--border);
+    border-radius:999px;
+    padding:10px 16px;
+    min-height:44px;
+    font:inherit;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .guide-latest button:enabled:hover { border-color:var(--accent); }
+  .guide-latest button[aria-pressed="true"], .guide-pagination button[aria-current] { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .guide-latest button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  @media(max-width:600px) {
+    .guide-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+    .guide-filters button { padding:8px; font-size:13px; border-radius:12px; }
+    .guide-filters button:first-child { grid-column:1/-1; }
+  }
   .guide-hero-content { position:relative; padding-top:64px; }
   .guide-archive-paper {
     background:var(--paper);
@@ -31,6 +148,8 @@ const remaining = guides.filter(guide => guide.slug !== featured.slug);
   .guide-archive-paper .guide-category { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
   .guide-archive-paper .guide-featured:hover h3,
   .guide-archive-paper .guide-card:hover h3 { color:var(--ink); text-decoration:underline; text-underline-offset:5px; }
+  .guide-card :global(.guide-art) { aspect-ratio:16/9; height:auto; min-height:0; }
+  .guide-featured > :global(img) { height:100%; min-width:0; }
   .guide-archive-paper :global(.guide-art-center) { background:var(--paper); box-shadow:none; }
   .guide-archive-paper :global(.guide-art::before) { background-image:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px); }
   @media(max-width:760px) { .guide-archive { padding-top:36px; } }

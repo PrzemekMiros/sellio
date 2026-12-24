@@ -7,11 +7,10 @@ minutes: 4
 icon: "box"
 featured: false
 tags: ["uzupełnianie zapasów","planowanie zakupów","stany magazynowe","dostawcy","rotacja produktów"]
+cover:
+  src: /images/poradnik/progi-uzupelniania-zapasow.png
+  alt: "Planowanie uzupełnienia zapasów na podstawie kalendarza dostaw i liczby paczek na regale."
 ---
-
-![Pracownik magazynu planuje uzupełnienie zapasów na podstawie produktów na półkach i kalendarza dostaw.](/images/poradnik/progi-uzupelniania-zapasow.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego warto ustalić moment ponownego zamówienia
 

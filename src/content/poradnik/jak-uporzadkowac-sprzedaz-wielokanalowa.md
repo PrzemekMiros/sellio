@@ -6,6 +6,9 @@ date: "2026-12-05"
 minutes: 3
 icon: "store"
 featured: true
+cover:
+  src: /images/poradnik/jak-uporzadkowac-sprzedaz-wielokanalowa.png
+  alt: "Zamówienia z różnych kanałów sprzedaży trafiają do jednego panelu."
 ---
 Kiedy sprzedajesz w sklepie internetowym i na marketplace, ten sam produkt może występować w kilku miejscach. Zanim połączysz systemy, ustal, skąd mają pochodzić informacje i kto odpowiada za ich aktualizację.
 

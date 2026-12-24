@@ -7,11 +7,10 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["magazyn","lokalizacje magazynowe","organizacja pracy","kompletacja","oznaczenia"]
+cover:
+  src: /images/poradnik/adresowanie-lokalizacji-magazynowych.png
+  alt: "Uporządkowany magazyn z oznaczonymi regałami i pracownikiem sprawdzającym plan lokalizacji."
 ---
-
-![Uporządkowany magazyn z oznaczonymi regałami i pracownikiem sprawdzającym plan lokalizacji.](/images/poradnik/adresowanie-lokalizacji-magazynowych.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego warto adresować miejsca składowania
 

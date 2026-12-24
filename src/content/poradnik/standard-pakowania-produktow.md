@@ -7,11 +7,10 @@ minutes: 5
 icon: "truck"
 featured: false
 tags: ["pakowanie","wysyłka","standardy pracy","jakość zamówień"]
+cover:
+  src: /images/poradnik/standard-pakowania-produktow.png
+  alt: "Uporządkowane stanowisko pakowania z produktami, kartonami i materiałami ochronnymi."
 ---
-
-![Uporządkowane stanowisko pakowania z produktami, kartonami i materiałami ochronnymi.](/images/poradnik/standard-pakowania-produktow.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego warto ustalić standard pakowania
 

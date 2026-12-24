@@ -7,11 +7,10 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["zestawy produktowe","zarządzanie zapasem","SKU","kompletacja","dostępność produktów"]
+cover:
+  src: /images/poradnik/zestawy-produktowe-kontrola-zapasu-skladnikow.png
+  alt: "Pracownica kompletuje zestaw z kubkiem, termosem i ręcznikiem."
 ---
-
-![Pracownik magazynu układa zestaw produktowy z kilku osobnych składników na stole kompletacyjnym.](/images/poradnik/zestawy-produktowe-kontrola-zapasu-skladnikow.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 Zestaw złożony z kilku produktów może być dla kupującego jedną pozycją, ale dla magazynu oznacza zapotrzebowanie na kilka składników. Jeśli każdy składnik jest też sprzedawany osobno, łatwo policzyć jego dostępność dwa razy: raz jako samodzielny produkt, a drugi raz jako część zestawu. Efektem może być przyjęcie większej liczby zamówień, niż da się skompletować.
 

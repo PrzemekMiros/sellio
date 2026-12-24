@@ -8,6 +8,7 @@ export interface GuideMeta {
   minutes: number;
   icon: string;
   featured?: boolean;
+  cover?: { src: string; alt: string; caption?: string };
 }
 
 const entries = import.meta.glob<MarkdownInstance<GuideMeta>>('../content/poradnik/*.md', { eager: true });

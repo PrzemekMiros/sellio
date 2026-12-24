@@ -7,11 +7,10 @@ minutes: 5
 icon: "box"
 featured: false
 tags: ["inwentaryzacja","zapasy","magazyn","kontrola stanów"]
+cover:
+  src: /images/poradnik/inwentaryzacja-ciagla-liczenie-zapasow.png
+  alt: "Pracownica magazynu liczy produkty na półce i zapisuje wynik na karcie."
 ---
-
-![Pracownik magazynu liczy produkty na półce i zapisuje wynik na papierowej karcie.](/images/poradnik/inwentaryzacja-ciagla-liczenie-zapasow.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 ## Dlaczego liczyć zapasy partiami
 

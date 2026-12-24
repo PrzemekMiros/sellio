@@ -5,6 +5,9 @@ category: "Zamówienia i wysyłki"
 date: "2026-12-05"
 minutes: 3
 icon: "truck"
+cover:
+  src: /images/poradnik/jak-uporzadkowac-obsluge-zamowien.png
+  alt: "Pracownik pakuje zamówienie ze sklepu internetowego do wysyłki."
 ---
 Dobrze opisany proces pozwala szybko ustalić, na jakim etapie jest zamówienie i co trzeba zrobić dalej. Nie potrzebujesz kilkunastu statusów - potrzebujesz kilku jednoznacznych zasad.
 

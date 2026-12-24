@@ -7,11 +7,10 @@ minutes: 5
 icon: "truck"
 featured: false
 tags: ["odbiór osobisty","realizacja zamówień","rezerwacja zapasu","obsługa klienta"]
+cover:
+  src: /images/poradnik/odbior-osobisty-zamowien.png
+  alt: "Sprzedawca przekazuje klientce zamówienie przy ladzie punktu odbioru."
 ---
-
-![Pracownik przygotowuje zapakowane zamówienie do odbioru przy ladzie punktu sprzedaży.](/images/poradnik/odbior-osobisty-zamowien.png)
-
-*Ilustracja wygenerowana przez AI.*
 
 Odbiór osobisty może wydawać się prostszy niż wysyłka, bo paczka nie trafia do przewoźnika. Wymaga jednak jasnego rozdzielenia etapów: przyjęcia zamówienia, rezerwacji towaru, przygotowania odbioru i potwierdzenia wydania. Bez tego produkt może zostać sprzedany komuś innemu, a kupujący przyjedzie po niegotowe zamówienie.
 
