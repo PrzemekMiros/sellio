@@ -30,7 +30,7 @@ import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../sr
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
 import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
-import { readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } from '../lib/message-attachments.ts';
+import { isMessagePdf, readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } from '../lib/message-attachments.ts';
 
 type Connection = { secret_hash: string; owner_id?: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
@@ -516,7 +516,7 @@ export default async (request: Request) => {
       const service = new AllegroOAuth();
       const owner = await resolveSharedAccountId(service, user.id, getMembers);
       const response = await service.api(owner, '/messaging/message-attachments/' + attachment[1], { headers: { Accept: '*/*' } });
-      if (!response.ok || !response.body) return json({ error: 'Allegro nie udostępniło zdjęcia.' }, response.status === 404 ? 404 : 502);
+      if (!response.ok || !response.body) return json({ error: 'Allegro nie udostępniło załącznika.' }, response.status === 404 ? 404 : 502);
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let size = 0;
@@ -526,23 +526,23 @@ export default async (request: Request) => {
         size += value.byteLength;
         if (size > 10 * 1024 * 1024) {
           await reader.cancel();
-          return json({ error: 'Zdjęcie przekracza limit podglądu 10 MB.' }, 413);
+          return json({ error: 'Załącznik przekracza limit podglądu 10 MB.' }, 413);
         }
         chunks.push(value);
       }
       const bytes = Buffer.concat(chunks);
-      const type = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].find(type => imageExtension(bytes, type));
-      if (!type) return json({ error: 'Nieobsługiwany format zdjęcia.' }, 415);
+      const type = isMessagePdf(bytes) ? 'application/pdf' : ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].find(type => imageExtension(bytes, type));
+      if (!type) return json({ error: 'Nieobsługiwany format załącznika.' }, 415);
       return new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
     } catch {
-      return json({ error: 'Nie udało się pobrać zdjęcia z Allegro.' }, 502);
+      return json({ error: 'Nie udało się pobrać załącznika z Allegro.' }, 502);
     }
   }
   if (url.pathname === '/v1/admin/allegro/messaging/messages') {
     if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
     let payload: ReturnType<typeof newAllegroMessage>;
     let files: File[] = [];
-    try { const input = await readMessageInput(request); payload = newAllegroMessage(input); files = input.files || []; }
+    try { const input = await readMessageInput(request, { allowPdf: true }); payload = newAllegroMessage(input); files = input.files || []; }
     catch (error) { return json({ error: error instanceof Error ? error.message : 'Nieprawidłowa wiadomość.' }, 400); }
     try {
       const service = new AllegroOAuth();
@@ -568,7 +568,7 @@ export default async (request: Request) => {
       if (!Number.isSafeInteger(offset) || offset < 0) return json({ error: 'Nieprawidłowa strona.' }, 400);
       let init: RequestInit = {};
       if (request.method === 'POST') {
-        const body = await readMessageInput(request);
+        const body = await readMessageInput(request, { allowPdf: true });
         if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) return json({ error: 'Wpisz odpowiedź do 2000 znaków.' }, 400);
         const attachments = await uploadAllegroMessageFiles(service, accountId, body.files);
         init = { method: 'POST', body: JSON.stringify({ text: body.text.trim(), ...(attachments.length ? { attachments } : {}) }) };

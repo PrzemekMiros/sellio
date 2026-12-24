@@ -1,7 +1,7 @@
-﻿---
+---
 import GuideLayout from '../../layouts/GuideLayout.astro';
 import ArticleToc from '../../components/landing/ArticleToc.astro';
-import GuideArt from '../../components/landing/GuideArt.astro';
+import GuideCard from '../../components/landing/GuideCard.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../config/site';
 import { guides, formatGuideDate } from '../../lib/guides';
@@ -41,12 +41,15 @@ const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
       )}
       <div class="entry-reading">
         {headings.length > 0 && <ArticleToc headings={headings} />}
-        <div class="guide-prose entry-prose"><Content /><div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div></div>
+        <div class="min-w-0">
+          <div class="prose max-w-none entry-prose"><Content /></div>
+          <div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div>
+        </div>
         <aside class="entry-sidebar" aria-label="Poznaj Sellnexo"><div class="entry-promo"><span class="entry-promo-kicker">MNIEJ KLIKANIA. WIĘCEJ CZASU.</span><h2>Twoja sprzedaż.<br />Jeden panel.</h2><p>Połącz zamówienia, produkty i integracje w jednej przestrzeni.</p><a href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a></div><a class="entry-sidebar-link" href="/funkcje/">Poznaj funkcje <span aria-hidden="true">↗</span></a><a class="entry-sidebar-link" href="/poradnik">Wszystkie poradniki <span aria-hidden="true">↗</span></a></aside>
       </div>
     </div></div>
   </article>
-  <section class="entry-latest" aria-labelledby="related-title"><div class="container"><div class="entry-latest-heading"><div><span class="entry-latest-kicker">DAWKA PRAKTYCZNEJ WIEDZY</span><h2 id="related-title">Czytaj również</h2></div><a href="/poradnik">Wszystkie artykuły <span aria-hidden="true">↗</span></a></div><div class="entry-related-grid">{related.map(item => <a class="entry-related-card" href={item.href}><div class="entry-related-image overflow-hidden mb-5"><GuideArt meta={item.frontmatter} /></div><span class="entry-related-category">{item.frontmatter.category}</span><h3>{item.frontmatter.title}</h3><p>{item.frontmatter.description}</p><div class="entry-related-meta flex items-center justify-between mt-5"><span>{item.frontmatter.minutes} min czytania</span><span aria-hidden="true">↗</span></div></a>)}</div></div></section>
+  <section class="entry-latest" aria-labelledby="related-title"><div class="container"><div class="entry-latest-heading"><div><span class="entry-latest-kicker">DAWKA PRAKTYCZNEJ WIEDZY</span><h2 id="related-title">Czytaj również</h2></div><a href="/poradnik">Wszystkie artykuły <span aria-hidden="true">↗</span></a></div><div class="guide-grid">{related.map(guide => <GuideCard guide={guide} />)}</div></div></section>
 </GuideLayout>
 <script>
   const copyButton = document.querySelector<HTMLButtonElement>('[data-copy-article]');

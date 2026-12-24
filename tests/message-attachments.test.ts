@@ -48,3 +48,29 @@ test('Allegro declares and uploads binary attachments for the resolved account',
   await assert.rejects(uploadAllegroMessageFiles({ api: async () => Response.json({}, { status: 503 }) }, 'resolved-owner', [png]), /nie została wysłana/);
   await assert.rejects(uploadAllegroMessageFiles({ api: async (_owner, _path, init) => init?.method === 'POST' ? Response.json({ id }) : Response.json({}, { status: 503 }) }, 'resolved-owner', [png]), /nie została wysłana/);
 });
+
+test('Allegro accepts PDF alongside images, validates bytes and keeps the image-only default', async () => {
+  const name = 'FS 50.S.12.2026 ASD Toyota Ukleja.PDF';
+  const content = '%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\nstartxref\n12\n%%EOF\n';
+  const file = new File([content], name, { type: 'application/octet-stream' });
+  await assert.rejects(readMessageInput(request([file])), /JPG lub PNG/);
+  const input = await readMessageInput(request([png, file]), { allowPdf: true });
+  const doc = input.files![1];
+  assert.equal(doc.type, 'application/pdf');
+  assert.equal(doc.name, name);
+  assert.equal(await doc.text(), content);
+  for (const invalid of ['<html>fake</html>', '%PDF-1.7\ntruncated']) {
+    await assert.rejects(readMessageInput(request([new File([invalid], name, {type:'application/pdf'})]), { allowPdf: true }), /dokumentem PDF/);
+  }
+  assert.ok(messageFileError([new File([content], name, { type: 'image/png' })], true));
+  const id = '97dc0b60-2da4-4247-92ba-b748630ba0f6';
+  const service = { api: async (_account: string, _path: string, init?: RequestInit) => {
+    if (init?.method === 'POST') assert.deepEqual(JSON.parse(String(init.body)), { filename: name, size: doc.size });
+    else {
+      assert.equal(new Headers(init?.headers).get('content-type'), 'application/pdf');
+      assert.deepEqual(init?.body, await file.arrayBuffer());
+    }
+    return Response.json({ id });
+  }};
+  assert.deepEqual(await uploadAllegroMessageFiles(service, 'owner', [doc]), [{ id }]);
+});

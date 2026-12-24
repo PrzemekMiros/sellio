@@ -85,6 +85,9 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   const offsets: Record<string, number[]> = {};
   const photo = await page.screenshot({ type: 'jpeg', clip: { x: 0, y: 0, width: 32, height: 24 } });
   let downloads = 0;
+  const pdfName = 'FS 50.S.12.2026 ASD Toyota Ukleja.pdf';
+  await page.setContent('<h1>Test PDF 1</h1><h1 style="break-before:page">Test PDF 2</h1>');
+  const pdf = await page.pdf();
   const fileName = 'IMAGE 2026-12-23 13:48:44.jpeg';
   const errors: string[] = [];
   let failHistory = true;
@@ -105,8 +108,13 @@ test('Allegro paginates conversations and history on demand and preserves drafts
       }
       if (id === 't65' && offset === 20 && failHistory) { failHistory = false; return route.fulfill({ status: 503, json: { error: 'Nie udało się odczytać całej historii.' } }); }
       const messages = Array.from({ length: 65 }, (_, i) => ({ id: `${id}-m${65 - i}`, text: `Wiadomość ${65 - i}: szczegóły zamówienia.`, createdAt: new Date(Date.UTC(2026, 11, 18, 12, 65 - i)).toISOString(), author: { login: threads.find(thread => thread.id === id)!.interlocutor.login } }));
-      if (id === 't1') Object.assign(messages[0], { attachments: [{ fileName, status: 'SAFE', url: 'https://upload.allegro.pl/message-center/message-attachments/photo-1 ' }] });
+      if (id === 't1') Object.assign(messages[0], { attachments: [{ fileName, status: 'SAFE', url: 'https://upload.allegro.pl/message-center/message-attachments/photo-1 ' }, { fileName: pdfName, status: 'SAFE', url: '/message-attachments/document-1' }] });
       return route.fulfill({ json: { messages: messages.slice(offset, offset + 20) } });
+    }
+    if (url.pathname === '/v1/admin/allegro/messaging/message-attachments/document-1') {
+      expect(request.headers().authorization).toBe(`Bearer ${token}`);
+      downloads++;
+      return route.fulfill({ contentType: 'application/pdf', body: pdf });
     }
     if (url.pathname === '/v1/admin/allegro/messaging/message-attachments/photo-1') {
       expect(request.headers().authorization).toBe(`Bearer ${token}`);
@@ -145,6 +153,20 @@ test('Allegro paginates conversations and history on demand and preserves drafts
   expect(downloads).toBe(1);
   await preview.getByRole('button', { name: 'Close' }).click();
   await expect(preview).toBeHidden();
+  await page.getByTitle(`Podgląd PDF: ${pdfName}`).click();
+  const pdfDialog = page.getByRole('dialog', { name: pdfName });
+  await expect(pdfDialog.locator('canvas')).toBeVisible({ timeout: 15000 });
+  await pdfDialog.getByRole('button', { name: 'Następna strona' }).click();
+  await expect(pdfDialog.getByText('2 / 2')).toBeVisible();
+  await expect(pdfDialog.locator('canvas')).toBeVisible();
+  await pdfDialog.getByRole('button', { name: 'Powiększ' }).click();
+  await expect(pdfDialog.getByText('150%')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await pdfDialog.getByText('Pobierz PDF').click();
+  expect((await download).suggestedFilename()).toBe(pdfName);
+  await page.keyboard.press('Escape');
+  await expect(pdfDialog).toBeHidden();
+  expect(downloads).toBe(2);
   await expect(page.getByRole('button', { name: 'Wczytaj starsze wiadomości' })).toBeVisible();
   await page.locator('#am-reply').fill('Niedokończona odpowiedź');
   await expect(page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true })).toBeEnabled();

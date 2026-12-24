@@ -320,6 +320,7 @@ test('Allegro attachment preview uses the shared account and checks the image by
     assert.equal(owner, 'owner-1');
     assert.equal(new Headers(init.headers).get('accept'), '*/*');
     if (path === '/messaging/message-attachments/photo-1') return new Response(bytes);
+    if (path === '/messaging/message-attachments/doc-1') return new Response('%PDF-1.7\nstartxref\n12\n%%EOF\n');
     return new Response('<html>', { headers: { 'Content-Type': 'image/jpeg' } });
   });
   try {
@@ -329,6 +330,10 @@ test('Allegro attachment preview uses the shared account and checks the image by
     assert.equal(result.headers.get('content-type'), 'image/jpeg');
     assert.match(result.headers.get('cache-control')!, /no-store/);
     assert.deepEqual(new Uint8Array(await result.arrayBuffer()), bytes);
+    const pdf = await handler(request('doc-1'));
+    assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+    assert.equal(pdf.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(pdf.headers.get('cache-control')!, /no-store/);
     assert.equal((await handler(request('invalid'))).status, 415);
   } finally { statusMock.mock.restore(); apiMock.mock.restore(); }
 });

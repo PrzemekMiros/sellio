@@ -48,18 +48,13 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   });
   await page.goto(`/admin/wiadomosci/${marketplace}`);
   const workspace = page.locator('.am-workspace');
-  const spinner = workspace.locator('.ant-spin-lg');
-  await expect(spinner).toBeVisible();
+  const loading = workspace.getByRole('status', { name: /Ładowanie wiadomości/ });
+  await expect(loading).toBeVisible();
+  await expect(loading.locator('.ant-skeleton').first()).toBeVisible();
   await expect(workspace).not.toContainText('Wybierz rozmowę');
-  const bounds = await workspace.boundingBox();
-  const indicator = await spinner.boundingBox();
-  for (const [axis, size] of [['x', 'width'], ['y', 'height']] as const) {
-    expect(Math.abs(bounds![axis] + bounds![size] / 2 - indicator![axis] - indicator![size] / 2)).toBeLessThan(3);
-  }
-  await expect(spinner).toHaveCSS('color', marketplace === 'ebay' ? 'rgb(54, 104, 216)' : 'rgb(227, 73, 16)');
   resume();
   await expect(page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply')).toBeEnabled();
-  await expect(spinner).toHaveCount(0);
+  await expect(loading).toHaveCount(0);
   const ready = Date.now();
   expect(history).toEqual(['t2']);
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
@@ -83,9 +78,16 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   expect(history).toEqual(['t2', 't1']);
   console.log({ marketplace, firstMs: ready - listStarted, drawerMs: opened - ready, switchMs: Date.now() - switching });
   await page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply').fill('Sprawdzę szczegóły.');
-  const fileInput = page.getByLabel('Dodaj zdjęcia do wiadomości');
+  const fileInput = page.getByLabel(marketplace === 'allegro' ? 'Dodaj załączniki do wiadomości' : 'Dodaj zdjęcia do wiadomości');
+  const docs = marketplace === 'allegro' ? [{ name: 'faktura.PDF', mimeType: 'application/pdf', buffer: await page.pdf() }] : [];
+  if (marketplace === 'ebay') await expect(fileInput).not.toHaveAttribute('accept', /pdf/);
   const photo = { name: 'zdjecie.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0AAAAABJRU5ErkJggg==', 'base64') };
-  await fileInput.setInputFiles([photo, { ...photo, name: 'usun.png' }]);
+  await fileInput.setInputFiles([photo, { ...photo, name: 'usun.png' }, ...docs]);
+  if (docs.length) {
+    await page.getByTitle('Podgląd PDF: faktura.PDF').click();
+    await expect(page.getByRole('dialog').locator('canvas')).toBeVisible({ timeout: 15000 });
+    await page.keyboard.press('Escape');
+  }
   await page.getByRole('button', { name: 'Usuń załącznik usun.png' }).click();
   await expect(page.getByRole('img', { name: 'zdjecie.png', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Wyślij odpowiedź', exact: true }).click();
@@ -98,7 +100,8 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   await expect(heading.getByText('Wymaga odpowiedzi')).toHaveCount(0);
   await expect(badge).toHaveAttribute('title', '0');
   await expect(page.getByRole('button', { name: 'Usuń załącznik zdjecie.png' })).toHaveCount(0);
-  expect(sentPhotos).toEqual([['zdjecie.png'], ['zdjecie.png']]);
+  const expected = [photo.name, ...docs.map(doc => doc.name)];
+  expect(sentPhotos).toEqual([expected, expected]);
   await page.getByRole('button', { name: 'Wybierz rozmowę', exact: true }).click();
   await drawer.getByText('Wszystkie', { exact: true }).click();
   await expect(rows.nth(0)).toContainText('Odpowiedziano');

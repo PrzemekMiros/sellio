@@ -1,0 +1,23 @@
+---
+import GuideArt from './GuideArt.astro';
+import { formatGuideDate, type GuideMeta } from '../../lib/guides';
+
+interface Props {
+  guide: { href: string; frontmatter: GuideMeta };
+}
+
+const { guide: { href, frontmatter: meta } } = Astro.props;
+---
+<a href={href} class="guide-card" data-category={meta.category}>
+  <div class="guide-card-thumbnail"><GuideArt meta={meta} /></div>
+  <div class="guide-card-copy">
+    <span class="guide-category">{meta.category}</span>
+    <h3>{meta.title}</h3>
+    <p>{meta.description}</p>
+    <div class="guide-meta">
+      <time datetime={meta.date}>{formatGuideDate(meta.date)}</time>
+      <span>{meta.minutes} min czytania</span>
+    </div>
+    <span class="guide-read flex items-center justify-between gap-5 mt-7">Czytaj dalej <span aria-hidden="true">↗</span></span>
+  </div>
+</a>

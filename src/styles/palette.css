@@ -73,11 +73,6 @@
   --surface: color-mix(in srgb, var(--ink) 90%, var(--paper));
 }
 
-.entry-related-image .guide-art {
-  --surface-deep: var(--paper);
-  --surface: var(--paper);
-}
-
 /* eBay conversation links keep their established shades in each theme. */
 :root {
   --ebay-message-link: #3668d8;

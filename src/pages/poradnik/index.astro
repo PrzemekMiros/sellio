@@ -1,5 +1,6 @@
 ---
 import GuideLayout from '../../layouts/GuideLayout.astro';
+import GuideCard from '../../components/landing/GuideCard.astro';
 import GuideArt from '../../components/landing/GuideArt.astro';
 import { guides, formatGuideDate } from '../../lib/guides';
 const featured = guides.find(guide => guide.frontmatter.featured) ?? guides[0];
@@ -15,7 +16,7 @@ const pageSize = 9;
   </div>
   <div class="guide-archive-paper catalog-background">
   <div class="container guide-archive">
-    <section id="polecany" aria-label="Polecany poradnik"><a href={featured.href} class="guide-featured"><GuideArt meta={featured.frontmatter} eager /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
+    <section id="polecany" aria-label="Polecany poradnik"><a href={featured.href} class="guide-featured"><GuideArt meta={featured.frontmatter} variant="featured" /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
     <section class="guide-latest" aria-label="Artykuły poradnika" tabindex="-1">
       <div class="guide-section-heading flex flex-wrap justify-between items-center gap-4 mb-7">
         <div class="guide-filters flex flex-wrap gap-2" role="group" aria-label="Filtruj według kategorii" hidden>
@@ -28,10 +29,7 @@ const pageSize = 9;
         <span role="status">Liczba artykułów: <strong>{guides.length}</strong></span>
       </div>
       <div class="guide-grid" id="guide-results">
-        {guides.map(guide => (
-          <a href={guide.href} class="guide-card" data-category={guide.frontmatter.category}>
-            <GuideArt meta={guide.frontmatter} /><div class="guide-card-copy"><span class="guide-category">{guide.frontmatter.category}</span><h3>{guide.frontmatter.title}</h3><p>{guide.frontmatter.description}</p><div class="guide-meta"><time datetime={guide.frontmatter.date}>{formatGuideDate(guide.frontmatter.date)}</time><span>{guide.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Czytaj dalej <span aria-hidden="true">↗</span></span></div></a>
-        ))}
+        {guides.map(guide => <GuideCard guide={guide} />)}
       </div>
       <nav class="guide-pagination flex flex-wrap justify-center gap-2 mt-10" aria-label="Strony poradnika" data-size={pageSize} hidden>
         <button type="button" value="prev" aria-label="Poprzednia strona">←</button>
@@ -111,9 +109,6 @@ const pageSize = 9;
 </script>
 
 <style>
-  @media (min-width:1024px) {
-    #guide-results { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  }
   .guide-archive [hidden] { display:none; }
   .guide-latest { scroll-margin-top:24px; }
   .guide-pagination button { min-width:44px; padding:0; border-radius:12px; }
@@ -144,13 +139,9 @@ const pageSize = 9;
     color-scheme:light;
   }
   .guide-archive { padding-top:56px; }
-  .guide-archive-paper .guide-category { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
-  .guide-archive-paper .guide-featured:hover h3,
-  .guide-archive-paper .guide-card:hover h3 { color:var(--ink); text-decoration:underline; text-underline-offset:5px; }
-  .guide-card :global(.guide-art) { aspect-ratio:16/9; height:auto; min-height:0; }
+  .guide-featured .guide-category { color:color-mix(in srgb,var(--accent) 62%,var(--ink)); }
+  .guide-archive-paper .guide-featured:hover h3 { color:var(--ink); text-decoration:underline; text-underline-offset:5px; }
   .guide-featured > :global(img) { height:100%; min-width:0; }
-  .guide-archive-paper :global(.guide-art-center) { background:var(--paper); box-shadow:none; }
-  .guide-archive-paper :global(.guide-art::before) { background-image:linear-gradient(color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 4%,transparent) 1px,transparent 1px); }
   @media(max-width:760px) { .guide-archive { padding-top:36px; } }
   @media(max-width:760px) { .guide-hero-content { padding-top:36px; } }
 </style>

@@ -54,6 +54,7 @@
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.4",
     "nodemailer": "10.6.6",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "sanitize-html": "2.19.0"
@@ -66,6 +67,7 @@
     "@astrojs/compiler-rs": "^0.5.3",
     "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "^1.56.1",
+    "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/sanitize-html": "2.16.2",
