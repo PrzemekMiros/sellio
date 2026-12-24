@@ -73,7 +73,7 @@ export default function JobsCenter() {
             </div>)}
           </div>}
         </> },
-        { title: 'Zapisy', dataIndex: 'progress' },
+        { title: 'Zapisy', dataIndex: 'progress', render: (progress, job) => job.kind === 'catalog.sync' ? job.result?.imported ?? progress : progress },
         { title: 'Próby', render: (_, job) => `${job.attempts}/${job.max_attempts}` },
         { title: 'Kolejna próba', render: (_, job) => job.status === 'retry_wait' ? new Date(job.next_attempt_at).toLocaleString('pl-PL') : '—' },
         { title: 'Działania', render: (_, job) => job.canRetry ? <Button loading={busy === job.id} disabled={!!busy} onClick={() => void retry(job.id)}>Ponów bezpiecznie</Button> : job.canReconcile ? <Button disabled={!!busy} onClick={() => { setResolve(job); setOfferId(''); }}>Sprawdź wynik</Button> : null },

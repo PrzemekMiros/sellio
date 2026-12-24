@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Select, Spin } from "antd";
 import { authenticatedFetch } from "../../lib/auth";
+import { readFavorites } from "../../lib/allegro-favorites";
 
 type Category = { id: string; name: string; path: string };
 
@@ -45,6 +46,8 @@ export default function AllegroCategorySelect({ value, title, expanded, onChange
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [phrase, open, search]);
 
+  const favorites = open && !search.trim() ? readFavorites() : [];
+  const choices = [...favorites, ...results.filter(c => !favorites.some(f => f.id === c.id))];
   return <Select
     aria-label="Kategoria Allegro"
     data-field="categoryId"
@@ -58,14 +61,14 @@ export default function AllegroCategorySelect({ value, title, expanded, onChange
     loading={loading}
     notFoundContent={loading ? <div className="flex justify-center p-2"><Spin size="small" /></div>
       : error || (search.trim() ? "Brak pasujących kategorii. Zmień frazę lub ID." : "Wpisz nazwę produktu lub ID kategorii.")}
-    options={results.map(category => ({ value: category.id, label: category.name, category }))}
+    options={choices.map(category => ({ value: category.id, label: category.name, category }))}
     optionRender={({ data }) => <div className="whitespace-normal break-words py-1">
       <div className="font-medium">{data.label} <span className="text-xs font-normal text-[var(--muted)]">#{data.value}</span></div>
       {data.category.path && <div className="text-xs text-[var(--muted)]">{data.category.path}</div>}
     </div>}
     labelRender={() => selected?.id === value ? selected.name + " · " + value : "ID " + value}
     onChange={id => {
-      setSelected(results.find(category => category.id === id));
+      setSelected(choices.find(category => category.id === id));
       onChange(id || "");
     }}
   />;

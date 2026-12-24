@@ -11,12 +11,12 @@ interface Props {
 const { meta: { icon, cover }, variant = 'card' } = Astro.props;
 const covers = import.meta.glob<{ default: ImageMetadata }>('/public/images/poradnik/*.{png,jpg,jpeg,webp,avif}');
 const source = cover && covers[`/public${cover.src}`];
-// 1280px container, 32px gutters, 28px grid gaps and 1px card borders.
+// 1280px container, 18px mobile / 32px desktop gutters and 1px card borders.
 const sizes = {
-  featured: '(max-width: 760px) calc(100vw - 66px), (max-width: 1344px) calc((100vw - 66px) / 2.1), 609px',
+  featured: '(max-width: 760px) min(100vw - 38px, 638px), (max-width: 1344px) calc((100vw - 66px) / 2.1), 609px',
   // Match container breakpoints and the card's 24px / 28px side padding.
   card: [
-    '(max-width: 760px) min(100vw - 114px, 590px)',
+    '(max-width: 760px) min(100vw - 86px, 590px)',
     '(max-width: 767px) 248px',
     '(max-width: 1023px) min(50vw - 104px, 312px)',
     '(max-width: 1279px) min((100vw - 294px) / 3, 265px)',

@@ -17,6 +17,10 @@ for (const provider of ['woocommerce', 'prestashop']) {
     await expect(form.getByText('Wszystkie produkty', {exact:true})).toBeVisible();
     await form.getByRole('button', {name:/Importuj produkty/}).click();
     await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:'full',category_ids:[]});
+    await form.getByText('Pełny odczyt produktów', {exact:true}).click();
+    await page.getByTitle('Tylko nowe i zmienione produkty', {exact:true}).click();
+    await form.getByRole('button', {name:/Importuj produkty/}).click();
+    await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:'incremental',category_ids:[]});
     await form.getByText('Wszystkie produkty', {exact:true}).click();
     await page.getByText('Produkty z wybranych kategorii',{exact:true}).click();
     await form.getByRole('button', {name:/Importuj produkty/}).click();
@@ -25,7 +29,7 @@ for (const provider of ['woocommerce', 'prestashop']) {
     await page.getByTitle('Parts',{exact:true}).click();
     await form.getByLabel('Kategorie do importu').press('Escape');
     await form.getByRole('button', {name:/Importuj produkty/}).click();
-    await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:'full',category_ids:['7']});
+    await expect.poll(()=>page.evaluate(()=>(window as any).importPayload)).toEqual({mode:provider==='prestashop'?'incremental':'full',category_ids:['7']});
   });
 }
 

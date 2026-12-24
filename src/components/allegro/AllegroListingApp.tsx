@@ -134,7 +134,8 @@ function ListingContents() {
           <div data-products data-allegro-react-table="true">
             <AllegroCatalogTable />
           </div>
-          <div data-data-skeleton hidden />
+          {/* The catalog is loading while templates and bindings initialize. */}
+          <div data-data-skeleton />
           <div data-empty hidden className="p-8 text-center">
             <Typography.Title level={5} data-empty-title />
             <p data-empty-description />
@@ -339,6 +340,7 @@ function ListingContents() {
                       [["", "Ustawienia niedostępne"]],
                       "shippingRates",
                     )}
+                      {commonSelect("Osoba odpowiedzialna (GPSR)", "responsiblePersonId", [["", "Wybierz osobę"]], "responsiblePersons")}
                     {commonSelect(
                       "Warunki reklamacji",
                       "warrantyId",

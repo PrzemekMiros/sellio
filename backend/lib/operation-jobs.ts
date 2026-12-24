@@ -126,7 +126,7 @@ export async function runOperation(job: Job, guard: () => void, service = new Al
         // Yield after each committed page so a large catalog cannot monopolize a worker.
         if (page <= pages) { await finish('retry_wait', null); return; }
       }
-      await complete({ imported, pages, mode: input.platform === 'prestashop' ? 'full_scope' : input.incremental ? 'incremental' : 'full' });
+      await complete({ imported, pages, mode: input.incremental ? 'incremental' : input.platform === 'prestashop' ? 'full_scope' : 'full' });
       return;
     }
     if (!checkpoint.sent && !await productSyncEnabled('allegro', job.payload.accountId)) { await finish('failed', 'product_sync_disabled'); return; }

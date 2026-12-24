@@ -1,6 +1,16 @@
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import type { AllegroParameterDefinition } from '../../src/lib/allegro-parameters.ts';
 
+export async function listAllegroCategories(service: AllegroOAuth, userId: string, parent: string) {
+  if (parent && !/^\d{1,30}$/.test(parent)) throw new AllegroError('Nieprawidłowe ID kategorii.', 400);
+  const response = await service.api(userId, '/sale/categories' + (parent ? '?parent.id=' + parent : ''));
+  if (!response.ok) throw new AllegroError('Nie udało się pobrać kategorii. Sprawdź połączenie z Allegro.', response.status);
+  const { categories } = await response.json();
+  if (!Array.isArray(categories)) throw new AllegroError('Nieprawidłowa odpowiedź Allegro.', 502);
+  return { categories: categories.filter(c => /^\d+$/.test(c?.id) && typeof c.name === 'string' && typeof c.leaf === 'boolean')
+    .map(({id, name, leaf}) => ({id, name, leaf})) };
+}
+
 export async function searchAllegroCategories(service: AllegroOAuth, userId: string, phrase: string) {
   const name = phrase.trim();
   const byId = /^\d+$/.test(name);

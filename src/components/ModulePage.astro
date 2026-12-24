@@ -9,6 +9,8 @@ import HelpOverview from './HelpOverview.astro';
 import Analytics from './Analytics.astro';
 import WordpressProductImport from './WordpressProductImport.astro';
 import WordpressProducts from './WordpressProducts.astro';
+import ProductSettings from "./products/ProductSettingsPage.astro";
+import ProductAutomations from "./products/ProductAutomationsPage.astro";
 import WordpressOrders from './WordpressOrders.astro';
 import AccountSettings from './AccountSettings.astro';
 import DesignSystem from './DesignSystem.astro';
@@ -18,6 +20,7 @@ import AIDescriptionSettings from './AIDescriptionSettingsApp';
 import EmailResponderSettings from './EmailResponderSettings.astro';
 import AIDescriptionSettingsStyles from './AIDescriptionSettingsStyles.astro';
 import AllegroTemplates from './AllegroTemplatesApp';
+import AllegroDirectory from "./allegro/AllegroDirectory.astro";
 import ActivityHistory from './ActivityHistory';
 import JobsCenter from './JobsCenter';
 import PackingApp from './packing/PackingApp';
@@ -28,20 +31,27 @@ import { completedModuleSlugs, type Module } from '../config/modules';
 interface Props { module: Module; }
 const { module } = Astro.props;
 const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
-const packingDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
+const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
 ---
 {!completedModuleSlugs.has(module.slug) && !ebayDemo && <section class="module-placeholder" aria-label={`${module.name} - w przygotowaniu`}><div class="placeholder-art w-[125px] h-[125px] relative flex items-center justify-center mb-[23px]"><div class="art-orbit"></div><span class="large-icon"><Icon name={module.icon} size={34} /></span><span class="art-mini"><Icon name="clock" size={18} /></span></div><span class="eyebrow">JUŻ WKRÓTCE W SELLIO</span><h2>Miejsce na nowe możliwości</h2><p>Przygotowujemy moduł „{module.name}”.<br />Jego funkcje będą dostępne w kolejnej wersji aplikacji.</p><span class="neutral-badge"><Icon name="clock" size={14} />W przygotowaniu</span></section>}
 {module.slug === 'integracje' && <IntegrationOverview />}
 {module.slug === 'integracje' && <IntegrationsDialogsAnt client:event="sellio:open-integration" />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
+{module.slug === 'produkty/ustawienia' && <ProductSettings demo={panelDemo} />}
+{module.slug === 'produkty/automatyczne-akcje' && <ProductAutomations demo={panelDemo} />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
-{module.slug === 'pakowanie' && <><PackingStyles demo={packingDemo} /><PackingApp demo={packingDemo} client:load /></>}
+{module.slug === 'pakowanie' && <><PackingStyles demo={panelDemo} /><PackingApp demo={panelDemo} client:load /></>}
 {module.slug === 'zadania' && <><JobsCenterStyles /><JobsCenter client:load /></>}
 
 {module.slug === 'allegro/wystawianie' && <AllegroListing />}
 {module.slug === 'allegro/oferty' && <AllegroOffers />}
 {module.slug === 'allegro/szablony-ofert' && <AllegroTemplates client:load />}
+{module.slug === 'allegro/cenniki-wysylek' && <AllegroDirectory view="shipping" demo={panelDemo} />}
+{module.slug === 'allegro/osoby-odpowiedzialne' && <AllegroDirectory view="person" demo={panelDemo} />}
+{module.slug === 'allegro/producenci-odpowiedzialni' && <AllegroDirectory view="producer" demo={panelDemo} />}
+{module.slug === 'allegro/kategorie-i-parametry' && <AllegroDirectory view="categories" demo={panelDemo} />}
+{module.slug === 'allegro/powiazania' && <AllegroDirectory view="bindings" demo={panelDemo} />}
 {module.slug === 'pomoc-i-kontakt' && <HelpOverview />}
 {module.slug === 'analityka' && <Analytics />}
 {module.slug === 'model-opisow-ai' && <><AIDescriptionSettingsStyles /><AIDescriptionSettings client:load /></>}

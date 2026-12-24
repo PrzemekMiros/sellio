@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
+import ProductCatalogDrawer from './ProductCatalogDrawer';
 import { catalogIssue, type ProductFilters } from '../../lib/product-filters';
 import { ProTable, type ProColumns } from '@ant-design/pro-table';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
@@ -57,6 +58,7 @@ const skeletonColumns: SkeletonColumn[] = ['product', 'store', 'price', 'stock',
 
 export default function ProductsTable() {
   const state = useSyncExternalStore(productTable.subscribe, productTable.snapshot, productTable.serverSnapshot);
+  const [catalogProduct, setCatalogProduct] = useState<CatalogProduct>();
   const [query, setQuery] = useState('');
   const [fromDashboard, setFromDashboard] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -210,6 +212,7 @@ export default function ProductsTable() {
       render: (_, p) => <Tag color={p.status === 'publish' ? 'success' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
     { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
       { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
+      { key: 'catalog-data', label: 'Dane katalogowe', disabled: !p.__sellioConnection?.store_id, onClick: () => setCatalogProduct(p) },
       { key: 'links', label: 'Powiązania', onClick: () => { setAssociationProduct(p); setAssociationLinks([p]); setAssociationFeedback(''); setAllegroMatches([]); void loadAllegroMatches(p); } },
       { key: 'delete', label: 'Usuń z katalogu', danger: true, onClick: () => void productTable.actions.remove(p) },
     ] }} trigger={['click']}><Button disabled={locked} aria-label={`Akcje produktu ${p.name}`}>•••</Button></Dropdown> },
@@ -244,6 +247,7 @@ export default function ProductsTable() {
     finally { setAllegroMatchesLoading(false); }
   }
   return <AdminAntProvider>
+{catalogProduct && <ProductCatalogDrawer product={catalogProduct} close={() => setCatalogProduct(undefined)} />}
 <div className="min-w-0 [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input data-filter-selected={!!query.trim()} className="products-search-ant  " classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" disabled={filtersDisabled}

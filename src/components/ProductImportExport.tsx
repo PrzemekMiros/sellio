@@ -79,7 +79,7 @@ function ProductImportExportContent() {
     try {
       const backend = String(store.credentials?.backend_url || location.origin).replace(/\/$/, '');
       const path = store.provider === 'prestashop' ? 'prestashop' : 'wordpress';
-      const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: store.provider === 'prestashop' || values.scope === 'categories' ? 'full' : values.mode || 'full', category_ids: values.scope === 'categories' ? values.categories || [] : [] }) });
+      const response = await authenticatedFetch(`${backend}/v1/admin/${path}/stores/${encodeURIComponent(store.external_id)}/catalog/import`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: store.provider !== 'prestashop' && values.scope === 'categories' ? 'full' : values.mode || 'full', category_ids: values.scope === 'categories' ? values.categories || [] : [] }) });
       const data = await readJson(response);
       if (data.job) {
         setFeedback(current => ({ ...current, [store.id]: { type: 'info', text: `Import dodano do kolejki. Postęp i wynik znajdziesz w Centrum zadań. Zadanie: ${data.job.id}.` } }));
@@ -133,7 +133,11 @@ function ProductImportExportContent() {
           <Collapse defaultActiveKey={[]} expandIconPosition="start" ghost items={[{ key: store.id, label: <Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Ustawienia importu</Typography.Text></Space>, children: <Form layout="vertical" initialValues={{ mode: 'full', scope: 'all', categories: [] }} onFinish={values => void importStore(store, values)}>
             <Descriptions size="small" column={{ xs: 1, sm: 3 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
             <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>
-              {({ getFieldValue }) => store.provider !== 'prestashop' && getFieldValue('scope') !== 'categories' ? <Form.Item name="mode" label="Sposób odczytu"><Select options={[{ value: 'full', label: 'Pełny odczyt produktów' }, { value: 'incremental', label: 'Tylko nowe i zmienione produkty' }]} /></Form.Item> : null}
+              {({ getFieldValue }) => store.provider === 'prestashop' || getFieldValue('scope') !== 'categories' ? (
+                <Form.Item name="mode" label="Sposób odczytu" extra={store.provider === 'prestashop' ? 'W trybie „Tylko nowe i zmienione produkty” SellNexo porówna cały wybrany zakres, w tym stany i warianty. Zapisze tylko różnice, bez usuwania produktów.' : undefined}>
+                  <Select options={[{ value: 'full', label: 'Pełny odczyt produktów' }, { value: 'incremental', label: 'Tylko nowe i zmienione produkty' }]} />
+                </Form.Item>
+              ) : null}
             </Form.Item>
             <Form.Item name="scope" label="Produkty do pobrania"><Select options={[{ value: 'all', label: 'Wszystkie produkty' }, { value: 'categories', label: 'Produkty z wybranych kategorii' }]} /></Form.Item>
             <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>

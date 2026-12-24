@@ -1,0 +1,17 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+// Use the square mark on the left of the same logo as the collapsed sidebar.
+const logos = import.meta.glob<{ default: ImageMetadata }>('/public/logo-sellnexo-*.png');
+const icon = await getImage({
+  src: logos['/public/logo-sellnexo-light.png'](),
+  width: 50,
+  height: 50,
+  fit: 'cover',
+  position: 'left',
+  format: 'png',
+});
+---
+<link rel="icon" type="image/png" sizes="50x50" href={icon.src} />
+<link rel="apple-touch-icon" href={icon.src} />

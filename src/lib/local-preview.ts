@@ -29,6 +29,8 @@ const demoOffers = demoProducts.slice(0, 16).map((product, index) => ({
   validation: { errors: [] }, productSet: [], fixture: true,
 }));
 const initial = () => ({
+  productSettings: undefined as import('./product-settings').Snapshot | undefined,
+  productValues: {} as Record<string,Pick<import('./product-settings').Snapshot,'itemVersion'|'values'>>,
   aiSettings: {
     model: 'gpt-5-mini',
     prompt: 'Napisz opis produktu po polsku na podstawie podanych danych. Nie wymyślaj parametrów produktu.',
@@ -53,6 +55,7 @@ const initial = () => ({
   allegroCategoryParameters: {} as Record<string, import('./allegro-parameters').AllegroParameterDefinition[]>,
   allegroProducts: [] as Array<{ id: string; name: string; categoryId: string; ean?: string }>,
   allegroTemplates: [] as Record<string, any>[],
+  allegroBindings: { version: '', rules: [] as import('./allegro-bindings').Binding[] },
   activity: [] as Record<string, any>[],
   activityDemoVersion: 0,
   managedAllegroOffers: demoOffers as Record<string, any>[],
@@ -89,7 +92,6 @@ const blocked = () => Response.json({ error: key === 'sellnexo-public-demo-v2' ?
 export async function previewDatabase(path: string, init: RequestInit = {}) {
   const url = new URL(path, 'https://preview.invalid/');
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
-
   if (url.pathname !== '/stores') return blocked();
   if (method === 'GET') return Response.json([{ ...data.store, provider: 'woocommerce' }]);
   if (method === 'PATCH' && url.searchParams.get('id') === 'eq.local-store') {
@@ -129,6 +131,60 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     return fetch(url.pathname.replace('/v1/admin/', '/__local/'), init);
   }
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if(url.pathname==='/v1/admin/catalog/settings'){
+    const {initialSettings,updateSnapshot}=await import('./product-settings');
+    const product=url.searchParams.get('product');
+    const id=JSON.stringify([url.searchParams.get('store'),product]);
+    const snapshot={settings:initialSettings,version:'',canManage:true,...data.productSettings,
+      ...(product ? {itemVersion:'',...data.productValues?.[id]} : {})};
+    if(method==='GET')return Response.json(snapshot);
+    if(method!=='PUT')return blocked();
+    try{
+      const next=updateSnapshot(snapshot,JSON.parse(String(init.body)),!!product);
+      if(product){
+        next.itemVersion=crypto.randomUUID();
+        data.productValues={...data.productValues,[id]:{itemVersion:next.itemVersion,values:next.values}};
+      }else{
+        next.version=crypto.randomUUID();
+        data.productSettings=next;
+      }
+      save(data);
+      return Response.json(next);
+    }catch(error){return Response.json({error:(error as Error).message},{status:400});}
+  }
+  if (url.pathname.startsWith('/v1/admin/allegro/')) {
+    const seller = { id: 'preview-seller', name: 'Konto demonstracyjne' };
+    const shippingRates = [{ id: 'standard', name: 'Dostawa standardowa' }, { id: 'parcel', name: 'Automaty paczkowe' }, { id: 'large', name: 'Przesyłki wielkogabarytowe' }];
+    if (url.pathname === '/v1/admin/allegro/bindings') {
+      const current = data.allegroBindings || { version: '', rules: [] };
+      if (method === 'PUT') {
+        const { parseRules } = await import('./allegro-bindings');
+        const input = JSON.parse(String(init.body));
+        if (input.version !== current.version || input.sellerId !== seller.id) return Response.json({ error: 'Odśwież powiązania.' }, { status: 409 });
+        data.allegroBindings = { version: crypto.randomUUID(), rules: parseRules(input.rules) };
+        save(data);
+      }
+      return Response.json({ seller, ...(data.allegroBindings || current) });
+    }
+    if (method === 'GET' && url.pathname === '/v1/admin/allegro/shipping-rates') {
+      const id = url.searchParams.get('id');
+      const names = id === 'large' ? ['Transport paletowy'] : id === 'parcel' ? ['Automat paczkowy'] : ['Kurier', 'Punkt odbioru'];
+      return Response.json(id ? { seller, rates: names.map((name, i) => ({ name, cost: { amount: id === 'large' ? '99.00' : i ? '9.99' : '14.99', currency: 'PLN' }, quantity: id === 'large' ? 1 : 5 })) } : { seller, items: shippingRates });
+    }
+    if (method === 'GET' && url.pathname === '/v1/admin/allegro/responsible-producers') {
+      return Response.json({ seller, items: ['Meble ogrodowe', 'Oświetlenie', 'Narzędzia'].map((name, i) => ({
+        id: 'producer-' + i, name, producerData: { tradeName: ['Ogród Demo', 'Światło Demo', 'Warsztat Demo'][i],
+          address: { countryCode: 'PL', city: ['Poznań','Warszawa','Kraków'][i], postalCode: ['60-001','00-001','30-001'][i], street: 'Przykładowa ' + (i + 1) },
+          contact: { email: 'producent' + (i + 1) + '@example.invalid' } }
+      })) });
+    }
+    if (method === 'GET' && url.pathname === '/v1/admin/allegro/responsible-persons') {
+      return Response.json({ seller, items: ['Dom i ogród', 'Akcesoria'].map((name, i) => ({
+        id: 'person-' + i, name, personalData: { name: 'Dystrybutor demo ' + (i + 1), address: { countryCode: 'PL', city: i ? 'Poznań' : 'Warszawa', postalCode: i ? '60-001' : '00-001', street: 'Przykładowa 1' }, contact: { email: 'gpsr' + i + '@example.invalid' } }
+      })) });
+    }
+    if (method === 'GET' && url.pathname === '/v1/admin/allegro/settings') return Response.json({ shippingRates, returnPolicies: [], impliedWarranties: [] });
+  }
   if (url.pathname === '/v1/admin/ai/settings') {
     if (method === 'PUT') {
       try {
@@ -381,15 +437,34 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       { id: '999', name: 'Lampy przednie', path: 'Motoryzacja › Oświetlenie' },
       { id: '45678', name: 'Narzędzia ogrodowe', path: 'Dom i ogród › Ogród' },
     ];
+    if (url.searchParams.has('parent')) {
+      const parent = url.searchParams.get('parent');
+      const branches = [
+        {id:'10',name:'Dom i ogród',parent:''}, {id:'20',name:'Motoryzacja',parent:''},
+        {id:'11',name:'Meble ogrodowe',parent:'10'}, {id:'12',name:'Oświetlenie',parent:'10'},
+        {id:'13',name:'Ogród',parent:'10'}, {id:'21',name:'Oświetlenie',parent:'20'},
+      ];
+      return Response.json({categories:[
+        ...branches.filter(b=>b.parent===parent).map(b=>({...b,leaf:false})),
+        ...categories.filter((_,i)=>['11','12','21','13'][i]===parent).map(c=>({...c,leaf:true})),
+      ]});
+    }
     const terms = phrase.split(/\s+/).filter(term => term.length > 1);
     const matches = categories.filter(item => /^\d+$/.test(phrase)
-      ? item.id === phrase : terms.some(term => (item.name + ' ' + item.path).toLocaleLowerCase('pl').includes(term)));
+      ? item.id === phrase : terms.length > 0 && terms.every(term => (item.name + ' ' + item.path).toLocaleLowerCase('pl').includes(term)));
     return Response.json({ categories: !matches.length && url.searchParams.get('suggest') === '1' ? categories : matches });
   }
   const categoryParameters = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d+)\/parameters$/);
   if (method === 'GET' && categoryParameters) {
     const error = data.allegroCategoryErrors?.[categoryParameters[1]];
-    return error ? Response.json({ error }, { status: 502 }) : Response.json({ parameters: data.allegroCategoryParameters?.[categoryParameters[1]] || [] });
+    const lighting = ['9876','999'].includes(categoryParameters[1]);
+    const examples = ['12345','9876','999','45678'].includes(categoryParameters[1]) ? [
+      {id:'110',name:'Marka',type:'string',required:true,options:{describesProduct:true},restrictions:{maxLength:100}},
+      {id:'111',name:'Kolor',type:'dictionary',requiredForProduct:true,options:{describesProduct:true},dictionary:['Biały','Czarny','Szary'].map((value,i)=>({id:String(300+i),value}))},
+      {id:'112',name:lighting?'Moc':'Waga',type:'float',unit:lighting?'W':'kg',restrictions:{min:0,max:1000,precision:2},options:{describesProduct:true}},
+      {id:'113',name:'Liczba sztuk w zestawie',type:'integer',restrictions:{min:1,max:100}},
+    ] : [];
+    return error ? Response.json({ error }, { status: 502 }) : Response.json({ parameters: data.allegroCategoryParameters?.[categoryParameters[1]] || examples });
   }
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/catalog/products') {
     const phrase = (url.searchParams.get('phrase') || '').toLocaleLowerCase('pl');
@@ -427,10 +502,12 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
   const templateBase = '/v1/admin/allegro/templates';
   if (method === 'GET' && url.pathname === `${templateBase}/categories`) {
     const categories = new Map<string, any>();
-    for (const product of [...(data.products || []), ...(data.csvProducts || [])]) for (const category of Array.isArray(product.categories) ? product.categories : []) {
+    const catalogs = [{storeId:data.store.id, storeName:data.store.name, products:data.products},
+      ...(data.csvConnected ? [{storeId:'local-csv', storeName:'Produkty bez sklepu', products:data.csvProducts}] : [])];
+    for (const {storeId, storeName, products} of catalogs) for (const product of products) for (const category of Array.isArray(product.categories) ? product.categories : []) {
       const categoryId = String(category?.id ?? category?.slug ?? category?.name ?? category).trim();
       const categoryName = String(category?.name ?? category?.slug ?? category?.id ?? category).trim();
-      if (categoryId && categoryName) categories.set(`local-store:${categoryId}`, { storeId: 'local-store', categoryId, categoryName, storeName: data.store?.name || 'Sklep testowy' });
+      if (categoryId && categoryName) categories.set(`${storeId}:${categoryId}`, { storeId, categoryId, categoryName, storeName });
     }
     return Response.json({ categories: [...categories.values()] });
   }

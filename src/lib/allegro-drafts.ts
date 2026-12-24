@@ -12,6 +12,7 @@ export type AllegroDraft = {
   sku?: string;
   safetyInformation?: string;
   responsibleProducerName?: string;
+  responsiblePersonId?: string;
   manufacturer?: string;
   manufacturerCode?: string;
   offerTemplate?: AllegroTemplate | null;
@@ -47,9 +48,12 @@ export function normalizeDraft(value: unknown): AllegroDraft {
   const offerTemplate = input.offerTemplate == null ? null : normalizeAllegroTemplate(input.offerTemplate);
   const safetyInformation = input.safetyInformation === undefined ? '' : text('safetyInformation', 5000);
   const responsibleProducerName = input.responsibleProducerName === undefined ? '' : text('responsibleProducerName', 100);
+  const responsiblePersonId = input.responsiblePersonId === undefined ? '' : text('responsiblePersonId', 100);
+  if (responsiblePersonId && !/^[\w-]+$/.test(responsiblePersonId)) throw new Error('Nieprawidłowy identyfikator osoby odpowiedzialnej.');
   if (responsibleProducerName.length > 50) throw new Error('Producent odpowiedzialny (GPSR): maksymalnie 50 znaków. Podaj nazwę danych producenta zapisaną na koncie Allegro.');
   return { safetyInformation, responsibleProducerName, productId, sku, manufacturer, manufacturerCode, offerTemplate, allegroProductId, parameters, parameterCategoryId, title: text('title', 200), price, quantity: quantity as number | null, categoryId,
     ean: text('ean', 50), description: text('description', 50000), images: input.images as string[], condition,
+    ...(responsiblePersonId ? { responsiblePersonId } : {}),
     shippingRatesId: text('shippingRatesId', 100), returnPolicyId: text('returnPolicyId', 100), warrantyId: text('warrantyId', 100), handlingTime: text('handlingTime', 30) };
 }
 export function draftIssues(draft: AllegroDraft): string[] {

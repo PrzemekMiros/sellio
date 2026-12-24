@@ -176,6 +176,14 @@ test('category parameters are fetched with the resolved account and invalid cate
   assert.equal(calls, 1);
 });
 
+test('responsible person is optional and separate from the GPSR producer', () => {
+  const saved = normalizeDraft({ ...draft, responsiblePersonId: 'person-1' });
+  const product = offerPayload(saved, 'owner', 'store').productSet[0];
+  assert.deepEqual(product.responsiblePerson, { id: 'person-1' });
+  assert.equal(product.responsibleProducer?.name, draft.responsibleProducerName);
+  assert.equal(offerPayload(draft, 'owner', 'store').productSet[0].responsiblePerson, undefined);
+});
+
 test('builds an active Allegro product offer without leaking local identifiers', () => {
   const payload: any = offerPayload(draft, 'owner-secret', 'store-secret');
   assert.equal(payload.publication.status, 'ACTIVE');

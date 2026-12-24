@@ -835,6 +835,18 @@ test('PrestaShop connection is verified, registered and imports its catalog', as
   assert.equal(catalogRequests, 0, 'request must not execute a catalog import');
 });
 
+test('PrestaShop incremental import compares snapshots even without an earlier timestamp', async () => {
+  records.set('store:ps_own', { ...connection(), metadata: { ...connection().metadata, platform: 'prestashop', catalog_url: 'https://presta.example.com/module/allsellioconnector/api' } });
+  for (const category_ids of [[], ['7']]) {
+    const response = await handler(prestaRequest('/ps_own/catalog/import', 'POST', { mode: 'incremental', category_ids }));
+    assert.equal(response.status, 202);
+    const input = queued.at(-1).p_input;
+    assert.equal(input.incremental, true);
+    assert.equal(input.modifiedAfter, '');
+    assert.deepEqual(input.categoryIds, category_ids);
+  }
+});
+
 test('PrestaShop category import forwards selection and preserves products outside its scope', async () => {
   const result = await (await handler(prestaRequest('', 'POST', { name: 'Presta', site_url: 'https://presta.example.com', catalog_url: 'https://presta.example.com/module/allsellioconnector/api', catalog_token: 'secret' }))).json();
   records.set(`product:${result.store_id}:outside`, { id: 'outside' });
@@ -1376,4 +1388,37 @@ test('conversation closure is isolated by channel and expires with the next mess
   timestamp = '2026-12-23T12:01:00Z';
   assert.equal(await read(allegro), false);
   assert.equal(await read(ebay), false);
+});
+
+test('product settings and catalog data are versioned, isolated and validated',async()=>{
+  records.set('store:wp_own',connection());
+  const call = (query='',body?:unknown)=>handler(new Request('https://panel.example.com/v1/admin/catalog/settings'+query,{
+    headers:{authorization:'Bearer fixture','content-type':'application/json'},method:body?'PUT':'GET',body:body?JSON.stringify(body):undefined
+  }));
+  const config=await (await call()).json();
+  assert.equal(config.canManage,true);
+  config.settings.entries.push({id:'extra',kind:'field',name:'Kod',format:'text',required:true});
+  assert.equal((await call('',config)).status,200);
+  assert.notEqual((await call('',config)).status,200);
+  const url='?store=wp_own&product=11';
+  const product=await (await call(url)).json();
+  product.values={catalog:'catalog-main',tags:[],fields:{},locations:{}};
+  assert.equal((await call(url,product)).status,400);
+  product.values.fields.extra='abc';
+  assert.equal((await call(url,product)).status,200);
+  assert.equal((await (await call(url)).json()).values.fields.extra,'abc');
+  const saved = await (await call(url)).json();
+  const rules = [{id:'test',name:'Kod magazynu',catalog:'catalog-main',group:'',enabled:true,
+    event:'stock',conditions:[],actions:[{target:'extra',op:'set',value:'MAG'}],stop:false}];
+  assert.equal((await call('',{version:saved.version,rules})).status,200);
+  assert.notEqual((await call(url,saved)).status,200);
+  const updated = await (await call(url)).json();
+  updated.values.fields['warehouse-main']=5;
+  assert.equal((await call(url,updated)).status,200);
+  const result = await (await call(url)).json();
+  assert.equal(result.values.fields.extra,'MAG');
+  assert.deepEqual(result.values.runs[0].names,['Kod magazynu']);
+  assert.equal((await (await call('?store=wp_own&product=12')).json()).values,undefined);
+  assert.equal((await call('?store=foreign&product=11')).status,403);
+  assert.notEqual((await call(url,product)).status,200);
 });

@@ -11,7 +11,7 @@ test('switching between Orders, Products and Allegro preserves expanded groups a
     '/admin/produkty/lista',
     '/admin/zamowienia/lista',
     '/admin/allegro/szablony-ofert',
-    '/admin/allegro/ustawienia',
+    '/admin/allegro/oferty',
     '/admin/produkty/import-eksport',
     '/admin/integracje',
   ];

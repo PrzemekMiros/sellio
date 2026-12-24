@@ -20,11 +20,13 @@ import { rememberPublication } from '../lib/allegro-publication-queue.ts';
 import { hideEndedOffer, listVisibleOffers } from '../lib/allegro-hidden-offers.ts';
 import { activateAllegroOffer, contentVersion, repairAllegroOffer, manageOffers, contentPatch, removeAllegroOffer } from '../lib/allegro-management.ts';
 import { loadAllegroSettings } from '../lib/allegro-settings.ts';
+import { allegroDirectory } from '../lib/allegro-directories.ts';
 import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
 import { packingResponse } from '../lib/packing.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
-import { searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
+import { listAllegroCategories, searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
+import { initialSettings, updateSnapshot, type Snapshot } from '../../src/lib/product-settings.ts';
 import { AIError, aiStatus, generateDescriptions, generateMessageReply, translateMessage, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
@@ -205,8 +207,10 @@ async function importCatalog(request: Request, id: string, input: Record<string,
   const scope = categoryIds.length ? categoryIds.join(',') : '*';
   const scopedImports = (current.metadata.catalog_imported_at_by_scope && typeof current.metadata.catalog_imported_at_by_scope === 'object' && !Array.isArray(current.metadata.catalog_imported_at_by_scope) ? current.metadata.catalog_imported_at_by_scope : {}) as Record<string, string>;
   const scopeImportedAt = scopedImports[scope] || (!categoryIds.length ? current.metadata.catalog_imported_at : '');
-  const incremental = !categoryIds.length && current.metadata.platform !== 'prestashop' && input.mode === 'incremental' && typeof scopeImportedAt === 'string' && Boolean(scopeImportedAt);
-  const modifiedAfter = incremental ? String(scopeImportedAt) : '';
+  // PrestaShop stock and combinations can change without updating the parent timestamp.
+  const compareSnapshot = current.metadata.platform === 'prestashop' && input.mode === 'incremental';
+  const modifiedAfter = !categoryIds.length && current.metadata.platform !== 'prestashop' && input.mode === 'incremental' && typeof scopeImportedAt === 'string' ? scopeImportedAt : '';
+  const incremental = compareSnapshot || Boolean(modifiedAfter);
   try {
     return json(await enqueueOperation(userId, current.owner_id || userId, 'catalog.sync', `catalog:${id}`, {
       organizationId: (await resolveTenant(request, userId)).organization_id, storeId: id, platform: current.metadata.platform, credentialVersion: hash(catalogToken),
@@ -334,6 +338,31 @@ export default async (request: Request) => {
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch { return json({ error: 'Centrum zadań jest chwilowo niedostępne.' }, 503); }
+  }
+  if (url.pathname === '/v1/admin/catalog/settings') {
+    if (!['GET','PUT'].includes(request.method)) return json({error:'Niedozwolona metoda.'},405);
+    const store = url.searchParams.get('store'), product = url.searchParams.get('product');
+    const key = 'product-settings:' + tenant.organization_id;
+    try {
+      if (store !== null || product !== null) {
+        if (!store || !/^[\w-]{1,150}$/.test(store) || !product || product.length > 200) return json({error:'Nieprawidłowy produkt.'},400);
+        if (!await findOwned(store,user.id,getMembers)) return json({error:'Brak dostępu do magazynu.'},403);
+      }
+      const itemKey = product ? key + ':' + hash(JSON.stringify([store,product])) : '';
+      const [config,item] = await Promise.all([draftBlobs.getWithMetadata(key), itemKey ? draftBlobs.getWithMetadata(itemKey) : null]);
+      const snapshot: Snapshot = {settings:config?.data ?? initialSettings, version:config?.etag ?? '',canManage:['owner','admin'].includes(tenant.role),
+        ...(itemKey ? {values:item?.data,itemVersion:item?.etag ?? ''} : {})};
+      if(request.method==='GET') return json(snapshot);
+      const body=await request.text();
+      if(body.length>1000000) return json({error:'Dane są zbyt duże.'},413);
+      let next:Snapshot;
+      try {next=updateSnapshot(snapshot,JSON.parse(body),!!itemKey);}
+      catch(error){return json({error:error instanceof Error && error.constructor===Error ? error.message : 'Nieprawidłowe dane.'},400);}
+      const version=itemKey ? snapshot.itemVersion : snapshot.version;
+      const saved=await draftBlobs.setJSON(itemKey||key,itemKey ? next.values : next.settings,version ? {onlyIfMatch:version} : {onlyIfNew:true});
+      if(!saved.modified) return json({error:'Dane zostały zmienione. Odśwież widok przed zapisem.'},409);
+      return json({...next,[itemKey?'itemVersion':'version']:saved.etag});
+    } catch { return json({error:'Nie udało się odczytać lub zapisać ustawień produktów.'},503); }
   }
   const quality = url.pathname === '/v1/admin/catalog/quality';
   if (request.method === 'GET' && (quality || url.pathname === '/v1/admin/catalog/products')) {
@@ -745,6 +774,7 @@ export default async (request: Request) => {
     try {
       const service = new AllegroOAuth();
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      if (url.searchParams.has('parent')) return json(await listAllegroCategories(service, accountId, url.searchParams.get('parent') || ''));
       return json(await searchAllegroCategories(service, accountId, url.searchParams.get('phrase') || ''));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać kategorii Allegro.' }, error instanceof AllegroError ? error.status : 503); }
   }
@@ -950,6 +980,16 @@ export default async (request: Request) => {
       }
       return json(managedOffer[1] ? await manageOffers(service, accountId, request, managedOffer[1], managedOffer[2]) : await listVisibleOffers(draftBlobs, service, accountId, request));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się obsłużyć oferty. Sprawdź jej stan przed ponownym zapisem.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  if (/^\/v1\/admin\/allegro\/(bindings|shipping-rates|responsible-persons|responsible-producers)$/.test(url.pathname)) {
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      const directory = await allegroDirectory(request, service, accountId, draftBlobs, tenant.organization_id, user.id);
+      return json({ ...directory, canManage: ['admin', 'owner'].includes(tenant.role) });
+    } catch (error) {
+      return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się odczytać lub zapisać ustawień Allegro.' }, error instanceof AllegroError ? (error.status === 401 ? 409 : error.status) : 503);
+    }
   }
   if (url.pathname === '/v1/admin/allegro/settings') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);

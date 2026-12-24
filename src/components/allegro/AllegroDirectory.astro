@@ -1,0 +1,22 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import { ConfigProvider } from 'antd';
+import AllegroDirectories, { type View } from './AllegroDirectories';
+
+interface Props { view: View; demo: boolean }
+const { view, demo } = Astro.props;
+// Include Ant's styles with the initial controls, before the client bundle loads.
+const cache = createCache();
+// The static fallback cannot handle clicks or preserve typed input.
+const markup = renderToString(createElement(StyleProvider, { cache },
+  createElement(ConfigProvider, { componentDisabled: true },
+    createElement(AllegroDirectories, { view, demo }))));
+---
+<AllegroDirectories view={view} demo={demo} client:only="react">
+  <div slot="fallback" class="min-w-0 w-full">
+    <style is:inline set:html={extractStyle(cache, { plain: true })} />
+    <Fragment set:html={markup} />
+  </div>
+</AllegroDirectories>

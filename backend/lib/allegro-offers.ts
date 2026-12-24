@@ -96,6 +96,7 @@ export function offerPayload(draft: AllegroDraft, ownerId: string, storeId: stri
     parameters: [...offerParameters.map(parameterPayload), ...(offerParameters.some(item => item.id === '11323' || item.name === 'Stan') ? [] : [{ name: 'Stan', values: [condition(draft.condition)] }])],
     productSet: [{ product, quantity: { value: 1 },
       ...(draft.safetyInformation?.trim() ? { safetyInformation: { type: 'TEXT', description: draft.safetyInformation.trim() } } : {}),
+      ...(draft.responsiblePersonId ? { responsiblePerson: { id: draft.responsiblePersonId } } : {}),
       ...(draft.responsibleProducerName?.trim() ? { responsibleProducer: { type: 'NAME', name: draft.responsibleProducerName.trim() } } : {}),
     }],
     ...offerContent(draft),

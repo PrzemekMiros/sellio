@@ -2,6 +2,7 @@
 import PageLoaderHead from '../components/landing/PageLoaderHead.astro';
 import PageLoader from '../components/landing/PageLoader.astro';
 import AuthPassword from '../components/AuthPassword.astro';
+import PanelIcon from '../components/PanelIcon.astro';
 import '../styles/palette.css';
 import '../styles/auth.css';
 ---
@@ -13,7 +14,7 @@ import '../styles/auth.css';
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content="Zaloguj się lub utwórz konto Sellnexo." />
     <title>Zaloguj się · Sellnexo</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <PanelIcon />
     <style is:inline>
       body.auth-pending .auth-card,
       body.auth-pending .auth-back { visibility: hidden; opacity: 0; }

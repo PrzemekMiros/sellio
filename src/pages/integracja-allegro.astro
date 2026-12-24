@@ -65,6 +65,7 @@ const permissions = [
 <style>
   :global(body) { margin: 0; background: color-mix(in srgb, var(--ink) 5%, var(--paper)); color: color-mix(in srgb, var(--ink) 95%, var(--paper)); font: 16px/1.65 system-ui, sans-serif; }
   main { max-width: 1000px; margin: 0 auto; padding: 48px 24px 80px; }
+  @media (max-width: 760px) { main { padding-inline: max(18px, 50vw - 320px); } }
   .brand { color: color-mix(in srgb, var(--ink) 95%, var(--paper)); font-size: 24px; font-weight: 800; text-decoration: none; }
   .top-links { display: flex; justify-content: space-between; align-items: center; gap: 20px; }.top-links > a:last-child { font-size: 14px; }
   .label { color: color-mix(in srgb, var(--black) 65%, var(--paper)); font-size: 12px; letter-spacing: .1em; margin-top: 40px; }

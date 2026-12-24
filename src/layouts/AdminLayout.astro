@@ -2,6 +2,7 @@
 import '../styles/palette.css';
 import '../styles/admin.css';
 import AdminTopbar from '../components/AdminTopbar.astro';
+import PanelIcon from '../components/PanelIcon.astro';
 import LoadingIndicator from '../components/LoadingIndicator.astro';
 import Icon from '../components/Icon.astro';
 import { type Module } from '../config/modules';
@@ -30,7 +31,9 @@ const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ?
         }
       } catch {}
     </script>
-    <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title><link rel="icon" type="image/png" href="/favicon.png" /></head>
+    <meta name="viewport" content="width=device-width" /><meta name="description" content="Sellnexo | Panel obsługi sprzedaży e-commerce" /><title>{module.name} · Sellnexo</title>
+    <PanelIcon />
+  </head>
   <style is:inline>
     /* On first entry, guard the entire shell until the session is verified.
        Keep static navigation painted only when moving within the panel. */
@@ -57,7 +60,7 @@ const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ?
     <a class="skip-link" href="#main">Przejdź do treści</a>
     <div class="sidebar-overlay [position:fixed] [inset:0] [z-index:30]" id="sidebar-overlay" hidden></div>
     <aside class="sidebar" id="sidebar" aria-label="Menu panelu">
-      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><span class="brand-symbol">s<span></span></span><span class="brand-word mb-[5px]">sellnexo<span class="brand-dot">.</span></span></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
+      <div class="brand-row"><a href="/admin" class="brand" aria-label="Sellnexo - pulpit"><img class="brand-word" src="/logo-sellnexo-light.png" width="208" height="50" alt="Sellnexo" /><img class="brand-symbol object-cover object-left" src="/logo-sellnexo-light.png" width="208" height="50" alt="" /></a><button class="sidebar-collapse-toggle" id="sidebar-collapse" type="button" aria-label="Zwiń menu boczne" aria-controls="sidebar" aria-expanded="true" title="Zwiń menu boczne"><Icon name="chevron" size={17} /></button><button class="icon-button mobile-only" id="menu-close" aria-label="Zamknij menu"><Icon name="close" /></button></div>
       <div class="workspace"><span class="workspace-icon"><Icon name="store" /></span><div><strong>Moja przestrzeń</strong><span>Panel sprzedawcy</span></div><span class="workspace-initial ml-auto p-[2px_5px]">M</span></div>
       <SidebarNavStyles module={module} />
       <SidebarNav module={module} basePath={sidebarBasePath} client:load />

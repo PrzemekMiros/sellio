@@ -177,6 +177,23 @@ export async function testOperations(sql, user, otherUser) {
     const variants = enqueue('catalog.sync', 'catalog:fixture', 'catalog-variants', variantsInput);
     await runOperation(claim(), () => {}, provider);
     assert.equal(read(variants.id).status, 'succeeded'); assert.equal(read(variants.id).progress, 3);
+    const incremental = async key => {
+      const job = enqueue('catalog.sync', 'catalog:fixture', key, { ...variantsInput, incremental: true });
+      await runOperation(claim(), () => {}, provider);
+      const completed = read(job.id);
+      assert.equal(completed.status, 'succeeded');
+      assert.equal(completed.result.mode, 'incremental');
+      assert.equal(completed.result.removed, 0);
+      return completed.result.imported;
+    };
+    const parentTime = () => sql("select payload->>'imported_at' from app_records where record_key='product:fixture:42'");
+    const originalTime = parentTime();
+    assert.equal(await incremental('unchanged'), 0);
+    sql("update app_records set payload=payload || '{\"stock_quantity\":5}'::jsonb where record_key='product:fixture:42:7'; delete from app_records where record_key='product:fixture:42:8'; select write_app_record('sellio-connector','product:fixture:other','{}'::jsonb);");
+    assert.equal(await incremental('changed'), 2);
+    assert.equal(parentTime(), originalTime);
+    assert.equal(sql("select count(*) from app_records where record_key like 'product:fixture:%'"), '4');
+    assert.equal(await incremental('unchanged-again'), 0);
     catalogMode = '101';
     const large = enqueue('catalog.sync', 'catalog:fixture', 'catalog-101', { ...variantsInput, platform: 'woocommerce' });
     sql(`insert into catalog_import_items(job_id,product_id,payload) select '${large.id}',n::text,jsonb_build_object('id',n::text) from generate_series(1,10000) n;

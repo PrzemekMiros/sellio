@@ -241,7 +241,8 @@ function Offer({
     const value = String(draft[key] || "");
     if (value && !options.some((o) => o.value === value))
       options.push({ value, label: `Zapisane ustawienie (${value})` });
-    return select(key, label, options, !state.settings?.[type]?.length);
+    if (key === "responsiblePersonId") options.unshift({ value: "", label: "Bez osoby odpowiedzialnej" });
+    return select(key, label, options, !state.settings?.[type]?.length && !value);
   };
   const templates = state.templates.map((t) => ({
     value: t.id,
@@ -359,6 +360,7 @@ function Offer({
                         "Cennik wysyłki",
                         "shippingRates",
                       )}
+                      {setting("responsiblePersonId", "Osoba odpowiedzialna (GPSR)", "responsiblePersons")}
                       {setting(
                         "returnPolicyId",
                         "Warunki zwrotów",
@@ -383,10 +385,18 @@ function Offer({
                             ]
                           : times,
                       )}
-                      {input(
+                      {item(
                         "responsibleProducerName",
                         "Producent odpowiedzialny (GPSR)",
-                        50,
+                        <AutoComplete
+                          className="w-full"
+                          options={state.settings?.responsibleProducers?.map(({name}) => ({value:name}))}
+                          filterOption={(phrase, option) => String(option?.value).toLocaleLowerCase("pl").includes(phrase.toLocaleLowerCase("pl"))}
+                          value={draft.responsibleProducerName || ""}
+                          onChange={value => update("responsibleProducerName", value.slice(0, 50))}
+                        >
+                          <Input aria-label="Producent odpowiedzialny (GPSR)" data-field="responsibleProducerName" maxLength={50} placeholder="Wybierz lub wpisz nazwę z Allegro" />
+                        </AutoComplete>,
                       )}
                       {item(
                         "offerTemplate",

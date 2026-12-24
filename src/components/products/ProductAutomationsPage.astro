@@ -1,0 +1,19 @@
+﻿---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import ProductAutomations from './ProductAutomations';
+
+interface Props { demo: boolean }
+const { demo } = Astro.props;
+const base = Astro.url.pathname.startsWith('/demo/') ? '/demo' : '/admin';
+const cache = createCache();
+const markup = renderToString(createElement(StyleProvider, { cache }, createElement(ProductAutomations, { demo, base })));
+---
+<ProductAutomations demo={demo} base={base} client:only="react">
+  <div slot="fallback" inert aria-busy="true" class="min-w-0 w-full">
+    <style is:inline set:html={extractStyle(cache, { plain: true })} />
+    <Fragment set:html={markup} />
+  </div>
+</ProductAutomations>
+

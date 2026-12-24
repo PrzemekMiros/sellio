@@ -143,7 +143,9 @@ function IntegrationsOverviewContent() {
   return <div className="integration-ant-overview min-w-0">
     <Card className="integration-overview" styles={{ body: { padding: 0 } }}>
       <div className="integration-map">
-        <div className="integration-core p-[16px_40px]">sellnexo<span>.</span></div>
+        <div className="integration-core max-w-full px-6 py-4 sm:px-10" style={lightCardTokens}>
+          <img src="/logo-sellnexo-dark.png" alt="Sellnexo" width={208} height={50} className="h-auto w-44" />
+        </div>
         <div className="integration-wires absolute top-[104px] w-[min(440px,_62%)] h-[66px] [@media(max-width:620px)]:w-[68%]" data-integration-wires aria-hidden="true" hidden={!connected}><i /><i /><i /></div>
         <div className="integration-nodes" data-current-integration-nodes>
           {rows.map(row => <Card key={row.key} style={lightCardTokens} className={`integration-node integration-card ${row.typeClass.replace('-type', '-node')}`} size="small" variant="outlined" styles={{ body: { display: 'grid', placeItems: 'center', alignContent: 'center', gap: token.marginXS, padding: token.paddingLG } }}><span className="integration-node-brand">{row.logo ? <img src={row.logo} alt="" /> : <strong>{row.mark || row.type}</strong>}</span><span>{row.type.includes('Allegro') || row.type.includes('eBay') ? 'Marketplace' : 'Połączenie'}</span><small>{row.name}</small></Card>)}

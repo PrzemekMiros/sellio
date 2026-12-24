@@ -62,5 +62,6 @@ button:disabled { @apply cursor-wait opacity-[.65]; }
   .auth-submit:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, var(--paper)); }
   .forgot-link:hover, .auth-back a:hover { @apply text-accent underline; }
 }
-@media (max-width: 600px) { .auth-page { @apply py-5 px-4 content-start; } .auth-card { @apply py-6 px-5.5; } }
-@media (max-width: 360px) { .auth-page { @apply py-3 px-2.5; } .auth-card { @apply py-5.5 px-4.5; } }
+@media (max-width: 760px) { .auth-page { @apply px-[max(18px,50vw_-_320px)]; } }
+@media (max-width: 600px) { .auth-page { @apply py-5 content-start; } .auth-card { @apply py-6 px-5.5; } }
+@media (max-width: 360px) { .auth-page { @apply py-3; } .auth-card { @apply py-5.5 px-4.5; } }

@@ -55,13 +55,10 @@ svg {
   @apply relative z-[2] h-22 shrink-0 py-0 px-6.75 flex items-center justify-between;
 }
 .brand {
-  @apply text-[length:30px] font-[750] tracking-[-1.4px] flex items-center;
+  @apply relative flex items-center w-40 h-10;
 }
 .brand-word {
-  @apply text-[length:25px];
-}
-.brand-dot {
-  @apply text-accent;
+  @apply w-40 h-auto max-w-none shrink-0;
 }
 .sidebar-collapse-toggle {
   @apply relative z-[3] grid w-8 h-8 flex-none place-items-center;
@@ -79,7 +76,7 @@ svg {
   transition: transform .18s ease;
 }
 .brand-symbol {
-  @apply bg-accent rounded-[var(--radius-card)] text-[color:color-mix(in_srgb,_var(--ink)_85%,_var(--paper))] w-8.5 h-8.75 text-center text-[length:27px] [line-height:29px] mr-2.5 tracking-[-2px];
+  @apply absolute left-0 size-9.5 opacity-0;
 }
 .workspace {
   @apply mt-0 mr-4 mb-5.75 ml-4 py-3 px-2.5 flex gap-2.5 items-center;
@@ -204,7 +201,7 @@ svg {
   }
   .sidebar .brand-symbol {
     @apply shrink-0;
-    transition: margin .34s cubic-bezier(.22, .61, .36, 1), width .34s ease, height .34s ease, font-size .34s ease, line-height .34s ease;
+    transition: width .34s ease, height .34s ease, opacity .18s ease;
   }
   .sidebar :is(.brand-word, .sidebar-users-link > div, .sidebar-users-arrow) {
     @apply whitespace-nowrap;
@@ -220,7 +217,7 @@ svg {
     @apply px-1 gap-0;
   }
   html[data-sidebar="collapsed"] .brand-symbol {
-    @apply mr-0 w-7 h-7.5 text-[length:23px] [line-height:27px];
+    @apply size-7 opacity-100;
   }
   html[data-sidebar="collapsed"] .workspace > div,
   html[data-sidebar="collapsed"] .workspace-initial,
@@ -1249,12 +1246,6 @@ main:has(.wordpress-setup) .module-placeholder {
   box-shadow: 0 2px 15px color-mix(in srgb, var(--black) 8%, transparent);
   @apply rounded-[5px] relative;
 }
-.integration-core {
-  @apply text-[length:38px] font-extrabold tracking-[-2px];
-}
-.integration-core span {
-  @apply text-accent;
-}
 .integration-wires {
   border-top: 2px dashed color-mix(in srgb, var(--black) 40%, var(--paper));
 }
@@ -1405,9 +1396,6 @@ main:has(.wordpress-setup) .module-placeholder {
 @media (max-width: 620px) {
   .integration-map {
     @apply min-h-78.75;
-  }
-  .integration-core {
-    @apply text-[length:31px];
   }
   .integration-nodes {
     @apply grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[var(--space-3)] w-full;
@@ -1737,12 +1725,6 @@ h1, h2, h3, h4, h5, h6 {
 }
 .brand-row {
   @apply h-18.5 px-6.5;
-}
-.brand {
-  @apply text-[length:35px] text-paper;
-}
-.brand-symbol {
-  @apply text-ink w-9.25 h-9.5 [line-height:32px];
 }
 .workspace {
   @apply hidden;
@@ -2803,7 +2785,6 @@ body.admin-panel input[type="checkbox"]:not(.ant-checkbox-input):not([role="swit
   @apply bg-page;
   border-bottom-color: var(--border);
 }
-:root .sidebar .brand-symbol { @apply text-paper rounded-[12px]; }
 :root .sidebar .nav-link { @apply text-muted rounded-[12px]; }
 :root .sidebar .nav-link:hover { @apply text-foreground bg-surface; }
 :root .sidebar .nav-link.active {

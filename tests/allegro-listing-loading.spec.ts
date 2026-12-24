@@ -1,6 +1,27 @@
 import { confirmListingSettings } from './allegro-listing-settings';
 import { test, expect } from '@playwright/test';
 
+test('demo keeps the catalog loading until the initial bindings resolve', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/src/lib/local-preview.ts*', async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto('/demo/allegro/wystawianie', { waitUntil: 'commit' });
+  try {
+    await expect(page.locator('[data-products-skeleton-row]')).toHaveCount(6);
+    await expect(page.locator('[data-empty]')).toBeHidden();
+    await expect(page.locator('[data-allegro-table]')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.ant-table-placeholder')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-allegro-table]')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('[data-empty]')).toBeHidden();
+  await expect(page.locator('.al-product-title').first()).toBeVisible();
+});
+
 test('listing finishes loading with the products toolbar and preserves drafts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror',error => errors.push(error.message));

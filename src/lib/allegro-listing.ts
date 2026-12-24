@@ -6,11 +6,12 @@ import type { AllegroParameterDefinition } from './allegro-parameters';
 import { combineProductDescription, normalizeAllegroText } from './allegro-description';
 
 import { templateForProduct, type AllegroTemplate } from './allegro-templates';
+import { listingDefaults, type Binding } from './allegro-bindings';
 
 type Product = Record<string, any> & { __storeId?: string };
 type AllegroStore = WordpressStore & { provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt' };
 type AllegroSetting = { id: string; name: string };
-type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[] };
+type AllegroSettings = { shippingRates: AllegroSetting[]; returnPolicies: AllegroSetting[]; impliedWarranties: AllegroSetting[]; responsiblePersons: AllegroSetting[]; responsibleProducers: AllegroSetting[] };
 export function initAllegroListing(feedback: (message: string, status?: 'error' | 'publication') => void) {
   const root = document.querySelector<HTMLElement>('[data-allegro-listing]');
   if (!root) return;
@@ -41,6 +42,17 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
   let page = 1, busy = false, dirty = false, loadFailed = false, allegroConnected = false;
   let retryBatch: { action: string; ids: string[] } | null = null;
   let offerTemplates: AllegroTemplate[] = [], templateLoadError = '';
+  let rules: Binding[] = [];
+  let producerRequest: Promise<AllegroSetting[]> | undefined;
+  const loadProducers = () => producerRequest ??= authenticatedFetch('/v1/admin/allegro/responsible-producers')
+    .then(async r => r.ok ? (await r.json()).items.map(({id,name}: AllegroSetting) => ({id,name})) : [])
+    .catch(() => []);
+  let producers: AllegroSetting[] = [];
+  async function loadBindings() {
+    const response = await authenticatedFetch('/v1/admin/allegro/bindings');
+    if (response.ok) rules = (await response.json()).rules || [];
+    if (rules.some(r => r.producer)) producers = await loadProducers();
+  }
   async function loadOfferTemplates() {
     try {
       const response = await authenticatedFetch('/v1/admin/allegro/templates');
@@ -86,7 +98,8 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
       const shared = select.dataset.common && draftKey && editing.length && editing.every(item => item[draftKey] === editing[0][draftKey])
         ? String(editing[0][draftKey] || '') : '';
       const current = draft && draftKey ? String(draft[draftKey] || '') : shared || select.value;
-      select.replaceChildren(new Option(allegroSettings ? `Wybierz ${key === 'shippingRates' ? 'cennik wysyłki' : 'warunki'}` : 'Ustawienia niedostępne', ''));
+      const label = key === 'shippingRates' ? 'cennik wysyłki' : key === 'responsiblePersons' ? 'osobę odpowiedzialną' : 'warunki';
+      select.replaceChildren(new Option(allegroSettings ? `Wybierz ${label}` : 'Ustawienia niedostępne', ''));
       for (const item of allegroSettings?.[key] || []) select.add(new Option(item.name, item.id));
       if (current && !Array.from(select.options).some(option => option.value === current)) select.add(new Option(`Zapisane ustawienie (${current})`, current));
       select.value = current;
@@ -96,15 +109,19 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
     renderEditor();
   }
   async function loadSettings() {
-    if (settingsBusy || isLocalPreview()) return;
+    if (settingsBusy) return;
     settingsBusy = true; get<HTMLButtonElement>('load-settings').hidden = true; get('settings-feedback').textContent = 'Pobieranie cenników i warunków z Allegro…';
     try {
-      const response = await authenticatedFetch('/v1/admin/allegro/settings');
+      const [response, persons, responsibleProducers] = await Promise.all([
+        authenticatedFetch('/v1/admin/allegro/settings'),
+        authenticatedFetch('/v1/admin/allegro/responsible-persons').then(r => r.ok ? r.json() : null).catch(() => null),
+        loadProducers(),
+      ]);
       const data = await response.json().catch(() => null);
       if (!response.ok || !data || !Array.isArray(data.shippingRates) || !Array.isArray(data.returnPolicies) || !Array.isArray(data.impliedWarranties)) throw new Error(data?.error || 'Allegro zwróciło nieprawidłowe ustawienia sprzedaży.');
-      allegroSettings = data; renderSettingSelects();
+      allegroSettings = { ...data, responsiblePersons: persons?.items || [], responsibleProducers }; renderSettingSelects();
       const count = data.shippingRates.length + data.returnPolicies.length + data.impliedWarranties.length;
-      get('settings-feedback').textContent = count ? 'Ustawienia sprzedaży pobrane z połączonego konta Allegro.' : 'Na koncie Allegro nie znaleziono cenników ani warunków sprzedaży.';
+      get('settings-feedback').textContent = isLocalPreview() ? 'Przykładowe ustawienia demonstracyjne.' : !persons ? 'Nie udało się pobrać osób odpowiedzialnych.' : count ? 'Ustawienia sprzedaży pobrane z połączonego konta Allegro.' : 'Na koncie Allegro nie znaleziono cenników ani warunków sprzedaży.';
     } catch (error) {
       allegroSettings = null; renderSettingSelects(); get('settings-feedback').textContent = error instanceof Error ? error.message : 'Nie udało się pobrać ustawień Allegro.'; get<HTMLButtonElement>('load-settings').hidden = false;
     } finally { settingsBusy = false; }
@@ -238,10 +255,13 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
     finally { get('data-skeleton').hidden = true; setBusy(false); if (storePicker) storePicker.disabled = !stores.length; window.dispatchEvent(new CustomEvent('allegro:filters-lock', { detail: { locked: false } })); render(); }
   }
   function fromProduct(product: Product): AllegroDraft {
+    const { categoryId, shippingRatesId, responsiblePersonId, responsibleProducerId, templateId } = listingDefaults(rules, sourceForProduct(product)?.external_id || '', product);
     return { productId: String(product.id), sku: String(product.sku || ''), title: String(product.name || ''), price: String(product.price ?? ''), quantity: product.stock_quantity == null ? null : Number(product.stock_quantity),
-      categoryId: '', ean: String(product.ean || product.global_unique_id || ''), description: combineProductDescription(product.short_description, product.description),
+      categoryId, ean: String(product.ean || product.global_unique_id || ''), description: combineProductDescription(product.short_description, product.description),
       images: (product.images || []).map((image: Product) => image.url).filter((url: unknown) => typeof url === 'string' && /^https:\/\//i.test(url)).slice(0, 16),
-      condition: '', shippingRatesId: '', returnPolicyId: '', warrantyId: '', handlingTime: '' };
+      condition: '', shippingRatesId, responsiblePersonId, returnPolicyId: '', warrantyId: '', handlingTime: '',
+      responsibleProducerName: producers.find(item => item.id === responsibleProducerId)?.name,
+      offerTemplate: offerTemplates.find(t => t.id === templateId) };
   }
   async function runBatch(action: string, ids: string[]) {
     if (busy || !ids.length) return;
@@ -663,13 +683,12 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
     } catch (error) { loadFailed = true; feedback((error as Error).message, 'error'); storePicker?.replaceChildren(new Option('Nie udało się pobrać magazynów', '')); render(); }
     finally { get('data-skeleton').hidden = true; render(); }
   }
-  void initialize();
-  void loadOfferTemplates();
+  void Promise.allSettled([loadOfferTemplates(), loadBindings()]).then(initialize);
   void authenticatedFetch('/v1/admin/allegro/status').then(async response => {
     if (!response.ok) throw new Error('Status unavailable');
     const status = await response.json();
     allegroConnected = Boolean(status.connected && !status.reconnect);
     render();
-    if (allegroConnected) await loadSettings();
+    if (allegroConnected || isLocalPreview()) await loadSettings();
   }).catch(() => { /* Keep the disconnected state when status is unavailable. */ });
 }

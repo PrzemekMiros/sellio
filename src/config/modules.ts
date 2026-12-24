@@ -22,6 +22,13 @@ export type NavigationItem = { name: string; icon: string; section?: string; mod
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'email-responder', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
 completedModuleSlugs.add('allegro/wiadomosci');
+completedModuleSlugs.add('allegro/cenniki-wysylek');
+completedModuleSlugs.add('allegro/osoby-odpowiedzialne');
+completedModuleSlugs.add('allegro/producenci-odpowiedzialni');
+completedModuleSlugs.add('allegro/kategorie-i-parametry');
+completedModuleSlugs.add('produkty/ustawienia');
+completedModuleSlugs.add('produkty/automatyczne-akcje');
+completedModuleSlugs.add('allegro/powiazania');
 completedModuleSlugs.add('analityka');
 completedModuleSlugs.add('zadania');
 completedModuleSlugs.add('pakowanie');
@@ -84,9 +91,7 @@ export const navigation: NavigationItem[] = [
   link('Centrum zadań', 'zadania', 'activity', 'Postęp importów, wyniki i bezpieczne ponawianie zadań.'),
   link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
   submenu('Allegro', 'allegro', 'tag', [
-    ...marketplaceEntries.slice(0, 2),
-    ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi konta Allegro.'],
-    ...marketplaceEntries.slice(2, 4),
+    ...marketplaceEntries.slice(0, 4),
     ['Osoby odpowiedzialne', 'osoby-odpowiedzialne', 'Dane osób odpowiedzialnych za produkty w ofertach.'],
     ['Producenci odpowiedzialni', 'producenci-odpowiedzialni', 'Dane producentów odpowiedzialnych za produkty w ofertach.'],
     ...marketplaceEntries.slice(4),
@@ -96,4 +101,8 @@ export const navigation: NavigationItem[] = [
 ];
 
 export const menuModules = navigation.flatMap(item => item.children ?? (item.module ? [item.module] : []));
-export const modules: Module[] = [...menuModules, ...legacyModules.filter(item => !menuModules.some(current => current.href === item.href))];
+export const modules: Module[] = [
+  ...menuModules,
+  page('Ustawienia', 'allegro/ustawienia', 'tag', 'Konfiguracja obsługi konta Allegro.', 'Allegro'),
+  ...legacyModules.filter(item => !menuModules.some(current => current.href === item.href)),
+];

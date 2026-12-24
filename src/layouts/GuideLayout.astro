@@ -1,4 +1,5 @@
 ---
+import LandingIcons from '../components/landing/LandingIcons.astro';
 import ConsentHead from '../components/consent/ConsentHead.astro';
 import ConsentBanner from '../components/consent/ConsentBanner.astro';
 import paletteStyles from '../styles/palette.css?inline';
@@ -16,8 +17,7 @@ const canonical = new URL(`${Astro.url.pathname.replace(/\/$/, '')}/`, Astro.sit
     <!-- Keep the shared page shell available before the first paint, even if an asset request stalls. -->
     <style is:inline set:html={[paletteStyles, publicStyles].join('\n')} />
     <title>{title} · Sellnexo</title><meta name="description" content={description} />
-    <link rel="canonical" href={canonical} /><link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="canonical" href={canonical} /><LandingIcons />
     <meta property="og:title" content={`${title} · Sellnexo`} /><meta property="og:description" content={description} />
     <meta property="og:type" content={article ? 'article' : 'website'} /><meta property="og:url" content={canonical} /><meta property="og:locale" content="pl_PL" />
       <meta name="twitter:card" content="summary_large_image" />

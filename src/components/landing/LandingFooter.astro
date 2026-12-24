@@ -15,7 +15,7 @@ const columns = [
     </section>
     <div class="sf-main">
       <div class="sf-brand">
-        <a href="/" class="sf-logo" aria-label="Sellnexo - strona główna"><span class="sf-mark">s</span><span>{site.name.toLowerCase()}<b>.</b></span></a>
+        <a href="/" class="inline-flex max-w-full" aria-label="Sellnexo - strona główna"><img src="/logo-sellnexo-light.png" alt={site.name} width="208" height="50" class="block h-auto w-44 max-w-full" /></a>
         <p>Twoje centrum sprzedaży online. Odkryj przestrzeń, która łączy obsługę zamówień, katalog produktów i codzienną pracę z kanałami sprzedaży.</p>
         <nav class="sf-socials" aria-label="Media społecznościowe">
           <a href="https://www.youtube.com/@sell-nexo" target="_blank" rel="noopener noreferrer" aria-label="Sellnexo na YouTube" title="YouTube">
@@ -42,7 +42,6 @@ const columns = [
   .sf-button span { font-size:20px; font-weight:400; }
   .sf-primary { background:var(--accent); color:var(--paper); box-shadow:0 12px 32px color-mix(in srgb, var(--accent) 7%, transparent); }.sf-primary:hover { background:color-mix(in srgb, var(--accent) 85%, var(--ink)); }
   .sf-main { display:grid; grid-template-columns:1.9fr repeat(4,1fr); gap:40px; padding:60px 0 72px; }
-  .sf-logo { display:inline-flex; align-items:center; gap:9px; color:var(--paper); font-size:28px; font-weight:800; letter-spacing:-1.2px; text-decoration:none; }.sf-logo b { color:var(--accent); }.sf-mark { display:grid; place-items:center; width:35px; height:35px; border-radius:10px; background:var(--accent); color:var(--ink); font-size:32px; line-height:1; }
   .sf-brand p { max-width:310px; margin:28px 0 24px; color:color-mix(in srgb, var(--black) 35%, var(--paper)); font-size:12px; line-height:1.9; }.sf-secondary { background:color-mix(in srgb, var(--paper) 10%, var(--black)); border-color:color-mix(in srgb, var(--ink) 75%, var(--paper)); color:var(--paper); }.sf-secondary:hover { background:color-mix(in srgb, var(--paper) 15%, var(--black)); border-color:color-mix(in srgb, var(--black) 50%, var(--paper)); }
   .sf-socials { display:flex; gap:9px; margin-top:24px; }.sf-socials a { display:grid; width:38px; height:38px; place-items:center; border:1px solid color-mix(in srgb, var(--paper) 18%, var(--ink)); border-radius:50%; color:color-mix(in srgb, var(--black) 15%, var(--paper)); transition:color .2s, border-color .2s, background .2s; }.sf-socials a:hover { color:var(--paper); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); }.sf-socials svg { width:17px; height:17px; fill:currentColor; }
   .sf-column h3 { margin:4px 0 22px; color:color-mix(in srgb, var(--ink) 45%, var(--paper)); font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:1.3px; }.sf-column ul { display:grid; gap:13px; padding:0; margin:0; list-style:none; }.sf-column a { color:color-mix(in srgb, var(--black) 20%, var(--paper)); text-decoration:none; font-size:12px; line-height:1.6; }.sf-column a:hover { color:color-mix(in srgb, var(--accent) 75%, var(--paper)); }
