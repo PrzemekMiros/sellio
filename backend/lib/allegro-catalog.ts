@@ -1,6 +1,33 @@
 import { AllegroError, type AllegroOAuth } from './allegro-oauth.ts';
 import type { AllegroParameterDefinition } from '../../src/lib/allegro-parameters.ts';
 
+export async function searchAllegroCategories(service: AllegroOAuth, userId: string, phrase: string) {
+  const name = phrase.trim();
+  const byId = /^\d+$/.test(name);
+  if (!name || name.length > (byId ? 30 : 200)) throw new AllegroError('Podaj nazwę lub ID kategorii Allegro.', 400);
+  const response = await service.api(userId, byId
+    ? `/sale/categories/${name}`
+    : `/sale/matching-categories?${new URLSearchParams({ name })}`);
+  if (byId && response.status === 404) return { categories: [] };
+  if (!response.ok) throw new AllegroError(response.status === 429
+    ? 'Allegro ograniczyło liczbę zapytań. Spróbuj za chwilę.'
+    : 'Nie udało się wyszukać kategorii Allegro. Sprawdź połączenie z kontem.', response.status === 403 ? 403 : 502);
+  const data = await response.json().catch(() => null);
+  const results = byId ? [data] : data?.matchingCategories;
+  if (!Array.isArray(results)) throw new AllegroError('Nieprawidłowa odpowiedź Allegro.', 502);
+  const categories: { id: string; name: string; path: string }[] = [];
+  for (const entry of results) {
+    if (typeof entry?.id !== 'string' || !/^\d{1,30}$/.test(entry.id) || typeof entry.name !== 'string' || !entry.name.trim()) continue;
+    if (byId && (entry.id !== name || entry.leaf !== true)) continue;
+    const parents: string[] = [];
+    for (let parent = entry.parent; parent?.name && typeof parent.name === 'string'; parent = parent.parent) {
+      parents.unshift(parent.name);
+    }
+    categories.push({ id: entry.id, name: entry.name, path: parents.join(' › ') });
+  }
+  return { categories };
+}
+
 export async function loadAllegroParameters(service: AllegroOAuth, userId: string, categoryId: string): Promise<{ parameters: AllegroParameterDefinition[] }> {
   if (!/^\d{1,30}$/.test(categoryId)) throw new AllegroError('Podaj poprawne ID kategorii Allegro.', 400);
   const response = await service.api(userId, `/sale/categories/${categoryId}/parameters`);

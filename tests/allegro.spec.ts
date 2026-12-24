@@ -75,7 +75,7 @@ test('filters, selection, bulk changes and drafts survive reload without changin
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
   await page.getByRole('button', { name: 'Edytuj ofertę' }).first().click();
   await expect(page.locator('[data-field=title]')).toHaveValue('Nowy tytuł lampy');
-  await expect(page.locator('[data-field=categoryId]')).toHaveValue('12345');
+  await expect(page.locator('[data-field=categoryId]')).toContainText('12345');
   await expect(page.getByRole('button', { name: 'Wystaw oferty' })).toBeEnabled();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).products[0].price)).toBe('120.00');
   expect(errors).toEqual([]);
@@ -153,7 +153,7 @@ test('catalog matching persists the chosen product and category in a draft', asy
   await page.reload();
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
-  await expect(page.locator('[data-field=categoryId]')).toHaveValue('9876');
+  await expect(page.locator('[data-field=categoryId]')).toContainText('9876');
   await expect(page.getByText('Wybrany produkt Allegro: 12345678-1234-1234-1234-123456789012')).toBeVisible();
 });
 
@@ -169,8 +169,8 @@ test('manufacturer and manufacturer code persist independently of category metad
   });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
-  await page.locator('[data-field=categoryId]').fill('12345');
-  await page.locator('[data-field=categoryId]').press('Tab');
+  await page.getByRole('combobox', { name: 'Kategoria Allegro', exact: true }).fill('12345');
+  await page.getByRole('option', { name: /#12345/ }).click();
   await page.getByLabel('Producent', { exact: true }).fill('Producent testowy');
   await page.getByLabel('Kod producenta', { exact: true }).fill('LED-001');
   await page.screenshot({ path: 'test-results/allegro-category-parameters.png', fullPage: true });
@@ -185,8 +185,8 @@ test('manufacturer and manufacturer code persist independently of category metad
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('sellio-local-preview-v1')!).allegroDrafts[0].manufacturerCode)).toBe('LED-002');
-  await page.locator('[data-field=categoryId]').fill('999');
-  await page.locator('[data-field=categoryId]').press('Tab');
+  await page.getByRole('combobox', { name: 'Kategoria Allegro', exact: true }).fill('999');
+  await page.getByRole('option', { name: /#999/ }).click();
   await expect(page.getByLabel('Kod producenta', { exact: true })).toHaveValue('LED-002');
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
   await expect(page.locator('[data-save-state]')).toHaveText('Zapisano w lokalnym podglądzie');
@@ -233,8 +233,8 @@ test('manufacturer fields remain visible and save after category API failure', a
   await page.getByRole('button', { name: 'Edytuj ofertę' }).click();
   await expect(page.getByLabel('Producent', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Kod producenta', { exact: true })).toBeVisible();
-  await page.locator('[data-field=categoryId]').fill('12345');
-  await page.locator('[data-field=categoryId]').press('Tab');
+  await page.getByRole('combobox', { name: 'Kategoria Allegro', exact: true }).fill('12345');
+  await page.getByRole('option', { name: /#12345/ }).click();
   await expect(page.locator('[data-category-parameters]')).toContainText('HTTP 403');
   await page.getByLabel('Producent', { exact: true }).fill('ACME');
   await page.getByLabel('Kod producenta', { exact: true }).fill('AC-001');

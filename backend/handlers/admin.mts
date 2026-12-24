@@ -24,7 +24,7 @@ import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.
 import { packingResponse } from '../lib/packing.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
-import { searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
+import { searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
 import { AIError, aiStatus, generateDescriptions, generateMessageReply, translateMessage, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
@@ -739,6 +739,14 @@ export default async (request: Request) => {
       const accountId = await resolveSharedAccountId(service, user.id, getMembers);
       return json(await loadAllegroParameters(service, accountId, parametersMatch[1]));
     } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać parametrów Allegro.' }, error instanceof AllegroError ? error.status : 503); }
+  }
+  if (url.pathname === '/v1/admin/allegro/categories') {
+    if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);
+    try {
+      const service = new AllegroOAuth();
+      const accountId = await resolveSharedAccountId(service, user.id, getMembers);
+      return json(await searchAllegroCategories(service, accountId, url.searchParams.get('phrase') || ''));
+    } catch (error) { return json({ error: error instanceof AllegroError ? error.message : 'Nie udało się pobrać kategorii Allegro.' }, error instanceof AllegroError ? error.status : 503); }
   }
   if (url.pathname === '/v1/admin/allegro/catalog/products') {
     if (request.method !== 'GET') return json({ error: 'Niedozwolona metoda.' }, 405);

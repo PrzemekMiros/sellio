@@ -175,3 +175,32 @@ for (const mode of ["light", "dark"]) {
     expect(errors).toEqual([]);
   });
 }
+test("category search selects by name or ID, loads parameters and saves the ID", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("category-seeded")) return;
+    sessionStorage.setItem("category-seeded", "true");
+    localStorage.setItem("sellnexo-public-demo-v2", JSON.stringify({
+      store: { id: "local-store", external_id: "wp_local", name: "Sklep", credentials: {} }, products: [],
+      allegroCategoryParameters: { "9876": [{ id: "44", name: "Kolor lampy", type: "string" }] },
+    }));
+  });
+  await page.goto("/demo/allegro/wystawianie");
+  await page.getByRole("button", { name: "Formularz wystawiania", exact: true }).first().click();
+  await page.getByText("Parametry i dane oferty", { exact: true }).click();
+  const field = page.getByRole("combobox", { name: "Kategoria Allegro", exact: true });
+  await field.fill("lampy");
+  await expect(page.getByRole("option", { name: /Lampy/ })).toHaveCount(2);
+  await page.getByRole("option", { name: /Lampy ogrodowe/ }).click();
+  await expect(page.locator("[data-field=categoryId]")).toContainText("Lampy ogrodowe");
+  await expect(page.getByText("Kolor lampy", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await field.fill("12345");
+  await page.getByRole("option", { name: /Krzesła ogrodowe/ }).click();
+  await expect(page.getByText("Kolor lampy", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Zapisz szkice", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("sellnexo-public-demo-v2")!).allegroDrafts?.[0]?.categoryId)).toBe("12345");
+  await page.reload();
+  await page.getByRole("button", { name: "Formularz wystawiania", exact: true }).first().click();
+  await page.getByText("Parametry i dane oferty", { exact: true }).click();
+  await expect(page.locator("[data-field=categoryId]")).toContainText("Krzesła ogrodowe");
+});

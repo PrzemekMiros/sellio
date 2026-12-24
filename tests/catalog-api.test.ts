@@ -40,7 +40,7 @@ test('issue filters reject a legacy matcher and recover after the migration', as
   const unavailable = await request(path);
   assert.equal(unavailable.status, 503);
   assert.match((await unavailable.json()).error, /catalog_quality/);
-  assert.deepEqual(calls, [{ path: 'rpc/catalog_matches', body: { p: { sku: 'present' }, f: { issue: 'sku' } } }]);
+  assert.deepEqual(calls.slice(), [{ path: 'rpc/catalog_matches', body: { p: { sku: 'present' }, f: { issue: 'sku' } } }]);
   legacyMatches = false;
   assert.equal((await request(path)).status, 200);
   assert.equal((await request(path + '&offset=50')).status, 200);

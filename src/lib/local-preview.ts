@@ -373,6 +373,19 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     if (method === 'DELETE') { data.csvProducts = data.csvProducts.filter(item => item.id !== id); save(data); return Response.json({ deleted: true }); }
   }
   if (method === 'GET' && url.pathname === '/v1/admin/allegro/status') return Response.json({ configured: Boolean(data.allegroPublicationPreview), connected: Boolean(data.allegroPublicationPreview), account: data.allegroPublicationPreview ? { id: 'preview-seller', login: 'Konto demonstracyjne' } : null });
+  if (method === 'GET' && url.pathname === '/v1/admin/allegro/categories') {
+    const phrase = (url.searchParams.get('phrase') || '').trim().toLocaleLowerCase('pl');
+    const categories = [
+      { id: '12345', name: 'Krzesła ogrodowe', path: 'Dom i ogród › Meble ogrodowe' },
+      { id: '9876', name: 'Lampy ogrodowe', path: 'Dom i ogród › Oświetlenie' },
+      { id: '999', name: 'Lampy przednie', path: 'Motoryzacja › Oświetlenie' },
+      { id: '45678', name: 'Narzędzia ogrodowe', path: 'Dom i ogród › Ogród' },
+    ];
+    const terms = phrase.split(/\s+/).filter(term => term.length > 1);
+    const matches = categories.filter(item => /^\d+$/.test(phrase)
+      ? item.id === phrase : terms.some(term => (item.name + ' ' + item.path).toLocaleLowerCase('pl').includes(term)));
+    return Response.json({ categories: !matches.length && url.searchParams.get('suggest') === '1' ? categories : matches });
+  }
   const categoryParameters = url.pathname.match(/^\/v1\/admin\/allegro\/categories\/(\d+)\/parameters$/);
   if (method === 'GET' && categoryParameters) {
     const error = data.allegroCategoryErrors?.[categoryParameters[1]];

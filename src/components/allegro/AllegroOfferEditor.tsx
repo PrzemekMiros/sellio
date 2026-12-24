@@ -13,6 +13,7 @@ import {
   Typography,
 } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
+import AllegroCategorySelect from "./AllegroCategorySelect";
 import { authenticatedFetch } from "../../lib/auth";
 import { useRef } from "react";
 import { parameterField, parameterRequired, type AllegroDraft } from "../../lib/allegro-drafts";
@@ -35,7 +36,7 @@ const fieldHelp: Partial<Record<keyof AllegroDraft, string>> = {
   title: "Podaj tytuł o długości 12–75 znaków",
   quantity: "Podaj dodatnią liczbę całkowitą",
   price: "Podaj cenę większą od zera, maksymalnie dwa miejsca po przecinku",
-  categoryId: "Podaj numeryczne ID kategorii Allegro",
+  categoryId: "Wybierz kategorię Allegro z listy",
   responsibleProducerName: "Wpisz nazwę zapisaną na koncie Allegro (do 50 znaków)",
   offerTemplate: "Uzupełnij opis produktu lub wybierz szablon",
 };
@@ -304,7 +305,10 @@ function Offer({
                   <>
                     <div className={grid}>
                       {input("title", "Tytuł oferty", 200)}
-                      {input("categoryId", "ID kategorii Allegro", 30)}
+                      {item("categoryId", "Kategoria Allegro",
+                        <AllegroCategorySelect value={draft.categoryId} title={draft.title}
+                          expanded={expanded.includes("details")} onChange={id => update("categoryId", id)} />,
+                      )}
                       {input("ean", "EAN / GTIN", 50)}
                       {select("condition", "Stan produktu", [
                         { value: "new", label: "Nowy" },
@@ -495,7 +499,7 @@ function Parameters({
         <Alert
           type="info"
           showIcon
-          message="Podaj ID kategorii Allegro, aby pobrać parametry."
+          message="Wybierz kategorię Allegro z listy, a parametry wczytają się automatycznie."
         />
       )}
       {error && <Alert type="error" showIcon message={error} />}

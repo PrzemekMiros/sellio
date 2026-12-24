@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { offerPayload, offerContentForProduct } from '../backend/lib/allegro-offers.ts';
-import { searchAllegroProducts, loadAllegroParameters } from '../backend/lib/allegro-catalog.ts';
+import { searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../backend/lib/allegro-catalog.ts';
 import { normalizeDraft, missingParameters, parameterField } from '../src/lib/allegro-drafts.ts';
 import { normalizeAllegroTemplate, templateForProduct } from '../src/lib/allegro-templates.ts';
 import type { AllegroOAuth } from '../backend/lib/allegro-oauth.ts';
@@ -196,6 +196,24 @@ test('GPSR producer accepts 50 characters and rejects longer saved names without
 test('explicit catalog selection takes precedence over an ambiguous GTIN', () => {
   const payload = offerPayload({ ...draft, allegroProductId: '12345678-1234-1234-1234-123456789012' }, 'owner', 'store');
   assert.deepEqual(payload.productSet[0].product, { id: '12345678-1234-1234-1234-123456789012' });
+});
+
+test('category search returns paths and limits numeric lookups to leaf categories', async () => {
+  const service = { api: async (owner: string, path: string) => {
+    assert.equal(owner, 'owner');
+    if (path === '/sale/categories/12') return Response.json({ id: '12', name: 'Ogród', leaf: false });
+    if (path === '/sale/categories/34') return Response.json({ id: '34', name: 'Lampy', leaf: true });
+    assert.equal(path, '/sale/matching-categories?name=lampy+%26+LED');
+    return Response.json({ matchingCategories: [{ id: '34', name: 'Lampy', parent: {
+      name: 'Ogród', parent: { name: 'Dom' },
+    } }, {}] });
+  } } as unknown as AllegroOAuth;
+  assert.deepEqual((await searchAllegroCategories(service, 'owner', 'lampy & LED')).categories,
+    [{ id: '34', name: 'Lampy', path: 'Dom › Ogród' }]);
+  assert.deepEqual((await searchAllegroCategories(service, 'owner', '12')).categories, []);
+  assert.deepEqual((await searchAllegroCategories(service, 'owner', '34')).categories,
+    [{ id: '34', name: 'Lampy', path: '' }]);
+  await assert.rejects(() => searchAllegroCategories(service, 'owner', ' '), /Podaj/);
 });
 
 test('catalog search encodes the phrase and uses only the authorized account', async () => {
