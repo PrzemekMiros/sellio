@@ -10,6 +10,7 @@ import Hero from '../components/landing/Hero.astro';
 import Features from '../components/landing/Features.astro';
 import PricingCalculator from '../components/landing/PricingCalculator.astro';
 import Integrations from '../components/landing/Integrations.astro';
+import Faq from '../components/landing/Faq.astro';
 import LandingFooter from '../components/landing/LandingFooter.astro';
 import { site } from '../config/site';
 const canonicalUrl = new URL('/', Astro.site).href;
@@ -46,5 +47,5 @@ const structuredData = {
       <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sellnexo.pl/og-sellnexo.png" />
   </head>
-  <body class="home-site"><PageLoader /><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><Hero /><Features /><PricingCalculator /><Integrations /><LandingFooter /></main><ConsentBanner /></body>
+  <body class="home-site"><PageLoader /><a class="skip-link" href="#main">Przejdź do treści</a><LandingNav /><main id="main"><Hero /><Features /><PricingCalculator /><Integrations /><Faq /><LandingFooter /></main><ConsentBanner /></body>
 </html>

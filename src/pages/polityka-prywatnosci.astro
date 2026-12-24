@@ -4,7 +4,7 @@ import GuideLayout from '../layouts/GuideLayout.astro';
 <GuideLayout title="Polityka prywatności" description="Informacje o przetwarzaniu danych osobowych w Sellnexo, ochronie prywatności, przechowywaniu danych i prawach użytkowników.">
   <header class="privacy-hero container !py-12 max-[760px]:!py-8">
     <span class="guide-kicker">SELLNEXO · PRYWATNOŚĆ</span>
-    <h1>Polityka prywatności</h1>
+    <h1>Polityka<br /><span>prywatności</span></h1>
     <p>Dowiedz się, jak wykorzystujemy dane podczas korzystania z Sellnexo i jak skontaktować się w sprawie swojej prywatności.</p>
   </header>
   <div class="privacy-paper">
@@ -108,7 +108,6 @@ import GuideLayout from '../layouts/GuideLayout.astro';
 </GuideLayout>
 <style>
   .privacy-hero { padding-block:64px 72px; }
-  .privacy-hero h1 { font-size:clamp(36px,5vw,64px); line-height:1.12; letter-spacing:-2px; margin:24px 0; }
   .privacy-hero p { max-width:720px; color:var(--muted); line-height:1.8; }
   .privacy-paper { background:var(--paper); color:var(--ink); }
   .privacy-layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:64px; align-items:start; }

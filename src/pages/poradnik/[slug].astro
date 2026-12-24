@@ -1,5 +1,6 @@
 ﻿---
 import GuideLayout from '../../layouts/GuideLayout.astro';
+import ArticleToc from '../../components/landing/ArticleToc.astro';
 import GuideArt from '../../components/landing/GuideArt.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../config/site';
@@ -17,7 +18,9 @@ const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
       <div class="entry-heading max-w-[860px]"><h1>{meta.title}</h1><p>{meta.description}</p></div>
       <div class="entry-byline">
         <div class="entry-author flex items-center gap-3">
-          <span class="entry-author-mark grid pb-1.25 place-items-center w-10 h-10 shrink-0" aria-hidden="true">s</span>
+          <svg class="entry-author-mark w-10 h-10 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="currentColor" d="M27.5 11.7v5.1a14 14 0 0 0-6.7-1.9c-1.8 0-2.7.4-2.7 1.2 0 2.4 10.1 1.1 10.1 7.8 0 4.2-3.5 6.4-9.2 6.4-2.8 0-5.3-.5-7.2-1.5v-5.3c2.4 1.4 4.9 2.1 7.3 2.1 1.9 0 2.8-.4 2.8-1.3 0-2.5-10.1-1.2-10.1-7.9 0-4.1 3.5-6.1 8.9-6.1 2.6 0 4.9.4 6.8 1.4Z"/>
+          </svg>
           <div class="shrink-0"><strong>Zespół Sellnexo</strong><time datetime={meta.date}>{formatGuideDate(meta.date)}</time></div>
           <div class="entry-eyebrow"><span>{meta.category}</span><span>{meta.minutes} min czytania</span></div>
         </div>
@@ -37,7 +40,7 @@ const related = guides.filter(item => item.slug !== guide.slug).slice(0, 3);
         <div class="entry-cover" aria-hidden="true"><div class="entry-cover-brand"><span class="entry-cover-icon"><Icon name={meta.icon} size={64} /></span><span>sellnexo<span class="entry-dot">.</span></span></div><span class="entry-cover-subtitle">{meta.category}</span><div class="entry-cover-tags"><span>Zamówienia</span><span>Produkty</span><span>Integracje</span></div><span class="entry-cover-caption">PORADNIK SPRZEDAWCY</span></div>
       )}
       <div class="entry-reading">
-        <aside class="entry-toc"><nav aria-label="Spis treści artykułu"><h2>W tym poradniku</h2><ol>{headings.map(heading => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav></aside>
+        {headings.length > 0 && <ArticleToc headings={headings} />}
         <div class="guide-prose entry-prose"><Content /><div class="guide-article-end"><span>Więcej wiedzy, mniej chaosu.</span><a href="/poradnik">Wróć do poradnika →</a></div></div>
         <aside class="entry-sidebar" aria-label="Poznaj Sellnexo"><div class="entry-promo"><span class="entry-promo-kicker">MNIEJ KLIKANIA. WIĘCEJ CZASU.</span><h2>Twoja sprzedaż.<br />Jeden panel.</h2><p>Połącz zamówienia, produkty i integracje w jednej przestrzeni.</p><a href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a></div><a class="entry-sidebar-link" href="/funkcje/">Poznaj funkcje <span aria-hidden="true">↗</span></a><a class="entry-sidebar-link" href="/poradnik">Wszystkie poradniki <span aria-hidden="true">↗</span></a></aside>
       </div>

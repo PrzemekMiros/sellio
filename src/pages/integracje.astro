@@ -1,18 +1,132 @@
 ---
+import Catalog from '../components/landing/Catalog.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import Icon from '../components/Icon.astro';
-const groups = [
-  { title: 'Kanały sprzedaży', icon: 'tag', description: 'Marketplace’y w planowanym zakresie połączeń Sellnexo.', systems: ['Allegro', 'eBay', 'OLX', 'ERLI', 'Ceneo'] },
-  { title: 'Magazyn i ERP', icon: 'box', description: 'Połączenie pracy z katalogiem i zapleczem magazynowym.', systems: ['Subiekt'] },
-  { title: 'Fakturowanie', icon: 'file', description: 'Dokumenty sprzedaży jako część obsługi zamówienia.', systems: ['Fakturownia'] },
-  { title: 'Dostawy', icon: 'truck', description: 'Narzędzia do organizacji nadawania przesyłek.', systems: ['Apaczka', 'Furgonetka', 'DPD'] },
+
+interface Provider {
+  name: string;
+  scope: string;
+  logo?: string;
+  mark?: string;
+  planned?: boolean;
+  keywords?: string;
+}
+const groups: { title: string; ending: string; kicker: string; items: Provider[] }[] = [
+  {
+    title: 'Kanały', ending: 'sprzedaży', kicker: 'SKLEPY I MARKETPLACE',
+    items: [
+      { name: 'Allegro', mark: 'allegro', scope: 'Połącz konto Allegro, aby przeglądać oferty, aktualizować stany i odpowiadać na wiadomości klientów.' },
+      { name: 'eBay', logo: 'ebay-logo.svg', scope: 'Połącz konto eBay, aby przeglądać oferty, dane produktów i wiadomości kupujących.' },
+      { name: 'WooCommerce', logo: 'woocommerce.svg', keywords: 'WordPress', scope: 'Wtyczka do WordPressa przekazuje zamówienia do SellNexo i udostępnia katalog produktów, ceny oraz stany magazynowe.' },
+      { name: 'PrestaShop', logo: 'prestashop.svg', scope: 'Moduł sklepu pozwala pobierać zamówienia i dane produktów z PrestaShop do panelu SellNexo.' },
+      { name: 'OLX', planned: true, scope: 'Planujemy połączenie z OLX. Zakres obsługi ogłoszeń nie został jeszcze potwierdzony.' },
+      { name: 'ERLI', planned: true, scope: 'Połączenie z ERLI jest w planach. Import zamówień z tego kanału nie jest jeszcze dostępny w panelu.' },
+      { name: 'Ceneo', planned: true, scope: 'Połączenie z Ceneo jest w planach. Zakres wymiany danych produktowych nie został jeszcze potwierdzony.' },
+    ],
+  },
+  {
+    title: 'Kurierzy', ending: 'i brokerzy', kicker: 'DOSTAWY',
+    items: ['InPost', 'Apaczka', 'DPD', 'Furgonetka'].map(name => ({
+      name, planned: true, logo: name === 'Apaczka' ? 'apaczka.svg' : undefined,
+      keywords: 'wysyłka dostawy paczki pobranie',
+      scope: `Integracja z ${name} jest w planach. Dostępność usług, w tym przesyłek za pobraniem, wymaga potwierdzenia.`,
+    })),
+  },
+  {
+    title: 'Faktury', ending: 'i księgowość', kicker: 'DOKUMENTY SPRZEDAŻY',
+    items: [{ name: 'Fakturownia', logo: 'fakturownia.png', scope: 'Połącz konto w Fakturowni, aby wystawiać faktury na podstawie danych zamówienia.' }],
+  },
+  {
+    title: 'Magazyn', ending: 'i ERP', kicker: 'PRODUKTY I STANY',
+    items: [
+      { name: 'Subiekt GT', mark: 'GT', keywords: 'InsERT', scope: 'Połącz SellNexo z magazynem InsERT Subiekt GT, aby pobierać dane o towarach i stanach magazynowych.' },
+      { name: 'Import CSV', mark: 'CSV', scope: 'Wczytaj produkty z pliku CSV i przypisz kolumny do pól katalogu bez podłączania sklepu.' },
+    ],
+  },
+  {
+    title: 'Powiadomienia', ending: 'zespołu', kicker: 'KOMUNIKACJA',
+    items: [{ name: 'Slack', planned: true, scope: 'Planujemy wysyłanie powiadomień na kanały Slack. Lista obsługiwanych zdarzeń nie jest jeszcze ustalona.' }],
+  },
 ];
 ---
-<MarketingLayout title="Integracje" description="Poznaj zakres integracji Sellnexo: marketplace, magazyn i ERP, fakturowanie oraz dostawy. Sprawdź dostępne ustawienia w panelu." heading="Twoje narzędzia. Jeden kierunek." intro="Zobacz systemy ujęte w zakresie integracji Sellnexo. Dobierz połączenia do kanałów sprzedaży, magazynu i sposobu realizacji zamówień.">
-  <section class="container marketing-section" aria-labelledby="integration-groups-title">
-    <h2 id="integration-groups-title">Cztery obszary połączeń</h2>
-    <p class="marketing-note">Poniżej przedstawiamy planowany zakres integracji. Dostępność i konfigurację konkretnego połączenia sprawdzisz w panelu.</p>
-    <div class="marketing-grid">{groups.map(group => <article class="marketing-card"><span class="marketing-icon"><Icon name={group.icon} size={24} /></span><h3>{group.title}</h3><p>{group.description}</p><ul>{group.systems.map(system => <li>{system}</li>)}</ul></article>)}</div>
-    <div class="marketing-links"><a href="/integracja-allegro/">Poznaj integrację z Allegro →</a><a href="/admin/integracje/">Otwórz integracje w panelu →</a></div>
-  </section>
+<MarketingLayout title="Integracje" showActions={false} description="Poznaj zakres integracji Sellnexo: marketplace, magazyn i ERP, fakturowanie oraz dostawy. Sprawdź dostępne ustawienia w panelu." heading={['Twoje narzędzia.', 'Jeden kierunek.']} intro="Zobacz systemy ujęte w zakresie integracji Sellnexo. Dobierz połączenia do kanałów sprzedaży, magazynu i sposobu realizacji zamówień.">
+  <Catalog categories={groups.map(group => group.title + ' ' + group.ending)}
+    searchLabel="Szukaj integracji" placeholder="np. Allegro, pobranie"
+    categoryLabel="Kategoria integracji" emptyMessage="Brak pasujących integracji.">
+      {groups.map((group, i) => (
+        <section aria-labelledby={`group-${i}`}>
+          <span class="eyebrow">{group.kicker}</span>
+          <h2 id={`group-${i}`}>{group.title} <span class="heading-muted">{group.ending}</span></h2>
+          <div class="cards">
+            {group.items.map(item => (
+              <details data-search={`${item.name} ${item.keywords ?? ''} ${group.title} ${group.ending} ${item.scope}`}>
+                <summary>
+                  <span class="provider">
+                    <span class="brand" aria-hidden="true">
+                      {item.logo ? <img src={`/brands/${item.logo}`} alt="" /> : <b data-brand={item.name}>{item.mark ?? item.name}</b>}
+                    </span>
+                    <span>
+                      {item.name}
+                      {item.name === 'Allegro' && <a class="instruction" href="/integracja-allegro/">Jak połączyć konto ↗</a>}
+                      {item.planned && <small>Planowana</small>}
+                    </span>
+                    <span class="arrow" aria-hidden="true">→</span>
+                  </span>
+                  <span class="scope">Zakres integracji</span>
+                </summary>
+                <p>{item.scope}</p>
+
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+      <a class="panel" href="/admin/integracje/">Otwórz integracje w panelu →</a>
+  </Catalog>
 </MarketingLayout>
+<style>
+  .provider, .scope { display:flex; align-items:center; }
+  a { font-weight:600; text-decoration:underline color-mix(in srgb, var(--accent) 50%, var(--paper)); text-underline-offset:5px; }
+  a:hover { text-decoration-color:var(--accent); }
+  details, .brand { background:var(--paper); border:1px solid var(--border); }
+  summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  details:hover { border-color:color-mix(in srgb, var(--ink) 20%, var(--border)); }
+  section { margin-top:36px; }
+  h2 { margin-bottom:20px; }
+  p { color:var(--muted); font-size:16px; line-height:1.5; max-width:860px; }
+  .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+  details { border-radius:16px; box-shadow:0 12px 24px -20px color-mix(in srgb,var(--ink) 12%,transparent); }
+  summary { padding:18px 18px 0; list-style:none; cursor:pointer; border-radius:inherit; }
+  summary::-webkit-details-marker { display:none; }
+  .provider { gap:12px; font-size:18px; font-weight:600; letter-spacing:-.4px; }
+  .brand { width:clamp(88px, 9vw, 118px); flex:none; height:59px; border-radius:13px; justify-content:center; display:flex; align-items:center; }
+  .brand img { width:80%; height:38px; object-fit:contain; }
+  .brand img[src$="ebay-logo.svg"] { width:58%; }
+  .instruction { display:table; margin-top:4px; padding:3px 8px; border-radius:6px; font-size:12px; letter-spacing:0; text-decoration:none; color:color-mix(in srgb,var(--accent) 70%,var(--ink)); background:color-mix(in srgb,var(--accent) 8%,var(--paper)); }
+  .instruction:hover { text-decoration:underline; }
+  b { font-size:clamp(14px,1.3vw,19px); letter-spacing:-.8px; }
+  [data-brand=Allegro] { color:var(--accent); font-size:24px; font-weight:600; }
+  [data-brand=OLX] { color:color-mix(in srgb,var(--cyan) 40%,var(--ink)); font-size:24px; }
+  [data-brand=ERLI], [data-brand=DPD] { color:var(--danger); }
+  [data-brand=Ceneo] { color:var(--warning); }
+  [data-brand=Furgonetka], [data-brand="Subiekt GT"] { color:var(--info); }
+  small { display:table; margin-top:4px; padding:3px 8px; font-size:12px; font-weight:500; color:var(--muted); background:color-mix(in srgb,var(--ink) 5%,var(--paper)); border-radius:6px; letter-spacing:0; }
+  .arrow { margin-left:auto; color:var(--accent); font-size:20px; }
+  .scope { justify-content:space-between; margin-top:13px; height:62px; border-top:1px solid var(--border); font-size:16px; font-weight:600; color:var(--muted); }
+  .scope::after { content:''; width:8px; height:8px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translate(-5px,-2px) rotate(45deg); }
+  details[open] .scope::after { transform:translate(-5px,2px) rotate(225deg); }
+  details[open] .arrow { transform:rotate(90deg); }
+  details p { display:block; margin:0 18px 18px; font-size:15px; }
+  .panel { display:inline-block; margin-top:32px; }
+  @media(max-width:1080px) {
+    .cards { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media(max-width:760px) {
+    .cards { grid-template-columns:1fr; }
+    .provider { font-size:16px; }
+    summary { padding:14px 14px 0; }
+    .provider { gap:8px; }
+    .brand { width:clamp(72px, 23vw, 88px); }
+    [data-brand=Allegro] { font-size:21px; }
+    .scope, p { font-size:15px; }
+  }
+</style>

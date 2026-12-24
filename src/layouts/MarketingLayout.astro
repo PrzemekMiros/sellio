@@ -1,8 +1,8 @@
 ---
 import GuideLayout from './GuideLayout.astro';
 import { site } from '../config/site';
-interface Props { title: string; description: string; heading: string; intro: string; }
-const { title, description, heading, intro } = Astro.props;
+interface Props { title: string; description: string; heading: [string, string]; intro: string; showActions?: boolean; }
+const { title, description, heading, intro, showActions = true } = Astro.props;
 ---
 <GuideLayout title={title} description={description}>
   <div class="marketing-background">
@@ -10,8 +10,8 @@ const { title, description, heading, intro } = Astro.props;
     <div class="marketing-content relative">
       <header class="container marketing-intro">
         <span class="guide-kicker">SELLNEXO · {title}</span>
-        <h1>{heading}</h1><p>{intro}</p>
-        <div class="marketing-actions"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>
+        <h1>{heading[0]}<br /><span>{heading[1]}</span></h1><p>{intro}</p>
+        {showActions && <div class="marketing-actions"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">↗</span></a><a href="/cennik/">Porównaj pakiety <span aria-hidden="true">→</span></a></div>}
       </header>
     </div>
   </div>

@@ -1,14 +1,101 @@
 ---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
+import Icon from '../components/Icon.astro';
+
 const steps = [
-  { title: 'Połącz kanały sprzedaży', text: 'Zacznij od integracji, z których korzysta Twój sklep. W panelu sprawdzisz ustawienia połączeń i wymagane dane kont.', href: '/integracje/', link: 'Poznaj zakres integracji' },
-  { title: 'Uporządkuj produkty i zamówienia', text: 'Sprawdź katalog, dane produktów oraz zamówienia z połączonych źródeł. Poznaj widoki, które pomogą Ci organizować codzienną obsługę sprzedaży.', href: '/funkcje/', link: 'Zobacz funkcje panelu' },
-  { title: 'Przygotuj proces realizacji', text: 'Poznaj moduły ofert, dokumentów i wysyłek. W demonstracji zobaczysz, jak zaplanowano pracę od przygotowania oferty do obsługi przesyłki.', href: '/admin/', link: 'Sprawdź demo' },
+  {
+    title: 'Połącz sklep',
+    text: 'W sekcji Integracje wybierz „Dodaj integrację” i odszukaj swoją platformę. Zacznij od jednego sklepu i sprawdź, jakie dane możesz z niego pobrać.',
+    image: 'integrations', alt: 'Wybór integracji w SellNexo, m.in. WooCommerce, PrestaShop, Allegro i eBay.',
+    route: '/demo/integracje', link: 'Zobacz integracje w demo',
+  },
+  {
+    title: 'Sprawdź katalog',
+    text: 'Wyszukaj produkt po nazwie lub kodzie SKU. Porównaj cenę i liczbę dostępnych sztuk z danymi w sklepie. Jeśli produkt ma kilka wariantów, sprawdź każdy z osobna.',
+    image: 'inventory', alt: 'Katalog produktów z kodami SKU, cenami i stanami magazynowymi.',
+    route: '/demo/produkty/lista', link: 'Otwórz katalog w demo',
+  },
+  {
+    title: 'Ułóż szablon oferty',
+    text: 'Jeśli sprzedajesz na Allegro, wybierz „Szablony ofert”. Ułóż sekcje tekstu i zdjęć. Wskaż, gdzie w opisie mają pojawić się nazwa produktu i jego parametry.',
+    image: 'templates', alt: 'Edytor szablonu Allegro z sekcjami tekstu, zdjęć i danych produktu.',
+    route: '/demo/allegro/szablony-ofert', link: 'Zobacz szablony w demo',
+  },
+  {
+    title: 'Przygotuj ofertę',
+    text: 'W sekcji „Wystawianie” znajdź produkt i sprawdź jego cenę oraz stan magazynowy. Wybierz „Formularz wystawiania”, aby przejrzeć dane oferty bez publikowania jej na Allegro.',
+    image: 'listing', alt: 'Lista produktów z cenami, liczbą sztuk i przyciskiem otwierającym formularz wystawiania na Allegro.',
+    route: '/demo/allegro/wystawianie', link: 'Sprawdź wystawianie w demo',
+  },
+  {
+    title: 'Sprawdź zamówienie',
+    text: 'Na liście zamówień wybierz „Do wysłania”. Otwórz zamówienie, sprawdź płatność i sposób dostawy, a następnie porównaj produkty i ich ilości z listą do pakowania.',
+    image: 'orders', alt: 'Lista zamówień z filtrami, kwotami, metodami dostawy i statusami realizacji.',
+    route: '/demo/zamowienia/lista', link: 'Otwórz zamówienia w demo',
+  },
+  {
+    title: 'Przygotuj paczkę',
+    text: 'W sekcji Pakowanie wybierz zamówienie i kliknij „Pakuj”. Sprawdź każdy produkt i liczbę sztuk. Jeśli czegoś brakuje, odłóż zamówienie do wyjaśnienia.',
+    image: 'shipping', alt: 'Kolejka zamówień do spakowania z podziałem na przewoźników.',
+    route: '/demo/pakowanie', link: 'Wypróbuj pakowanie w demo',
+  },
 ];
 ---
-<MarketingLayout title="Jak to działa" description="Zobacz, jak zacząć pracę z Sellnexo: połącz kanały, uporządkuj produkty i zamówienia oraz poznaj proces realizacji sprzedaży." heading="Od pierwszego połączenia do codziennej pracy." intro="Poznaj trzy kroki pracy z Sellnexo. Zacznij od swoich narzędzi, a następnie przejdź do katalogu i obsługi sprzedaży.">
-  <section class="container marketing-section" aria-labelledby="steps-title">
-    <ol class="marketing-steps">{steps.map((step, index) => <li class="marketing-card"><span class="marketing-number" aria-hidden="true">0{index + 1}</span><div><h3>{step.title}</h3><p>{step.text}</p><a href={step.href}>{step.link} <span aria-hidden="true">→</span></a></div></li>)}</ol>
-    <p class="marketing-note">Demonstracja prezentuje także planowane moduły. Zakres działania zależy od dostępności funkcji i konfiguracji połączonych systemów.</p>
+<MarketingLayout title="Jak to działa" showActions={false} description="Poznaj SellNexo w sześciu krokach. Połącz sklep, sprawdź katalog, przygotuj ofertę na Allegro i przejdź od zamówienia do pakowania." heading={['Od pierwszego połączenia', 'do codziennej pracy.']} intro="Zobacz, jak przejść od podłączenia sklepu do spakowania zamówienia. Każdy krok możesz sprawdzić w demo na przykładowych danych.">
+  <section class="container walkthrough" aria-labelledby="steps-title">
+    <span class="eyebrow">JAK TO DZIAŁA</span>
+    <h2 id="steps-title">Od sklepu do paczki <span class="heading-muted">w sześciu krokach</span></h2>
+    <ol>
+      {steps.map((step, index) => (
+        <li>
+          <a class="preview" href={`/images/landing/sellnexo-${step.image}.webp`} target="_blank" rel="noopener" aria-label={`Powiększ podgląd w nowej karcie – ${step.title}`}>
+            <img src={`/images/landing/sellnexo-${step.image}.webp`} alt={step.alt} decoding="async" />
+            <span aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M7 10h6m-3-3v6m5 2 6 6"/></svg></span>
+          </a>
+          <div class="copy">
+            <h3><span aria-hidden="true">0{index + 1}</span>{step.title}</h3>
+            <p>{step.text}</p>
+            <a href={step.route}>{step.link} <span aria-hidden="true">→</span></a>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <aside>
+      <Icon name="info" size={19} />
+      <p>Demo korzysta z przykładowych danych i pokazuje też planowane funkcje. <a href="/integracje/">Sprawdź dostępne integracje</a> lub <a href="/funkcje/">poznaj funkcje panelu</a>.</p>
+    </aside>
   </section>
 </MarketingLayout>
+<style>
+  .walkthrough { color:var(--ink); }
+  ol { list-style:none; margin:26px 0; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+  li { border:1px solid var(--border); border-radius:18px; overflow:hidden; display:flex; flex-direction:column; }
+  .preview { position:relative; display:block; padding:20px 20px 0; background:color-mix(in srgb,var(--ink) 4%,var(--paper)); border-bottom:1px solid var(--border); }
+  img { display:block; width:100%; aspect-ratio:1.75; object-fit:cover; object-position:top; border:1px solid var(--border); border-bottom:0; border-radius:10px 10px 0 0; }
+  .preview span { display:grid; place-items:center; position:absolute; bottom:12px; right:12px; width:34px; height:34px; background:var(--paper); border:1px solid var(--border); border-radius:9px; }
+  .preview:hover span, .preview:focus-visible span { background:var(--ink); color:var(--paper); }
+  .copy { flex:1; display:flex; flex-direction:column; padding:24px; }
+  h3 { display:flex; align-items:center; gap:12px; font-size:clamp(20px,1.65vw,24px); letter-spacing:-.7px; }
+  h3 span { background:color-mix(in srgb,var(--accent) 10%,var(--paper)); color:color-mix(in srgb,var(--accent) 70%,var(--ink)); font-size:14px; letter-spacing:0; padding:8px; border-radius:8px; }
+  p { color:var(--muted); line-height:1.65; font-size:15px; }
+  .copy p { margin:16px 0 22px; }
+  .copy a { display:flex; align-items:center; gap:8px; margin-top:auto; font-size:15px; font-weight:600; }
+  .copy a span { color:var(--accent); font-size:20px; }
+  .copy a:hover, aside a { text-decoration:underline var(--accent); text-underline-offset:4px; }
+  aside { display:flex; align-items:flex-start; gap:10px; padding-top:2px; }
+  aside :global(svg) { margin-top:2px; }
+  aside p { font-size:14px; }
+  aside a { color:var(--ink); font-weight:600; }
+  @media(max-width:1050px) {
+    ol { grid-template-columns:1fr; }
+    li { display:grid; grid-template-columns:40% 1fr; }
+    .preview { display:grid; align-items:center; padding:14px; border:0; }
+    img { border:1px solid var(--border); border-radius:8px; }
+  }
+  @media(max-width:760px) {
+    li { display:flex; }
+    .copy { padding:18px; }
+    .copy p { margin:12px 0 16px; }
+    .preview { padding:12px; }
+  }
+</style>

@@ -8,7 +8,14 @@ export default defineConfig({
   site: 'https://sellnexo.pl',
   // Accept both URL forms locally; canonical links and sitemap retain trailing slashes.
   output: 'static', trailingSlash: 'ignore', devToolbar: { enabled: false },
-  vite: { plugins: [tailwindcss(), localMessageTranslations()] },
+  vite: {
+    plugins: [tailwindcss(), localMessageTranslations()],
+    server: {
+      allowedHosts: [
+        'open-discipline-painted-standings.trycloudflare.com'
+    ]
+  }
+},
   integrations: [react(), {
     name: 'on-demand-dialogs',
     hooks: { 'astro:config:setup': ({ addClientDirective }) => {
@@ -33,3 +40,4 @@ export default defineConfig({
     },
   }],
 });
+

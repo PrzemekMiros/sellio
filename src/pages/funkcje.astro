@@ -1,8 +1,164 @@
----
+﻿---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import Features from '../components/landing/Features.astro';
+import Catalog from '../components/landing/Catalog.astro';
+import Icon from '../components/Icon.astro';
+
+const groups = [
+  {
+    label: 'Obsługa sprzedaży', title: 'Zamówienia', ending: 'i obsługa klienta',
+    items: [
+      {
+        title: 'Lista zamówień', icon: 'bag', image: 'orders', route: 'zamowienia/lista',
+        text: 'Sprawdź, które zamówienia czekają na wysyłkę. Zawęź listę według kanału sprzedaży, płatności lub sposobu dostawy.',
+        alt: 'Lista zamówień z filtrami płatności i dostawy', keywords: 'statusy realizacja wysyłka',
+      },
+      {
+        title: 'Wiadomości', icon: 'inbox', image: 'messages', route: 'wiadomosci',
+        text: 'Przejrzyj rozmowy z Allegro i eBay. Zanim odpowiesz klientowi, sprawdź powiązane zamówienie i produkty bez opuszczania rozmowy.',
+        alt: 'Rozmowa z kupującym i edytor odpowiedzi', keywords: 'pytania kontakt kupujący',
+      },
+      {
+        title: 'Pakowanie', icon: 'box', image: 'shipping', route: 'pakowanie',
+        text: 'Wybierz przewoźnika, otwórz listę zbierania i sprawdź liczbę sztuk. Zamówienia z brakami możesz odłożyć do wyjaśnienia.',
+        alt: 'Stanowisko pakowania z kolejką paczek według przewoźnika', keywords: 'paczki kompletacja przesyłki wysyłka',
+      },
+    ],
+  },
+  {
+    label: 'Produkty i magazyn', title: 'Katalog', ending: 'i dane produktów',
+    items: [
+      {
+        title: 'Katalog produktów', icon: 'store', image: 'inventory', route: 'produkty/lista',
+        text: 'Znajdź produkt po nazwie lub SKU. Na jednej liście porównasz ceny, stany magazynowe i dostępność poszczególnych wariantów.',
+        alt: 'Produkty z kodami SKU, cenami i stanami magazynowymi', keywords: 'stan cena warianty',
+      },
+      {
+        title: 'Import produktów', icon: 'sliders', image: 'exchange', route: 'produkty/import-eksport',
+        text: 'Wybierz podłączony sklep i zdecyduj, czy pobrać cały katalog, czy tylko zmiany. Przed importem sprawdź wybrany zakres danych.',
+        alt: 'Wybór sklepu i zakresu importu produktów', keywords: 'synchronizacja aktualizacja eksport',
+      },
+      {
+        title: 'Połączenia ze sklepami', icon: 'plug', image: 'integrations', route: 'integracje',
+        text: 'Wybierz WooCommerce lub PrestaShop. W ustawieniach integracji zobaczysz, które dane panel pobiera ze sklepu i które do niego wysyła.',
+        alt: 'Wybór platformy w oknie dodawania integracji', keywords: 'integracje WordPress',
+      },
+    ],
+  },
+  {
+    label: 'Sprzedaż na Allegro', title: 'Oferty', ending: 'i szablony Allegro',
+    items: [
+      {
+        title: 'Szablony opisów', icon: 'layout', image: 'templates', route: 'allegro/szablony-ofert',
+        text: 'Ułóż opis z tekstu, zdjęć i danych produktu. Wstaw pola z nazwą lub parametrami, żeby wykorzystać ten sam układ w kolejnych ofertach.',
+        alt: 'Edytor sekcji tekstowych i zdjęć w szablonie Allegro', keywords: 'opis zdjęcia edytor',
+      },
+      {
+        title: 'Wystawianie ofert', icon: 'tag', image: 'listing', route: 'allegro/wystawianie',
+        text: 'Wyszukaj produkt w magazynie, sprawdź cenę i liczbę sztuk. Otwórz formularz wystawiania i wybierz sposób dopasowania produktu do katalogu Allegro.',
+        alt: 'Produkty dostępne w formularzu wystawiania ofert', keywords: 'publikacja GTIN EAN',
+      },
+      {
+        title: 'Zarządzanie ofertami', icon: 'dashboard', image: 'offers', route: 'allegro/oferty',
+        text: 'Przełączaj się między aktywnymi ofertami, szkicami i zakończonymi aukcjami. Odszukaj ofertę po tytule lub SKU i sprawdź jej status.',
+        alt: 'Lista ofert Allegro z cenami, statusami i liczbą sprzedanych sztuk', keywords: 'aukcje szkice statusy',
+      },
+    ],
+  },
+];
 ---
-<MarketingLayout title="Funkcje" description="Poznaj funkcje i planowany zakres Sellnexo: zamówienia, katalog produktów, stany i ceny, szablony ofert oraz wysyłki." heading="Cały proces sprzedaży w jednym panelu." intro="Od zamówienia po nadanie paczki. Poznaj obszary pracy w Sellnexo i sprawdź ich podgląd w panelu demonstracyjnym.">
-  <Features showIntro={false} />
-  <section class="container marketing-links" aria-label="Poznaj kolejne obszary Sellnexo"><a href="/integracje/">Sprawdź integracje →</a><a href="/jak-to-dziala/">Zobacz, jak zacząć →</a></section>
+<MarketingLayout title="Funkcje" showActions={false}
+  description="Poznaj funkcje SellNexo. Sprawdź obsługę zamówień, wiadomości, pakowanie, katalog produktów i oferty Allegro na przykładach z panelu demo."
+  heading={['Cały proces sprzedaży', 'w jednym panelu.']}
+  intro="Znajdź funkcję, której potrzebujesz, i sprawdź ją na przykładowych danych. Z każdej karty przejdziesz bezpośrednio do odpowiedniego miejsca w demo.">
+  <Catalog categories={groups.map(group => group.label)} searchLabel="Szukaj funkcji"
+    placeholder="np. pakowanie, SKU, Allegro" categoryLabel="Obszar pracy" emptyMessage="Brak pasujących funkcji.">
+    {groups.map((group, i) => (
+      <section aria-labelledby={`features-${i}`}>
+        <span class="eyebrow">{group.label.toUpperCase()}</span>
+        <h2 id={`features-${i}`}>{group.title} <span class="heading-muted">{group.ending}</span></h2>
+        <div class="cards">
+          {group.items.map(item => (
+            <article data-search={`${group.label} ${item.title} ${item.text} ${item.keywords}`}>
+              <a class="preview" href={`/images/landing/sellnexo-${item.image}.webp`} aria-label={`Powiększ podgląd – ${item.title}`}>
+                <img src={`/images/landing/sellnexo-${item.image}.webp`} alt={item.alt} loading={i ? 'lazy' : 'eager'} />
+                <span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M7 10h6m-3-3v6m5 2 6 6"/></svg></span>
+              </a>
+              <div class="copy">
+                <h3><span><Icon name={item.icon} size={19} /></span>{item.title}</h3>
+                <p>{item.text}</p>
+                <a href={`/demo/${item.route}`} aria-label={`Otwórz w demo – ${item.title}`}>Otwórz w demo <span aria-hidden="true">→</span></a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+    <aside>
+      <Icon name="info" size={19} />
+      <p>W demo pracujesz na przykładowych danych. Nadawanie przesyłek i drukowanie etykiet są w planach.
+        <a href="/integracje/">Sprawdź integracje</a> lub <a href="/jak-to-dziala/">zobacz, jak zacząć</a>.</p>
+    </aside>
+  </Catalog>
+  <dialog aria-labelledby="preview-title">
+    <form method="dialog">
+      <strong id="preview-title"></strong>
+      <button aria-label="Zamknij podgląd"><Icon name="close" /></button>
+    </form>
+    <img alt="" />
+  </dialog>
 </MarketingLayout>
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="preview-title"]')!;
+  const image = dialog.querySelector('img')!;
+  document.querySelectorAll<HTMLAnchorElement>('.directory .preview').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !dialog.showModal) return;
+      event.preventDefault();
+      image.src = link.href;
+      image.alt = link.querySelector('img')!.alt;
+      dialog.querySelector('strong')!.textContent = link.closest('article')!.querySelector('h3')!.textContent;
+      dialog.showModal();
+      dialog.scrollTo(0, 0);
+    });
+  });
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+</script>
+<style>
+  section { margin-top:36px; }
+  h2 { margin-bottom:20px; }
+  .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+  article { display:flex; flex-direction:column; background:var(--paper); border:1px solid var(--border); border-radius:18px; overflow:hidden; }
+  .preview { position:relative; padding:18px 18px 0; background:color-mix(in srgb,var(--ink) 4%,var(--paper)); border-bottom:1px solid var(--border); cursor:zoom-in; }
+  .preview img { width:100%; display:block; aspect-ratio:1.75; object-fit:cover; object-position:top; border:1px solid var(--border); border-bottom:0; border-radius:10px 10px 0 0; }
+  .preview span, h3 span, button { display:grid; place-items:center; width:36px; height:36px; border-radius:9px; flex:none; }
+  .preview span { position:absolute; bottom:12px; right:12px; background:var(--paper); border:1px solid var(--border); }
+  .preview:is(:hover,:focus-visible) span, button:hover { color:var(--paper); background:var(--ink); }
+  .copy { display:flex; flex:1; flex-direction:column; padding:22px; }
+  h3 { display:flex; align-items:center; gap:12px; font-size:clamp(20px,1.6vw,23px); letter-spacing:-.7px; }
+  h3 span { color:color-mix(in srgb,var(--accent) 80%,var(--ink)); background:color-mix(in srgb,var(--accent) 10%,var(--paper)); }
+  p { color:var(--muted); line-height:1.65; font-size:15px; }
+  .copy p { margin:14px 0 20px; }
+  .copy a { display:flex; justify-content:space-between; align-items:center; margin-top:auto; border-top:1px solid var(--border); padding-top:14px; font-size:15px; font-weight:600; }
+  .copy a span { color:var(--accent); font-size:20px; }
+  .copy a:hover, aside a { color:var(--ink); text-decoration:underline var(--accent); text-underline-offset:4px; }
+  aside { display:flex; align-items:flex-start; gap:10px; margin-top:32px; }
+  aside p { font-size:14px; }
+  aside a { font-weight:600; }
+  dialog { padding:0; margin:auto; border:0; background:var(--paper); color:var(--ink); border-radius:16px; max-width:94vw; max-height:94dvh; }
+  dialog::backdrop { background:color-mix(in srgb,var(--ink) 75%,transparent); }
+  :global(html):has(dialog[aria-labelledby="preview-title"][open]) { overflow:hidden; }
+  form { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 18px; }
+  button { color:var(--ink); background:transparent; border:1px solid var(--border); cursor:pointer; }
+  dialog img { display:block; max-width:min(94vw,1280px); max-height:calc(94dvh - 60px); }
+  @media(max-width:1080px) { .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media(max-width:760px) {
+    h2 { font-size:clamp(25px,7vw,32px); letter-spacing:-.04em; }
+    .cards { grid-template-columns:1fr; }
+    .preview { padding:12px 12px 0; }
+    .copy { padding:18px; }
+    dialog img { max-width:none; width:900px; max-height:none; }
+    form { position:sticky; top:0; left:0; background:var(--paper); }
+  }
+</style>

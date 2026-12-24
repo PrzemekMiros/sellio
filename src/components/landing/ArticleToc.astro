@@ -1,0 +1,123 @@
+---
+interface Props {
+  headings: { slug: string; text: string }[];
+}
+const { headings } = Astro.props;
+---
+<aside class="entry-toc">
+  <nav aria-label="Spis treści artykułu">
+    <h2>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 5h.1M4 12h.1M4 19h.1M9 5h11M9 12h11M9 19h11" />
+      </svg>
+      W tym poradniku
+      <span aria-hidden="true">{headings.length}</span>
+    </h2>
+    <ol>
+      {headings.map(heading => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}
+    </ol>
+  </nav>
+</aside>
+<style>
+  .entry-toc {
+    position:sticky;
+    top:24px;
+    z-index:2;
+    min-width:0;
+    color:var(--ink);
+  }
+  nav {
+    border:1px solid var(--border);
+    border-radius:14px;
+    background:var(--paper);
+    box-shadow:0 6px 24px color-mix(in srgb,var(--ink) 5%,transparent);
+  }
+  h2 {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:16px 14px;
+    font-size:14px;
+    font-weight:600;
+    letter-spacing:-.25px;
+    border-radius:13px;
+  }
+  svg { color:var(--accent); }
+  h2 span {
+    margin-left:auto;
+    padding:3px 7px;
+    border-radius:6px;
+    font-size:12px;
+    background:color-mix(in srgb,var(--ink) 6%,var(--paper));
+  }
+  ol {
+    margin:0;
+    padding:8px;
+    list-style:none;
+    border-top:1px solid var(--border);
+    max-height:calc(100dvh - 112px);
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:var(--border) transparent;
+  }
+  a {
+    display:block;
+    padding:10px 11px;
+    font-size:13px;
+    line-height:1.5;
+    color:var(--muted);
+    border-radius:7px;
+    overflow-wrap:anywhere;
+  }
+  a:hover { background:color-mix(in srgb,var(--ink) 4%,var(--paper)); color:var(--ink); }
+  a[aria-current] {
+    color:var(--ink);
+    font-weight:600;
+    background:color-mix(in srgb,var(--accent) 8%,var(--paper));
+  }
+  a:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  @media(max-width:760px) {
+    .entry-toc { position:static; }
+    ol { max-height:55dvh; }
+    a { font-size:14px; padding:12px; }
+  }
+</style>
+<script>
+  const toc = document.querySelector<HTMLElement>('.entry-toc');
+  if (toc) {
+    const mobile = window.matchMedia('(max-width:760px)');
+    const list = toc.querySelector('ol')!;
+    const links = Array.from(list.querySelectorAll('a'));
+    const sections = links.map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    let current: HTMLAnchorElement | undefined;
+
+    function revealCurrent() {
+      if (!current) return;
+      const item = current.getBoundingClientRect();
+      const bounds = list.getBoundingClientRect();
+      if (item.top < bounds.top || item.bottom > bounds.bottom) {
+        list.scrollTop += item.top - bounds.top - (bounds.height - item.height) / 2;
+      }
+    }
+
+    function updateCurrent() {
+      const threshold = 84;
+      let index = 0;
+      for (const [i, section] of sections.entries()) {
+        if (!section) continue;
+        if (section.getBoundingClientRect().top > threshold) break;
+        index = i;
+      }
+      if (current === links[index]) return;
+      current?.removeAttribute('aria-current');
+      current = links[index];
+      current.setAttribute('aria-current', 'location');
+      if (!mobile.matches && !list.matches(':focus-within')) revealCurrent();
+    }
+
+    updateCurrent();
+    window.addEventListener('scroll', updateCurrent, { passive:true });
+    window.addEventListener('resize', updateCurrent);
+    window.addEventListener('load', updateCurrent);
+  }
+</script>

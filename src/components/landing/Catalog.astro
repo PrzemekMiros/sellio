@@ -1,0 +1,97 @@
+---
+interface Props {
+  categories: string[];
+  searchLabel: string;
+  placeholder: string;
+  categoryLabel: string;
+  emptyMessage: string;
+}
+const { categories, searchLabel, placeholder, categoryLabel, emptyMessage } = Astro.props;
+---
+  <div class="catalog catalog-background">
+    <div class="container directory">
+      <div class="filters" hidden>
+        <label>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" aria-label={searchLabel} placeholder={placeholder} />
+        </label>
+        <div role="group" aria-label={categoryLabel}>
+          {['Wszystkie', ...categories].map((title, i) => (
+            <button type="button" aria-pressed={i === 0 ? 'true' : 'false'}>{title}</button>
+          ))}
+        </div>
+      </div>
+      <p class="empty" role="status" hidden>{emptyMessage} <button type="button">Wyczyść filtry</button></p>
+      <slot />
+    </div>
+  </div>
+<script>
+  const directory = document.querySelector<HTMLElement>('.directory')!;
+  const filters = directory.querySelector<HTMLElement>('.filters')!;
+  const input = filters.querySelector('input')!;
+  const buttons = filters.querySelectorAll('button');
+  const sections = directory.querySelectorAll('section');
+  const empty = directory.querySelector<HTMLElement>('.empty')!;
+  const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replaceAll('ł', 'l');
+  let active = 0;
+
+  function update() {
+    const words = normalize(input.value.trim()).split(/\s+/);
+    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
+    let count = 0;
+    sections.forEach((section, index) => {
+      let matches = 0;
+      section.querySelectorAll<HTMLElement>('[data-search]').forEach(card => {
+        const text = normalize(card.dataset.search ?? '');
+        card.hidden = (active !== 0 && active !== index + 1) || !words.every(word => text.includes(word));
+        if (!card.hidden) matches++;
+      });
+      section.hidden = !matches;
+      count += matches;
+    });
+    empty.hidden = count > 0;
+  }
+  input.addEventListener('input', update);
+  buttons.forEach((button, index) => button.addEventListener('click', () => {
+    active = index;
+    update();
+  }));
+  empty.querySelector('button')!.addEventListener('click', () => {
+    input.value = '';
+    active = 0;
+    update();
+    input.focus();
+  });
+  filters.hidden = false;
+  update();
+</script>
+<style>
+  :global(.marketing-paper):has(> .catalog) { padding-block:0; }
+  .catalog {
+    --border:color-mix(in srgb, var(--info) 8%, color-mix(in srgb, var(--ink) 8%, var(--paper)));
+    --muted:color-mix(in srgb, var(--ink) 72%, color-mix(in srgb, var(--info) 25%, var(--paper)));
+    color:var(--ink); color-scheme:light; padding:24px 0 72px;
+  }
+  .filters, [role=group], label { display:flex; align-items:center; }
+  .empty button { font-weight:600; text-decoration:underline color-mix(in srgb, var(--accent) 50%, var(--paper)); text-underline-offset:5px; }
+  .empty { margin-top:32px; }
+  .filters, button, label { background:var(--paper); border:1px solid var(--border); }
+  .filters { padding:23px; border-radius:17px; gap:13px; box-shadow:0 20px 36px -24px color-mix(in srgb, var(--ink) 18%, transparent); }
+  label { height:54px; flex:1; gap:10px; padding:0 15px; border-radius:10px; color:color-mix(in srgb, var(--info) 38%, var(--muted)); border-color:color-mix(in srgb, var(--info) 15%, var(--border)); }
+  label:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+  input { font:inherit; font-size:18px; width:100%; min-width:0; color:var(--ink); border:0; outline:none; background:transparent; }
+  input::placeholder { color:var(--muted); }
+  [role=group] { flex-wrap:wrap; gap:7px; }
+  button { color:var(--muted); font-size:15px; font-weight:600; padding:0 15px; min-height:40px; border-radius:9px; cursor:pointer; }
+  button:hover { border-color:color-mix(in srgb, var(--ink) 20%, var(--border)); }
+  button[aria-pressed=true] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+  @media(max-width:1340px) {
+    .filters { align-items:stretch; flex-direction:column; }
+    label { flex:none; }
+  }
+  @media(max-width:760px) {
+    .filters { padding:14px; }
+    input { font-size:16px; }
+    button { font-size:13px; padding:0 10px; }
+  }
+</style>

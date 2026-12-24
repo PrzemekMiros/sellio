@@ -1,0 +1,85 @@
+---
+import { planForOrders } from './pricingPlans';
+
+const example = planForOrders(1000);
+const visibleCount = 5;
+const questions = [
+  ['Jak sprawdzić, czy SellNexo pasuje do mojego sklepu?', 'Otwórz demo i przejdź przez typowy dzień pracy. Odszukaj zamówienie, sprawdź jego pozycje i zobacz, jak przygotować je do pakowania. Potem porównaj dostępne integracje z listą systemów, których używasz.'],
+  ['Czy mogę obsługiwać Allegro i sklep internetowy w jednym panelu?', 'W SellNexo możesz przeglądać zamówienia z podłączonych kanałów na wspólnej liście. Przed podłączeniem sklepu sprawdź zakres integracji dla swojej platformy. Import zamówień i aktualizacja stanów magazynowych to osobne funkcje.'],
+  ['Ile kosztuje SellNexo przy 1 000 zamówień miesięcznie?', `Przy tej liczbie zamówień kalkulator wskazuje plan ${example.name} za ${example.price} zł netto miesięcznie. To około 20 groszy za zamówienie. Podane ceny i zakres pakietów są orientacyjne.`],
+  ['Czy muszę wyłączyć obecny system, żeby przetestować SellNexo?', 'Nie. W demo pracujesz na przykładowych danych, więc możesz sprawdzić panel bez zmiany ustawień sklepu. Przed uruchomieniem synchronizacji na własnych danych ustal, który system będzie aktualizował ceny i stany.'],
+  ['Czy za integracje płacę osobno?', 'Proponowane pakiety obejmują wszystkie standardowe integracje. Koszty usług zewnętrznych, takich jak wysyłka paczek, sprawdź w umowie z danym dostawcą.'],
+  ['Jak długo mogę testować SellNexo bezpłatnie?', 'Okres próbny trwa 14 dni. Po jego zakończeniu opłata nie zostanie pobrana automatycznie.'],
+  ['Który plan wybrać na początek?', 'Sprawdź liczbę zamówień z ostatniego pełnego miesiąca i ustaw ją na suwaku. Następnie w cenniku porównaj limity produktów i użytkowników z potrzebami swojego sklepu.'],
+  ['Jak porównać koszt SellNexo z obecną fakturą?', 'W kalkulatorze wpisz miesięczną kwotę netto za obecny system. Jeśli płacisz z góry za rok, podziel kwotę netto przez 12. Kalkulator pokaże różnicę w kosztach za jeden miesiąc.'],
+  ['Czy SellNexo pobiera prowizję od sprzedaży?', 'W proponowanym cenniku wysokość abonamentu zależy od wybranego pakietu. SellNexo nie dolicza procentu od wartości sprzedaży.'],
+  ['Co jeśli mam więcej niż 5 000 zamówień miesięcznie?', 'Suwak kończy się na 5 000 zamówień. W pełnym cenniku znajdziesz też propozycję planu Enterprise do 15 000 zamówień miesięcznie. Przy większej skali napisz do nas.'],
+  ['Ile osób może pracować w panelu?', 'W proponowanym cenniku Starter obejmuje 2 użytkowników, Basic 5, a Professional 10. W planie Business liczba użytkowników jest nieograniczona.'],
+  ['Gdzie sprawdzę, które integracje są już dostępne?', 'Zajrzyj do sekcji Integracje w panelu. Na stronie prezentujemy również planowane połączenia. Jeśli zależy Ci na konkretnej funkcji, napisz do nas, podając nazwę platformy i zakres danych, które chcesz przesyłać.'],
+  ['Od którego kanału sprzedaży zacząć?', 'Wybierz jeden sklep lub konto, na którym dobrze znasz przebieg realizacji zamówienia. Sprawdź kilka zamówień od importu po pakowanie, zanim dodasz kolejny kanał.'],
+  ['Czy mogę zaimportować wcześniejsze zamówienia?', 'Jeśli połączenie ze sklepem obsługuje import historyczny, możesz pobrać również starsze zamówienia. Zacznij od krótkiego okresu i porównaj liczbę zamówień z panelem sklepu.'],
+  ['Jak przygotować katalog produktów do importu?', 'Każdemu produktowi i wariantowi przypisz unikalny kod SKU. Sprawdź też nazwy, ceny, waluty i stany magazynowe. Przed importem całego katalogu przetestuj plik na kilku produktach.'],
+  ['Jak powiązać ten sam produkt z ofertami w różnych kanałach?', 'Odszukaj produkt w katalogu po SKU lub kodzie EAN. Porównaj wariant, rozmiar i liczbę sztuk w opakowaniu z ofertą, zanim je powiążesz.'],
+  ['Jak sprawdzić poprawność stanów po podłączeniu sklepu?', 'Wybierz kilka produktów, w tym jeden wyprzedany i jeden z wariantami. Porównaj ilości w SellNexo ze stanami w sklepie i sprawdź, czy dotyczą tego samego magazynu.'],
+  ['Jak znaleźć zamówienie, gdy klient pyta o przesyłkę?', 'Na liście zamówień wyszukaj numer podany przez klienta. Otwórz szczegóły i sprawdź status realizacji oraz numer przesyłki, jeśli został już przypisany.'],
+  ['Czym różni się Pakowanie od Przesyłek?', 'W Pakowaniu sprawdzasz, które produkty i w jakiej liczbie mają trafić do paczki. W Przesyłkach zajmujesz się jej nadaniem i sprawdzasz dane wysyłki.'],
+  ['Czy w demo mogę nadać prawdziwą paczkę?', 'Nie. Demo służy do poznania panelu na przykładowych danych. Do rzeczywistego nadania potrzebujesz skonfigurowanej usługi dostawy.'],
+  ['Od czego zacząć automatyzację zamówień?', 'Wybierz jedną powtarzalną czynność, na przykład zmianę statusu po opłaceniu zamówienia. Sprawdź, jakie warunki i działania są dostępne dla Twojego kanału, a następnie przetestuj regułę na jednym zamówieniu.'],
+  ['Gdzie znajdę dokumentację techniczną integracji?', 'W dokumentacji SellNexo znajdziesz opis połączenia ze sklepem, przykładowe dane produktów i zdarzenia związane z zamówieniami.', '/docs/', 'Otwórz dokumentację'],
+  ['Jak zgłosić problem z importem?', 'Napisz do nas na adres kontakt@sellnexo.pl. Podaj nazwę integracji, godzinę importu i treść komunikatu błędu. Usuń ze zrzutów ekranu dane klientów, hasła i klucze API.'],
+];
+---
+<section class="faq-section" id="faq" aria-labelledby="faq-title">
+  <div class="container faq-layout">
+    <div>
+      <span class="eyebrow">FAQ</span>
+      <h2 id="faq-title">Pytania <span class="heading-muted">przed startem</span></h2>
+      <p>Masz inne pytanie? <a href="mailto:kontakt@sellnexo.pl">kontakt@sellnexo.pl</a></p>
+      <a class="guide" href="/poradnik/">Zobacz poradnik SellNexo <span aria-hidden="true">→</span></a>
+    </div>
+    <div>
+      {questions.slice(0, visibleCount).map(([question, answer]) => (
+        <details class="item"><summary>{question}<span aria-hidden="true"></span></summary><p>{answer}</p></details>
+      ))}
+      <details class="more">
+        <summary>
+          <span>Pokaż pozostałe pytania ({questions.length - visibleCount})</span>
+          <span>Ukryj pozostałe pytania</span>
+        </summary>
+        {questions.slice(visibleCount).map(([question, answer, href, label]) => (
+          <details class="item"><summary>{question}<span aria-hidden="true"></span></summary><p>{answer} {href && <a href={href}>{label}</a>}</p></details>
+        ))}
+      </details>
+    </div>
+  </div>
+</section>
+<style>
+  .faq-layout { border-top:1px solid color-mix(in srgb, var(--black) 15%, var(--paper)); }
+  p { color:color-mix(in srgb, var(--ink) 70%, var(--paper)); font-size:15px; line-height:1.7; margin-top:16px; }
+  p a { color:var(--ink); text-decoration:underline var(--accent); text-underline-offset:4px; font-weight:500; }
+  .guide { display:inline-flex; align-items:center; gap:8px; margin-top:16px; font-size:14px; font-weight:600; }
+  .guide span { color:var(--accent); font-size:19px; }
+  summary { display:flex; align-items:center; gap:16px; cursor:pointer; list-style:none; font-weight:600; }
+  summary::-webkit-details-marker { display:none; }
+  summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
+  .item { border-bottom:1px solid color-mix(in srgb, var(--black) 15%, var(--paper)); }
+  .item summary { min-height:68px; justify-content:space-between; padding-block:16px; font-size:16px; line-height:1.4; letter-spacing:-.3px; }
+  .item summary span {
+    display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:8px;
+    border:1px solid color-mix(in srgb, var(--black) 15%, var(--paper));
+    background:color-mix(in srgb, var(--ink) 5%, var(--paper));
+    color:color-mix(in srgb, var(--accent) 85%, var(--ink));
+  }
+  .item summary span::before, .item summary span::after { content:''; grid-area:1/1; width:12px; height:2px; background:currentColor; }
+  .item summary span::after { transform:rotate(90deg); }
+  .item[open] summary span::after, .more[open] > summary span:first-child, .more:not([open]) > summary span:last-child { display:none; }
+  .item[open] summary span, .item summary:hover span { color:var(--paper); background:var(--accent); border-color:var(--accent); }
+  .item p { margin:0 48px 20px 0; }
+  .more > summary { padding-top:20px; gap:12px; font-size:14px; }
+  .more > summary::after { content:''; width:8px; height:8px; border:solid var(--accent); border-width:0 2px 2px 0; transform:translateY(-2px) rotate(45deg); }
+  .more[open] > summary::after { transform:translateY(2px) rotate(225deg); }
+  @media(max-width:760px) {
+    .item p { margin-right:0; }
+    .faq-layout > div:last-child { border-top:1px solid color-mix(in srgb, var(--black) 15%, var(--paper)); }
+  }
+</style>

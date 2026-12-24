@@ -13,7 +13,7 @@ const pageSize = 9;
     <header class="guide-intro"><span class="guide-kicker">PORADNIK SELLNEXO</span><h1>Wiedza, która porządkuje<br /><span>Twoją sprzedaż.</span></h1><p>Produkty, zamówienia i codzienna praca w e-commerce. Konkretne wskazówki, do których możesz wrócić wtedy, gdy ich potrzebujesz.</p></header>
     </div>
   </div>
-  <div class="guide-archive-paper">
+  <div class="guide-archive-paper catalog-background">
   <div class="container guide-archive">
     <section id="polecany" aria-label="Polecany poradnik"><a href={featured.href} class="guide-featured"><GuideArt meta={featured.frontmatter} eager /><div class="guide-featured-copy"><span class="guide-category">{featured.frontmatter.category}</span><h3>{featured.frontmatter.title}</h3><p>{featured.frontmatter.description}</p><div class="guide-meta"><time datetime={featured.frontmatter.date}>{formatGuideDate(featured.frontmatter.date)}</time><span>{featured.frontmatter.minutes} min czytania</span></div><span class="guide-read flex items-center justify-between gap-5 mt-7">Przeczytaj poradnik <span aria-hidden="true">↗</span></span></div></a></section>
     <section class="guide-latest" aria-label="Artykuły poradnika" tabindex="-1">
@@ -140,7 +140,6 @@ const pageSize = 9;
   }
   .guide-hero-content { position:relative; padding-top:64px; }
   .guide-archive-paper {
-    background:var(--paper);
     color:var(--text);
     color-scheme:light;
   }
