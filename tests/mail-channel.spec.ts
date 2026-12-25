@@ -8,6 +8,7 @@ test('demo mailbox persists, reads and replies locally on mobile', async ({ page
   await expect(page.getByRole('tab', { name: /eBay \d+/ })).toBeVisible();
   await page.getByRole('tab', { name: 'E-mail' }).click();
   await expect(page).toHaveURL(/wiadomosci\/email/);
+  await expect(page.getByRole('tab', { name: 'E-mail 1' })).toBeVisible();
   await page.getByRole('link', { name: 'Ustawienia skrzynki' }).click();
   const panel = page.locator('#skrzynka');
   await expect(panel.locator('input[type=password]')).toHaveCount(0);
@@ -32,6 +33,7 @@ test('demo mailbox persists, reads and replies locally on mobile', async ({ page
   await page.locator('.ant-select-item-option-content').filter({ hasText: 'Wysłane' }).click();
   await page.locator('.am-thread').filter({ hasText: 'Re: Termin dostawy' }).click();
   await expect(page.getByText('Przykładowa odpowiedź')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'E-mail 1' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(calls).toEqual([]);
 });

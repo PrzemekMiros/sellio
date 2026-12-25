@@ -24,6 +24,7 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
   const [allegroReplyCount, setAllegroReplyCount] = useState<number | null>(null);
   const [allegroBackgroundCount, setAllegroBackgroundCount] = useState<number | null>(null);
   const [ebayReplyCount, setEbayReplyCount] = useState<number | null>(null);
+  const [mailUnread, setMailUnread] = useState<number | null>(null);
   const [navigationHost, setNavigationHost] = useState<HTMLDivElement | null>(null);
   const accent = activeMarketplace === 'ebay' ? '#3668d8' : '#e34910';
   const accentHover = activeMarketplace === 'ebay' ? '#2854b8' : '#c73d0b';
@@ -65,7 +66,17 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
     window.history.pushState(window.history.state, '', `${basePath}/${channel}${window.location.search}${window.location.hash}`);
   };
   const settings = basePath.replace(/wiadomosci$/, 'email-responder#skrzynka');
-  const marketplaceTab = (name: string, logo: string, className: string, count: number | null) => <span className={`marketplace-tab-label ${messageLayout["marketplace-tab-label"]} inline-flex items-center gap-2 min-h-8 p-[4px_8px] max-[500px]:gap-1 max-[500px]:px-1`}><img className={`marketplace-tab-logo max-[500px]:!hidden ${messageLayout["marketplace-tab-logo"]} ${className}`} src={logo} alt="" aria-hidden="true" /><span className={`marketplace-tab-name ${messageLayout["marketplace-tab-name"]}`}>{name}</span><Tooltip title={count === null ? 'Licznik dostępny po ustaleniu statusu odpowiedzi rozmów tego kanału.' : 'Wszystkie rozmowy wymagające odpowiedzi w tym kanale.'}><Badge showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} /></Tooltip></span>;
+  const marketplaceTab = (name: string, logo: string | null, className: string, count: number | null, hint?: string) => {
+    const logoClass = `marketplace-tab-logo max-[500px]:!hidden ${messageLayout['marketplace-tab-logo']} ${className}`;
+    return <span className={`marketplace-tab-label ${messageLayout['marketplace-tab-label']} inline-flex items-center gap-2 min-h-8 p-[4px_8px] max-[500px]:gap-1 max-[500px]:px-1`}>
+      {logo ? <img className={logoClass} src={logo} alt="" aria-hidden="true" /> :
+        <span className={`${logoClass} !grid place-items-center text-[var(--accent)]`} aria-hidden="true"><MailOutlined className="!m-0 !text-[19px]" /></span>}
+      <span className={`marketplace-tab-name ${messageLayout['marketplace-tab-name']}`}>{name}</span>
+      <Tooltip title={hint ?? (count === null ? 'Licznik dostępny po ustaleniu statusu odpowiedzi rozmów tego kanału.' : 'Wszystkie rozmowy wymagające odpowiedzi w tym kanale.')}>
+        <Badge showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} />
+      </Tooltip>
+    </span>;
+  };
   return <ConfigProvider theme={{ token: channelTokens, components: { Button: { colorLink: link, colorLinkHover: linkHover, colorLinkActive: linkActive }, Tabs: { horizontalItemPadding: '0', horizontalItemPaddingLG: '0', horizontalItemGutter: 12 }, Avatar: { colorTextPlaceholder: 'color-mix(in srgb,var(--text) 6%,var(--surface))', colorTextLightSolid: 'var(--text)', textFontSize: 12 }, Select: { activeBorderColor: accent, hoverBorderColor: accentHover, activeOutlineColor: `color-mix(in srgb, ${accent} 15%, transparent)` }, Segmented: { trackBg: 'color-mix(in srgb, var(--text) 3%, var(--surface))', itemColor: 'var(--text)', itemHoverColor: 'var(--text)', itemSelectedBg: 'color-mix(in srgb, var(--accent) 12%, var(--surface))', itemSelectedColor: 'var(--text)', itemHoverBg: 'color-mix(in srgb, var(--text) 6%, var(--surface))' } } }}><section className={`messages-center ${messageLayout["messages-center"]} mt-[-16px] [@media(max-width:700px)]:mt-[-8px]`} data-marketplace={activeMarketplace} data-marketplace-messages aria-label="Wiadomości od klientów" style={{ minWidth: 0 }}>
     <Tabs activeKey={activeMarketplace} onChange={changeMarketplace} size="large" renderTabBar={(props, DefaultTabBar) => <div className={`am-channel-toolbar ${messageLayout["am-channel-toolbar"]} flex flex-wrap items-center gap-3 mb-3 p-[8px_12px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}><DefaultTabBar {...props} className="!m-0 !min-w-0 !flex-none max-[700px]:!basis-full before:!border-0 [&_.ant-tabs-ink-bar]:!hidden" />
       {allegroBackgroundCount !== null && <Tooltip title={`Pobrano ${allegroBackgroundCount} rozmów. Pozostałe pobierają się w tle — możesz już odpowiadać.`}>
@@ -88,8 +99,9 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
     </Flex></ConfigProvider></div>} items={[
       { key: 'allegro', forceRender: true, label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroReplyCount), children: <AllegroMessages active={activeMarketplace === 'allegro'} initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onReplyCountChange={setAllegroReplyCount} onBackgroundCountChange={setAllegroBackgroundCount} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
       { key: 'ebay', forceRender: true, label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayReplyCount), children: initialPreview ? <AllegroMessages active={activeMarketplace === 'ebay'} marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages active={activeMarketplace === 'ebay'} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
-      { key: 'email', label: <span className={`marketplace-tab-label ${messageLayout['marketplace-tab-label']} inline-flex items-center gap-2 min-h-8 px-2 py-1 [--channel-color:var(--accent)]`}><MailOutlined aria-hidden="true" className="max-[500px]:!hidden" /><span className={messageLayout["marketplace-tab-name"]}>E-mail</span></span>,
-        children: <MailInbox toolbar={activeMarketplace === 'email' ? navigationHost : null} settings={settings} preview={initialPreview} /> },
+      { key: 'email', label: marketplaceTab('E-mail', null, 'marketplace-tab-logo-email', mailUnread,
+          mailUnread === null ? 'Otwórz podłączoną skrzynkę, aby pobrać licznik.' : 'Nieprzeczytane wśród 30 najnowszych wiadomości w Odebranych.'),
+        children: <MailInbox onUnreadChange={setMailUnread} toolbar={activeMarketplace === 'email' ? navigationHost : null} settings={settings} preview={initialPreview} /> },
     ]} />
   </section></ConfigProvider>;
 }

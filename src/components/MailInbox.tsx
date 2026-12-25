@@ -8,7 +8,7 @@ import { messageLayout as ui } from './ui/allegro-messages-layout';
 import ReplyComposer, { readerLayout, historyLayout, workspaceLayout } from './messages/ReplyComposer';
 import { useTranslation } from './messages/useTranslation';
 
-export default function MailInbox({ settings, preview, toolbar }: { settings: string; preview: boolean; toolbar: HTMLElement | null }) {
+export default function MailInbox({ settings, preview, toolbar, onUnreadChange }: { onUnreadChange: (count: number | null) => void; settings: string; preview: boolean; toolbar: HTMLElement | null }) {
   const [open, setOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [attachments, setAttachments] = useState<Record<string, File[]>>({});
@@ -48,16 +48,17 @@ export default function MailInbox({ settings, preview, toolbar }: { settings: st
       const config = await mail.config();
       if (!active) return;
       setAccount(config?.email ?? null);
-      if (!config) return;
+      if (!config) { onUnreadChange(null); return; }
       const [list, messages] = await Promise.all([mail.folders(), mail.messages(folder)]);
       if (!active) return;
       setFolders(list.map(item => ({ label: item.name, value: item.path })));
+      if (folder === 'INBOX') onUnreadChange(messages.filter(message => message.unread).length);
       setRows(messages);
       select(messages.find(m => m.id === last.current) || messages[0]);
     }
     load().catch(e => active && setError(e.message)).finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [folder, revision]);
+  }, [folder, revision, onUnreadChange]);
 
   useEffect(() => {
     if (!selected) return;
