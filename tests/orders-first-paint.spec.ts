@@ -13,8 +13,9 @@ test('orders skeleton is fully styled before any client JavaScript', async ({ br
       layout: getComputedStyle(table).tableLayout,
       measureHeight: measure?.getBoundingClientRect().height ?? 0,
       width: number.getBoundingClientRect().width,
+      tableWidth: table.getBoundingClientRect().width,
       headerCount: root.querySelectorAll('thead').length,
-      styles: document.querySelectorAll('style[data-css-hash]').length,
+      styles: document.querySelectorAll('style[data-css-hash], link[data-panel-ant]').length,
       animation: getComputedStyle(root.querySelector('.orders-skeleton-shimmer .ant-skeleton-input')!).animationName,
     };
   });
@@ -22,7 +23,7 @@ test('orders skeleton is fully styled before any client JavaScript', async ({ br
   expect(metrics.measureHeight).toBeLessThanOrEqual(1);
   expect(metrics.headerCount).toBe(1);
   expect(metrics.styles).toBeGreaterThan(0);
-  expect(metrics.width).toBe(170);
+  expect(metrics.width / metrics.tableWidth).toBeCloseTo(0.11, 2);
   expect(metrics.animation).toMatch(/ant-skeleton-loading$/);
   await context.close();
 });

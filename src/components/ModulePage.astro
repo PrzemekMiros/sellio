@@ -7,6 +7,7 @@ import AllegroOffers from './AllegroOffers.astro';
 import EbayDemo from './EbayDemo.astro';
 import HelpOverview from './HelpOverview.astro';
 import Analytics from './Analytics.astro';
+import WarehousePage from './products/WarehousePage.astro';
 import WordpressProductImport from './WordpressProductImport.astro';
 import WordpressProducts from './WordpressProducts.astro';
 import ProductSettings from "./products/ProductSettingsPage.astro";
@@ -38,6 +39,7 @@ const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env
 {module.slug === 'integracje' && <IntegrationsDialogsAnt client:event="sellio:open-integration" />}
 {module.slug === 'produkty/import-eksport' && <WordpressProductImport />}
 {module.slug === 'produkty/lista' && <WordpressProducts />}
+{module.slug === 'produkty/kontrola-magazynu' && <WarehousePage demo={panelDemo} />}
 {module.slug === 'produkty/ustawienia' && <ProductSettings demo={panelDemo} />}
 {module.slug === 'produkty/automatyczne-akcje' && <ProductAutomations demo={panelDemo} />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}

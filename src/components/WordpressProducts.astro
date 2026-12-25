@@ -1,10 +1,8 @@
 ---
 import ProductsTable from './products/ProductsTable';
 import ProductsTableStyles from './products/ProductsTableStyles.astro';
-import ProductEditorBody from './products/ProductEditorBody';
 import AIDescriptionModal from './products/AIDescriptionModal';
 import BulkAIDescriptionModal from './products/BulkAIDescriptionModal';
-import ProductSaveModal from './products/ProductSaveModal';
 import Icon from './Icon.astro';
 ---
 <section class="wordpress-products overflow-hidden p-0 rounded-[var(--list-radius)] bg-[var(--surface)]" aria-labelledby="wordpress-products-title">
@@ -13,10 +11,14 @@ import Icon from './Icon.astro';
   <ProductsTableStyles />
   <ProductsTable client:load />
 </section>
-<div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden>
-  <ProductEditorBody client:only="react" />
-</div>
-<ProductSaveModal client:only="react" />
+<div class="product-editor catalog-product-editor" data-product-editor role="dialog" aria-labelledby="product-editor-title" hidden></div>
+<style is:global>
+  /* Keep the outlined controls stable while Ant swaps its SSR and client themes. */
+  .wordpress-products .ant-select-outlined > .ant-select-selector {
+    border-width: 1px;
+    border-style: solid;
+  }
+</style>
 <BulkAIDescriptionModal client:event="bulk-ai:open,bulk-ai:update,bulk-ai:close" />
 <AIDescriptionModal client:event="product-ai:open" />
 <dialog class="product-associations-dialog [position:fixed] [inset:24px_auto_auto_calc(var(--sidebar-width)_+_24px)] w-[calc(100vw_-_var(--sidebar-width)_-_48px)] h-[calc(100dvh_-_48px)] max-w-[none] min-h-0 max-h-[none] m-0 p-0 overflow-hidden" data-product-associations aria-labelledby="product-associations-title">
@@ -39,7 +41,6 @@ import Icon from './Icon.astro';
   <form method="dialog" class="associations-footer"><button class="button" value="cancel">Zamknij</button></form>
 </dialog>
 <script>
-  import { sanitizeProductHtml as sanitizeEditorHtml } from '../lib/sanitize-product-html';
   import { catalogIssue } from '../lib/product-filters';
   import { cachedCatalogJSON, invalidateCatalogCache } from '../lib/catalog-cache';
   import type { CatalogQuery } from '../lib/products-table-store';
@@ -47,216 +48,19 @@ import Icon from './Icon.astro';
   import { productTable, productKey } from "../lib/products-table-store";
   import { productSave } from '../lib/product-save-store';
   type CatalogStore = { id: string; external_id: string; provider?: 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string; credentials: { backend_url?: string } };
-  window.addEventListener('product-editor:ready', () => {
   const feedback = document.querySelector<HTMLElement>('[data-products-feedback]')!;
-  const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
-  const editorForm = document.querySelector<HTMLFormElement>('[data-product-editor-form]')!;
-  const editorTitle = document.querySelector<HTMLElement>('[data-editor-title]')!;
-  const editorId = document.querySelector<HTMLElement>('[data-editor-id]')!;
-  const editorFeedback = document.querySelector<HTMLElement>('[data-editor-feedback]')!;
-  const editorPrevious = document.querySelector<HTMLButtonElement>('[data-editor-previous]')!;
-  const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
-  const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
-  const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
-  const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
-  let editorProduct: Record<string, any> | null = null;
-  let editorValueHydrator: (() => void) | null = null;
-  let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
-  let editorMediaDirty = false;
-  let mediaUploading = false;
   const associationsDialog = document.querySelector<HTMLDialogElement>('[data-product-associations]')!;
   const associationsTitle = associationsDialog.querySelector<HTMLElement>('[data-associations-title]')!;
   const associationsBody = associationsDialog.querySelector<HTMLTableSectionElement>('[data-associations-body]')!;
   const associationsFeedback = associationsDialog.querySelector<HTMLElement>('[data-associations-feedback]')!;
-  const tabs = Array.from(editor.querySelectorAll<HTMLButtonElement>('[data-editor-tab]'));
-  const panels = Array.from(editor.querySelectorAll<HTMLElement>('[data-editor-panel]'));
-  let activeEditorTab = 'product';
-  function selectTab(id: string, focus = false) {
-    if (!panels.some(panel => panel.dataset.editorPanel === id)) return;
-    activeEditorTab = id;
-    window.dispatchEvent(new CustomEvent('product-editor:tab', { detail: id }));
-    for (const tab of tabs) {
-      const selected = tab.dataset.editorTab === id;
-      tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
-      if (selected && focus) { tab.focus(); tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    }
-    for (const panel of panels) panel.hidden = panel.dataset.editorPanel !== id;
-    editor.querySelector<HTMLElement>('.product-editor-content')!.scrollTop = 0;
-  }
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectTab(tab.dataset.editorTab!));
-    tab.addEventListener('keydown', event => {
-      let next = index;
-      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
-      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
-      else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = tabs.length - 1;
-      else return;
-      event.preventDefault(); selectTab(tabs[next].dataset.editorTab!, true);
-    });
-  });
-  window.addEventListener('product-editor:select-tab', event => selectTab((event as CustomEvent<string>).detail));
   async function aiRequest(path: string, init: RequestInit = {}) {
     const response = await authenticatedFetch(path, init); const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error || 'Nie udało się wykonać operacji AI.');
     return data;
   }
-  document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
-    if (!editorProduct) return;
-    const value = (name: string) => (editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement).value;
-    const categories = Array.isArray(editorProduct.categories) ? editorProduct.categories.map((item: Record<string, any>) => String(item.name || item)).filter(Boolean) : [];
-    const attributes = Array.isArray(editorProduct.attributes) ? editorProduct.attributes.map((item: Record<string, any>) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`) : [];
-    const sourceProduct = editorProduct;
-    const additionalFields = [1, 2, 3, 4].filter(index => editor.querySelector(`[data-rich-editor="description_additional_${index}"]`)).map(index => `opis_dodatkowy_${index}`);
-    window.dispatchEvent(new CustomEvent('product-ai:open', { detail: {
-      additionalFields,
-      product: { name: value('name'), sku: value('sku'), categories, attributes, currentShortDescription: value('short_description'), currentDescription: value('description') },
-      apply: (result: { shortDescription?: string; description: string; additionalDescriptions?: Record<string, string> }) => {
-        if (editorProduct !== sourceProduct) return;
-        const updates: [string, string][] = [['description', result.description]];
-        if (typeof result.shortDescription === 'string') updates.push(['short_description', result.shortDescription]);
-        for (const field of additionalFields) {
-          const content = result.additionalDescriptions?.[field];
-          if (typeof content === 'string') updates.push([field.replace('opis_dodatkowy_', 'description_additional_'), content]);
-        }
-        for (const [field, content] of updates) {
-          const container = editor.querySelector<HTMLElement>(`[data-rich-editor="${field}"]`);
-          if (!container) continue;
-          const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
-          html.value = sanitizeEditorHtml(content);
-          syncRichEditor(container, 'html');
-        }
-        window.dispatchEvent(new Event('product-editor:sync-from-legacy'));
-        editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.';
-        selectTab('information');
-      },
-    } }));
-  });
-  function ensureRichEditorParagraph(visual: HTMLElement) {
-    const children = Array.from(visual.children);
-    const hasSemanticBlock = children.some(element => /^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE|PRE)$/.test(element.tagName));
-    if (hasSemanticBlock || !visual.textContent?.trim()) return;
-    const browserBlocks = children.filter(element => element.tagName === 'DIV');
-    if (browserBlocks.length) {
-      browserBlocks.forEach(block => { const paragraph = document.createElement('p'); while (block.firstChild) paragraph.append(block.firstChild); block.replaceWith(paragraph); });
-      return;
-    }
-    const paragraph = document.createElement('p');
-    while (visual.firstChild) paragraph.append(visual.firstChild);
-    visual.append(paragraph);
-  }
-  function syncRichEditor(container: HTMLElement, source: 'html' | 'visual') {
-    const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
-    const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
-    if (source === 'html') visual.innerHTML = sanitizeEditorHtml(html.value);
-    ensureRichEditorParagraph(visual);
-    html.value = visual.innerHTML;
-  }
-  richEditors.forEach(container => {
-    // React owns editing and selection in the Ant editor. Binding the legacy
-    // HTML input handler here replaces contentEditable's DOM on every keystroke.
-    if (container.hasAttribute('data-react-rich-editor')) return;
-    const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
-    const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
-    const toolbar = container.querySelector<HTMLElement>('.product-copy-toolbar')!;
-    if (!toolbar.querySelector('[data-editor-value="p"]')) {
-      const paragraphButton = document.createElement('button');
-      paragraphButton.type = 'button';
-      paragraphButton.dataset.editorCommand = 'formatBlock';
-      paragraphButton.dataset.editorValue = 'p';
-      paragraphButton.setAttribute('aria-label', 'Akapit (<p>)');
-      paragraphButton.textContent = 'P';
-      toolbar.prepend(paragraphButton);
-    }
-    visual.addEventListener('input', () => syncRichEditor(container, 'visual'));
-    html.addEventListener('input', () => syncRichEditor(container, 'html'));
-    container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.addEventListener('click', () => {
-      const showHtml = button.dataset.editorMode === 'html';
-      syncRichEditor(container, showHtml ? 'visual' : 'html');
-      visual.hidden = showHtml; html.hidden = !showHtml; toolbar.hidden = showHtml;
-      container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(item => item.classList.toggle('is-active', item === button));
-      (showHtml ? html : visual).focus();
-    }));
-    container.querySelectorAll<HTMLButtonElement>('[data-editor-command]').forEach(button => button.addEventListener('click', () => {
-      visual.focus(); const command = button.dataset.editorCommand!;
-      const value = command === 'createLink' ? window.prompt('Wpisz adres linku (https://…)') : button.dataset.editorValue;
-      if (command !== 'createLink' || value) document.execCommand(command, false, value ?? undefined); syncRichEditor(container, 'visual');
-    }));
-  });
-  function details(selector: string, entries: [string, unknown][]) {
-    const target = editor.querySelector<HTMLElement>(selector)!; target.replaceChildren();
-    for (const [label, value] of entries) {
-      const item = document.createElement('div'); const term = document.createElement('dt'); const description = document.createElement('dd');
-      term.textContent = label; description.textContent = value === null || value === undefined || value === '' ? '-' : String(value);
-      item.append(term, description); target.append(item);
-    }
-  }
-  const dateLabel = (value: unknown) => { const date = new Date(String(value)); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('pl-PL') : '-'; };
-  const categoryLabel = (value: unknown): string => {
-    if (Array.isArray(value)) return value.map(categoryLabel).filter(Boolean).join(' / ');
-    if (value && typeof value === 'object') {
-      const item = value as Record<string, unknown>;
-      return categoryLabel(item.name ?? item.label ?? item.title ?? item.slug ?? item.value);
-    }
-    return value == null ? '' : String(value).trim();
-  };
-  const productCategories = (product: Record<string, any>) => categoryLabel(product.categories || product.category || product.category_name || product.categoryName || product.category_path);
-  function renderProductDetails(product: Record<string, any>) {
-    details('[data-editor-sales]', [['Waluta', product.currency], ['Dostępność', ({ instock: 'W magazynie', outofstock: 'Brak w magazynie', onbackorder: 'Na zamówienie' } as Record<string, string>)[product.stock_status] || product.stock_status], ['Zarządzanie stanem', product.manage_stock === true ? 'Włączone' : product.manage_stock === false ? 'Wyłączone' : '-']]);
-    details('[data-editor-information]', [['ID produktu', product.id], ['Typ produktu', ({ simple: 'Prosty', variable: 'Z wariantami', variation: 'Wariant' } as Record<string, string>)[product.type] || product.type], ['Utworzono', dateLabel(product.created_at)], ['Ostatnia zmiana', dateLabel(product.modified_at)]]);
-    const categories = productCategories(product);
-    const parent = products.find(item => String(item.id) === String(product.parent_id));
-    details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak - produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
-    const attributes = Array.isArray(product.attributes) ? product.attributes.filter((attribute: Record<string, any>) => attribute.variation) : [];
-    details('[data-editor-attributes]', attributes.map((attribute: Record<string, any>) => [attribute.name, Array.isArray(attribute.options) ? attribute.options.join(', ') : attribute.options]));
-    const variants: Record<string, any>[] = product.__catalogVariants || [];
-    const variantsTarget = editor.querySelector<HTMLElement>('[data-editor-variants]')!; variantsTarget.replaceChildren();
-    if (variants.length) {
-      const list = document.createElement('ul'); list.className = 'product-editor-variants';
-      for (const variant of variants) { const item = document.createElement('li'); item.textContent = `${variant.name || 'Wariant'} · SKU: ${variant.sku || '-'} · Stan: ${variant.stock_quantity ?? '-'}`; list.append(item); }
-      variantsTarget.append(list);
-    } else { const empty = document.createElement('p'); empty.className = 'product-editor-empty'; empty.textContent = product.type === 'variable' ? 'Brak wariantów w aktualnie załadowanym katalogu.' : product.type === 'variation' ? 'Ten produkt jest wariantem. Produkt nadrzędny znajdziesz w zakładce Relacje.' : 'Ten produkt nie ma załadowanych wariantów.'; variantsTarget.append(empty); }
-    const gallery = editor.querySelector<HTMLElement>('[data-editor-media]')!; gallery.replaceChildren();
-    if (!editorMediaDirty) editorImages = (Array.isArray(product.images) ? product.images : []).flatMap((image: Record<string, any>) => {
-      try { const url = new URL(image.url); return (['https:', 'http:'].includes(url.protocol) || (isLocalPreview() && /^data:image\/(jpeg|png|webp|gif);base64,/.test(image.url))) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '', ...(image.id != null ? { id: String(image.id) } : {}), ...(image.uploaded === true ? { uploaded: true } : {}) }] : []; } catch { return []; }
-    }).slice(0, 16);
-    const uploadInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
-    const uploadLabel = editor.querySelector<HTMLElement>('[data-media-upload-label]')!;
-    const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
-    const canUpload = Boolean(editorConnection);
-    uploadLabel.hidden = !canUpload;
-    mediaFeedback.textContent = canUpload
-      ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Nowe zdjęcia są zapisywane w Sellnexo. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.`
-      : 'Wybierz produkt, aby dodać zdjęcia.';
-    uploadInput.disabled = mediaUploading || !canUpload || editorImages.length >= 16;
-    for (let index = 0; index < 16; index++) {
-      const slot = document.createElement('div'); slot.className = 'product-media-slot';
-      slot.dataset.mediaIndex = String(index);
-      const number = document.createElement('span'); number.className = 'product-media-number'; number.textContent = String(index + 1); slot.append(number);
-      const image = editorImages[index];
-      if (image) {
-        slot.classList.add('has-image'); slot.draggable = true; slot.setAttribute('aria-label', `Zdjęcie ${index + 1}. Przeciągnij, aby zmienić kolejność.`);
-        const img = document.createElement('img'); const source = document.createElement('span');
-        img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} - zdjęcie ${index + 1}`; img.loading = 'lazy';
-      source.className = 'product-media-source'; source.textContent = (image as any).uploaded ? 'wgrane' : 'zewnętrzne';
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'product-media-remove'; remove.dataset.mediaRemove = String(index); remove.setAttribute('aria-label', `Usuń zdjęcie ${index + 1}`); remove.textContent = 'Usuń';
-        slot.append(img, source, remove);
-      }
-      gallery.append(slot);
-    }
-  }
-  async function saveMediaToSellnexo(connection: CatalogConnection, productId: string, images: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }>) {
-    const response = await authenticatedFetch(`${String(connection.backend_url).replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(productId)}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.error || 'Zdjęcie wgrano, ale nie udało się zapisać go w Sellnexo.');
-    return data;
-  }
   let stores: CatalogStore[] = [];
   type CatalogConnection = { backend_url: string; store_id: string; provider: 'wordpress' | 'prestashop' | 'csv' | 'subiekt'; label: string };
   let currentConnection: CatalogConnection | null = null;
-  let editorConnection: CatalogConnection | null = null;
   const connectionFrom = (store: CatalogStore) => ({ backend_url: String(store.credentials?.backend_url || location.origin), store_id: store.external_id, provider: store.provider === 'subiekt' ? 'subiekt' as const : store.provider === 'csv' ? 'csv' as const : store.provider === 'prestashop' ? 'prestashop' as const : 'wordpress' as const, label: store.provider === 'subiekt' ? 'Subiekt GT' : store.provider === 'csv' ? 'Produkty bez sklepu' : store.provider === 'prestashop' ? 'PrestaShop' : 'WooCommerce' });
   async function loadStores() {
     stores = []; currentConnection = null;
@@ -318,6 +122,7 @@ import Icon from './Icon.astro';
             currentShortDescription: product.short_description || '', currentDescription: product.description || '',
           } }) });
           if (typeof generated.description !== 'string' || typeof generated.shortDescription !== 'string' || !generated.description.trim()) throw new Error('AI zwróciło nieprawidłowy opis. Dotychczasowy opis zachowano.');
+          const { sanitizeProductHtml: sanitizeEditorHtml } = await import('../lib/sanitize-product-html');
           const payload = { description: sanitizeEditorHtml(generated.description), short_description: sanitizeEditorHtml(generated.shortDescription) };
           const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(product.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const data = await response.json().catch(() => null);
@@ -406,21 +211,24 @@ import Icon from './Icon.astro';
   let catalogQuery: CatalogQuery = { page: 1, pageSize: 50, filters: { issue: catalogIssue(location.search) } };
   let catalogRequest = 0;
   let editorRequest = 0;
-  async function loadCatalog(_connections?: CatalogConnection[]) {
+  let lastQuery = '';
+  async function loadCatalog(skipUnchanged = false) {
+    const connections = stores.map(connectionFrom).filter(connection => !catalogQuery.store ||
+      JSON.stringify([connection.provider, connection.store_id]) === catalogQuery.store);
+    const params = new URLSearchParams({
+      stores: JSON.stringify(connections.map(connection => connection.store_id)),
+      limit: String(catalogQuery.pageSize), offset: String((catalogQuery.page - 1) * catalogQuery.pageSize),
+      search: catalogQuery.search || '', status: catalogQuery.status || '', stock: catalogQuery.stock || '',
+      sort: catalogQuery.sort || 'name', direction: catalogQuery.direction || 'asc',
+      filters: JSON.stringify(catalogQuery.filters || {}),
+    });
+    const url = '/v1/admin/catalog/products?' + params;
+    if (skipUnchanged && url === lastQuery) return;
+    lastQuery = url;
     const request = ++catalogRequest;
     productTable.update({ loading: true }); feedback.textContent = '';
     try {
-      const connections = stores.map(connectionFrom).filter(connection => !catalogQuery.store ||
-        JSON.stringify([connection.provider, connection.store_id]) === catalogQuery.store);
-      const params = new URLSearchParams({
-        stores: JSON.stringify(connections.map(connection => connection.store_id)),
-        limit: String(catalogQuery.pageSize), offset: String((catalogQuery.page - 1) * catalogQuery.pageSize),
-        search: catalogQuery.search || '', status: catalogQuery.status || '', stock: catalogQuery.stock || '',
-        sort: catalogQuery.sort || 'name', direction: catalogQuery.direction || 'asc',
-        filters: JSON.stringify(catalogQuery.filters || {}),
-      });
-      const data = await cachedCatalogJSON<{ products: Record<string, any>[]; total: number; facets: Record<string, string[]> }>(
-        '/v1/admin/catalog/products?' + params);
+      const data = await cachedCatalogJSON<{ products: Record<string, any>[]; total: number; facets: Record<string, string[]> }>(url);
       if (request !== catalogRequest) return;
       products = structuredClone(data.products);
       for (const product of products) {
@@ -433,6 +241,7 @@ import Icon from './Icon.astro';
       renderProducts();
     } catch (error) {
       if (request !== catalogRequest) return;
+      lastQuery = '';
       products = []; catalogTotal = 0; selectedProducts.clear(); renderProducts();
       feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać katalogu.';
     } finally { if (request === catalogRequest) productTable.update({ loading: false }); }
@@ -448,237 +257,453 @@ import Icon from './Icon.astro';
     Object.defineProperty(data.product, '__catalogVariants', { value: data.variants || [], configurable: true });
     return data.product as Record<string, any>;
   }
-  function filteredProducts() {
-    if (!viewKeys) return products;
-    const byKey = new Map(products.map(product => [selectionKey(product), product]));
-    return viewKeys.map(key => byKey.get(key)).filter((product): product is Record<string, any> => !!product);
-  }
-  function updateEditorNavigation() {
-    if (!editorProduct) return;
-    const navigationProducts = filteredProducts();
-    const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(editorProduct!));
-    editorPrevious.disabled = index <= 0;
-    editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
-  }
   function renderProducts() {
     productTable.update({ products: [...products], total: catalogTotal, selected: [...selectedProducts] });
   }
-  const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
-  editorName.addEventListener('input', updateNameCount);
+
+  // The list and the detail request do not depend on mounting the editor.
+  let editorReady: Promise<ReturnType<typeof bindEditor>> | undefined;
+  async function loadEditor() {
+    const { mountEditor, sanitizeProductHtml } = await import('./products/mount-editor');
+    await mountEditor(document.querySelector<HTMLElement>('[data-product-editor]')!);
+    return bindEditor(sanitizeProductHtml);
+  }
   async function openEditor(product: Record<string, any>, initialTab = 'product') {
     const request = ++editorRequest;
     productTable.update({ busy: true });
     const listStatus = product.status || product.post_status;
-    try { product = await productDetails(product); if (!product.status && listStatus) product.status = listStatus; }
-    catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się otworzyć produktu.'; return; }
-    finally { if (request === editorRequest) productTable.update({ busy: false }); }
-    if (request !== editorRequest) return;
-    const indexInPage = products.findIndex(item => selectionKey(item) === selectionKey(product));
-    if (indexInPage >= 0) products[indexInPage] = product;
-    editorProduct = product;
-    editorMediaDirty = false;
-    editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
-    editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
-    editorForm.querySelector<HTMLElement>('[data-presta-refresh-stock]')!.hidden = editorConnection?.provider !== 'prestashop';
-    for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
-    richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
-    const categories = productCategories(product);
-    (editorForm.elements.namedItem('category_display') as HTMLInputElement).value = categories || 'Brak przypisanej kategorii';
-    (editorForm.elements.namedItem('manufacturer') as HTMLInputElement).value = product.manufacturer || product.brand || '';
-    (editorForm.elements.namedItem('tags') as HTMLInputElement).value = Array.isArray(product.tags) ? product.tags.map((tag: Record<string, any>) => tag.name || tag).join(', ') : product.tags || '';
-    for (const field of ['ean', 'asin', 'weight', 'height', 'width', 'length']) (editorForm.elements.namedItem(field) as HTMLInputElement).value = product[field] ?? product.dimensions?.[field] ?? (['weight', 'height', 'width', 'length'].includes(field) ? '0' : '');
-    const currency = product.currency || 'PLN';
-    editor.querySelectorAll<HTMLElement>('[data-editor-currency]').forEach(element => { element.textContent = currency; });
-    (editorForm.elements.namedItem('price_display') as HTMLInputElement).value = product.price ?? product.sale_price ?? product.regular_price ?? '';
-    const rawTaxRate = product.tax_rate;
-    (editorForm.elements.namedItem('tax_rate') as HTMLInputElement).value = rawTaxRate === null || rawTaxRate === undefined || rawTaxRate === '' ? 'Brak danych' : String(rawTaxRate).includes('%') ? String(rawTaxRate) : `${rawTaxRate}%`;
-    (editorForm.elements.namedItem('reserved_stock') as HTMLInputElement).value = product.reserved_stock ?? '0';
-    (editorForm.elements.namedItem('ordered_stock') as HTMLInputElement).value = product.ordered_stock ?? '0';
-    (editorForm.elements.namedItem('stock_threshold') as HTMLInputElement).value = product.stock_threshold ?? product.low_stock_amount ?? '0';
-    (editorForm.elements.namedItem('stock_location') as HTMLInputElement).value = product.stock_location ?? '';
-    (editorForm.elements.namedItem('purchase_price') as HTMLInputElement).value = product.purchase_price ?? '0.00';
-    (editorForm.elements.namedItem('additional_cost') as HTMLInputElement).value = product.additional_cost ?? '0.00';
-    editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
-    const variants: Record<string, any>[] = product.__catalogVariants || [];
-    editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
-    updateEditorNavigation();
-    updateNameCount();
-    renderProductDetails(product); selectTab(initialTab);
-    const editorValues = new Map(Array.from(editorForm.elements).flatMap(element => {
-      const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-      return field.name ? [[field.name, field.value] as const] : [];
-    }));
-    for (const [name, value] of Object.entries(product)) if (!editorValues.has(name) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) editorValues.set(name, String(value));
-    const notifyEditorValues = () => editorForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(input => {
-      // The template selector is controlled by React and hydrated from the product-open event.
-      if (input.name === 'allegro_template_id') return;
-      const value = editorValues.get(input.name);
-      if (value !== undefined) {
-        // Notify React's input tracker as well as the DOM so subsequent renders retain the data.
-        input.value = '';
-        const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-        Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, value);
-      }
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    if (editorValueHydrator) window.removeEventListener('product-editor:hydrate-values', editorValueHydrator);
-    editorValueHydrator = notifyEditorValues;
-    window.addEventListener('product-editor:hydrate-values', editorValueHydrator);
-    notifyEditorValues();
-    window.dispatchEvent(new CustomEvent('product-editor:open', { detail: product }));
-    requestAnimationFrame(() => requestAnimationFrame(notifyEditorValues));
+    try {
+      editorReady ??= loadEditor().catch(error => { editorReady = undefined; throw error; });
+      const [showEditor, details] = await Promise.all([editorReady, productDetails(product)]);
+      if (request !== editorRequest) return;
+      if (!details.status && listStatus) details.status = listStatus;
+      showEditor(details, initialTab);
+    } catch (error) {
+      if (request === editorRequest) feedback.textContent = error instanceof Error ? error.message : 'Nie udało się otworzyć produktu.';
+    } finally { if (request === editorRequest) productTable.update({ busy: false }); }
   }
-  const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;
-  const mediaInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
-  const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
-  mediaGallery.addEventListener('click', event => {
-    const remove = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-media-remove]');
-    if (!remove || !editorProduct || mediaUploading) return;
-    const index = Number(remove.dataset.mediaRemove);
-    if (!Number.isInteger(index) || index < 0 || index >= editorImages.length) return;
-    editorImages.splice(index, 1); editorMediaDirty = true; renderProductDetails(editorProduct);
-    mediaFeedback.textContent = 'Zdjęcie usunięto z galerii. Kliknij „Zapisz”, aby zachować zmiany.';
-  });
-  mediaGallery.addEventListener('dragstart', event => {
-    const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
-    if (!slot || !event.dataTransfer) return;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', slot.dataset.mediaIndex || '');
-    slot.classList.add('is-dragging');
-  });
-  mediaGallery.addEventListener('dragover', event => {
-    const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
-    if (!slot || !event.dataTransfer) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'move';
-    mediaGallery.querySelectorAll('.product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-drag-over'));
-    slot.classList.add('is-drag-over');
-  });
-  mediaGallery.addEventListener('drop', event => {
-    event.preventDefault();
-    if (mediaUploading) return;
-    const target = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
-    const sourceIndex = Number(event.dataTransfer?.getData('text/plain'));
-    const targetIndex = Number(target?.dataset.mediaIndex);
-    mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
-    if (!target || !Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex) || sourceIndex === targetIndex || sourceIndex < 0 || targetIndex < 0 || sourceIndex >= editorImages.length || targetIndex >= editorImages.length) return;
-    const [image] = editorImages.splice(sourceIndex, 1);
-    editorImages.splice(targetIndex, 0, image);
-    editorMediaDirty = true;
-    renderProductDetails(editorProduct!);
-    mediaFeedback.textContent = 'Kolejność zdjęć zmieniona. Kliknij „Zapisz”, aby zachować zmiany.';
-  });
-  mediaGallery.addEventListener('dragend', () => {
-    mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
-  });
-  mediaInput.addEventListener('change', async () => {
-    if (!editorProduct || !editorConnection || mediaUploading) return;
-    const files = Array.from(mediaInput.files || []); mediaInput.value = '';
-    if (files.length > 16 - editorImages.length) { mediaFeedback.textContent = `Możesz dodać jeszcze ${16 - editorImages.length} zdjęć.`; return; }
-    const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-    const saved = editorConnection, productId = String(editorProduct.id);
-    const uploadingProduct = editorProduct;
-    const images = editorImages.map(image => ({ ...image }));
-    const startCount = images.length;
-    mediaUploading = true; mediaInput.disabled = true;
-    try {
-      for (const file of files) {
-        if (!allowed.has(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Wybierz JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.');
-        mediaFeedback.textContent = `Wgrywanie zdjęcia ${images.length + 1} z ${startCount + files.length}…`;
-        const body = new FormData(); body.append('file', file, file.name);
-        const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(productId)}/media`, { method: 'POST', body });
-        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się wgrać zdjęcia.');
-        images.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
-        await saveMediaToSellnexo(saved, productId, images);
-        uploadingProduct.images = images.map(image => ({ ...image }));
-        invalidateCatalogCache();
-        if (editorProduct === uploadingProduct) {
-          editorImages = images.map(image => ({ ...image }));
-          editorMediaDirty = true;
-          renderProductDetails(uploadingProduct);
-        }
+
+  function bindEditor(sanitizeEditorHtml: typeof import('../lib/sanitize-product-html').sanitizeProductHtml) {
+    const editor = document.querySelector<HTMLDialogElement>('[data-product-editor]')!;
+    const editorForm = document.querySelector<HTMLFormElement>('[data-product-editor-form]')!;
+    const editorTitle = document.querySelector<HTMLElement>('[data-editor-title]')!;
+    const editorId = document.querySelector<HTMLElement>('[data-editor-id]')!;
+    const editorFeedback = document.querySelector<HTMLElement>('[data-editor-feedback]')!;
+    const editorPrevious = document.querySelector<HTMLButtonElement>('[data-editor-previous]')!;
+    const editorNext = document.querySelector<HTMLButtonElement>('[data-editor-next]')!;
+    const editorName = editorForm.elements.namedItem('name') as HTMLInputElement;
+    const editorNameCount = document.querySelector<HTMLElement>('[data-name-count]')!;
+    const richEditors = Array.from(editor.querySelectorAll<HTMLElement>('[data-rich-editor]'));
+    let editorProduct: Record<string, any> | null = null;
+    let editorValueHydrator: (() => void) | null = null;
+    let editorImages: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }> = [];
+    let editorMediaDirty = false;
+    let mediaUploading = false;
+    let editorConnection: CatalogConnection | null = null;
+    const tabs = Array.from(editor.querySelectorAll<HTMLButtonElement>('[data-editor-tab]'));
+    const panels = Array.from(editor.querySelectorAll<HTMLElement>('[data-editor-panel]'));
+    let activeEditorTab = 'product';
+    function selectTab(id: string, focus = false) {
+      if (!panels.some(panel => panel.dataset.editorPanel === id)) return;
+      activeEditorTab = id;
+      window.dispatchEvent(new CustomEvent('product-editor:tab', { detail: id }));
+      for (const tab of tabs) {
+        const selected = tab.dataset.editorTab === id;
+        tab.setAttribute('aria-selected', String(selected)); tab.tabIndex = selected ? 0 : -1;
+        if (selected && focus) { tab.focus(); tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
       }
-      if (editorProduct === uploadingProduct) mediaFeedback.textContent = 'Zdjęcia wgrano i zapisano w Sellnexo. Możesz zmienić ich kolejność, a następnie kliknąć „Zapisz”.';
-    } catch (error) { if (editorProduct === uploadingProduct) mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
-    finally { mediaUploading = false; mediaInput.disabled = !editorConnection || editorImages.length >= 16; }
-  });
-  const openAdjacentProduct = (direction: number) => {
-    const currentProduct = editorProduct;
-    if (!currentProduct) return;
-    const navigationProducts = filteredProducts();
-    const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(currentProduct));
-    if (index < 0) return;
-    const next = navigationProducts[index + direction];
-    if (next) openEditor(next, activeEditorTab);
-  };
-  editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
-  editorNext.addEventListener('click', () => openAdjacentProduct(1));
-  let keepEditorOpenAfterSave = false;
-  const closeProductEditor = () => {
-    if (keepEditorOpenAfterSave) { keepEditorOpenAfterSave = false; return; }
-    window.dispatchEvent(new Event('product-editor:close'));
-  };
-  document.querySelectorAll<HTMLElement>('[data-editor-cancel]').forEach(button => button.addEventListener('click', closeProductEditor));
-  document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) closeProductEditor(); });
-  const openProductSavePopup = (name: string) => {
-    productSave.start(name);
-  };
-  const finishProductSavePopup = (name: string, error?: string, warning?: string) => {
-    editorFeedback.textContent = '';
-    productSave.finish(name, error, warning);
-  };
-  editorForm.querySelector<HTMLButtonElement>('[data-presta-refresh-stock]')!.addEventListener('click', async event => {
-    const connection = editorConnection, product = editorProduct;
-    if (!product || connection?.provider !== 'prestashop') return;
-    const button = event.currentTarget as HTMLButtonElement; button.disabled = true;
-    try {
-      const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(product.id)}/stock`);
-      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się odczytać stanu.');
-      if (editorProduct !== product) return;
-      product.stock_quantity = data.quantity;
-      (editorForm.elements.namedItem('stock_quantity') as HTMLInputElement).value = String(data.quantity);
-      editorFeedback.textContent = 'Odczytano stan nadrzędny z PrestaShop. Zmiana ilości przy zapisie produktu zostanie wysłana do sklepu.';
-    } catch (error) { editorFeedback.textContent = (error as Error).message; }
-    finally { button.disabled = false; }
-  });
-  editorForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
-    if (invalid) {
-      const panel = invalid.closest<HTMLElement>('[data-editor-panel]');
-      if (panel) selectTab(panel.dataset.editorPanel!);
-      invalid.reportValidity(); return;
+      for (const panel of panels) panel.hidden = panel.dataset.editorPanel !== id;
+      editor.querySelector<HTMLElement>('.product-editor-content')!.scrollTop = 0;
     }
-    editorFeedback.textContent = 'Zapisuję zmiany…';
-    const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
-    const values = new FormData(editorForm); const id = String(values.get('id')); const productName = String(values.get('name') || editorProduct?.name || 'Produkt'); const payload: Record<string, unknown> = {};
-    for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) payload[field] = values.get(field) || null;
-    payload.price = payload.sale_price || payload.regular_price;
-    if (editorMediaDirty) payload.images = editorImages;
-    if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
-    if (saved.provider === 'prestashop') payload.expected_stock_quantity = editorProduct?.stock_quantity;
-    openProductSavePopup(productName);
-    try {
-      const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać produktu.');
-      const index = products.findIndex(product => String(product.id) === id && product.__sellioConnection?.provider === saved.provider && product.__sellioConnection?.store_id === saved.store_id);
-      if (index >= 0 && data.product && typeof data.product === 'object') {
-        Object.defineProperty(data.product, '__sellioConnection', { value: saved, configurable: true });
-        products[index] = data.product; editorProduct = data.product;
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectTab(tab.dataset.editorTab!));
+      tab.addEventListener('keydown', event => {
+        let next = index;
+        if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = tabs.length - 1;
+        else return;
+        event.preventDefault(); selectTab(tabs[next].dataset.editorTab!, true);
+      });
+    });
+    window.addEventListener('product-editor:select-tab', event => selectTab((event as CustomEvent<string>).detail));
+    document.querySelector<HTMLButtonElement>('[data-ai-description-open]')!.addEventListener('click', () => {
+      if (!editorProduct) return;
+      const value = (name: string) => (editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement).value;
+      const categories = Array.isArray(editorProduct.categories) ? editorProduct.categories.map((item: Record<string, any>) => String(item.name || item)).filter(Boolean) : [];
+      const attributes = Array.isArray(editorProduct.attributes) ? editorProduct.attributes.map((item: Record<string, any>) => `${item.name || 'Parametr'}: ${Array.isArray(item.options) ? item.options.join(', ') : item.options || item.value || ''}`) : [];
+      const sourceProduct = editorProduct;
+      const additionalFields = [1, 2, 3, 4].filter(index => editor.querySelector(`[data-rich-editor="description_additional_${index}"]`)).map(index => `opis_dodatkowy_${index}`);
+      window.dispatchEvent(new CustomEvent('product-ai:open', { detail: {
+        additionalFields,
+        product: { name: value('name'), sku: value('sku'), categories, attributes, currentShortDescription: value('short_description'), currentDescription: value('description') },
+        apply: (result: { shortDescription?: string; description: string; additionalDescriptions?: Record<string, string> }) => {
+          if (editorProduct !== sourceProduct) return;
+          const updates: [string, string][] = [['description', result.description]];
+          if (typeof result.shortDescription === 'string') updates.push(['short_description', result.shortDescription]);
+          for (const field of additionalFields) {
+            const content = result.additionalDescriptions?.[field];
+            if (typeof content === 'string') updates.push([field.replace('opis_dodatkowy_', 'description_additional_'), content]);
+          }
+          for (const [field, content] of updates) {
+            const container = editor.querySelector<HTMLElement>(`[data-rich-editor="${field}"]`);
+            if (!container) continue;
+            const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+            html.value = sanitizeEditorHtml(content);
+            syncRichEditor(container, 'html');
+          }
+          window.dispatchEvent(new Event('product-editor:sync-from-legacy'));
+          editorFeedback.textContent = 'Opisy AI zostały wstawione. Kliknij „Zapisz”, aby wysłać je do sklepu.';
+          selectTab('information');
+        },
+      } }));
+    });
+    function ensureRichEditorParagraph(visual: HTMLElement) {
+      const children = Array.from(visual.children);
+      const hasSemanticBlock = children.some(element => /^(P|H[1-6]|BLOCKQUOTE|UL|OL|TABLE|PRE)$/.test(element.tagName));
+      if (hasSemanticBlock || !visual.textContent?.trim()) return;
+      const browserBlocks = children.filter(element => element.tagName === 'DIV');
+      if (browserBlocks.length) {
+        browserBlocks.forEach(block => { const paragraph = document.createElement('p'); while (block.firstChild) paragraph.append(block.firstChild); block.replaceWith(paragraph); });
+        return;
       }
-      editorMediaDirty = false; keepEditorOpenAfterSave = true;
-      renderProducts(); closeProductEditor(); feedback.textContent = 'Zmiany w produkcie zostały zapisane.'; finishProductSavePopup(productName, undefined, data.activityWarning);
-      await loadCatalog();
+      const paragraph = document.createElement('p');
+      while (visual.firstChild) paragraph.append(visual.firstChild);
+      visual.append(paragraph);
+    }
+    function syncRichEditor(container: HTMLElement, source: 'html' | 'visual') {
+      const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
+      const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+      if (source === 'html') visual.innerHTML = sanitizeEditorHtml(html.value);
+      ensureRichEditorParagraph(visual);
+      html.value = visual.innerHTML;
+    }
+    richEditors.forEach(container => {
+      // React owns editing and selection in the Ant editor. Binding the legacy
+      // HTML input handler here replaces contentEditable's DOM on every keystroke.
+      if (container.hasAttribute('data-react-rich-editor')) return;
+      const visual = container.querySelector<HTMLElement>('[data-editor-visual]')!;
+      const html = container.querySelector<HTMLTextAreaElement>('[data-editor-html]')!;
+      const toolbar = container.querySelector<HTMLElement>('.product-copy-toolbar')!;
+      if (!toolbar.querySelector('[data-editor-value="p"]')) {
+        const paragraphButton = document.createElement('button');
+        paragraphButton.type = 'button';
+        paragraphButton.dataset.editorCommand = 'formatBlock';
+        paragraphButton.dataset.editorValue = 'p';
+        paragraphButton.setAttribute('aria-label', 'Akapit (<p>)');
+        paragraphButton.textContent = 'P';
+        toolbar.prepend(paragraphButton);
+      }
+      visual.addEventListener('input', () => syncRichEditor(container, 'visual'));
+      html.addEventListener('input', () => syncRichEditor(container, 'html'));
+      container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(button => button.addEventListener('click', () => {
+        const showHtml = button.dataset.editorMode === 'html';
+        syncRichEditor(container, showHtml ? 'visual' : 'html');
+        visual.hidden = showHtml; html.hidden = !showHtml; toolbar.hidden = showHtml;
+        container.querySelectorAll<HTMLButtonElement>('[data-editor-mode]').forEach(item => item.classList.toggle('is-active', item === button));
+        (showHtml ? html : visual).focus();
+      }));
+      container.querySelectorAll<HTMLButtonElement>('[data-editor-command]').forEach(button => button.addEventListener('click', () => {
+        visual.focus(); const command = button.dataset.editorCommand!;
+        const value = command === 'createLink' ? window.prompt('Wpisz adres linku (https://…)') : button.dataset.editorValue;
+        if (command !== 'createLink' || value) document.execCommand(command, false, value ?? undefined); syncRichEditor(container, 'visual');
+      }));
+    });
+    function details(selector: string, entries: [string, unknown][]) {
+      const target = editor.querySelector<HTMLElement>(selector)!; target.replaceChildren();
+      for (const [label, value] of entries) {
+        const item = document.createElement('div'); const term = document.createElement('dt'); const description = document.createElement('dd');
+        term.textContent = label; description.textContent = value === null || value === undefined || value === '' ? '-' : String(value);
+        item.append(term, description); target.append(item);
+      }
+    }
+    const dateLabel = (value: unknown) => { const date = new Date(String(value)); return value && !Number.isNaN(date.getTime()) ? date.toLocaleString('pl-PL') : '-'; };
+    const categoryLabel = (value: unknown): string => {
+      if (Array.isArray(value)) return value.map(categoryLabel).filter(Boolean).join(' / ');
+      if (value && typeof value === 'object') {
+        const item = value as Record<string, unknown>;
+        return categoryLabel(item.name ?? item.label ?? item.title ?? item.slug ?? item.value);
+      }
+      return value == null ? '' : String(value).trim();
+    };
+    const productCategories = (product: Record<string, any>) => categoryLabel(product.categories || product.category || product.category_name || product.categoryName || product.category_path);
+    function renderProductDetails(product: Record<string, any>) {
+      details('[data-editor-sales]', [['Waluta', product.currency], ['Dostępność', ({ instock: 'W magazynie', outofstock: 'Brak w magazynie', onbackorder: 'Na zamówienie' } as Record<string, string>)[product.stock_status] || product.stock_status], ['Zarządzanie stanem', product.manage_stock === true ? 'Włączone' : product.manage_stock === false ? 'Wyłączone' : '-']]);
+      details('[data-editor-information]', [['ID produktu', product.id], ['Typ produktu', ({ simple: 'Prosty', variable: 'Z wariantami', variation: 'Wariant' } as Record<string, string>)[product.type] || product.type], ['Utworzono', dateLabel(product.created_at)], ['Ostatnia zmiana', dateLabel(product.modified_at)]]);
+      const categories = productCategories(product);
+      const parent = products.find(item => String(item.id) === String(product.parent_id));
+      details('[data-editor-relations]', [['Produkt nadrzędny', product.parent_id ? `${parent?.name || 'Produkt'} (ID: ${product.parent_id})` : 'Brak - produkt samodzielny'], ['Kategorie', categories || 'Brak przypisanych kategorii'], ['Adres produktu w sklepie', product.url]]);
+      const attributes = Array.isArray(product.attributes) ? product.attributes.filter((attribute: Record<string, any>) => attribute.variation) : [];
+      details('[data-editor-attributes]', attributes.map((attribute: Record<string, any>) => [attribute.name, Array.isArray(attribute.options) ? attribute.options.join(', ') : attribute.options]));
+      const variants: Record<string, any>[] = product.__catalogVariants || [];
+      const variantsTarget = editor.querySelector<HTMLElement>('[data-editor-variants]')!; variantsTarget.replaceChildren();
+      if (variants.length) {
+        const list = document.createElement('ul'); list.className = 'product-editor-variants';
+        for (const variant of variants) { const item = document.createElement('li'); item.textContent = `${variant.name || 'Wariant'} · SKU: ${variant.sku || '-'} · Stan: ${variant.stock_quantity ?? '-'}`; list.append(item); }
+        variantsTarget.append(list);
+      } else { const empty = document.createElement('p'); empty.className = 'product-editor-empty'; empty.textContent = product.type === 'variable' ? 'Brak wariantów w aktualnie załadowanym katalogu.' : product.type === 'variation' ? 'Ten produkt jest wariantem. Produkt nadrzędny znajdziesz w zakładce Relacje.' : 'Ten produkt nie ma załadowanych wariantów.'; variantsTarget.append(empty); }
+      const gallery = editor.querySelector<HTMLElement>('[data-editor-media]')!; gallery.replaceChildren();
+      if (!editorMediaDirty) editorImages = (Array.isArray(product.images) ? product.images : []).flatMap((image: Record<string, any>) => {
+        try { const url = new URL(image.url); return (['https:', 'http:'].includes(url.protocol) || (isLocalPreview() && /^data:image\/(jpeg|png|webp|gif);base64,/.test(image.url))) ? [{ url: url.href, alt: typeof image.alt === 'string' ? image.alt : '', ...(image.id != null ? { id: String(image.id) } : {}), ...(image.uploaded === true ? { uploaded: true } : {}) }] : []; } catch { return []; }
+      }).slice(0, 16);
+      const uploadInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
+      const uploadLabel = editor.querySelector<HTMLElement>('[data-media-upload-label]')!;
+      const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
+      const canUpload = Boolean(editorConnection);
+      uploadLabel.hidden = !canUpload;
+      mediaFeedback.textContent = canUpload
+        ? `Możesz dodać maksymalnie 16 zdjęć. W galerii: ${editorImages.length}/16. Nowe zdjęcia są zapisywane w Sellnexo. Przeciągaj zdjęcia, aby zmienić ich kolejność. Zapisz zmiany przyciskiem „Zapisz”.`
+        : 'Wybierz produkt, aby dodać zdjęcia.';
+      uploadInput.disabled = mediaUploading || !canUpload || editorImages.length >= 16;
+      for (let index = 0; index < 16; index++) {
+        const slot = document.createElement('div'); slot.className = 'product-media-slot';
+        slot.dataset.mediaIndex = String(index);
+        const number = document.createElement('span'); number.className = 'product-media-number'; number.textContent = String(index + 1); slot.append(number);
+        const image = editorImages[index];
+        if (image) {
+          slot.classList.add('has-image'); slot.draggable = true; slot.setAttribute('aria-label', `Zdjęcie ${index + 1}. Przeciągnij, aby zmienić kolejność.`);
+          const img = document.createElement('img'); const source = document.createElement('span');
+          img.src = image.url; img.alt = image.alt || `${product.name || 'Produkt'} - zdjęcie ${index + 1}`; img.loading = 'lazy';
+        source.className = 'product-media-source'; source.textContent = (image as any).uploaded ? 'wgrane' : 'zewnętrzne';
+          const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'product-media-remove'; remove.dataset.mediaRemove = String(index); remove.setAttribute('aria-label', `Usuń zdjęcie ${index + 1}`); remove.textContent = 'Usuń';
+          slot.append(img, source, remove);
+        }
+        gallery.append(slot);
+      }
+    }
+    async function saveMediaToSellnexo(connection: CatalogConnection, productId: string, images: Array<{ url: string; alt?: string; id?: string; uploaded?: boolean }>) {
+      const response = await authenticatedFetch(`${String(connection.backend_url).replace(/\/$/, '')}/v1/admin/${connection.provider}/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(productId)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'Zdjęcie wgrano, ale nie udało się zapisać go w Sellnexo.');
+      return data;
+    }
+    function filteredProducts() {
+      if (!viewKeys) return products;
+      const byKey = new Map(products.map(product => [selectionKey(product), product]));
+      return viewKeys.map(key => byKey.get(key)).filter((product): product is Record<string, any> => !!product);
+    }
+    function updateEditorNavigation() {
+      if (!editorProduct) return;
+      const navigationProducts = filteredProducts();
+      const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(editorProduct!));
+      editorPrevious.disabled = index <= 0;
+      editorNext.disabled = index < 0 || index >= navigationProducts.length - 1;
+    }
+    const updateNameCount = () => { editorNameCount.textContent = `Liczba znaków: ${editorName.value.length}`; };
+    editorName.addEventListener('input', updateNameCount);
+    function showEditor(product: Record<string, any>, initialTab: string) {
+      const indexInPage = products.findIndex(item => selectionKey(item) === selectionKey(product));
+      if (indexInPage >= 0) products[indexInPage] = product;
+      editorProduct = product;
+      editorMediaDirty = false;
+      editorConnection = (product.__sellioConnection as CatalogConnection | undefined) || currentConnection;
+      editorForm.reset(); editorFeedback.textContent = ''; editorTitle.textContent = product.name || 'Produkt'; editorId.textContent = `[ID: ${product.id ?? '-'}]`;
+      editorForm.querySelector<HTMLElement>('[data-presta-refresh-stock]')!.hidden = editorConnection?.provider !== 'prestashop';
+      for (const [name, value] of Object.entries(product)) { const input = editorForm.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null; if (input) input.value = value ?? ''; }
+      richEditors.forEach(container => { syncRichEditor(container, 'html'); container.querySelector<HTMLButtonElement>('[data-editor-mode="visual"]')!.click(); });
+      const categories = productCategories(product);
+      (editorForm.elements.namedItem('category_display') as HTMLInputElement).value = categories || 'Brak przypisanej kategorii';
+      (editorForm.elements.namedItem('manufacturer') as HTMLInputElement).value = product.manufacturer || product.brand || '';
+      (editorForm.elements.namedItem('tags') as HTMLInputElement).value = Array.isArray(product.tags) ? product.tags.map((tag: Record<string, any>) => tag.name || tag).join(', ') : product.tags || '';
+      for (const field of ['ean', 'asin', 'weight', 'height', 'width', 'length']) (editorForm.elements.namedItem(field) as HTMLInputElement).value = product[field] ?? product.dimensions?.[field] ?? (['weight', 'height', 'width', 'length'].includes(field) ? '0' : '');
+      const currency = product.currency || 'PLN';
+      editor.querySelectorAll<HTMLElement>('[data-editor-currency]').forEach(element => { element.textContent = currency; });
+      (editorForm.elements.namedItem('price_display') as HTMLInputElement).value = product.price ?? product.sale_price ?? product.regular_price ?? '';
+      const rawTaxRate = product.tax_rate;
+      (editorForm.elements.namedItem('tax_rate') as HTMLInputElement).value = rawTaxRate === null || rawTaxRate === undefined || rawTaxRate === '' ? 'Brak danych' : String(rawTaxRate).includes('%') ? String(rawTaxRate) : `${rawTaxRate}%`;
+      (editorForm.elements.namedItem('reserved_stock') as HTMLInputElement).value = product.reserved_stock ?? '0';
+      (editorForm.elements.namedItem('ordered_stock') as HTMLInputElement).value = product.ordered_stock ?? '0';
+      (editorForm.elements.namedItem('stock_threshold') as HTMLInputElement).value = product.stock_threshold ?? product.low_stock_amount ?? '0';
+      (editorForm.elements.namedItem('stock_location') as HTMLInputElement).value = product.stock_location ?? '';
+      (editorForm.elements.namedItem('purchase_price') as HTMLInputElement).value = product.purchase_price ?? '0.00';
+      (editorForm.elements.namedItem('additional_cost') as HTMLInputElement).value = product.additional_cost ?? '0.00';
+      editor.querySelector<HTMLInputElement>('[data-shipping-field]')!.checked = product.virtual !== true;
+      const variants: Record<string, any>[] = product.__catalogVariants || [];
+      editor.querySelector<HTMLElement>('[data-editor-variant-count]')!.textContent = String(variants.length);
       updateEditorNavigation();
-    } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
-  });
+      updateNameCount();
+      renderProductDetails(product); selectTab(initialTab);
+      const editorValues = new Map(Array.from(editorForm.elements).flatMap(element => {
+        const field = element as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+        return field.name ? [[field.name, field.value] as const] : [];
+      }));
+      for (const [name, value] of Object.entries(product)) if (!editorValues.has(name) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) editorValues.set(name, String(value));
+      const notifyEditorValues = () => editorForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[name], textarea[name]').forEach(input => {
+        // The template selector is controlled by React and hydrated from the product-open event.
+        if (input.name === 'allegro_template_id') return;
+        const value = editorValues.get(input.name);
+        if (value !== undefined) {
+          // Notify React's input tracker as well as the DOM so subsequent renders retain the data.
+          input.value = '';
+          const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(input, value);
+        }
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      if (editorValueHydrator) window.removeEventListener('product-editor:hydrate-values', editorValueHydrator);
+      editorValueHydrator = notifyEditorValues;
+      window.addEventListener('product-editor:hydrate-values', editorValueHydrator);
+      notifyEditorValues();
+      window.dispatchEvent(new CustomEvent('product-editor:open', { detail: product }));
+      requestAnimationFrame(() => requestAnimationFrame(notifyEditorValues));
+    }
+    const mediaGallery = editor.querySelector<HTMLElement>('[data-editor-media]')!;
+    const mediaInput = editor.querySelector<HTMLInputElement>('[data-media-upload]')!;
+    const mediaFeedback = editor.querySelector<HTMLElement>('[data-media-feedback]')!;
+    mediaGallery.addEventListener('click', event => {
+      const remove = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-media-remove]');
+      if (!remove || !editorProduct || mediaUploading) return;
+      const index = Number(remove.dataset.mediaRemove);
+      if (!Number.isInteger(index) || index < 0 || index >= editorImages.length) return;
+      editorImages.splice(index, 1); editorMediaDirty = true; renderProductDetails(editorProduct);
+      mediaFeedback.textContent = 'Zdjęcie usunięto z galerii. Kliknij „Zapisz”, aby zachować zmiany.';
+    });
+    mediaGallery.addEventListener('dragstart', event => {
+      const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+      if (!slot || !event.dataTransfer) return;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', slot.dataset.mediaIndex || '');
+      slot.classList.add('is-dragging');
+    });
+    mediaGallery.addEventListener('dragover', event => {
+      const slot = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+      if (!slot || !event.dataTransfer) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      mediaGallery.querySelectorAll('.product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-drag-over'));
+      slot.classList.add('is-drag-over');
+    });
+    mediaGallery.addEventListener('drop', event => {
+      event.preventDefault();
+      if (mediaUploading) return;
+      const target = (event.target as HTMLElement).closest<HTMLElement>('.product-media-slot.has-image');
+      const sourceIndex = Number(event.dataTransfer?.getData('text/plain'));
+      const targetIndex = Number(target?.dataset.mediaIndex);
+      mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
+      if (!target || !Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex) || sourceIndex === targetIndex || sourceIndex < 0 || targetIndex < 0 || sourceIndex >= editorImages.length || targetIndex >= editorImages.length) return;
+      const [image] = editorImages.splice(sourceIndex, 1);
+      editorImages.splice(targetIndex, 0, image);
+      editorMediaDirty = true;
+      renderProductDetails(editorProduct!);
+      mediaFeedback.textContent = 'Kolejność zdjęć zmieniona. Kliknij „Zapisz”, aby zachować zmiany.';
+    });
+    mediaGallery.addEventListener('dragend', () => {
+      mediaGallery.querySelectorAll('.product-media-slot.is-dragging, .product-media-slot.is-drag-over').forEach(item => item.classList.remove('is-dragging', 'is-drag-over'));
+    });
+    mediaInput.addEventListener('change', async () => {
+      if (!editorProduct || !editorConnection || mediaUploading) return;
+      const files = Array.from(mediaInput.files || []); mediaInput.value = '';
+      if (files.length > 16 - editorImages.length) { mediaFeedback.textContent = `Możesz dodać jeszcze ${16 - editorImages.length} zdjęć.`; return; }
+      const allowed = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+      const saved = editorConnection, productId = String(editorProduct.id);
+      const uploadingProduct = editorProduct;
+      const images = editorImages.map(image => ({ ...image }));
+      const startCount = images.length;
+      mediaUploading = true; mediaInput.disabled = true;
+      try {
+        for (const file of files) {
+          if (!allowed.has(file.type) || file.size > 5 * 1024 * 1024) throw new Error('Wybierz JPG, PNG, WebP lub GIF o rozmiarze do 5 MB.');
+          mediaFeedback.textContent = `Wgrywanie zdjęcia ${images.length + 1} z ${startCount + files.length}…`;
+          const body = new FormData(); body.append('file', file, file.name);
+          const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(productId)}/media`, { method: 'POST', body });
+          const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się wgrać zdjęcia.');
+          images.push({ id: String(data.id), url: data.url, alt: data.alt || file.name, uploaded: true });
+          await saveMediaToSellnexo(saved, productId, images);
+          uploadingProduct.images = images.map(image => ({ ...image }));
+          invalidateCatalogCache();
+          if (editorProduct === uploadingProduct) {
+            editorImages = images.map(image => ({ ...image }));
+            editorMediaDirty = true;
+            renderProductDetails(uploadingProduct);
+          }
+        }
+        if (editorProduct === uploadingProduct) mediaFeedback.textContent = 'Zdjęcia wgrano i zapisano w Sellnexo. Możesz zmienić ich kolejność, a następnie kliknąć „Zapisz”.';
+      } catch (error) { if (editorProduct === uploadingProduct) mediaFeedback.textContent = error instanceof Error ? error.message : 'Nie udało się wgrać zdjęcia.'; }
+      finally { mediaUploading = false; mediaInput.disabled = !editorConnection || editorImages.length >= 16; }
+    });
+    const openAdjacentProduct = (direction: number) => {
+      const currentProduct = editorProduct;
+      if (!currentProduct) return;
+      const navigationProducts = filteredProducts();
+      const index = navigationProducts.findIndex(product => selectionKey(product) === selectionKey(currentProduct));
+      if (index < 0) return;
+      const next = navigationProducts[index + direction];
+      if (next) openEditor(next, activeEditorTab);
+    };
+    editorPrevious.addEventListener('click', () => openAdjacentProduct(-1));
+    editorNext.addEventListener('click', () => openAdjacentProduct(1));
+    let keepEditorOpenAfterSave = false;
+    const closeProductEditor = () => {
+      if (keepEditorOpenAfterSave) { keepEditorOpenAfterSave = false; return; }
+      window.dispatchEvent(new Event('product-editor:close'));
+    };
+    document.querySelectorAll<HTMLElement>('[data-editor-cancel]').forEach(button => button.addEventListener('click', closeProductEditor));
+    document.querySelector<HTMLElement>('[data-editor-delete]')!.addEventListener('click', async () => { if (!editorProduct) return; const key = selectionKey(editorProduct); await deleteProduct(editorProduct); if (!products.some(product => selectionKey(product) === key)) closeProductEditor(); });
+    const openProductSavePopup = (name: string) => {
+      productSave.start(name);
+    };
+    const finishProductSavePopup = (name: string, error?: string, warning?: string) => {
+      editorFeedback.textContent = '';
+      productSave.finish(name, error, warning);
+    };
+    editorForm.querySelector<HTMLButtonElement>('[data-presta-refresh-stock]')!.addEventListener('click', async event => {
+      const connection = editorConnection, product = editorProduct;
+      if (!product || connection?.provider !== 'prestashop') return;
+      const button = event.currentTarget as HTMLButtonElement; button.disabled = true;
+      try {
+        const response = await authenticatedFetch(`${connection.backend_url.replace(/\/$/, '')}/v1/admin/prestashop/stores/${encodeURIComponent(connection.store_id)}/products/${encodeURIComponent(product.id)}/stock`);
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się odczytać stanu.');
+        if (editorProduct !== product) return;
+        product.stock_quantity = data.quantity;
+        (editorForm.elements.namedItem('stock_quantity') as HTMLInputElement).value = String(data.quantity);
+        editorFeedback.textContent = 'Odczytano stan nadrzędny z PrestaShop. Zmiana ilości przy zapisie produktu zostanie wysłana do sklepu.';
+      } catch (error) { editorFeedback.textContent = (error as Error).message; }
+      finally { button.disabled = false; }
+    });
+    editorForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const invalid = editorForm.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(':invalid');
+      if (invalid) {
+        const panel = invalid.closest<HTMLElement>('[data-editor-panel]');
+        if (panel) selectTab(panel.dataset.editorPanel!);
+        invalid.reportValidity(); return;
+      }
+      editorFeedback.textContent = 'Zapisuję zmiany…';
+      const saved = editorConnection; if (!saved?.backend_url || !saved?.store_id) { editorFeedback.textContent = 'Brakuje danych połączenia z katalogiem.'; return; }
+      const values = new FormData(editorForm); const id = String(values.get('id')); const productName = String(values.get('name') || editorProduct?.name || 'Produkt'); const payload: Record<string, unknown> = {};
+      for (const field of ['name', 'sku', 'regular_price', 'sale_price', 'stock_quantity', 'weight', 'height', 'width', 'length', 'status', 'short_description', 'description', 'allegro_template_id', 'description_additional_1', 'description_additional_2', 'description_additional_3', 'description_additional_4']) payload[field] = values.get(field) || null;
+      payload.price = payload.sale_price || payload.regular_price;
+      if (editorMediaDirty) payload.images = editorImages;
+      if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
+      if (saved.provider === 'prestashop') payload.expected_stock_quantity = editorProduct?.stock_quantity;
+      openProductSavePopup(productName);
+      try {
+        const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Nie udało się zapisać produktu.');
+        const index = products.findIndex(product => String(product.id) === id && product.__sellioConnection?.provider === saved.provider && product.__sellioConnection?.store_id === saved.store_id);
+        if (index >= 0 && data.product && typeof data.product === 'object') {
+          Object.defineProperty(data.product, '__sellioConnection', { value: saved, configurable: true });
+          products[index] = data.product; editorProduct = data.product;
+        }
+        editorMediaDirty = false; keepEditorOpenAfterSave = true;
+        renderProducts(); closeProductEditor(); finishProductSavePopup(productName, undefined, data.activityWarning);
+        await loadCatalog();
+        if (!feedback.textContent) feedback.textContent = 'Zmiany w produkcie zostały zapisane.';
+        updateEditorNavigation();
+      } catch (error) { const message = error instanceof Error ? error.message : 'Nie udało się zapisać produktu.'; editorFeedback.textContent = message; finishProductSavePopup(productName, message); }
+    });
+    return showEditor;
+  }
   async function reloadProducts(force = true) {
     if (productTable.snapshot().busy) return;
     if (force) invalidateCatalogCache();
     productTable.update({ loading: true });
     try {
       await loadStores();
-      await loadCatalog(stores.map(connectionFrom));
+      await loadCatalog();
       if (!stores.length) feedback.textContent = 'Najpierw połącz sklep lub wgraj CSV przez integrację Produkty bez sklepu.';
     } catch (error) { feedback.textContent = error instanceof Error ? error.message : 'Nie udało się pobrać integracji.'; }
     finally { productTable.update({ loading: false }); }
@@ -689,7 +714,7 @@ import Icon from './Icon.astro';
     try { await action(); } finally { productTable.update({ busy: false }); await loadCatalog(); }
   }
   productTable.connect({
-    async query(query) { catalogQuery = query; if (stores.length) await loadCatalog(); },
+    async query(query) { catalogQuery = query; if (stores.length) await loadCatalog(true); },
     select(keys) { selectedProducts.clear(); keys.forEach(key => selectedProducts.add(key)); productTable.update({ selected: [...selectedProducts] }); },
     view(keys) { viewKeys = keys; },
     edit: product => openEditor(product),
@@ -724,5 +749,4 @@ import Icon from './Icon.astro';
     },
   });
   void reloadProducts(false);
-  });
 </script>

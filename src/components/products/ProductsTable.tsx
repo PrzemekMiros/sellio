@@ -3,7 +3,7 @@ import { tableHeaderRow } from '../ui/table-layout';
 import ListToolbar, { ListActionArrow, listActionLayout } from '../ui/ListToolbar';
 import ListPagination from '../ui/ListPagination';
 import { catalogTableLayout, catalogTitleCell, catalogTitleLink, expandedFilterButton } from './catalog-layout';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
@@ -109,7 +109,14 @@ export default function ProductsTable() {
   const [allegroMatches, setAllegroMatches] = useState<Array<{ id: string; name?: string; title?: string; status: string; sku?: string }>>([]);
   const [allegroMatchesLoading, setAllegroMatchesLoading] = useState(false);
   const [productEditorOpen, setProductEditorOpen] = useState(false);
-  const productEditorHost = useRef<HTMLDivElement>(null);
+  const productEditorHost = useCallback((host: HTMLDivElement | null) => {
+    if (!host) return;
+    const source = document.querySelector<HTMLElement>('[data-product-editor]');
+    if (source) {
+      source.hidden = false;
+      host.appendChild(source);
+    }
+  }, []);
   const tableHost = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!state.busy || state.loading) return;
@@ -140,18 +147,11 @@ export default function ProductsTable() {
   }, [state.busy, state.loading]);
   const [form] = Form.useForm();
   useEffect(() => {
-    const moveEditor = () => {
-      const source = document.querySelector<HTMLElement>('[data-product-editor]');
-      if (source && productEditorHost.current) { source.hidden = false; if (source.parentElement !== productEditorHost.current) productEditorHost.current.appendChild(source); }
-    };
-    moveEditor();
-    const observer = new MutationObserver(moveEditor);
-    observer.observe(document.body, { childList: true, subtree: true });
     const open = () => setProductEditorOpen(true);
     const close = () => setProductEditorOpen(false);
     window.addEventListener('product-editor:open', open);
     window.addEventListener('product-editor:close', close);
-    return () => { observer.disconnect(); window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
+    return () => { window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
   }, []);
   const filtersDisabled = !state.ready || state.busy;
   const locked = filtersDisabled || state.loading;
@@ -199,7 +199,7 @@ export default function ProductsTable() {
   const columns: ProColumns<CatalogProduct>[] = [
     { title: 'Produkt', dataIndex: 'name', width: 310, onCell: () => ({ className: `products-title-cell ${catalogTitleCell}` }),
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
-        {p.images?.[0]?.url ? <img src={p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
+        {p.images?.[0]?.url ? <img src={p.images[0].thumbnailUrl || p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
         <div className="min-w-0"><Button type="link" className={`!h-auto !whitespace-normal !border-0 !p-0 !text-left !text-[var(--text)] ${catalogTitleLink}`} disabled={locked} onClick={() => productTable.actions.edit(p)}>{p.name || 'Bez nazwy'}</Button>
           <div className="text-xs opacity-60">SKU: {p.sku || '—'} · ID: {p.id}</div></div>
       </div> },

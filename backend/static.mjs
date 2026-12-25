@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { httpServer, listen } from './http-adapter.mjs';
+import { createPublicSearch } from './public-search.mjs';
 import { wantsMarkdown } from './lib/markdown-negotiation.js';
 
 const types = {
@@ -17,8 +18,20 @@ const types = {
 const panelPath = path => /^\/(admin|demo|logowanie)(\/|$)/.test(path);
 const apiPath = path => /^\/(api|v1)(\/|$)/.test(path);
 
+function panelEncoding(header) {
+  const weights = new Map();
+  for (const token of header.toLowerCase().split(',')) {
+    const [name, q] = token.trim().split(/\s*;\s*q\s*=\s*/);
+    weights.set(name, q === undefined ? 1 : Number(q));
+  }
+  const weight = name => weights.get(name) ?? weights.get('*') ?? 0;
+  const preferred = weight('br') >= weight('gzip') ? 'br' : 'gzip';
+  return weight(preferred) > 0 && weight(preferred) >= (weights.get('identity') ?? 0) ? preferred : null;
+}
+
 export function staticHandler({ root, role, appOrigin, siteOrigin, markdown = {} }) {
   root = resolve(root);
+  const search = role === 'site' ? createPublicSearch(markdown, siteOrigin) : null;
   return async request => {
     const url = new URL(request.url);
     let path;
@@ -32,6 +45,8 @@ export function staticHandler({ root, role, appOrigin, siteOrigin, markdown = {}
     if (role === 'panel' && path === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { ...headers, 'content-type': types['.txt'] } });
     if (role === 'panel' && path === '/sitemap.xml') return new Response(null, { status: 404, headers });
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, allow: 'GET, HEAD' } });
+    if (search && path === '/.well-known/search') return search(url.searchParams.get('q'), request.method);
+    if (role === 'site' && path === '/.well-known/ai-catalog.json') path = '/.well-known/ard.json';
     if (apiPath(path)) return new Response(null, { status: 404, headers });
     if (path.split('/').some(part => part.startsWith('.') && part !== '.well-known')) return new Response(null, { status: 404, headers });
     const canonical = path.endsWith('/') ? path : `${path}/`;
@@ -56,9 +71,24 @@ export function staticHandler({ root, role, appOrigin, siteOrigin, markdown = {}
         if (role === 'site' && extension === '.html' && !path.endsWith('/') && !path.endsWith('.html')) {
           return redirect(`${siteOrigin}${url.pathname}/${url.search}`);
         }
-        return new Response(request.method === 'HEAD' ? null : await readFile(file), { headers: {
+        let bodyFile = file;
+        if (role === 'panel' && info.size >= 1024 && ['.html', '.js', '.mjs', '.css', '.svg'].includes(extension)) {
+          headers.vary = 'Accept-Encoding';
+          const encoding = panelEncoding(request.headers.get('accept-encoding') || '');
+          if (encoding) {
+            const variant = resolve(root, '../encoded', file.slice(root.length + 1)) + (encoding === 'br' ? '.br' : '.gz');
+            if (await stat(variant, { throwIfNoEntry: false })) {
+              headers['content-encoding'] = encoding;
+              bodyFile = variant;
+            }
+          }
+        }
+        return new Response(request.method === 'HEAD' ? null : await readFile(bodyFile), { headers: {
           ...headers,
           'cache-control': /^\/_astro\/[^/]+\.[\w-]{8,}\.(?:js|css|woff2?|png|webp|svg)$/.test(path) ? 'public, max-age=31536000, immutable' : headers['cache-control'] || 'no-cache', 'content-type': types[extension] || 'application/octet-stream',
+          ...(path === '/.well-known/api-catalog' ? { 'content-type': 'application/linkset+json' } : {}),
+          ...(path === '/.well-known/ard.json' ? { 'content-type': 'application/ai-catalog+json' } : {}),
+          ...(path === '/.well-known/openapi.json' ? { 'content-type': 'application/vnd.oai.openapi+json' } : {}),
           ...(path === '/' ? { link: '</docs/>; rel="service-doc"; type="text/html"' } : {}),
         } });
       } catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }

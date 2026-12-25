@@ -1,6 +1,23 @@
 ---
 import ProductPreview from './ProductPreview.astro';
 import Icon from '../Icon.astro';
+
+const channels = [
+  ['Allegro', 'allegro-logo.svg', 96],
+  ['eBay', 'ebay-logo.svg', 80],
+  ['WooCommerce', 'woocommerce-logo.svg', 96],
+  ['PrestaShop', 'prestashop-logo.svg', 122],
+  ['OLX', 'olx-logo.png', 62],
+  ['ERLI', 'erli-logo.svg', 78],
+  ['Ceneo', 'ceneo-logo.svg', 90],
+  ['InPost', 'inpost-logo.svg', 86],
+  ['DPD', 'dpd-logo.svg', 76],
+  ['Apaczka', 'apaczka-logo.png', 106],
+  ['Furgonetka', 'furgonetka-logo.svg', 118],
+  ['Subiekt GT', 'subiekt-gt-logo.png', 116],
+  ['Fakturownia', 'fakturownia-logo.svg', 122],
+  ['Slack', 'slack-logo.svg', 38],
+] as const;
 ---
 
 <section class="hero-section">
@@ -12,11 +29,15 @@ import Icon from '../Icon.astro';
     <h1>Cała sprzedaż<br /><span>w jednym panelu</span></h1>
     <p class="hero-description">Panel do obsługi zamówień, ofert, stanów magazynowych i wysyłek. <br />Zobacz demonstrację interfejsu i planowany zakres funkcji</p>
     <div class="hero-actions">
-      <a class="secondary-button" href="#integracje">Darmowa integracja</a>
-      <a class="button" href="/cennik/">Cennik</a>
+      <a class="secondary-button" href="#integracje" title="Zobacz, jak połączyć kanały sprzedaży">Darmowa integracja</a>
+      <a class="button" href="/cennik/" title="Porównaj plany i ceny SellNexo">Cennik</a>
     </div>
 
     <div class="hero-preview"><div class="preview-caption"><Icon name="dashboard" size={15} />Podgląd demonstracyjny<span>SELLIO / PANEL SPRZEDAWCY</span></div><ProductPreview variant="dashboard" /></div>
-    <div class="channel-strip"><span>INTEGRACJE</span><strong>Allegro · eBay · OLX · ERLI · Ceneo</strong><i></i><span><Icon name="box" size={19} />Subiekt</span><span><Icon name="file" size={19} />Fakturownia</span><span><Icon name="truck" size={19} />Apaczka · Furgonetka · DPD</span></div>
+    <ul class="channel-strip" aria-label="Dostępne i planowane integracje SellNexo">
+      {channels.map(([name, file, width]) => (
+        <li><img src={`/brands/${file}`} alt={name} width={width} height="40" loading="lazy" /></li>
+      ))}
+    </ul>
   </div>
 </section>

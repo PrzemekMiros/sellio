@@ -1,7 +1,7 @@
 import { languageNames, replyLanguages } from '../../lib/message-languages';
 import ReplyInput from './ReplyInput';
 import { messageLayout } from '../ui/allegro-messages-layout';
-import { Alert, Button, Flex, Select, Skeleton, Typography } from 'antd';
+import { Alert, Button, Flex, Select, Typography } from 'antd';
 import type { useTranslation, LanguageMode } from './useTranslation';
 import LanguageBadge from './LanguageBadge';
 
@@ -28,8 +28,7 @@ export function ReplyTranslation({ state, source, disabled, setSource }: { state
       <Typography.Text strong className="block mb-1">Odpowiedź {state.targetLabel} do wysłania</Typography.Text>
       {state.pending ? (
         <div role="status" aria-label="Aktualizuję tłumaczenie" className="flex h-[92px] flex-col justify-center gap-3 rounded-md px-3">
-          <Skeleton.Button active block className="!h-3" />
-          <Skeleton.Button active className="!h-3 !w-3/4" />
+          <Typography.Text type="secondary">Aktualizuję tłumaczenie…</Typography.Text>
         </div>
       ) : <ReplyInput aria-label={`Odpowiedź ${state.targetLabel} do wysłania`} value={state.outgoing} onChange={event => state.edit(event.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }} />}
     </>}

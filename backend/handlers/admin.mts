@@ -23,6 +23,7 @@ import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { allegroDirectory } from '../lib/allegro-directories.ts';
 import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
 import { packingResponse } from '../lib/packing.ts';
+import { emptyBook, updateBook, type Book } from '../../src/lib/warehouse.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
 import { listAllegroCategories, searchAllegroCategories, searchAllegroProducts, loadAllegroParameters } from '../lib/allegro-catalog.ts';
@@ -338,6 +339,31 @@ export default async (request: Request) => {
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch { return json({ error: 'Centrum zadań jest chwilowo niedostępne.' }, 503); }
+  }
+  if (url.pathname === '/v1/admin/catalog/warehouse') {
+    const canManage = ['owner', 'admin'].includes(tenant.role);
+    if (!['GET', 'POST'].includes(request.method)) return json({error:'Niedozwolona metoda.'},405);
+    if (request.method === 'POST' && !canManage) return json({error:'Brak uprawnień do zapisu.'},403);
+    const key = 'warehouse:' + tenant.organization_id;
+    try {
+      const [config, saved] = await Promise.all([draftBlobs.getWithMetadata('product-settings:' + tenant.organization_id),draftBlobs.getWithMetadata(key)]);
+      const settings: Snapshot['settings'] = config?.data ?? initialSettings;
+      const sites = settings.entries.filter(e => e.kind === 'warehouse');
+      const book: Book = saved?.data ?? emptyBook();
+      const version = saved?.etag ?? '';
+      if (request.method === 'GET') return json({book,sites,canManage,version});
+      const raw = await request.text();
+      if (raw.length > 1000000) return json({error:'Za dużo danych.'},413);
+      const conflict = () => json({error:'Dane zmieniły się. Odśwież widok przed zapisem.'},409);
+      let next: Book;
+      try {
+        const input = JSON.parse(raw);
+        if (input.version !== version) return conflict();
+        next = updateBook(book,input.change,sites,user.id);
+      } catch(e) { return json({error:e instanceof Error && e.constructor===Error ? e.message : 'Nieprawidłowe dane.'},400); }
+      const result = await draftBlobs.setJSON(key,next,version ? {onlyIfMatch:version} : {onlyIfNew:true});
+      return result.modified ? json({book:next,sites,canManage,version:result.etag}) : conflict();
+    } catch { return json({error:'Nie udało się potwierdzić operacji. Odśwież rejestr.'},503); }
   }
   if (url.pathname === '/v1/admin/catalog/settings') {
     if (!['GET','PUT'].includes(request.method)) return json({error:'Niedozwolona metoda.'},405);

@@ -1,10 +1,8 @@
-.order-details-root .ant-modal-wrap { left:var(--sidebar-width, 0px); }
 .order-details-ant.ant-modal { top:16px; padding-bottom:16px; max-width:calc(100% - 32px); }
 .order-details-ant .ant-modal-body { scrollbar-width:thin; }
 .order-details-ant .ant-modal-footer { border-top:1px solid var(--border); }
 .order-details-ant .ant-typography, .order-details-ant .ant-descriptions-item-content, .order-details-ant .ant-table-cell { overflow-wrap:anywhere; }
 .order-details-address { white-space:pre-line; }
 @media (max-width:760px) {
-  .order-details-root .ant-modal-wrap { left:0; }
   .order-details-ant.ant-modal { top:8px; width:calc(100% - 16px) !important; max-width:calc(100% - 16px); padding-bottom:8px; }
 }

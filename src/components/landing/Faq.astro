@@ -34,8 +34,8 @@ const questions = [
     <div>
       <span class="eyebrow">FAQ</span>
       <h2 id="faq-title">Pytania <span class="heading-muted">przed startem</span></h2>
-      <p>Masz inne pytanie? <a href="mailto:kontakt@sellnexo.pl">kontakt@sellnexo.pl</a></p>
-      <a class="guide" href="/poradnik/">Zobacz poradnik SellNexo <span aria-hidden="true">→</span></a>
+      <p>Masz inne pytanie? <a href="mailto:kontakt@sellnexo.pl" title="Napisz do zespołu SellNexo">kontakt@sellnexo.pl</a></p>
+      <a class="guide" href="/poradnik/" title="Przejdź do poradnika SellNexo">Zobacz poradnik SellNexo <span aria-hidden="true">→</span></a>
     </div>
     <div>
       {questions.slice(0, visibleCount).map(([question, answer]) => (
@@ -47,7 +47,7 @@ const questions = [
           <span>Ukryj pozostałe pytania</span>
         </summary>
         {questions.slice(visibleCount).map(([question, answer, href, label]) => (
-          <details class="item"><summary>{question}<span aria-hidden="true"></span></summary><p>{answer} {href && <a href={href}>{label}</a>}</p></details>
+          <details class="item"><summary>{question}<span aria-hidden="true"></span></summary><p>{answer} {href && <a href={href} title={label}>{label}</a>}</p></details>
         ))}
       </details>
     </div>

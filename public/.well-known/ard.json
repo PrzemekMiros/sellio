@@ -1,0 +1,23 @@
+{
+  "specVersion": "0.91",
+  "host": {
+    "identifier": "sellnexo.pl",
+    "displayName": "SellNexo",
+    "documentationUrl": "https://sellnexo.pl/docs/"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:sellnexo.pl:api/search",
+      "type": "application/vnd.oai.openapi+json",
+      "displayName": "Wyszukiwanie w SellNexo",
+      "url": "https://sellnexo.pl/.well-known/openapi.json",
+      "description": "Wyszukiwanie publicznych poradników, integracji i cennika."
+    },
+    {
+      "identifier": "urn:air:sellnexo.pl:skill/sellnexo-search",
+      "type": "application/agent-skills+md",
+      "displayName": "Wyszukiwanie informacji o SellNexo",
+      "url": "https://sellnexo.pl/.well-known/agent-skills/sellnexo-search/SKILL.md"
+    }
+  ]
+}

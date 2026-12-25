@@ -1,5 +1,6 @@
 import { staticHandler } from '../backend/static.mjs';
 import assert from 'node:assert/strict';
+import { parseHTML } from 'linkedom';
 import { readFile } from 'node:fs/promises';
 
 const expected = '</docs/>; rel="service-doc"; type="text/html"';
@@ -37,6 +38,13 @@ if (remote) {
   const response = await staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl' })(new Request('https://sellnexo.pl/'));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('link'), expected);
+  const { document } = parseHTML(await response.text());
+  for (const link of document.querySelectorAll('a')) assert(link.title.trim(), link.outerHTML);
+  for (const attr of ['property="og:title"', 'property="og:description"', 'name="twitter:title"', 'name="twitter:description"']) {
+    const tags = document.querySelectorAll(`meta[${attr}]`);
+    assert.equal(tags.length, 1, attr);
+    assert(tags[0].getAttribute('content')?.trim(), attr);
+  }
   verifyDocument(await readFile('dist/docs/index.html', 'utf8'));
   console.log('OK: Static server homepage Link and built documentation. HTTP headers require deployment verification.');
 }

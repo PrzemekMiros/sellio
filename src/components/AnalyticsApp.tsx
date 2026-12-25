@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Col, Empty, Flex, Progress, Row, Select, Skeleton, Statistic, Table, Typography, theme } from 'antd';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { isLocalPreview } from '../lib/auth';
@@ -45,10 +46,10 @@ function AnalyticsContent() {
   return <Flex vertical gap={token.marginLG} data-analytics aria-busy={loading}>
     <Flex wrap gap={token.margin} justify="space-between" align="center">
       <Typography.Text type="secondary">Wyniki na podstawie zapisanych zamówień</Typography.Text>
-      <Flex wrap gap={token.marginSM}>
-        <Select size="large" aria-label="Zakres czasu" value={days} onChange={setDays} options={[7, 30, 90].map(value => ({ value, label: `Ostatnie ${value} dni` }))} />
-        <Select size="large" aria-label="Waluta" value={selectedCurrency} onChange={setCurrency} options={(currencies.length ? currencies : ['PLN']).map(value => ({ value, label: value }))} />
-        <Button size="large" onClick={() => setRevision(value => value + 1)} loading={loading}>Odśwież</Button>
+      <Flex wrap gap={token.marginXS} align="center">
+        <Select aria-label="Zakres czasu" value={days} onChange={setDays} options={[7, 30, 90].map(value => ({ value, label: `Ostatnie ${value} dni` }))} />
+        <Select aria-label="Waluta" value={selectedCurrency} onChange={setCurrency} options={(currencies.length ? currencies : ['PLN']).map(value => ({ value, label: value }))} />
+        <Button icon={<ReloadOutlined aria-hidden="true" />} onClick={() => setRevision(value => value + 1)} loading={loading}>Odśwież</Button>
       </Flex>
     </Flex>
     {preview && <Alert showIcon type="info" message="Podgląd demonstracyjny — dane przykładowe" />}

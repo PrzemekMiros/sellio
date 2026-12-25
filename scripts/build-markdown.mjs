@@ -1,10 +1,21 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parseHTML } from 'linkedom';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
 
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+const skillUrl = '/.well-known/agent-skills/sellnexo-search/SKILL.md';
+const skill = await readFile('dist' + skillUrl);
+await writeFile('dist/.well-known/agent-skills/index.json', JSON.stringify({
+  $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+  skills: [{
+    name: 'sellnexo-search', type: 'skill-md', url: skillUrl,
+    description: skill.toString().match(/^description: (.+)$/m)[1],
+    digest: 'sha256:' + createHash('sha256').update(skill).digest('hex'),
+  }],
+}, null, 2));
 const pages = {};
 const converter = new TurndownService({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
 converter.use(gfm);

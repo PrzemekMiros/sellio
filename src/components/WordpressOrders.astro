@@ -1,5 +1,4 @@
 ---
-import OrderDetails from './orders/OrderDetails';
 import OrdersTable from './orders/OrdersTable';
 import OrdersTableFallback from './orders/OrdersTableFallback.astro';
 ---
@@ -13,7 +12,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
   </div>
   <p class="integration-feedback" role="status" data-orders-feedback></p>
 </section>
-<OrderDetails client:only="react" />
+<div data-order-details-root></div>
 <style is:global>
   .wordpress-orders {
     margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface);
@@ -113,11 +112,19 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     if (!response) throw new Error('Nie udało się połączyć z modułem zamówień.');
     return response;
   }
+  let detailsReady: Promise<void> | undefined;
   function openOrder(order: Record<string, any>, config: OrderConfig, updateUrl = true) {
     if (updateUrl) {
       const url = new URL(location.href); url.searchParams.set('order', String(order.id)); url.searchParams.set('store', config.storeId);
       history.replaceState(history.state, '', url);
     }
+    detailsReady ??= import('./orders/OrderDetails').then(({ mountOrderDetails }) => {
+      mountOrderDetails(document.querySelector<HTMLElement>('[data-order-details-root]')!);
+    }).catch(() => {
+      detailsReady = undefined;
+      orderDetails.close();
+      feedback.textContent = 'Nie udało się wczytać szczegółów zamówienia. Spróbuj ponownie.';
+    });
     selectedOrder = order;
     orderDetails.open({ order, config, statuses: statusCache.get(config.storeId) || (config.provider === 'allegro' ? allegroStatuses : config.provider === 'woocommerce' ? wooStatuses : []),
       onSave: status => updateStatus(config, order, status),

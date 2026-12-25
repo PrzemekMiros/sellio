@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('save modal uses animated token-colored Ant progress and handles completion and errors', async ({ page }) => {
   await page.goto('/admin/produkty/lista');
-  await page.getByRole('button', { name: 'Produkt testowy - lampa LED', exact: true }).click();
+  await page.getByRole('button', { name: 'Zestaw mebli ogrodowych Verona', exact: true }).click();
+  await expect(page.locator('.product-editor-ant-modal')).toBeVisible();
   const modal = page.locator('.product-save-ant-modal');
   for (const mode of ['light', 'dark']) {
     await page.evaluate(async mode => {
@@ -12,6 +13,11 @@ test('save modal uses animated token-colored Ant progress and handles completion
       productSave.start('Produkt testowy');
     }, mode);
     await expect(modal).toBeVisible();
+    // Wait for Ant's entrance animation to finish before comparing positions.
+    await modal.evaluate(async element => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+    });
     const beforeScroll = await modal.boundingBox();
     await page.evaluate(() => window.scrollTo(0, 500));
     await expect.poll(async () => {

@@ -7,7 +7,7 @@ for (const mode of ['visual', 'html'] as const) {
     await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({
       contentType: 'application/javascript',
       body: `
-        const initial = {id:'19205960366',name:'Produkt testowy',sku:'TEST',status:'publish',description:'<p>Opis produktu. Gwarancja: 24 miesiące.</p>'};
+        const initial = {id:'19205960366',store_id:'store_test',name:'Produkt testowy',sku:'TEST',status:'publish',description:'<p>Opis produktu. Gwarancja: 24 miesiące.</p>'};
         export async function previewRequest(url, init = {}) {
           const path = String(url);
           if (path.endsWith('/integrations/stores')) return Response.json([
@@ -22,6 +22,7 @@ for (const mode of ['visual', 'html'] as const) {
             sessionStorage.setItem('saved-test-product', JSON.stringify(saved));
             return Response.json({product:saved});
           }
+          if (path.endsWith('/products/19205960366')) return Response.json({product});
           if (path.includes('/products')) return Response.json({products:[product],total:1});
           return Response.json([]);
         }
@@ -38,7 +39,8 @@ for (const mode of ['visual', 'html'] as const) {
       await description.getByRole('textbox').fill('Poprawiony opis produktu.');
     }
     await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
-    await expect(page.locator('[data-product-editor]')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Gotowe', exact: true }).click();
+    await expect(page.locator('[data-product-editor]')).toBeVisible();
     await expect(page.locator('[data-products-feedback]')).toHaveText('Zmiany w produkcie zostały zapisane.');
     const calls = await page.evaluate(() => (window as any).productSaveCalls);
     expect(calls).toHaveLength(1);

@@ -23,7 +23,7 @@ const features = [
     <div class="feature-copy"><span class="eyebrow">{feature.kicker}</span><h2>{feature.title} <span class="heading-muted">{feature.ending}</span></h2><p>{feature.text}</p><ul>{feature.points.map((point, i) => <li><span class="benefit-icon"><Icon name={['layout', 'activity', 'plug', 'check'][i]} size={15} /></span>{point}</li>)}</ul></div>
     <div class="feature-visual">
       <figure class="feature-panel-capture">
-        <a href={`/images/landing/sellnexo-${feature.variant}.webp`} target="_blank" rel="noopener" aria-label={`Powiększ zrzut: ${previews[feature.variant].label} (nowa karta)`}>
+        <a title={`Powiększ zrzut: ${previews[feature.variant].label}`} href={`/images/landing/sellnexo-${feature.variant}.webp`} target="_blank" rel="noopener" aria-label={`Powiększ zrzut: ${previews[feature.variant].label} (nowa karta)`}>
           <img src={`/images/landing/sellnexo-${feature.variant}.webp`} alt={previews[feature.variant].alt} width="2560" height="1800" loading="lazy" decoding="async" />
           <span class="feature-capture-zoom absolute right-3 bottom-3 flex items-center gap-1.5 py-1.5 px-2.5">Powiększ <Icon name="layout" size={14} /></span>
         </a>

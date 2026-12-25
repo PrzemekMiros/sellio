@@ -12,7 +12,7 @@ import styles from './consent.css?inline';
   <div class="consent-copy">
     <section id="consent-panel-main" role="tabpanel" aria-labelledby="consent-tab-main" tabindex="0">
       <h2 id="consent-title">Ty decydujesz o swojej prywatności</h2>
-      <p>Możesz odmówić lub zmienić wybór w dowolnym momencie przez „Ustawienia prywatności”. <a href="/polityka-prywatnosci/">Polityka prywatności</a></p>
+      <p>Możesz odmówić lub zmienić wybór w dowolnym momencie przez „Ustawienia prywatności”. <a href="/polityka-prywatnosci/" title="Przeczytaj politykę prywatności SellNexo">Polityka prywatności</a></p>
     </section>
     <section id="consent-panel-details" role="tabpanel" aria-labelledby="consent-tab-details" tabindex="0" hidden>
       <h2>Do czego służą poszczególne kategorie?</h2>
@@ -22,7 +22,7 @@ import styles from './consent.css?inline';
     <section id="consent-panel-about" role="tabpanel" aria-labelledby="consent-tab-about" tabindex="0" hidden>
       <h2>Czym są cookies i pamięć lokalna?</h2>
       <p>Cookies to małe pliki zapisywane przez witryny w przeglądarce. Pamięć lokalna (localStorage) pozwala przechowywać ustawienia na Twoim urządzeniu. Sellnexo zapisuje w niej decyzję o zgodzie, aby nie pytać przy każdym przejściu między stronami.</p>
-      <p>Usunięcie danych witryny spowoduje ponowne wyświetlenie tego okna. Informacje o administratorze i Twoich prawach znajdziesz w <a href="/polityka-prywatnosci/">polityce prywatności</a>.</p>
+      <p>Usunięcie danych witryny spowoduje ponowne wyświetlenie tego okna. Informacje o administratorze i Twoich prawach znajdziesz w <a href="/polityka-prywatnosci/" title="Przeczytaj politykę prywatności SellNexo">polityce prywatności</a>.</p>
     </section>
   </div>
   <p class="consent-gpc" hidden>Sygnał GPC jest aktywny. Zgody marketingowe pozostają wyłączone.</p>
@@ -78,5 +78,12 @@ import styles from './consent.css?inline';
   }));
   dialog.addEventListener('cancel', event => { event.preventDefault(); if (api.get()) close(); else save({ preferences: false, analytics: false, marketing: false }); });
   window.addEventListener('sellnexo:consent-sync', () => { fill(); if (!api.get()) open(); });
-  if (!api.get() && location.pathname.replace(/\/$/, '') !== '/polityka-prywatnosci') open();
+  // Let the browser lay out the page before showModal() moves focus.
+  if (!api.get() && location.pathname.replace(/\/$/, '') !== '/polityka-prywatnosci') {
+    dialog.classList.add('consent-preparing');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!api.get() && !dialog.open) open();
+      dialog.classList.remove('consent-preparing');
+    }));
+  }
 </script>

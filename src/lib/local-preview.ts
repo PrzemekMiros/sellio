@@ -4,6 +4,8 @@ import { isLocalAIEnvironment } from './local-ai';
 const key = /^\/demo(?:\/|$)/.test(location.pathname) ? 'sellnexo-public-demo-v2' : 'sellio-local-preview-v2';
 const gardenImageNames = ['lawn-mower', 'grill', 'furniture', 'hammock', 'planter', 'hose', 'gazebo', 'composter'];
 const gardenImage = (index: number) => ({ url: new URL(`/images/demo-products/${gardenImageNames[index % gardenImageNames.length]}.png`, location.origin).href });
+const catalogThumbnails = new Map(gardenImageNames.map((name, index) =>
+  [gardenImage(index).url, `/images/demo-products/thumbs/${name}.webp`] as const));
 const demoProducts = Array.from({ length: 24 }, (_, index) => {
   const number = index + 1;
   const gardenNames = ['Kosiarka akumulatorowa GardenPro 40V', 'Grill gazowy stalowy PatioChef', 'Zestaw mebli ogrodowych Verona', 'Hamak ogrodowy z moskitiera', 'Donica tarasowa z wlokna szklanego', 'Waz ogrodowy FlexGarden 30 m', 'Pawilon ogrodowy z moskitiera', 'Kompostownik ogrodowy EcoBox'];
@@ -30,6 +32,7 @@ const demoOffers = demoProducts.slice(0, 16).map((product, index) => ({
 }));
 const initial = () => ({
   productSettings: undefined as import('./product-settings').Snapshot | undefined,
+  warehouse: undefined as Pick<import('./warehouse').Snapshot,'book'|'version'> | undefined,
   productValues: {} as Record<string,Pick<import('./product-settings').Snapshot,'itemVersion'|'values'>>,
   aiSettings: {
     model: 'gpt-5-mini',
@@ -131,6 +134,22 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     return fetch(url.pathname.replace('/v1/admin/', '/__local/'), init);
   }
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if(url.pathname==='/v1/admin/catalog/warehouse'){
+    const {initialSettings}=await import('./product-settings');
+    const {emptyBook,updateBook}=await import('./warehouse');
+    const state=read();
+    const sites=(state.productSettings?.settings??initialSettings).entries.filter(e=>e.kind==='warehouse');
+    const snapshot={book:emptyBook(),version:'',canManage:true,sites,...state.warehouse};
+    if(method==='GET') return Response.json(snapshot);
+    if(method!=='POST') return blocked();
+    try {
+      const input=JSON.parse(String(init.body));
+      if(input.version!==snapshot.version) return Response.json({error:'Dane zmieniły się. Odśwież widok.'},{status:409});
+      state.warehouse={book:updateBook(snapshot.book,input.change,sites,'demo'),version:crypto.randomUUID()};
+      save(state);
+      return Response.json({...snapshot,...state.warehouse});
+    } catch(e){return Response.json({error:(e as Error).message},{status:400});}
+  }
   if(url.pathname==='/v1/admin/catalog/settings'){
     const {initialSettings,updateSnapshot}=await import('./product-settings');
     const product=url.searchParams.get('product');
@@ -273,7 +292,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
       [...new Set(all.flatMap(p => filterValues(productFilterValue(p,k))))].sort()])),
       products: products.slice(offset,offset+limit).map((p: Record<string, any>) => Object.fromEntries([
         ...['id','name','sku','price','regular_price','stock_quantity','status','currency','store_id'].map(k => [k,p[k]]),
-        ['images',p.images?.[0] ? [{url:p.images[0].url}] : []],
+        ['images',p.images?.[0] ? [{url:p.images[0].url, thumbnailUrl:catalogThumbnails.get(p.images[0].url)}] : []],
       ])) });
   }
   const mediaUpload = url.pathname.match(/^\/v1\/admin\/(wordpress|csv)\/stores\/([^/]+)\/products\/([^/]+)\/media$/);

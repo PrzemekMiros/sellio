@@ -4,10 +4,40 @@ import { readFile, access } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { httpServer } from '../backend/http-adapter.mjs';
 import { staticHandler } from '../backend/static.mjs';
 
 const appOrigin = 'https://app.sellnexo.pl', siteOrigin = 'https://sellnexo.pl';
+test('panel negotiates build-time encodings and shares external Ant CSS across views', async () => {
+  const panel = staticHandler({ root: 'dist-hostinger/panel/public', role: 'panel', appOrigin, siteOrigin });
+  const get = (path, encoding, method = 'GET') => panel(new Request(appOrigin + path, {
+    method, headers: { 'accept-encoding': encoding },
+  }));
+  const sheets = [];
+  for (const path of ['/admin/produkty/lista', '/admin/zamowienia/lista/']) {
+    const raw = await get(path, 'br;q=0, gzip;q=0');
+    assert.equal(raw.headers.get('content-encoding'), null);
+    assert.equal(raw.headers.get('cache-control'), 'no-store');
+    const html = await raw.text();
+    const links = [...html.matchAll(/data-panel-ant href="([^"]+)"/g)].map(match => match[1]);
+    assert(links.length >= 2);
+    sheets.push(links);
+    for (const [encoding, expected, decode] of [['gzip, br', 'br', brotliDecompressSync], ['br;q=0.1, gzip', 'gzip', gunzipSync]]) {
+      const body = await get(path, encoding);
+      assert.equal(body.headers.get('content-encoding'), expected);
+      assert.equal(body.headers.get('vary'), 'Accept-Encoding');
+      assert.equal(decode(Buffer.from(await body.arrayBuffer())).toString(), html);
+      const head = await get(path, encoding, 'HEAD');
+      assert.equal(head.headers.get('content-encoding'), expected);
+      assert.equal(head.body, null);
+    }
+  }
+  assert.deepEqual(sheets[0].slice(0, 2), sheets[1].slice(0, 2));
+  const shared = await get(sheets[0][0], 'br');
+  assert.match(shared.headers.get('cache-control'), /immutable/);
+  assert.equal(shared.headers.get('content-encoding'), 'br');
+});
 async function serve(t, handler, origin = appOrigin, options = {}) {
   const server = httpServer(handler, { origin, ...options });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');

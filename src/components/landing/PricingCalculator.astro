@@ -16,7 +16,7 @@ const initialPlan = planForOrders(initialCount);
         <h2 id="sellio-pricing-title">Sprawdź, ile możesz <span class="heading-muted">zyskać z SellNexo</span></h2>
         <p>Porównaj koszt obecnego systemu z planem dopasowanym do liczby zamówień. Bez prowizji od obrotu i bez ukrytych opłat.</p>
       </div>
-      <a class="sellio-pricing-link" href="/cennik/">Pełny cennik <span aria-hidden="true">→</span></a>
+      <a class="sellio-pricing-link" href="/cennik/" title="Porównaj plany i ceny SellNexo">Pełny cennik <span aria-hidden="true">→</span></a>
     </div>
 
     <div class:list={['sellio-pricing-calculator border border-[var(--border)] [&_.sellio-cost-presets_button:hover]:!text-[var(--ink)]', lightCard]}>
@@ -38,7 +38,7 @@ const initialPlan = planForOrders(initialCount);
         <p id="sellio-plan-unit">ok. 0,18 zł za zamówienie przy 500 miesięcznie</p>
         <div class="sellio-comparison py-4 px-0"><div><span>Obecny system</span><strong id="sellio-current-display">500 zł</strong></div><div class="sellio-bar"><span id="sellio-current-bar"></span></div><div><span>Sellio</span><strong id="sellio-sellio-display">89 zł</strong></div><div class="sellio-bar sellio-bar-accent"><span id="sellio-sellio-bar"></span></div></div>
         <strong class="sellio-saving" id="sellio-saving">Oszczędzasz 411 zł miesięcznie</strong>
-        <div class="sellio-result-actions flex items-center gap-4 mt-5.5"><a class="button" href={site.demoUrl}>Zobacz demo <span aria-hidden="true">→</span></a><a href="/cennik/">Porównaj plany</a></div>
+        <div class="sellio-result-actions flex items-center gap-4 mt-5.5"><a class="button" href={site.demoUrl} title="Otwórz wersję demonstracyjną SellNexo">Zobacz demo <span aria-hidden="true">→</span></a><a href="/cennik/" title="Porównaj plany i ceny SellNexo">Porównaj plany</a></div>
       </div>
     </div>
 
@@ -104,4 +104,24 @@ const initialPlan = planForOrders(initialCount);
   };
   initPricingCalculator();
   document.addEventListener('astro:page-load', initPricingCalculator);
+
+  const { modelContext } = navigator as Navigator & {
+    modelContext?: { registerTool: (tool: object) => void };
+  };
+  modelContext?.registerTool?.({
+    name: 'sellnexo_plan',
+    description: 'Dobierz orientacyjny plan SellNexo według miesięcznej liczby zamówień. Cena netto w PLN.',
+    annotations: { readOnlyHint: true },
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['orders'],
+      properties: { orders: { type: 'integer', minimum: 1, maximum: 5000 } },
+    },
+    execute: async ({ orders }: { orders: number }) => {
+      if (!Number.isInteger(orders) || orders < 1 || orders > 5000) {
+        return { isError: true, content: [{ type: 'text', text: 'Podaj liczbę zamówień od 1 do 5000.' }] };
+      }
+      const plan = planForOrders(orders);
+      return { content: [{ type: 'text', text: `${plan.name}, do ${plan.limit} zamówień. Orientacyjnie ${plan.price} zł netto miesięcznie. https://sellnexo.pl/cennik/` }] };
+    },
+  });
 </script>

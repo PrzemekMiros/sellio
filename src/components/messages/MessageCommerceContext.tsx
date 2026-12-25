@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Collapse, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Collapse, Tag, Typography } from 'antd';
 import { authenticatedFetch } from '../../lib/auth';
 import type { MessageCommerceContext as Context, ConversationProduct } from '../../lib/message-commerce-context';
 import { demoMessageCommerceContext } from '../../lib/demo-message-commerce-context.mjs';
@@ -32,7 +32,7 @@ export default function MessageCommerceContext({ marketplace, threadId, conversa
     } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Nie udało się pobrać danych.'); }
     finally { if (!request.signal.aborted) setBusy(false); }
   }
-  useEffect(() => { void load(); return () => controller.current?.abort(); }, [marketplace, threadId, conversationOffset, demo]);
+  useEffect(() => { if (!threadId) return; void load(); return () => controller.current?.abort(); }, [marketplace, threadId, conversationOffset, demo]);
   function product(item: ConversationProduct, index: number) {
     return <div key={`${item.id}:${index}`} style={{ display: 'flex', gap: 8, minWidth: 0, marginTop: 8 }}>
       {item.imageUrl && <img src={item.imageUrl} alt="" width={44} height={44} loading="lazy" style={{ objectFit: 'contain', flexShrink: 0 }} />}
@@ -43,9 +43,9 @@ export default function MessageCommerceContext({ marketplace, threadId, conversa
     </div>;
   }
   return <section aria-label="Zamówienia i produkty rozmówcy" className="am-commerce-context" style={{ minWidth: 0 }}>
-    <Collapse size="small" className="!overflow-hidden !rounded-lg !border !border-solid !border-[var(--border)] [&_.ant-collapse-header]:!rounded-none [&_.ant-collapse-header]:!bg-[var(--surface)] [&_.ant-collapse-header]:!px-3 [&_.ant-collapse-header]:!py-3 [&_.ant-collapse-content]:!bg-[var(--surface)] [&_.ant-collapse-content]:!border-[var(--border)] [&_.ant-collapse-content-box]:!p-3" defaultActiveKey={[]} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
+    <Collapse collapsible={threadId ? undefined : 'disabled'} size="small" className="!overflow-hidden !rounded-lg !border !border-solid !border-[var(--border)] [&_.ant-collapse-header]:!rounded-none [&_.ant-collapse-header]:!bg-[var(--surface)] [&_.ant-collapse-header]:!px-3 [&_.ant-collapse-header]:!py-3 [&_.ant-collapse-content]:!bg-[var(--surface)] [&_.ant-collapse-content]:!border-[var(--border)] [&_.ant-collapse-content-box]:!p-3" defaultActiveKey={[]} items={[{ key: 'context', label: 'Zamówienia i produkty', children:
       <div style={{ maxHeight: 280, overflow: 'auto', overflowWrap: 'anywhere' }}>
-        {busy && !data && <Skeleton active title={false} paragraph={{ rows: 2 }} />}
+        {busy && !data && <Typography.Text role="status" type="secondary">Wczytywanie danych…</Typography.Text>}
         {error && <Alert type="error" showIcon message={error} action={<Button htmlType="button" size="small" onClick={() => void load()}>Ponów</Button>} />}
         {data && <>
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>{data.scope}</Typography.Paragraph>

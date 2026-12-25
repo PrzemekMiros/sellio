@@ -94,9 +94,8 @@ export type MessageActions = { openList: () => void; openCompose: () => void };
 const readerLayout = "flex flex-col min-w-0 min-h-0 [@media(min-width:1100px)]:grid [@media(min-width:1100px)]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] [@media(min-width:1100px)]:grid-rows-[minmax(0,1fr)]";
 const composerLayout = `${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`;
 
-function ReaderSkeleton({ isEbay, label = 'Wczytywanie historii rozmowy' }: { isEbay: boolean; label?: string }) {
-  return <div className={`${readerLayout} overflow-hidden bg-[var(--surface)]`}>
-    <div role="status" aria-label={label}
+function HistorySkeleton({ label = 'Wczytywanie historii rozmowy' }: { label?: string }) {
+  return <div role="status" aria-label={label}
       className="flex min-h-[120px] min-w-0 flex-1 flex-col gap-4 overflow-hidden px-6 py-4 max-[1200px]:px-4 max-[1100px]:gap-2 max-[1100px]:py-3 max-[1100px]:[&_.ant-skeleton-paragraph]:!hidden max-[1100px]:[&_.ant-skeleton-title]:!my-0">
       <Skeleton active avatar={{ size: 40 }} title={{ width: '32%' }} paragraph={{ rows: 1, width: '45%' }} />
       {['self-start w-4/5', 'self-end w-3/4', 'self-start w-3/5 max-[1100px]:hidden'].map((side, index) => (
@@ -104,19 +103,7 @@ function ReaderSkeleton({ isEbay, label = 'Wczytywanie historii rozmowy' }: { is
           <Skeleton active title={{ width: '35%' }} paragraph={{ rows: 3 - index, width: ['100%', '65%', '45%'].slice(0, 3 - index) }} />
         </div>
       ))}
-    </div>
-    <div role="status" aria-label="Wczytywanie formularza odpowiedzi" className={`${composerLayout} !overflow-hidden`}>
-      <div className={`${messageLayout['am-composer-box']} grid min-w-0 content-start gap-3 p-3 min-[1100px]:min-h-full`}>
-        <Skeleton.Button active block style={{ height: 48 }} />
-        {!isEbay && <Skeleton.Button active style={{ width: '42%', height: 20 }} />}
-        <Skeleton.Button active style={{ width: '48%', height: 32 }} />
-        <Skeleton.Button active block style={{ height: isEbay ? 88 : 180 }} />
-        <div className="grid grid-cols-[40px_1fr_1.3fr_1.7fr] gap-2 pt-2">
-          {[0, 1, 2, 3].map(key => <Skeleton.Button key={key} active block style={{ minWidth: 0, height: 40 }} />)}
-        </div>
-      </div>
-    </div>
-  </div>;
+    </div>;
 }
 
 export default function AllegroMessages({ active = true, initialPreview = false, marketplace = 'allegro', actionsRef, onBusyChange, onReplyCountChange, onBackgroundCountChange, toolbarTarget }: { active?: boolean; initialPreview?: boolean; marketplace?: 'allegro' | 'ebay'; actionsRef?: Ref<MessageActions>; onBusyChange?: (busy: boolean) => void; onReplyCountChange?: (count: number | null) => void; onBackgroundCountChange?: (count: number | null) => void; toolbarTarget?: HTMLElement | null }) {
@@ -188,6 +175,8 @@ export default function AllegroMessages({ active = true, initialPreview = false,
   const hasDraft = (id: string) => !!drafts[id]?.trim() || !!draftFiles[id]?.length;
   const setText = (value: string) => { if (selected) setDrafts(previous => ({ ...previous, [selected.id]: value })); };
   const busy = historyLoad !== null;
+  const loadingHistory = busy && !sending;
+  const replyLabel = selected ? `Odpowiedź do ${selected.interlocutor.login}` : 'Odpowiedź';
   const listBusy = pendingFilter !== null;
   const rowLocked = savingClosure || historyLoad === 'manual' || sending || aiGenerating || olderBusy;
   const locked = busy || rowLocked;
@@ -404,7 +393,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
     scrollRestore.current = null;
     followLatest.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 80;
     setAwayFromLatest(element.scrollHeight - element.scrollTop - element.clientHeight > 80);
-  }, [messages]);
+  }, [messages, loadingHistory]);
   useEffect(() => {
     const element = history.current;
     if (!element) return;
@@ -431,7 +420,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
     observer.observe(element);
     rows.forEach(row => observer.observe(row));
     return () => { observer.disconnect(); element.removeEventListener('scroll', remember); };
-  }, [messages]);
+  }, [messages, loadingHistory]);
 
   async function loadOlder() {
     if (!selected || locked || !hasOlder || olderPending.current) return;
@@ -573,7 +562,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
     {backgroundError && <Alert showIcon type="warning" message={backgroundError} action={<Button onClick={() => { invalidateList(); void load(0); }} disabled={locked}>Ponów pobieranie</Button>} />}
     {notice && notice.type !== 'success' && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
     <div className={`am-workspace ${messageLayout["am-workspace"]} grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] h-[max(640px,calc(100dvh_-_210px))] overflow-hidden`} aria-busy={locked}>
-      {!selected && busy ? <ReaderSkeleton isEbay={isEbay} label={`Ładowanie wiadomości ${marketplaceName}`} /> : !selected ? (
+      {!selected && !busy ? (
         <div className="grid place-items-center p-6">
           {!loaded ? (
             <Button icon={<ReloadOutlined />} onClick={() => void load(0, null, true, 'unread')}>Ponów ładowanie rozmów</Button>
@@ -584,57 +573,58 @@ export default function AllegroMessages({ active = true, initialPreview = false,
           )}
         </div>
       ) : <article className={`am-reader relative ${readerLayout}`}>
-        <div className={`am-history ${messageLayout["am-history"]} flex-1 min-h-[120px] overflow-auto [overflow-anchor:none] flex flex-col gap-4 p-[16px_24px] [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(max-width:1200px)]:p-[12px_16px]`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; followLatest.current = !away; setAwayFromLatest(away); }}>
-          <header className={`am-reader-heading ${messageLayout["am-reader-heading"]} flex shrink-0 items-center gap-3 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}>
-            <Avatar className={`am-avatar ${messageLayout["am-avatar"]} am-reader-avatar`} style={conversationAvatarStyle} size={40}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
-            <div className="am-reader-identity min-w-0 flex-1 flex flex-col gap-[5px]">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-                <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>
+        <div className={`am-history ${messageLayout["am-history"]} ${loadingHistory ? '!p-0 !overflow-clip' : ''} flex-1 min-h-[120px] overflow-auto [overflow-anchor:none] flex flex-col gap-4 p-[16px_24px] [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(max-width:1200px)]:p-[12px_16px]`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; followLatest.current = !away; setAwayFromLatest(away); }}>
+          {loadingHistory || !selected ? (
+            <HistorySkeleton label={selected ? undefined : `Ładowanie wiadomości ${marketplaceName}`} />
+          ) : <>
+            <header className={`am-reader-heading ${messageLayout["am-reader-heading"]} flex shrink-0 items-center gap-3 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:flex-wrap [@media(max-width:700px)]:gap-2`}>
+              <Avatar className={`am-avatar ${messageLayout["am-avatar"]} am-reader-avatar`} style={conversationAvatarStyle} size={40}>{selected.interlocutor.login.slice(0, 2).toUpperCase()}</Avatar>
+              <div className="am-reader-identity min-w-0 flex-1 flex flex-col gap-[5px]">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <Typography.Text strong className={`am-reader-name ${messageLayout["am-reader-name"]}`}>{selected.interlocutor.login}</Typography.Text>
+                </div>
+                {selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
+                <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}>
+                  {selected.closed || replyStatus.needsReply(selected) === true ? (
+                    <Tooltip placement="bottom" arrow={false} trigger={['hover', 'focus']} mouseEnterDelay={0.25}
+                      classNames={{ root: 'am-status-tooltip' }}
+                      title={<span className="flex items-center gap-2 px-0.5 py-0.5 text-left">
+                        {selected.closed
+                          ? <ClockCircleOutlined aria-hidden="true" className="!text-[var(--danger)]" />
+                          : <CheckCircleOutlined aria-hidden="true" className="!text-[var(--success)]" />}
+                        {selected.closed ? 'Przywróć do odpowiedzi' : 'Oznacz jako zakończona'}
+                      </span>}>
+                      <button type="button" className="inline-flex cursor-pointer rounded-md border-0 bg-transparent p-0 disabled:cursor-wait"
+                        disabled={locked || listBusy} aria-busy={savingClosure} onClick={() => void toggleClosure(selected)}>
+                        {selected.closed ? repliedTag('Zakończona') : replyRequiredTag}
+                      </button>
+                    </Tooltip>
+                  ) : replyStatus.needsReply(selected) === false ? repliedTag('Odpowiedziano') : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}
+                </div>
               </div>
-              {selected.title && <Typography.Text type="secondary">{selected.title}</Typography.Text>}
-              <div className={`am-reader-subtitle ${messageLayout["am-reader-subtitle"]} flex items-center gap-[6px]`}>
-                {selected.closed || replyStatus.needsReply(selected) === true ? (
-                  <Tooltip placement="bottom" arrow={false} trigger={['hover', 'focus']} mouseEnterDelay={0.25}
-                    classNames={{ root: 'am-status-tooltip' }}
-                    title={<span className="flex items-center gap-2 px-0.5 py-0.5 text-left">
-                      {selected.closed
-                        ? <ClockCircleOutlined aria-hidden="true" className="!text-[var(--danger)]" />
-                        : <CheckCircleOutlined aria-hidden="true" className="!text-[var(--success)]" />}
-                      {selected.closed ? 'Przywróć do odpowiedzi' : 'Oznacz jako zakończona'}
-                    </span>}>
-                    <button type="button" className="inline-flex cursor-pointer rounded-md border-0 bg-transparent p-0 disabled:cursor-wait"
-                      disabled={locked || listBusy} aria-busy={savingClosure} onClick={() => void toggleClosure(selected)}>
-                      {selected.closed ? repliedTag('Zakończona') : replyRequiredTag}
-                    </button>
-                  </Tooltip>
-                ) : replyStatus.needsReply(selected) === false ? repliedTag('Odpowiedziano') : <Typography.Text type="secondary">Status odpowiedzi nieznany</Typography.Text>}
-              </div>
-            </div>
-          </header>
-          {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
-          {chronological.map((message, index) => <Fragment key={selected.id + '/' + message.id}>
-            {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className={`am-day ${messageLayout["am-day"]} flex items-center gap-4 shrink-0`}><span>{dayLabel(message.createdAt)}</span></div>}
-            <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => !isEbay && !preview ? <AllegroAttachment key={attachment.url || index} {...attachment} /> : <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
-          </Fragment>)}
-          {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
+            </header>
+            {hasOlder && <div className={`am-history-more ${messageLayout["am-history-more"]} shrink-0`}><Button loading={olderBusy} disabled={locked} onClick={() => void loadOlder()}>Wczytaj starsze wiadomości</Button></div>}
+            {chronological.map((message, index) => <Fragment key={selected.id + '/' + message.id}>
+              {(!index || dayLabel(chronological[index - 1].createdAt) !== dayLabel(message.createdAt)) && <div className={`am-day ${messageLayout["am-day"]} flex items-center gap-4 shrink-0`}><span>{dayLabel(message.createdAt)}</span></div>}
+              <div className={`am-message ${messageLayout["am-message"]} ${message.author.login && message.author.login !== selected.interlocutor.login ? messageLayout["am-message-own"] + " am-message-own" : ''}`}><div className={`am-message-meta ${messageLayout["am-message-meta"]} flex [align-items:baseline] flex-wrap gap-[6px_24px] justify-between m-[0_2px_8px]`}><span>{message.author.login || 'Uczestnik rozmowy'}</span><time dateTime={message.createdAt} title={new Date(message.createdAt).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' })}>{new Date(message.createdAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' })}</time></div><div className={`am-message-body ${messageLayout["am-message-body"]} p-[12px_16px]`}><TranslatedMessage text={message.text} enabled eager={message.id === latestBuyer?.id} translate={translation.translate} />{message.attachments?.map((attachment, index) => !isEbay && !preview ? <AllegroAttachment key={attachment.url || index} {...attachment} /> : <Tag icon={<PaperClipOutlined />} key={index}>{isEbay && attachment.url?.startsWith('https://') ? <a href={attachment.url} target="_blank" rel="noopener noreferrer">{attachment.fileName}</a> : attachment.fileName}</Tag>)}</div></div>
+            </Fragment>)}
+            {!messages.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak wiadomości w tej rozmowie" />}
+          </>}
         </div>
-        {busy && !sending && <div className="absolute inset-0 z-[2] grid min-h-0 grid-rows-[minmax(0,1fr)]">
-          <ReaderSkeleton isEbay={isEbay} />
-        </div>}
-        {awayFromLatest && <div className={`am-latest ${messageLayout["am-latest"]} relative h-0 [z-index:1] flex justify-center [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:[align-self:end]`}><Button size="small" icon={<DownOutlined aria-hidden="true" />} onClick={() => history.current?.scrollTo({ top: history.current.scrollHeight, behavior: 'smooth' })}>Do najnowszej wiadomości</Button></div>}
+        {!busy && awayFromLatest && <div className={`am-latest ${messageLayout["am-latest"]} relative h-0 [z-index:1] flex justify-center [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:[align-self:end]`}><Button size="small" icon={<DownOutlined aria-hidden="true" />} onClick={() => history.current?.scrollTo({ top: history.current.scrollHeight, behavior: 'smooth' })}>Do najnowszej wiadomości</Button></div>}
         <form className={`am-composer ${composerLayout}`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
           <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
-            <MessageCommerceContext key={`${marketplace}:${selected.id}`} marketplace={marketplace} threadId={selected.id} conversationOffset={selected.conversationOffset} demo={preview || isLocalPreview()} />
-            {!isEbay && <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>Odpowiedź do {selected.interlocutor.login}</label>}
+            <MessageCommerceContext key={`${marketplace}:${selected?.id ?? ''}`} marketplace={marketplace} threadId={selected?.id ?? ''} conversationOffset={selected?.conversationOffset} demo={preview || (!!selected && isLocalPreview())} />
+            {!isEbay && <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>{replyLabel}</label>}
             <LanguageControls state={translation} disabled={locked} />
-            <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId} aria-label={isEbay ? `Odpowiedź do ${selected.interlocutor.login}` : undefined} autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
+            <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId} aria-label={isEbay ? replyLabel : undefined} autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
             <ReplyTranslation state={translation} source={text} disabled={locked} setSource={setText} />
             <MessageAttachments allowPdf={!isEbay} files={files} onChange={setFiles} disabled={locked} inputRef={attachmentInput} hideButton />
             <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Flex gap={8} wrap><Button size="middle" htmlType="button" aria-label="Załącz plik" title={isEbay ? "Załącz plik" : "Załącz plik JPG, PNG lub PDF (do 2 MB)"} icon={<PaperClipOutlined />} disabled={locked || files.length >= 5} onClick={() => attachmentInput.current?.click()} /><Button size="middle" htmlType="button" disabled={locked} onClick={() => setTemplatesOpen(true)}>Wstaw</Button><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Napisz z AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
             <Modal centered wrapClassName="min-[901px]:!left-[var(--sidebar-width)]" title="Wybierz gotową odpowiedź" open={templatesOpen} onCancel={() => setTemplatesOpen(false)} footer={<Button onClick={() => setTemplatesOpen(false)}>Anuluj</Button>} width={640} destroyOnHidden><Typography.Paragraph type="secondary">Wybierz odpowiedź i dopasuj ją przed wysłaniem.{text.trim() ? ' Wybrana odpowiedź zastąpi obecną treść.' : ''}</Typography.Paragraph><div className="grid gap-3 max-h-[60vh] overflow-y-auto p-1">{replyTemplates.map(template => <Button key={template.id} block disabled={locked} className="!h-auto !whitespace-normal !items-start !justify-start !text-left !px-4 !py-3" onClick={() => { setText(template.text); setTemplatesOpen(false); }}><span className="block min-w-0"><span className="block font-semibold mb-1">{template.title}</span><span className="block text-[var(--muted)] text-[13px] leading-normal">{template.text}</span></span></Button>)}</div></Modal>
           </div>
         </form>
-        {toolbarTarget && createPortal(<Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}><Button type="text" size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={listLocked || (!previousThread && !offset)} onClick={() => navigate(-1)} /><Button type="text" size="middle" aria-label="Następna rozmowa" icon={<RightOutlined aria-hidden="true" />} disabled={listLocked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)} /><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={listLocked} onClick={() => { invalidateList(); void load(0, selected); }} /></Flex>, toolbarTarget)}
+        {selected && toolbarTarget && createPortal(<Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}><Button type="text" size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={listLocked || (!previousThread && !offset)} onClick={() => navigate(-1)} /><Button type="text" size="middle" aria-label="Następna rozmowa" icon={<RightOutlined aria-hidden="true" />} disabled={listLocked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)} /><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={listLocked} onClick={() => { invalidateList(); void load(0, selected); }} /></Flex>, toolbarTarget)}
       </article>}
     </div>
     <Drawer title={

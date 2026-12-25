@@ -17,3 +17,11 @@
 .consent-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media(max-width:600px) { .consent-dialog { width:calc(100% - 20px); max-height:calc(100dvh - 20px); border-radius:12px; font-size:13px; }.consent-brand { padding:16px; }.consent-brand>span:last-child { font-size:10px; }.consent-logo { width:132px; }.consent-tabs button { font-size:12px; padding:13px 6px; }.consent-copy { padding:18px; }.consent-copy h2 { font-size:20px; }.consent-categories { grid-template-columns:repeat(2,1fr); }.consent-categories label { padding:14px 8px; gap:8px; }.consent-categories label:nth-child(2) { border-right:0; }.consent-categories label:nth-child(-n+2) { border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,var(--paper)); }.consent-actions { grid-template-columns:1fr; gap:8px; padding:16px; }.consent-actions button { min-height:44px; }.consent-gpc { padding:12px 18px; } }
 @media(prefers-reduced-motion:reduce) { .consent-switch::after { transition:none; } }
+.consent-dialog { contain:layout style; }
+.consent-dialog.consent-preparing:not([open]) {
+  display:block;
+  position:fixed;
+  inset:0;
+  visibility:hidden;
+  pointer-events:none;
+}

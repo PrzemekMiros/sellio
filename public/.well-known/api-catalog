@@ -1,0 +1,23 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://sellnexo.pl/.well-known/api-catalog",
+      "item": [
+        {
+          "href": "https://sellnexo.pl/.well-known/search",
+          "type": "text/markdown",
+          "title": "Wyszukiwanie w SellNexo"
+        }
+      ]
+    },
+    {
+      "anchor": "https://sellnexo.pl/.well-known/search",
+      "service-desc": [
+        {
+          "href": "https://sellnexo.pl/.well-known/openapi.json",
+          "type": "application/vnd.oai.openapi+json"
+        }
+      ]
+    }
+  ]
+}

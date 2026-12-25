@@ -331,21 +331,31 @@ h1 > span {
   @apply flex items-center justify-end gap-1.25 text-[length:8px] text-[color:color-mix(in_srgb,_var(--paper)_45%,_var(--ink))] mt-3.25;
 }
 .channel-strip {
-  @apply flex items-center justify-center gap-8.25 min-h-27.5 flex-wrap text-[color:color-mix(in_srgb,_var(--black)_45%,_var(--paper))] py-6.25 px-0;
+  --columns: 7;
+  @apply flex flex-wrap justify-center overflow-hidden bg-paper mt-6;
 }
-.channel-strip > span:first-child {
-  @apply text-[length:8px] tracking-[1.2px];
+.channel-strip li {
+  @apply relative flex items-center justify-center h-27 px-3;
+  width: calc(100% / var(--columns));
 }
-.channel-strip strong {
-  @apply text-[length:21px] tracking-[-0.7px] font-semibold flex gap-2 items-center text-[color:color-mix(in_srgb,_var(--black)_30%,_var(--paper))];
+.channel-strip li::after {
+  content: "";
+  @apply absolute bottom-0 w-screen h-px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
 }
-.channel-strip > span {
-  @apply flex items-center gap-2 text-[length:12px];
+.channel-strip img {
+  @apply max-w-full object-contain;
 }
-.channel-strip i {
-  @apply h-5.75 w-0.25;
-  background: color-mix(in srgb, var(--paper) 15%, var(--ink));
+@media (max-width: 1080px) {
+  .channel-strip { --columns: 4; }
+  .channel-strip li { @apply h-22; }
 }
+@media (max-width: 640px) {
+  .channel-strip { --columns: 3; }
+  .channel-strip li { @apply h-18 px-2; }
+  .channel-strip img { @apply max-h-8; }
+}
+
 
 .features-section {
   @apply pt-10;
@@ -910,9 +920,6 @@ h2 {
   .demo-subtle {
     @apply hidden;
   }
-  .channel-strip {
-    @apply gap-5.75;
-  }
   .closing-art {
     @apply opacity-[0.55] -right-12.5;
   }
@@ -1024,22 +1031,6 @@ h2 {
   }
   .demo-bottom-note {
     @apply text-[length:7px];
-  }
-  .channel-strip {
-    @apply gap-y-[18px] gap-x-[24px];
-    @apply py-7 min-h-35;
-  }
-  .channel-strip > span:first-child {
-    @apply w-full justify-center;
-  }
-  .channel-strip strong {
-    @apply text-[length:19px];
-  }
-  .channel-strip i {
-    @apply hidden;
-  }
-  .channel-strip > span {
-    @apply text-[length:11px];
   }
   .features-section {
     @apply pt-6.25;
@@ -1330,11 +1321,6 @@ h1, h2, h3, h4, h5, h6 {
   transform: translateX(-50%);
   @apply bg-paper z-[-1] pointer-events-none;
 }
-:where(body.home-site) .hero-section .channel-strip {
-  @apply text-[color:color-mix(in_srgb,_var(--ink)_70%,_var(--paper))];
-}
-:where(body.home-site) .hero-section .channel-strip strong { @apply text-ink; }
-:where(body.home-site) .hero-section .channel-strip i { background: color-mix(in srgb, var(--ink) 18%, var(--paper)); }
 :where(body.home-site) .hero-badge {
   @apply border-0;
   background: none;

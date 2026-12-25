@@ -4,6 +4,8 @@ test('Ant order details save status, retain deep links and fit desktop and mobil
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/demo/zamowienia/lista');
+  await expect(page.getByRole('button', { name: /Otwórz zamówienie/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/OrderDetails.')))).toBe(false);
   await page.getByRole('button', { name: /Otwórz zamówienie/ }).first().click();
   const modal = page.locator('.order-details-ant');
   await expect(modal).toBeVisible();

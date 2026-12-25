@@ -48,9 +48,15 @@ for (const marketplace of ['allegro', 'ebay']) test(`${marketplace}: read buyer 
   });
   await page.goto(`/admin/wiadomosci/${marketplace}`);
   const workspace = page.locator('.am-workspace');
-  const loading = workspace.getByRole('status', { name: /Ładowanie wiadomości/ });
+  const loading = workspace.locator('.am-history').getByRole('status', { name: /Ładowanie wiadomości/ });
   await expect(loading).toBeVisible();
   await expect(loading.locator('.ant-skeleton').first()).toBeVisible();
+  const composer = workspace.locator('.am-composer');
+  await expect(composer.locator('.ant-skeleton')).toHaveCount(0);
+  await expect(composer.getByPlaceholder('Wpisz odpowiedź')).toBeVisible();
+  await expect(composer.getByPlaceholder('Wpisz odpowiedź')).toBeDisabled();
+  await expect(composer.locator('button[type="submit"]')).toBeDisabled();
+  await expect(composer.getByText('Zamówienia i produkty')).toBeVisible();
   await expect(workspace).not.toContainText('Wybierz rozmowę');
   resume();
   await expect(page.locator(marketplace === 'ebay' ? '#ebay-reply' : '#am-reply')).toBeEnabled();

@@ -1,3 +1,4 @@
+import { createRoot } from 'react-dom/client';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Col, ConfigProvider, Descriptions, Empty, Flex, Form, Modal, Row, Select, Table, Tag, Typography, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
@@ -11,6 +12,10 @@ const address = (input?: Record<string, any>) => input ? [
   [input.first_name, input.last_name].filter(Boolean).join(' '), input.company, input.address_1, input.address_2,
   [input.postcode, input.city].filter(Boolean).join(' '), input.state, input.country,
 ].filter(Boolean).join('\n') || 'Brak danych adresowych.' : 'Brak danych adresowych.';
+
+export function mountOrderDetails(container: HTMLElement) {
+  createRoot(container).render(<OrderDetails />);
+}
 
 export default function OrderDetails() {
   return <AdminAntProvider><OrderDetailsContent /></AdminAntProvider>;

@@ -1,10 +1,37 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pages from '../backend/generated/markdown.js';
 import { wantsMarkdown } from '../backend/lib/markdown-negotiation.js';
 import { staticHandler } from '../backend/static.mjs';
 const handler = staticHandler({ root: 'dist', role: 'site', appOrigin: 'https://app.sellnexo.pl', siteOrigin: 'https://sellnexo.pl', markdown: pages });
+test('public search has a discoverable contract and returns only indexed sources', async () => {
+  const get = (path, method = 'GET') => handler(new Request(new URL(path, 'https://sellnexo.pl'), { method }));
+  const catalog = await get('/.well-known/api-catalog');
+  assert.equal(catalog.headers.get('content-type'), 'application/linkset+json');
+  const { linkset } = await catalog.json();
+  const endpoint = linkset[0].item[0].href;
+  assert.equal(linkset[1].anchor, endpoint);
+  const spec = await (await get(linkset[1]['service-desc'][0].href)).json();
+  assert.equal(spec.paths[new URL(endpoint).pathname].get.parameters[0].name, 'q');
+  const result = await get(endpoint + '?q=Allegro');
+  assert.match(result.headers.get('content-type'), /^text\/markdown/);
+  const text = await result.text();
+  assert.match(text, /Allegro/i);
+  const links = [...text.matchAll(/^## .*?\]\((https:\/\/sellnexo\.pl\/[^)]*)\)/gm)];
+  assert(links.length && links.length <= 5);
+  for (const [, url] of links) assert(Object.hasOwn(pages, new URL(url).pathname));
+  assert.equal((await get(endpoint + '?q=' + 'x'.repeat(161))).status, 400);
+  assert.equal((await get(endpoint)).status, 400);
+  assert.equal((await get(endpoint, 'POST')).status, 405);
+  assert.equal(await (await get(endpoint + '?q=Allegro', 'HEAD')).text(), '');
+  const { entries } = await (await get('/.well-known/ard.json')).json();
+  for (const entry of entries) assert.equal((await get(entry.url)).status, 200);
+  const { skills } = await (await get('/.well-known/agent-skills/index.json')).json();
+  const skill = await (await get(skills[0].url)).arrayBuffer();
+  assert.equal(skills[0].digest, 'sha256:' + createHash('sha256').update(new Uint8Array(skill)).digest('hex'));
+});
 test('Accept negotiation respects explicit preferences and q=0', () => {
   for (const accept of ['', '*/*', 'text/*', 'text/html', 'text/markdown;q=0', 'text/markdown;q=0, */*', 'text/markdown;q=0.2,text/html;q=0.9', 'text/html,text/markdown']) {
     assert.equal(wantsMarkdown(accept), false, accept);

@@ -1,11 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 test('previous and next products preserve every active Ant tab', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v1', JSON.stringify({
+  await page.addInitScript(() => localStorage.setItem('sellio-local-preview-v2', JSON.stringify({
     store: { id: 'local-store', external_id: 'wp_local', name: 'Test', site_url: 'https://example.invalid', credentials: { backend_url: location.origin } },
     products: [1, 2].map(id => ({ id: String(id), name: `Produkt ${id}`, sku: `SKU-${id}`, status: 'publish', price: '10', stock_quantity: 1, images: [], categories: [], description: `<p>Opis ${id}</p>` })),
   })));
   await page.goto('/admin/produkty/lista');
+  await expect(page.getByRole('button', { name: 'Produkt 1', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').filter(entry =>
+    /ProductEditorBody|ProductSaveModal|mount-editor|sanitize-product-html/.test(entry.name)).map(entry => entry.name))).toEqual([]);
   await page.getByRole('button', { name: 'Produkt 1', exact: true }).click();
   const modal = page.locator('.product-editor-ant-modal');
   await expect(modal).toBeVisible();

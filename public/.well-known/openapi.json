@@ -1,0 +1,47 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Wyszukiwanie w publicznych materiałach SellNexo",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://sellnexo.pl"
+    }
+  ],
+  "paths": {
+    "/.well-known/search": {
+      "get": {
+        "operationId": "searchSellNexo",
+        "summary": "Wyszukaj słowa w publicznych stronach i poradnikach SellNexo",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Do pięciu fragmentów z odnośnikami do źródeł lub informacja o braku wyników.",
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Brak słów kluczowych lub za długie zapytanie."
+          }
+        }
+      }
+    }
+  }
+}

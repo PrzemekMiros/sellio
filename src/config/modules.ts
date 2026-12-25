@@ -27,6 +27,7 @@ completedModuleSlugs.add('allegro/osoby-odpowiedzialne');
 completedModuleSlugs.add('allegro/producenci-odpowiedzialni');
 completedModuleSlugs.add('allegro/kategorie-i-parametry');
 completedModuleSlugs.add('produkty/ustawienia');
+completedModuleSlugs.add('produkty/kontrola-magazynu');
 completedModuleSlugs.add('produkty/automatyczne-akcje');
 completedModuleSlugs.add('allegro/powiazania');
 completedModuleSlugs.add('analityka');

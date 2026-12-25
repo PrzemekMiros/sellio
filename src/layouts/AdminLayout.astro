@@ -112,7 +112,9 @@ const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ?
       {module.slug !== 'wiadomosci' && <footer class="page-footer"><span>© {new Date().getFullYear()} Sellnexo</span><span>Wersja aplikacji <span class="footer-dot p-[0_5px]">·</span> v1.1</span></footer>}
     </div>
     <script>
+      import { prefetchPanelAssets } from '../lib/panel-prefetch';
       const sidebar = document.querySelector<HTMLElement>('#sidebar')!;
+      prefetchPanelAssets(sidebar);
       const opener = document.querySelector<HTMLButtonElement>('#menu-open')!;
       const closer = document.querySelector<HTMLButtonElement>('#menu-close')!;
       const overlay = document.querySelector<HTMLElement>('#sidebar-overlay')!;
@@ -195,14 +197,24 @@ const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ?
       }
       loadAccount().catch(() => { location.replace('/logowanie'); });
       if (isDemo()) {
-        const updateLinks = () => document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(link => {
+        const updateLink = (link: HTMLAnchorElement) => {
           const url = new URL(link.href, location.origin);
           if (url.origin === location.origin && /^\/admin(?:\/|$)/.test(url.pathname)) {
             link.href = url.pathname.replace(/^\/admin/, '/demo') + url.search + url.hash;
           }
+        };
+        document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(updateLink);
+        const observer = new MutationObserver(records => {
+          for (const record of records) {
+            if (record.type === 'attributes' && record.target instanceof HTMLAnchorElement) updateLink(record.target);
+            for (const node of record.addedNodes) {
+              if (!(node instanceof Element)) continue;
+              if (node instanceof HTMLAnchorElement && node.hasAttribute('href')) updateLink(node);
+              else node.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(updateLink);
+            }
+          }
         });
-        updateLinks();
-        new MutationObserver(updateLinks).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
       }
     </script>
     <script>

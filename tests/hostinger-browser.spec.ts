@@ -1,5 +1,23 @@
 import { test, expect } from '@playwright/test';
 
+test('panel prefetches static files only and opens the product editor on demand', async ({ page }) => {
+  await page.goto('/demo/produkty/lista/');
+  const product = page.locator('.products-title-cell .ant-btn-link').first();
+  await expect(product).toBeVisible();
+  await expect(page.locator('.products-title-cell img').first()).toHaveAttribute('src', /\/thumbs\/.*\.webp$/);
+  await expect(page.locator('[data-product-editor-form]')).toHaveCount(0);
+  await page.locator('#sidebar .ant-menu-submenu-title').filter({ hasText: /^Zamówienia$/ }).first().click();
+  await page.locator('#sidebar a[href="/demo/zamowienia/lista"]').first().hover();
+  const hints = page.locator('link[rel="prefetch"]');
+  await expect(hints.first()).toBeAttached();
+  for (const href of await hints.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')))) {
+    expect(href).toMatch(/^\/_astro\/[\w.-]+\.(css|js)$/);
+  }
+  await product.click();
+  await expect(page.locator('.product-editor-ant-modal')).toBeVisible();
+  await expect(page.locator('[data-product-editor-form]')).toHaveCount(1);
+});
+
 test('production panel serves hydrated demo and login with working assets and CSP', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

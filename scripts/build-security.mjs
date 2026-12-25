@@ -2,6 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { extractPanelStyles } from './lib/panel-styles.mjs';
 
 export function secureHtml(html) {
   if (!/<head(?:\s[^>]*)?>/i.test(html)) {
@@ -35,7 +36,7 @@ async function buildSecurity(directory) {
     else if (entry.name.endsWith('.html')) {
       const source = await readFile(file, 'utf8');
       if (/http-equiv=["']content-security-policy["']/i.test(source)) throw new Error(`CSP already present: ${file}`);
-      await writeFile(file, secureHtml(source)); count++;
+      await writeFile(file, secureHtml(await extractPanelStyles(source, resolve('dist/_astro')))); count++;
     }
   }
   return count;
