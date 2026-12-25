@@ -706,12 +706,12 @@ export default async (request: Request) => {
       if (request.method === 'DELETE') { await removeMailbox(user.id); return json({ deleted: true }); }
       if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
       const input = await request.json() as Record<string, unknown>;
-      if (input.action === 'test') { const mailbox = await getMailbox(user.id); if (!mailbox) return json({ error: 'Najpierw zapisz konfigurację skrzynki.' }, 400); await testMailbox(mailbox); return json({ ok: true, message: 'Połączenie z serwerem IMAP działa.' }); }
+      if (input.action === 'test') { const mailbox = await getMailbox(user.id); if (!mailbox) return json({ error: 'Najpierw zapisz konfigurację skrzynki.' }, 400); await testMailbox(mailbox); return json({ ok: true, message: 'Połączenia IMAP i SMTP działają.' }); }
       if (input.action === 'folders') return json(await listMailboxFolders(user.id));
       if (input.action === 'messages') return json(await listMailboxMessages(user.id, String(input.folder || 'INBOX')));
       if (input.action === 'message') return json(await readMailboxMessage(user.id, String(input.id || ''), String(input.folder || 'INBOX')));
       if (input.action === 'reply') return json(await sendMailboxReply(user.id, String(input.id || ''), String(input.body || ''), String(input.folder || 'INBOX')));
-      const mailbox = await saveMailbox(user.id, input as any); await testMailbox(await getMailbox(user.id) as any); return json({ mailbox }, 201);
+      const mailbox = await saveMailbox(user.id, input as any); return json({ mailbox }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
   }
   if (request.method === 'POST' && url.pathname === '/v1/admin/csv/stores') {

@@ -12,30 +12,49 @@ const key = () => createHash('sha256').update(process.env.MAILBOX_ENCRYPTION_KEY
 const encrypt = (value: string) => { if (!process.env.MAILBOX_ENCRYPTION_KEY) throw new Error('Brakuje MAILBOX_ENCRYPTION_KEY w konfiguracji serwera.'); const iv = randomBytes(12); const cipher = createCipheriv('aes-256-gcm', key(), iv); const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]); return `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${encrypted.toString('base64url')}`; };
 const decrypt = (value: string) => { const [iv, tag, body] = value.split('.').map(item => Buffer.from(item, 'base64url')); const decipher = createDecipheriv('aes-256-gcm', key(), iv); decipher.setAuthTag(tag); return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8'); };
 const idFor = (userId: string) => `mailbox:${userId}`;
-export const providers = {
-  ovh: { label: 'OVH', imapHost: 'imap.mail.ovh.net', smtpHost: 'smtp.mail.ovh.net' },
-  o2: { label: 'o2', imapHost: 'poczta.o2.pl', smtpHost: 'poczta.o2.pl' },
-  nazwa: { label: 'nazwa.pl', imapHost: 'imap.nazwa.pl', smtpHost: 'smtp.nazwa.pl' },
-  seohost: { label: 'SEOHOST', imapHost: 'imap.seohost.pl', smtpHost: 'smtp.seohost.pl' },
-  custom: { label: 'Inny dostawca', imapHost: '', smtpHost: '' },
-} as const;
+import { providers } from '../../src/lib/mail-providers.ts';
+export { providers };
 export async function getMailbox(userId: string): Promise<StoredMailbox | null> { const stored = await store.get(idFor(userId), { type: 'json' }) as { encrypted?: string } | null; return stored?.encrypted ? JSON.parse(decrypt(stored.encrypted)) as StoredMailbox : null; }
 export async function saveMailbox(userId: string, input: Partial<StoredMailbox>): Promise<MailboxConfig> {
   const previous = await getMailbox(userId); const now = new Date().toISOString();
-  const mailbox: StoredMailbox = { id: previous?.id || randomBytes(12).toString('hex'), provider: input.provider || previous?.provider || 'custom', email: String(input.email || previous?.email || '').trim(), imapHost: String(input.imapHost || previous?.imapHost || '').trim(), imapPort: Number(input.imapPort || previous?.imapPort || 993), imapSecure: input.imapSecure ?? previous?.imapSecure ?? true, smtpHost: String(input.smtpHost || previous?.smtpHost || '').trim(), smtpPort: Number(input.smtpPort || previous?.smtpPort || 465), smtpSecure: input.smtpSecure ?? previous?.smtpSecure ?? true, password: String(input.password || previous?.password || ''), createdAt: previous?.createdAt || now, updatedAt: now };
+  const mailbox: StoredMailbox = { id: previous?.id || randomBytes(12).toString('hex'), provider: input.provider || previous?.provider || 'custom', email: String(input.email || previous?.email || '').trim(), imapHost: String(input.imapHost || previous?.imapHost || '').trim(), imapPort: Number(input.imapPort || previous?.imapPort || 993), imapSecure: input.imapSecure ?? previous?.imapSecure ?? true, smtpHost: String(input.smtpHost || previous?.smtpHost || '').trim(), smtpPort: Number(input.smtpPort || previous?.smtpPort || 465), smtpSecure: input.smtpSecure ?? previous?.smtpSecure ?? true, password: typeof input.password === 'string' ? input.password : '', createdAt: previous?.createdAt || now, updatedAt: now };
   if (!/^\S+@\S+\.\S+$/.test(mailbox.email) || !mailbox.imapHost || !mailbox.smtpHost || !mailbox.password) throw new Error('Uzupełnij adres, hasło oraz serwery IMAP i SMTP.');
   if (![993, 143].includes(mailbox.imapPort) || ![465, 587].includes(mailbox.smtpPort)) throw new Error('Użyj poprawnych portów IMAP i SMTP.');
-  await store.setJSON(idFor(userId), { encrypted: encrypt(JSON.stringify(mailbox)) });
+  if (!Object.hasOwn(providers, mailbox.provider) || ![mailbox.imapHost, mailbox.smtpHost].every(host => /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(host))) throw new Error('Sprawdź dostawcę i nazwy serwerów poczty.');
+  mailbox.imapSecure = mailbox.imapPort === 993;
+  mailbox.smtpSecure = mailbox.smtpPort === 465;
+  const encrypted = encrypt(JSON.stringify(mailbox));
+  await testMailbox(mailbox);
+  await store.setJSON(idFor(userId), { encrypted });
   const { password: _password, ...safe } = mailbox; return safe;
 }
 export async function removeMailbox(userId: string) { await store.delete(idFor(userId)); }
-export async function testMailbox(mailbox: StoredMailbox) { const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, socketTimeout: 10_000 }); try { await client.connect(); client.logout(); } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się połączyć z IMAP: ${error.message}` : 'Nie udało się połączyć ze skrzynką.'); } }
-export async function listMailboxMessages(userId: string, folder = 'INBOX') { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, socketTimeout: 15_000 }); try { await client.connect(); const lock = await client.getMailboxLock(folder, { readOnly: true }); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; if (total > 0) for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.logout(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
+function imap(mailbox: StoredMailbox) {
+  return new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure,
+    doSTARTTLS: !mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password },
+    logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+}
+function smtp(mailbox: StoredMailbox) {
+  return nodemailer.createTransport({ host: mailbox.smtpHost, port: mailbox.smtpPort, secure: mailbox.smtpSecure,
+    requireTLS: true, auth: { user: mailbox.email, pass: mailbox.password },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+}
+export async function testMailbox(mailbox: StoredMailbox) {
+  const client = imap(mailbox);
+  try { await client.connect(); }
+  catch { throw new Error('Nie udało się połączyć z IMAP. Sprawdź adres, hasło i serwer odbiorczy.'); }
+  finally { client.close(); }
+  const transport = smtp(mailbox);
+  try { await transport.verify(); }
+  catch { throw new Error('Nie udało się połączyć z SMTP. Sprawdź serwer wysyłki i dane logowania.'); }
+  finally { transport.close(); }
+}
+export async function listMailboxMessages(userId: string, folder = 'INBOX') { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = imap(mailbox); try { await client.connect(); const lock = await client.getMailboxLock(folder, { readOnly: true }); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; if (total > 0) for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.close(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
 
 export async function listMailboxFolders(userId: string) {
   const mailbox = await getMailbox(userId);
   if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
-  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  const client = imap(mailbox);
   try {
     await client.connect();
     const labels: Record<string, string> = { '\\Sent': 'Wysłane', '\\Drafts': 'Szkice', '\\Trash': 'Kosz', '\\Junk': 'Spam', '\\Archive': 'Archiwum' };
@@ -48,7 +67,7 @@ export async function readMailboxMessage(userId: string, id: string, folder = 'I
   if (!/^[1-9]\d*$/.test(id)) throw new Error('Nieprawidłowy identyfikator wiadomości.');
   const mailbox = await getMailbox(userId);
   if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
-  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  const client = imap(mailbox);
   try {
     await client.connect();
     const lock = await client.getMailboxLock(folder, { readOnly: true });
@@ -71,7 +90,7 @@ export async function sendMailboxReply(userId: string, id: string, body: string,
   if (text.length > 100_000) throw new Error('Odpowiedź jest za długa.');
   const mailbox = await getMailbox(userId);
   if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
-  const client = new ImapFlow({ host: mailbox.imapHost, port: mailbox.imapPort, secure: mailbox.imapSecure, auth: { user: mailbox.email, pass: mailbox.password }, logger: false, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  const client = imap(mailbox);
   let recipient = '';
   let subject = '';
   try {
@@ -86,7 +105,7 @@ export async function sendMailboxReply(userId: string, id: string, body: string,
     } finally { lock.release(); }
   } finally { client.close(); }
   if (!recipient) throw new Error('Nie udało się ustalić adresu nadawcy wiadomości.');
-  const transporter = nodemailer.createTransport({ host: mailbox.smtpHost, port: mailbox.smtpPort, secure: mailbox.smtpSecure, auth: { user: mailbox.email, pass: mailbox.password }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 });
+  const transporter = smtp(mailbox);
   await transporter.sendMail({ from: mailbox.email, to: recipient, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
   return { ok: true, to: recipient };
 }

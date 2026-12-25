@@ -3,7 +3,7 @@ import AdminPage from '../admin/[...slug].astro';
 import { modules } from '../../config/modules';
 export function getStaticPaths() {
   return modules.flatMap(module => (module.slug === 'wiadomosci'
-    ? ['wiadomosci', 'wiadomosci/allegro', 'wiadomosci/ebay']
+    ? ['wiadomosci', 'wiadomosci/allegro', 'wiadomosci/ebay', 'wiadomosci/email']
     : [module.slug || undefined]).map(slug => ({ params: { slug }, props: { module } })));
 }
 const { module } = Astro.props;

@@ -13,8 +13,8 @@ interface Props { module: Module; }
 const { module } = Astro.props;
 // Keep the small wordmark available when the browser snapshots the new sidebar.
 const brandSrc = 'data:image/png;base64,' + readFileSync('public/logo-sellnexo-light.png', 'base64');
-const messageChannel = /^\/(?:admin|demo)\/wiadomosci(?:\/(allegro|ebay))?\/?$/.exec(Astro.url.pathname);
-const breadcrumbName = messageChannel ? `Wiadomo\u015bci ${messageChannel[1] === 'ebay' ? 'Ebay' : 'Allegro'}` : module.name;
+const messageChannel = /^\/(?:admin|demo)\/wiadomosci(?:\/(allegro|ebay|email))?\/?$/.exec(Astro.url.pathname);
+const breadcrumbName = messageChannel ? `Wiadomo\u015bci ${messageChannel[1] === 'email' ? 'E-mail' : messageChannel[1] === 'ebay' ? 'Ebay' : 'Allegro'}` : module.name;
 const sidebarBasePath = Astro.url.pathname.startsWith('/demo') ? '/demo' : '/admin';
 const marketplace = /^\/(?:admin|demo)\/ebay(?:\/|$)/.test(Astro.url.pathname) ? 'eBay' : /^\/(?:admin|demo)\/allegro(?:\/|$)/.test(Astro.url.pathname) ? 'Allegro' : null;
 ---

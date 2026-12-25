@@ -1,3 +1,4 @@
+import MailSettings from './MailSettings';
 import { SettingsCard, SettingsProvider, settingsTextarea, settingsFooter } from './ui/SettingsUI';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Col, Flex, Form, Input, Row, Space, Tag, Typography } from 'antd';
@@ -40,6 +41,7 @@ function EmailResponderSettingsContent() {
   };
   const save = async (values: Settings) => { setSaving(true); setFeedback(null); try { const data = await request('/v1/admin/ai/message-settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ apiKey: values.apiKey || '', model: values.model, prompt: values.prompt || '', examples: values.examples || [], history: values.history || '', fileName }) }); setCanManage(data.canManage !== false); form.setFieldsValue({ ...data, apiKey: '' }); setLocal(Boolean(data.local)); setConfigured(Boolean(data.configured)); setKeyHint(data.keyHint || ''); setFileName(data.fileName || ''); setFeedback({ type: 'success', text: data.local ? 'Konfiguracja działa lokalnie. Możesz testować tłumaczenia i szkice AI w wiadomościach demo.' : 'Ustawienia Email responder zostały zapisane.' }); } catch (error) { setFeedback({ type: 'error', text: (error as Error).message }); } finally { setSaving(false); } };
   return <div className="ai-settings-app email-responder-settings [&_.ant-input-textarea-show-count]:mb-[18px] [&_.ant-form-item-extra]:pt-2 max-[700px]:[&_.ant-card-head-wrapper]:flex-wrap max-[700px]:[&_.ant-card-head-wrapper]:gap-2 max-[700px]:[&_.ant-card-head-wrapper]:py-3 w-full max-w-[1360px] min-w-0 text-[var(--text)] [&>form]:w-full [&>form]:min-w-0 [&_.ant-row]:min-w-0 [&_.ant-col]:min-w-0 [&_.ant-form-item-extra]:mt-[7px] [&_.ant-form-item-extra]:text-[13px] [&_.ant-form-item-extra]:leading-normal" aria-busy={loading || saving}>
+    <MailSettings />
     {feedback && <Alert type={feedback.type} showIcon message={feedback.text} closable onClose={() => setFeedback(null)} style={{ marginBottom: 16 }} />}
     {!canManage && <Alert className="!mb-4" type="info" showIcon message="Wspólna konfiguracja firmy" description="Cały zespół korzysta z klucza Email respondera. Ustawienia zmienia właściciel firmy. Klucz generatora opisów jest oddzielny." />}
     <Form form={form} layout="vertical" requiredMark={false} onFinish={save} disabled={loading || saving || readingFile || !canManage} initialValues={{ examples: [], prompt: '', history: '', model: '', apiKey: '' }}>
