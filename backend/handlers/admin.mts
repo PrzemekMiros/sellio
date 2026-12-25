@@ -239,6 +239,10 @@ export default async (request: Request) => {
     return rows.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map(row => row.user_id);
   })()), { organizationId: tenant.organization_id });
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/integrations/slack/connect') {
+    const { beginSlack } = await import('../lib/slack-oauth.ts');
+    return beginSlack(request, tenant.organization_id, user.id, tenant.role);
+  }
   if (url.pathname === '/v1/admin/integrations/slack') {
     const { slackSettings } = await import('../lib/slack.ts');
     return slackSettings(request, tenant.organization_id, tenant.role);

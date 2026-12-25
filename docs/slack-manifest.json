@@ -1,0 +1,22 @@
+{
+  "display_information": {
+    "name": "Sellnexo",
+    "description": "Powiadomienia z Centrum zadań Sellnexo"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "Sellnexo",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://app.sellnexo.pl/api/slack/callback"
+    ],
+    "scopes": {
+      "bot": [
+        "incoming-webhook"
+      ]
+    }
+  }
+}

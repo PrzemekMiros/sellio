@@ -75,6 +75,7 @@ function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, 
 function IntegrationsOverviewContent() {
   const { token } = theme.useToken();
   const [slack, setSlack] = useState<SlackStatus>();
+  const [slackOutcome, setSlackOutcome] = useState<string>();
   const [slackOpen, setSlackOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -108,6 +109,14 @@ function IntegrationsOverviewContent() {
   }, []);
 
   useEffect(() => {
+    const url = new URL(location.href);
+    const outcome = url.searchParams.get('slack');
+    if (outcome && ['connected', 'cancelled', 'failed'].includes(outcome)) {
+      setSlackOutcome(outcome);
+      setSlackOpen(true);
+      url.searchParams.delete('slack');
+      history.replaceState(history.state, '', url);
+    }
     void load();
     const onChanged = () => void load();
     const onAllegro = (event: Event) => setAllegro((event as CustomEvent<AllegroState>).detail);
@@ -123,7 +132,7 @@ function IntegrationsOverviewContent() {
     const next: Row[] = [];
     if (allegro.connected) next.push({ key: 'allegro', type: 'Allegro', typeClass: 'allegro-type', logo: '/brands/allegro.ico', name: allegro.account?.login || 'Konto Allegro', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' });
     if (ebay.connected) next.push({ key: 'ebay', type: 'eBay', typeClass: 'ebay-type', logo: '/brands/ebay-logo.svg', name: ebay.account?.username || 'Konto eBay', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' });
-    if (slack?.connected) next.push({ key: 'slack', type: 'Slack', typeClass: 'slack-type', logo: '/brands/slack-logo.svg', name: 'Powiadomienia Slack', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' });
+    if (slack?.connected) next.push({ key: 'slack', type: 'Slack', typeClass: 'slack-type', logo: '/brands/slack-logo.svg', name: slack.channel ? [slack.team, slack.channel].filter(Boolean).join(' · ') : 'Powiadomienia Slack', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' });
     stores.forEach(store => {
       const meta = store.provider === 'subiekt' ? ['Subiekt GT', 'GT', 'csv-type'] : store.provider === 'csv' ? ['Produkty bez sklepu', 'CSV', 'csv-type'] : store.provider === 'fakturownia' ? ['Fakturownia', 'F', 'fakturownia-type'] : store.provider === 'prestashop' ? ['PrestaShop', 'PS', 'prestashop-type'] : ['WooCommerce', 'WOO', 'woo-type'];
       const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce.svg', prestashop: '/brands/prestashop.svg', fakturownia: '/brands/fakturownia.png' };
@@ -169,7 +178,7 @@ function IntegrationsOverviewContent() {
       {errors.length > 0 && <Alert type="warning" showIcon message={errors.join(' ')} action={<Button size="small" onClick={() => void load()}>Odśwież</Button>} style={{ marginBottom: token.margin }} />}
       <Table<Row> rowKey="key" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: emptyMessage }} components={{ body: { wrapper: (props: HTMLAttributes<HTMLTableSectionElement>) => <tbody {...props} data-current-integrations /> } }} />
     </Card>
-    {slackOpen && slack && <SlackSettings status={slack} update={setSlack} close={() => setSlackOpen(false)} />}
+    {slackOpen && slack && <SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} />}
     <IntegrationPickerModal open={pickerOpen} visible={visible} query={query} feedback={feedback} visualTokens={visualTokens} token={token} onQuery={setQuery} onChoose={choose} onClose={() => { setPickerOpen(false); setQuery(''); }} />
     {pickerOpen && createPortal(<div id="integration-picker" role="dialog" aria-modal="true" aria-labelledby="integration-picker-title" className="integration-picker" onKeyDown={event => { if (event.key === 'Escape') setPickerOpen(false); }} style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: 0, padding: token.paddingLG, background: token.colorBgMask, border: 0, boxShadow: 'none', width: '100vw', maxWidth: 'none', maxHeight: 'none', color: token.colorText }}>
       <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, width: 'min(1040px, 100%)', maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
