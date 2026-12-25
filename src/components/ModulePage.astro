@@ -13,6 +13,8 @@ import WordpressProducts from './WordpressProducts.astro';
 import ProductSettings from "./products/ProductSettingsPage.astro";
 import ProductAutomations from "./products/ProductAutomationsPage.astro";
 import WordpressOrders from './WordpressOrders.astro';
+import OrderOfficePage from './orders/OrderOfficePage.astro';
+import { sections, type Section } from '../lib/order-office';
 import AccountSettings from './AccountSettings.astro';
 import DesignSystem from './DesignSystem.astro';
 import TeamManagement from './TeamManagement.astro';
@@ -31,6 +33,7 @@ import ActivityHistoryFallback from './ActivityHistoryFallback.astro';
 import { completedModuleSlugs, type Module } from '../config/modules';
 interface Props { module: Module; }
 const { module } = Astro.props;
+const orderSection = (Object.keys(sections) as Section[]).find(key=>module.slug==='zamowienia/'+key);
 const ebayDemo = ['ebay/wystawianie', 'ebay/oferty'].includes(module.slug);
 const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env.DEV && import.meta.env.PUBLIC_LOCAL_PREVIEW !== 'false' && ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname));
 ---
@@ -43,6 +46,7 @@ const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env
 {module.slug === 'produkty/ustawienia' && <ProductSettings demo={panelDemo} />}
 {module.slug === 'produkty/automatyczne-akcje' && <ProductAutomations demo={panelDemo} />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
+{orderSection && <OrderOfficePage section={orderSection} demo={panelDemo} />}
 {module.slug === 'pakowanie' && <><PackingStyles demo={panelDemo} /><PackingApp demo={panelDemo} client:load /></>}
 {module.slug === 'zadania' && <><JobsCenterStyles /><JobsCenter client:load /></>}
 

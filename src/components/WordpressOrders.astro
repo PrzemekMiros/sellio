@@ -177,10 +177,11 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     } catch { feedback.textContent = 'Import działa w tle. Postęp sprawdzisz w Centrum zadań.'; }
     finally { watchingImport = false; }
   }
-  document.querySelector<HTMLButtonElement>('[data-orders-sync]')?.addEventListener('click', async event => {
-    const button = event.currentTarget as HTMLButtonElement;
+  section.addEventListener('click', async event => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('[data-orders-sync]') : null;
+    if (!button || button.disabled || pendingImport || watchingImport) return;
     button.disabled = true;
-    try { await load(true, true); void watchImport(); } finally { button.disabled = false; }
+    try { await load(true, true); await watchImport(); } finally { button.disabled = false; }
   });
   async function load(startImport = false, background = false) {
     if (!background) {
@@ -241,6 +242,7 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
       const status = await response.json();
       if (response.ok && status.connected && status.account?.id) orderStores.push({ id: `allegro:${status.account.id}`, external_id: status.account.id, provider: 'allegro', name: status.account.login || 'Konto Allegro', site_url: 'https://allegro.pl', credentials: { backend_url: location.origin } });
     } catch { /* Allegro is optional; the shop order list remains available. */ }
+    section.toggleAttribute('data-allegro-connected', orderStores.some(store=>store.provider==='allegro'));
     await load();
   }
   // Give the browser one paint for the page shell and the table skeleton before

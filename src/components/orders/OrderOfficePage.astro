@@ -1,0 +1,18 @@
+---
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs';
+import OrderOffice from './OrderOffice';
+import type { Section } from '../../lib/order-office';
+interface Props { section: Section; demo: boolean }
+const base = Astro.url.pathname.startsWith('/demo/') ? '/demo/zamowienia/' : '/admin/zamowienia/';
+const props = {...Astro.props,base};
+const cache = createCache();
+const markup = renderToString(createElement(StyleProvider, {cache},createElement(OrderOffice, props)));
+---
+<style is:inline set:html={extractStyle(cache, {plain:true})} />
+<OrderOffice {...props} client:only="react">
+  <div slot="fallback" inert class="min-w-0 w-full">
+    <Fragment set:html={markup} />
+  </div>
+</OrderOffice>

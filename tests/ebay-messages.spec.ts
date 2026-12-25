@@ -331,7 +331,10 @@ test('Italian selection persists and all demo templates translate locally before
   const requests: string[] = [];
   page.on('request', request => { if (/\/(?:v1\/admin\/(ai|allegro|ebay)|__local\/ai)\//.test(request.url())) requests.push(request.url()); });
   await page.goto('/demo/wiadomosci/ebay');
-  await page.getByRole('combobox', { name: 'Język rozmowy' }).press('ArrowDown');
+  const language = page.getByRole('combobox', { name: 'Język rozmowy' });
+  await expect(language).toBeEnabled();
+  await language.press('ArrowDown');
+  await expect(language).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('option', { name: 'Włoski · piszę po polsku', exact: true }).click();
   await expect(page.getByText('Piszesz po polsku · Klient otrzyma po włosku')).toHaveCount(0);
   await expect(page.locator('.am-language-controls [title="Język: Włoski"]')).toBeVisible();

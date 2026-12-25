@@ -1,6 +1,8 @@
 import { offerStatuses, offerCount, offerCountColors } from '../allegro/offer-layout';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Pagination, Select, Skeleton, Space, Table, Tooltip, Typography, theme } from 'antd';
+import { Button, Pagination, Select, Skeleton, Space, Table, Tag, Tooltip, Typography, theme } from 'antd';
+import { authenticatedFetch } from '../../lib/auth';
+import type { Office } from '../../lib/order-office';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import OrdersFilters, { matchesOrderFilters, type OrderFilters } from './OrdersFilters';
 import { NumberCell, ProductsCell, AmountCell, ShippingCell, StatusCell, StateCell, orderNumber, orderDate, type OrderRow, type OrderConfig } from './OrderCells';
@@ -37,6 +39,22 @@ function SkeletonCell({ column }: { column: number }) {
 export default function OrdersTable() { return <AdminAntProvider><OrdersTableContent /></AdminAntProvider>; }
 
 function OrdersTableContent() {
+  const [labels,setLabels] = useState<Map<string,Office['statusy'][number]>>(new Map());
+  useEffect(()=>{
+    let active=true;
+    authenticatedFetch('/v1/admin/order-office?view=labels').then(async response=>{
+      if(!response.ok)return;
+      const {statusy,assigned}:Pick<Office,'statusy'|'assigned'>=await response.json();
+      const byId=new Map(statusy.map(s=>[s.id,s]));
+      const next=new Map<string,Office['statusy'][number]>();
+      for(const [key,id] of Object.entries(assigned)){
+        const status=byId.get(id);
+        if(status)next.set(key,status);
+      }
+      if(active)setLabels(next);
+    }).catch(()=>{ /* The source order list remains available without internal labels. */ });
+    return ()=>{active=false};
+  },[]);
   const { token } = theme.useToken();
   const [state, setState] = useState<TableState>({ rows: [], loading: true });
   const [selected, setSelected] = useState<string[]>([]);
@@ -79,10 +97,13 @@ function OrdersTableContent() {
     { title: 'Produkty', key: 'items', width: 300, render: (_: unknown, row: OrderRow) => <ProductsCell row={row} /> },
     { title: 'Kwota', key: 'amount', width: 185, align: 'right' as const, sorter: (a: OrderRow, b: OrderRow) => Number(a.order.total || 0) - Number(b.order.total || 0), render: (_: unknown, row: OrderRow) => <AmountCell row={row} /> },
     { title: 'Wysyłka', key: 'shipping', width: 120, render: (_: unknown, row: OrderRow) => <ShippingCell row={row} /> },
-    { title: 'Status', key: 'status', width: 145, render: (_: unknown, row: OrderRow) => <StatusCell row={row} /> },
+    { title: 'Status', key: 'status', width: 145, render: (_: unknown, row: OrderRow) => {
+      const status=labels.get(JSON.stringify([row.config.provider,row.config.storeId,String(row.order.id)]));
+      return <><StatusCell row={row} />{status && <Tag color={status.color} title="Status SellNexo" className="max-w-full truncate">{status.name}</Tag>}</>;
+    } },
     { title: 'Stan', key: 'state', width: 140, render: (_: unknown, row: OrderRow) => <StateCell row={row} /> },
     { title: 'Data', key: 'date', width: 155, defaultSortOrder: 'descend' as const, sorter: (a: OrderRow, b: OrderRow) => (Date.parse(a.order.created_at) || 0) - (Date.parse(b.order.created_at) || 0), render: (_: unknown, row: OrderRow) => <Tooltip title={`Ostatnia zmiana: ${orderDate(row.order.modified_at)}`}><span className="orders-date-cell">{orderDate(row.order.created_at).split(',').map((part, index) => <span key={index}>{part.trim()}</span>)}</span></Tooltip> },
-  ], []);
+  ], [labels]);
   // Flexible columns fit the panel; products use the remaining width.
   const layoutColumns = useMemo(() => {
     const widths: Record<string, string> = { number: '11%', customer: '11%', amount: '15%', shipping: '9%', status: '12%', state: '10%', date: '11%' };
@@ -91,9 +112,19 @@ function OrdersTableContent() {
   const skeletonColumns = useMemo(() => layoutColumns.map(({ sorter, defaultSortOrder, ...column }, index) => ({ ...column, render: () => <SkeletonCell column={index} /> })), [layoutColumns]);
   const loadingRows = Array.from({ length: 8 }, (_, index) => ({ key: `skeleton-${index}` }));
   const selection = { selectedRowKeys: selected, onChange: (keys: React.Key[]) => { const next = keys.map(String); setSelected(next); window.dispatchEvent(new CustomEvent('orders:selection', { detail: { keys: next, all: next.length === filteredRows.length && next.length > 0 } })); } };
-  const toolbar = <div className="orders-table-toolbar flex min-h-[62px] items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] p-[var(--list-cell-padding)] max-[760px]:flex-wrap" aria-label="Narzędzia tabeli zamówień">
+  function runAction(action:string) {
+    const keys=new Set(selected);
+    const ids=state.rows.filter(row=>keys.has(keyOf(row))).map(row=>JSON.stringify([row.config.provider,row.config.storeId,String(row.order.id)]));
+    if(!ids.length)return;
+    const section=action==='change-status'?'statusy':'faktury';
+    const token=crypto.randomUUID();
+    sessionStorage.setItem('order-action:'+token,JSON.stringify(ids));
+    location.assign((location.pathname.startsWith('/demo/')?'/demo/':'/admin/')+'zamowienia/'+section+'/#'+token);
+  }
+  const toolbar = <div className="orders-table-toolbar flex min-h-[62px] flex-wrap items-center gap-4 border-b border-[var(--border)] bg-[var(--surface)] p-[var(--list-cell-padding)]" aria-label="Narzędzia tabeli zamówień">
     <Typography.Text type="secondary" className="orders-selection-count whitespace-nowrap">{selected.length} zaznaczonych</Typography.Text>
-    <Select className="w-[220px]" aria-label="Akcje" placeholder="Akcje" options={[{ value: 'change-status', label: 'Zmień status' }, { value: 'issue-invoices', label: 'Wystaw faktury' }]} disabled={state.loading || selected.length === 0} />
+    <Select className="w-[220px]" aria-label="Akcje" placeholder="Akcje" onChange={runAction} options={[{ value: 'change-status', label: 'Zmień status', disabled:selected.length>100 }, { value: 'issue-invoices', label: 'Wystaw faktury' }]} disabled={state.loading || selected.length === 0} />
+    <Button className="[.wordpress-orders:not([data-allegro-connected])_&]:!hidden" data-orders-sync disabled={state.loading}>Importuj z Allegro</Button>
     <Space className="orders-table-pagination ml-auto items-center whitespace-nowrap max-[760px]:ml-0 max-[760px]:w-full max-[760px]:justify-between max-[760px]:overflow-x-auto" size={token.marginSM}>
       <Typography.Text strong>{filteredRows.length} zamówień</Typography.Text>
       <Typography.Text>Na stronę</Typography.Text>

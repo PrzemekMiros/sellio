@@ -23,6 +23,7 @@ import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { allegroDirectory } from '../lib/allegro-directories.ts';
 import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
 import { packingResponse } from '../lib/packing.ts';
+import { changeOffice, commandSections, sections, emptyOffice, normalize, refs, type Command, type Office, type Order, type SourceOrder } from '../../src/lib/order-office.ts';
 import { emptyBook, updateBook, type Book } from '../../src/lib/warehouse.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
 import { enqueueOperation } from '../lib/operation-jobs.ts';
@@ -339,6 +340,59 @@ export default async (request: Request) => {
       }
       return json({ error: 'Niedozwolona metoda.' }, 405);
     } catch { return json({ error: 'Centrum zadań jest chwilowo niedostępne.' }, 503); }
+  }
+  if (url.pathname === '/v1/admin/order-office') {
+    const canManage = ['owner', 'admin'].includes(tenant.role);
+    if (!['GET','POST'].includes(request.method)) return json({error:'Niedozwolona metoda.'},405);
+    if (request.method==='POST' && !canManage) return json({error:'Brak uprawnień do zapisu.'},403);
+    const view=url.searchParams.get('view');
+    const section=view==='labels'?'statusy':view;
+    if(!section||!Object.hasOwn(sections,section)||(view==='labels'&&request.method!=='GET'))return json({error:'Nieprawidłowa sekcja.'},400);
+    const key = 'order-office:' + tenant.organization_id + ':' + section;
+    try {
+      const saved = await draftBlobs.getWithMetadata(key);
+      const office:Office = saved?.data ?? emptyOffice();
+      const version = saved?.etag ?? '';
+      if (request.method==='GET') return json(url.searchParams.get('view')==='labels'
+        ? {assigned:office.assigned,statusy:office.statusy} : {...office,version,canManage});
+      const raw = await request.text();
+      if(raw.length>150000) return json({error:'Za dużo danych.'},413);
+      const conflict=()=>json({error:'Dane zmieniły się. Odśwież widok przed zapisem.'},409);
+      let next:Office;
+      try {
+        const {command,version:expected}:{command:Command;version:string}=JSON.parse(raw);
+        if(commandSections[command.action]!==section)return json({error:'Nieprawidłowa operacja.'},400);
+        if(expected!==version)return conflict();
+        const orders:Order[]=[];
+        const stores=new Map<string,Set<string>>();
+        for(const ref of refs(command)){
+          const [provider,store,id]=JSON.parse(ref);
+          if(!['woocommerce','prestashop','allegro'].includes(provider)||!/^[\w-]{1,150}$/.test(store)||!/^[\w-]{1,150}$/.test(id))throw Error('Nieprawidłowe źródło.');
+          const k=provider+':'+store;
+          if(!stores.has(k))stores.set(k,new Set());
+          stores.get(k)!.add(id);
+        }
+        for(const [k,ids] of stores){
+          const [provider,store]=k.split(':');
+          if(provider==='allegro'){
+            const service=new AllegroOAuth();
+            const account=await resolveSharedAccountId(service,user.id,getMembers);
+            const status=await service.status(account);
+            if(!status.connected||String(status.account?.id)!==store)return json({error:'Brak dostępu do konta.'},403);
+            const list=await listAllegroOrders(service,account,store);
+            for(const row of list.orders)if(ids.has(String(row.id)))orders.push(normalize(row as SourceOrder,provider,store));
+          }else{
+            const connection=await findOwned(store,user.id,getMembers);
+            if(!connection || (connection.metadata.platform||'woocommerce')!==provider)return json({error:'Brak dostępu do sklepu.'},403);
+            const found=await blobs.getMany([...ids].map(id=>'order:'+store+':'+id));
+            for(const row of found.values())if(row)orders.push(normalize(row as SourceOrder,provider,store));
+          }
+        }
+        next=changeOffice(office,command,orders,user.id);
+      }catch(e){return json({error:e instanceof Error&&e.constructor===Error?e.message:'Sprawdź dane zamówienia.'},400)}
+      const result=await draftBlobs.setJSON(key,next,version?{onlyIfMatch:version}:{onlyIfNew:true});
+      return result.modified?json({...next,canManage,version:result.etag}):conflict();
+    }catch{return json({error:'Nie udało się potwierdzić operacji. Odśwież widok.'},503)}
   }
   if (url.pathname === '/v1/admin/catalog/warehouse') {
     const canManage = ['owner', 'admin'].includes(tenant.role);

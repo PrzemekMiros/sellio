@@ -31,6 +31,7 @@ const demoOffers = demoProducts.slice(0, 16).map((product, index) => ({
   validation: { errors: [] }, productSet: [], fixture: true,
 }));
 const initial = () => ({
+  orderOffice: {} as Record<string,import('./order-office').Snapshot>,
   productSettings: undefined as import('./product-settings').Snapshot | undefined,
   warehouse: undefined as Pick<import('./warehouse').Snapshot,'book'|'version'> | undefined,
   productValues: {} as Record<string,Pick<import('./product-settings').Snapshot,'itemVersion'|'values'>>,
@@ -134,6 +135,24 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     return fetch(url.pathname.replace('/v1/admin/', '/__local/'), init);
   }
   const data = read(); const method = init.method?.toUpperCase() || 'GET';
+  if(url.pathname==='/v1/admin/order-office'){
+    const {changeOffice,commandSections,sections,emptyOffice,normalize}=await import('./order-office');
+    const state=read();
+    const view=url.searchParams.get('view');
+    const section=view==='labels'?'statusy':view;
+    if(!section||!Object.hasOwn(sections,section))return blocked();
+    const current=state.orderOffice[section]??{...emptyOffice(),version:'',canManage:true};
+    if(method==='GET')return Response.json(url.searchParams.get('view')==='labels'?{statusy:current.statusy,assigned:current.assigned}:current);
+    if(method!=='POST')return blocked();
+    try{
+      const {command,version}:{command:import('./order-office').Command;version:string}=JSON.parse(String(init.body));
+      if(commandSections[command.action]!==section)return blocked();
+      if(version!==current.version)return Response.json({error:'Odśwież widok przed zapisem.'},{status:409});
+      const orders=state.orders.map(o=>normalize(o as import('./order-office').SourceOrder,'woocommerce',state.store.external_id));
+      state.orderOffice[section]={...changeOffice(current,command,orders,'demo'),version:crypto.randomUUID(),canManage:true};
+      save(state);return Response.json(state.orderOffice[section])
+    }catch(e){return Response.json({error:(e as Error).message},{status:400})}
+  }
   if(url.pathname==='/v1/admin/catalog/warehouse'){
     const {initialSettings}=await import('./product-settings');
     const {emptyBook,updateBook}=await import('./warehouse');

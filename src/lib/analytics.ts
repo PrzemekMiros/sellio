@@ -27,7 +27,7 @@ export function summarizeOrders(entries: AnalyticsEntry[], days: number, currenc
   return { daily, channels: [...channels].sort((a, b) => b[1] - a[1]), omitted, count: daily.reduce((sum, day) => sum + day.count, 0), value: daily.reduce((sum, day) => sum + day.value, 0) };
 }
 
-export async function loadAnalytics() {
+export async function loadAnalytics<T extends AnalyticsOrder = AnalyticsOrder>() {
   const stores = await loadOrderStores();
   const warnings: string[] = [];
   try {
@@ -43,7 +43,7 @@ export async function loadAnalytics() {
     const data = await response.json();
     if (!response.ok || !Array.isArray(data.orders)) throw new Error(store.name);
     if (Number(data.total) > data.orders.length) warnings.push(`Kanał ${store.name}: zestawienie obejmuje tylko pobrane zamówienia.`);
-    return data.orders.map((order: AnalyticsOrder) => ({ order, channel: `${store.name} · ${store.provider === 'woocommerce' ? 'WooCommerce' : store.provider === 'prestashop' ? 'PrestaShop' : 'Allegro'}` })) as AnalyticsEntry[];
+    return (data.orders as T[]).map(order => ({ order, provider:store.provider, storeId:store.external_id, channel: `${store.name} · ${store.provider === 'woocommerce' ? 'WooCommerce' : store.provider === 'prestashop' ? 'PrestaShop' : 'Allegro'}` }));
   }));
   results.forEach((result, index) => { if (result.status === 'rejected') warnings.push(`Nie pobrano zamówień: ${stores[index].name}.`); });
   return { entries: results.flatMap(result => result.status === 'fulfilled' ? result.value : []), warnings };
