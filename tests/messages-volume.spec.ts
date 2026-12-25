@@ -43,10 +43,10 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   const next = drawer.getByRole('button', { name: 'Następna strona rozmów' });
   await expect(drawer.getByText('Strona 1 z ?', { exact: true })).toBeVisible();
   const badge = page.locator('[data-node-key=allegro] .ant-badge-count');
-  await expect(page.locator('[data-node-key=ebay] .ant-badge-count')).toHaveAttribute('title', '2');
+  await expect(page.locator('[data-node-key=ebay] .ant-badge-count')).toHaveText('2');
   await drawer.getByText('Odpowiedz', { exact: true }).click();
   await expect.poll(() => !!release).toBe(true);
-  await expect(badge).toHaveAttribute('title', '—');
+  await expect(badge).toHaveText('—');
   await expect(next).toBeDisabled();
   const spinner = drawer.locator('.ant-drawer-header .ant-tag + span .ant-spin');
   await expect(drawer.getByRole('status', { name: 'Wyszukiwanie rozmów wymagających odpowiedzi' })).toHaveCount(1);
@@ -59,13 +59,13 @@ test('Allegro fills filtered pages before allowing next page and keeps drafts', 
   await expect(drawer.getByRole('radio', { name: 'Odpowiedz', exact: true })).toBeChecked();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
   await expect(drawer.locator('.am-thread').last()).toContainText('buyer_57');
-  await expect(badge).toHaveAttribute('title', '22');
+  await expect(badge).toHaveText('22');
   await expect(drawer.getByRole('button', { name: 'Policz wszystkie strony' })).toHaveCount(0);
   await next.click();
   await expect(drawer.locator('.am-thread')).toHaveCount(2);
   await expect(drawer.locator('.am-thread').first()).toContainText('buyer_60');
   await expect(next).toBeDisabled();
-  await expect(badge).toHaveAttribute('title', '22');
+  await expect(badge).toHaveText('22');
   await expect(drawer.getByText('Strona 2 z 2', { exact: true })).toBeVisible();
   await drawer.getByRole('button', { name: 'Poprzednia strona rozmów' }).click();
   await expect(drawer.locator('.am-thread')).toHaveCount(20);
