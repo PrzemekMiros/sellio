@@ -107,17 +107,34 @@ test('offer header stays separated and actions do not cover the expanded form', 
 
 test('validation, unsaved changes and mobile layout', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await catalog(page);
+  await page.goto('/demo/allegro/wystawianie');
+  await expect(page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/allegro-mobile.png', fullPage: true });
   await page.getByRole('button', { name: 'Formularz wystawiania', exact: true }).first().click();
   await confirmListingSettings(page);
-  await page.locator('[data-field=price]').fill('-20');
+  const price = page.locator('input[data-field=price]');
+  await price.fill('-20');
   await page.getByRole('button', { name: 'Zapisz szkice', exact: true }).click();
-  await expect(page.locator('[data-feedback]')).toContainText('Cena musi');
+  const feedback = page.locator('[data-offer-feedback]');
+  await expect(feedback).toContainText('Cena musi');
   await expect(page.locator('[data-save-state]')).toHaveText('Niezapisane zmiany');
-  page.once('dialog', dialog => dialog.dismiss());
+  await page.getByText('Parametry i dane oferty', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Tytuł oferty', exact: true }).fill('Krótki');
+  await page.locator('input[data-field=quantity]').fill('0');
+  await price.fill('12,345');
+  await page.locator('[data-publish]').click();
+  await expect(feedback).toContainText('tytuł (12–75 znaków)');
+  await expect(feedback).toContainText('ilość');
+  await expect(feedback).toContainText('Cena musi');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await price.fill('12,34');
+  await page.locator('input[data-field=quantity]').fill('2');
+  await page.getByRole('textbox', { name: 'Tytuł oferty', exact: true }).fill('Poprawny tytuł oferty');
+  await page.locator('[data-check]').click();
+  await expect(feedback).not.toContainText(/tytuł|ilość|cena/i);
   await page.getByRole('button', { name: 'Wróć do produktów' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
   await expect(page.locator('[data-editor]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

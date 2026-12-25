@@ -1,3 +1,10 @@
+import {
+  applyRules,
+  updateTools,
+  usesStatus,
+  type Tools,
+  type ToolCommand,
+} from "./order-tools.ts";
 export const sections = {
   faktury: "Faktury",
   zwroty: "Zwroty",
@@ -33,6 +40,11 @@ export type SourceOrder = {
   total?: string | number;
   total_tax?: string;
   billing?: Record<string, string>;
+  shipping?: Record<string, string>;
+  date_paid?: string | null;
+  is_paid?: boolean;
+  shipping_method?: string;
+  payment_method?: string;
   items?: {
     id?: string;
     name: string;
@@ -43,6 +55,11 @@ export type SourceOrder = {
   }[];
 };
 export type Order = {
+  shipping: string;
+  payment: string;
+  paid: boolean;
+  created: string;
+  delivery: string;
   key: string;
   store: string;
   number: string;
@@ -61,6 +78,7 @@ export type Order = {
     name: string;
     qty: number;
     sourceAmount: number | null;
+    sku: string;
   }[];
   date: string;
   id: string;
@@ -72,6 +90,7 @@ export function normalize(
   channel = "",
 ): Order {
   const b = o.billing ?? {};
+  const ship = o.shipping ?? {};
   const cents = (x: unknown) =>
     x == null || String(x).trim() === "" ? null : Math.round(Number(x) * 100);
   return {
@@ -81,6 +100,22 @@ export function normalize(
     store,
     channel,
     provider,
+    created: String(o.created_at || ""),
+    delivery: [
+      ship.first_name,
+      ship.last_name,
+      ship.company,
+      ship.address_1,
+      ship.address_2,
+      ship.postcode,
+      ship.city,
+      ship.country,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    shipping: String(o.shipping_method || ""),
+    payment: String(o.payment_method || ""),
+    paid: !!o.date_paid || o.is_paid === true,
     customer:
       b.company ||
       [b.first_name, b.last_name].filter(Boolean).join(" ") ||
@@ -101,6 +136,7 @@ export function normalize(
       name: l.name,
       qty: Number(l.quantity),
       sourceAmount: cents(l.total),
+      sku: String(l.sku || ""),
     })),
   };
 }
@@ -152,6 +188,7 @@ export type ReturnCase = Base & {
   history: { at: string; actor: string; stage: string; note: string }[];
 };
 export type Office = {
+  tools?: Tools;
   faktury: Invoice[];
   zwroty: ReturnCase[];
   klienci: Profile[];
@@ -176,6 +213,7 @@ export const emptyOffice = (): Office => ({
   ),
 });
 export type Command =
+  | ToolCommand
   | {
       action: "invoice";
       order: string;
@@ -215,6 +253,12 @@ export type Command =
   | { action: "delete"; id: string }
   | { action: "assign"; orders: string[]; status: string };
 export const commandSections: Record<Command["action"], Section> = {
+  rule: "statusy",
+  template: "statusy",
+  removeTool: "statusy",
+  moveRule: "statusy",
+  execute: "statusy",
+  preferences: "statusy",
   invoice: "faktury",
   correct: "faktury",
   paid: "faktury",
@@ -245,7 +289,7 @@ function amount(n: number, max: number) {
 }
 export function refs(c: Command): string[] {
   const keys =
-    c.action === "assign"
+    c.action === "assign" || c.action === "execute"
       ? c.orders
       : c.action === "invoice" || c.action === "return"
         ? [c.order]
@@ -285,6 +329,13 @@ export function changeOffice(
   }
   const stamp = { created: now, actor };
   switch (c.action) {
+    case "rule":
+    case "template":
+    case "removeTool":
+    case "moveRule":
+    case "execute":
+    case "preferences":
+      return updateTools(old, c, orders, actor, now);
     case "invoice":
     case "return": {
       const o = byKey.get(c.order)!;
@@ -505,6 +556,10 @@ export function changeOffice(
       check(i >= 0);
       if (c.action === "delete") {
         check(
+          !usesStatus(old.tools, c.id),
+          "Status jest używany w ustawieniach lub automatyzacji.",
+        );
+        check(
           !Object.values(old.assigned).includes(c.id),
           "Najpierw zmień status przypisanych zamówień.",
         );
@@ -527,7 +582,15 @@ export function changeOffice(
         if (c.status) assigned[key] = c.status;
         else delete assigned[key];
       }
-      return { ...old, assigned };
+      return applyRules(
+        { ...old, assigned },
+        refs(c)
+          .filter((k) => (old.assigned[k] || "") !== c.status)
+          .map((k) => byKey.get(k)!),
+        "status",
+        actor,
+        now,
+      );
     }
     default:
       throw Error("Nieznana operacja.");

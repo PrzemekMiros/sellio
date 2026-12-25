@@ -3,7 +3,7 @@ import { jobRPC } from '../lib/jobs.ts';
 import { subiektProducts } from '../lib/subiekt.ts';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-type Connection = { secret_hash: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
+type Connection = { owner_id?:string; secret_hash: string; metadata: Record<string, unknown>; created_at: string; updated_at: string };
 const blobs = getStore('sellio-connector');
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -52,6 +52,12 @@ export default async (request: Request) => {
         const response = await fetch(target, { headers: { 'X-Sellio-Catalog-Token': String(connection.metadata.catalog_token) }, redirect: 'error', signal: AbortSignal.timeout(10000) });
         if (response.ok) await jobRPC('reconcile_shop_order', { p_store: id, p_expected: saved, p_current: await response.json() });
       } catch { /* The persisted conflict remains blocked; another source event can reconcile it. */ }
+    }
+    if (connection.owner_id && saved && !saved.source_conflict && saved.id===data.id && ['woocommerce','prestashop'].includes(String(connection.metadata.platform||'woocommerce'))) {
+      try {
+        const { automateShopOrder } = await import('../lib/order-automation.ts');
+        await automateShopOrder(id,String(connection.metadata.platform||'woocommerce'),connection.owner_id,saved);
+      } catch { console.warn('Order automation failed after shop order persistence'); }
     }
     return json({ accepted: true, event_id: eventId }, 202);
   }

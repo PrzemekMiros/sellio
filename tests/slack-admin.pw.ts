@@ -1,0 +1,41 @@
+import { test, expect } from '@playwright/test';
+
+test('admin validates Slack, clears the secret and sends only on explicit test', async ({ page }) => {
+  const user = { id: 'fixture-user', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
+  await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
+  let events: string[] = [];
+  let tests = 0;
+  const fixture = 'https://hooks.slack.com/services/TEST/TEST/fixture';
+  await page.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
+    if (url.hostname !== 'localhost') return route.abort();
+    if (url.pathname === '/v1/admin/integrations/slack') {
+      if (req.method() === 'PUT') {
+        expect(req.postDataJSON().webhook).toBe(fixture);
+        events = req.postDataJSON().events;
+      }
+      if (req.method() === 'POST') tests++;
+      return route.fulfill({ json: { canManage: true, connected: !!events.length, events } });
+    }
+    if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
+    return route.continue();
+  });
+  await page.goto('/admin/integracje');
+  await page.getByRole('button', { name: /Dodaj integrację/ }).click();
+  await page.locator('[data-integration-choice=slack]:visible').first().click();
+  const field = page.getByLabel('Adres Incoming Webhook');
+  await field.fill('https://example.invalid');
+  await page.getByText('Zapisz ustawienia', { exact: true }).click();
+  await expect(page.getByText('Sprawdź adres webhooka Slacka.')).toBeVisible();
+  await field.fill(fixture);
+  await page.getByText('Zapisz ustawienia', { exact: true }).click();
+  await expect(field).toHaveValue('');
+  expect(tests).toBe(0);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(fixture);
+  await page.getByText('Wyślij test na zapisany kanał').click();
+  await expect(page.getByText(/Slack potwierdził/)).toBeVisible();
+  expect(tests).toBe(1);
+});

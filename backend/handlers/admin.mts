@@ -239,6 +239,10 @@ export default async (request: Request) => {
     return rows.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map(row => row.user_id);
   })()), { organizationId: tenant.organization_id });
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/integrations/slack') {
+    const { slackSettings } = await import('../lib/slack.ts');
+    return slackSettings(request, tenant.organization_id, tenant.role);
+  }
   const syncSettings = url.pathname.match(/^\/v1\/admin\/(allegro|ebay)\/product-sync$/)
     || url.pathname.match(/^\/v1\/admin\/(wordpress|prestashop)\/stores\/([\w-]+)\/product-sync$/);
   if (syncSettings) {
@@ -354,7 +358,7 @@ export default async (request: Request) => {
       const office:Office = saved?.data ?? emptyOffice();
       const version = saved?.etag ?? '';
       if (request.method==='GET') return json(url.searchParams.get('view')==='labels'
-        ? {assigned:office.assigned,statusy:office.statusy} : {...office,version,canManage});
+        ? {assigned:office.assigned,statusy:office.statusy,tags:office.tools?.tags,pageSize:office.tools?.prefs.pageSize,scanner:office.tools?.prefs.scanner} : {...office,version,canManage});
       const raw = await request.text();
       if(raw.length>150000) return json({error:'Za dużo danych.'},413);
       const conflict=()=>json({error:'Dane zmieniły się. Odśwież widok przed zapisem.'},409);

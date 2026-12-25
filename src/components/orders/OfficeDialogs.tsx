@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { dialogProps } from "./tool-props";
 import {
   Alert,
   Button,
@@ -181,18 +182,8 @@ export default function OfficeDialogs({
   const [counts, setCounts] = useState<Record<string, number>>({});
   const order = orders.find((o) => o.key === key);
   const common = {
-    open: true,
-    width: 740,
-    className: "!pb-0 min-w-0",
-    classNames: {
-      content: "flex max-h-[calc(100dvh_-_3rem)] flex-col !p-0",
-      header: "shrink-0 !mb-0",
-      body: "min-h-0 overflow-y-auto overscroll-contain",
-      footer: "shrink-0 !mt-0 flex flex-wrap justify-end gap-y-2",
-    },
+    ...dialogProps,
     onCancel: () => !busy && close(),
-    maskClosable: false,
-    cancelText: "Anuluj",
     confirmLoading: busy,
   };
   const warning = error ? (

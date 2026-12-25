@@ -24,12 +24,15 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
   const [allegroReplyCount, setAllegroReplyCount] = useState<number | null>(null);
   const [allegroBackgroundCount, setAllegroBackgroundCount] = useState<number | null>(null);
   const [ebayReplyCount, setEbayReplyCount] = useState<number | null>(null);
-  const [mailUnread, setMailUnread] = useState<number | null>(null);
+  const [mailPending, setMailPending] = useState<number | null>(null);
   const [navigationHost, setNavigationHost] = useState<HTMLDivElement | null>(null);
-  const accent = activeMarketplace === 'ebay' ? '#3668d8' : '#e34910';
-  const accentHover = activeMarketplace === 'ebay' ? '#2854b8' : '#c73d0b';
-  const accentActive = activeMarketplace === 'ebay' ? '#204493' : '#a83209';
-  const link = activeMarketplace === 'ebay' ? 'var(--ebay-message-link)' : accent;
+  const mailGreen = '#237a40';
+  const [accent, accentHover, accentActive] = {
+    allegro: ['#e34910', '#c73d0b', '#a83209'],
+    ebay: ['#3668d8', '#2854b8', '#204493'],
+    email: [mailGreen, '#1c6b36', '#15552a'],
+  }[activeMarketplace];
+  const link = activeMarketplace === 'ebay' ? 'var(--ebay-message-link)' : activeMarketplace === 'email' ? 'color-mix(in srgb, var(--success) 70%, var(--text))' : accent;
   const linkHover = activeMarketplace === 'ebay' ? 'var(--ebay-message-link-hover)' : accentHover;
   const linkActive = activeMarketplace === 'ebay' ? 'var(--ebay-message-link-active)' : accentActive;
   const channelTokens = {
@@ -70,10 +73,10 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
     const logoClass = `marketplace-tab-logo max-[500px]:!hidden ${messageLayout['marketplace-tab-logo']} ${className}`;
     return <span className={`marketplace-tab-label ${messageLayout['marketplace-tab-label']} inline-flex items-center gap-2 min-h-8 p-[4px_8px] max-[500px]:gap-1 max-[500px]:px-1`}>
       {logo ? <img className={logoClass} src={logo} alt="" aria-hidden="true" /> :
-        <span className={`${logoClass} !grid place-items-center text-[var(--accent)]`} aria-hidden="true"><MailOutlined className="!m-0 !text-[19px]" /></span>}
+        <span className={`${logoClass} !grid place-items-center text-[color:color-mix(in_srgb,var(--success)_80%,var(--ink))]`} aria-hidden="true"><MailOutlined className="!m-0 !text-[16px]" /></span>}
       <span className={`marketplace-tab-name ${messageLayout['marketplace-tab-name']}`}>{name}</span>
       <Tooltip title={hint ?? (count === null ? 'Licznik dostępny po ustaleniu statusu odpowiedzi rozmów tego kanału.' : 'Wszystkie rozmowy wymagające odpowiedzi w tym kanale.')}>
-        <Badge showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} />
+        <Badge color={logo ? undefined : mailGreen} showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} />
       </Tooltip>
     </span>;
   };
@@ -99,9 +102,9 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
     </Flex></ConfigProvider></div>} items={[
       { key: 'allegro', forceRender: true, label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroReplyCount), children: <AllegroMessages active={activeMarketplace === 'allegro'} initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onReplyCountChange={setAllegroReplyCount} onBackgroundCountChange={setAllegroBackgroundCount} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
       { key: 'ebay', forceRender: true, label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayReplyCount), children: initialPreview ? <AllegroMessages active={activeMarketplace === 'ebay'} marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages active={activeMarketplace === 'ebay'} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
-      { key: 'email', label: marketplaceTab('E-mail', null, 'marketplace-tab-logo-email', mailUnread,
-          mailUnread === null ? 'Otwórz podłączoną skrzynkę, aby pobrać licznik.' : 'Nieprzeczytane wśród 30 najnowszych wiadomości w Odebranych.'),
-        children: <MailInbox onUnreadChange={setMailUnread} toolbar={activeMarketplace === 'email' ? navigationHost : null} settings={settings} preview={initialPreview} /> },
+      { key: 'email', label: marketplaceTab('E-mail', null, 'marketplace-tab-logo-email', mailPending,
+          mailPending === null ? 'Otwórz podłączoną skrzynkę, aby pobrać licznik.' : 'Wymagające odpowiedzi wśród 30 najnowszych wiadomości w Odebranych.'),
+        children: <MailInbox onPendingChange={setMailPending} toolbar={activeMarketplace === 'email' ? navigationHost : null} settings={settings} preview={initialPreview} /> },
     ]} />
   </section></ConfigProvider>;
 }

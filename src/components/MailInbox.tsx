@@ -1,14 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Alert, Avatar, Button, Checkbox, Collapse, Drawer, Empty, Flex, Input, Select, Skeleton, Tag, Typography } from 'antd';
-import { LeftOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { Alert, Avatar, Button, Checkbox, Collapse, Drawer, Empty, Flex, Input, Select, Segmented, Skeleton, Tag, Tooltip, Typography } from 'antd';
+import { ClockCircleOutlined, CheckCircleOutlined, LeftOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SettingOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { mail, type MailBody, type MailRow } from '../lib/mail-client';
 import { authenticatedFetch } from '../lib/auth';
 import { messageLayout as ui } from './ui/allegro-messages-layout';
 import ReplyComposer, { readerLayout, historyLayout, workspaceLayout } from './messages/ReplyComposer';
 import { useTranslation } from './messages/useTranslation';
 
-export default function MailInbox({ settings, preview, toolbar, onUnreadChange }: { onUnreadChange: (count: number | null) => void; settings: string; preview: boolean; toolbar: HTMLElement | null }) {
+function needsReply(row: MailRow, account?: string | null) {
+  return row.from.toLowerCase() !== account?.toLowerCase() && row.answered === false;
+}
+
+function ReplyStatus({ answered, compact = false }: { answered: boolean; compact?: boolean }) {
+  const label = answered ? 'Odpowiedziano' : 'Wymaga odpowiedzi';
+  const icon = answered ? <CheckCircleOutlined aria-hidden="true" /> : <ClockCircleOutlined aria-hidden="true" />;
+  if (compact) return <Tooltip title={label}>
+    <span className="am-thread-status inline-flex min-w-0 items-center gap-1 text-[11px] font-semibold" data-status={answered ? 'replied' : 'pending'}>
+      {icon}<span className="truncate max-[480px]:sr-only">{label}</span>
+    </span>
+  </Tooltip>;
+  const tone = answered ? 'var(--success)' : 'var(--danger)';
+  return <Tag className={`${answered ? 'am-replied' : 'am-reader-status'} ${ui['am-reply-status']}`} icon={icon}
+    style={{ color: `color-mix(in srgb, ${tone} 30%, var(--text))`, backgroundColor: `color-mix(in srgb, ${tone} 12%, var(--surface))`, borderColor: `color-mix(in srgb, ${tone} 30%, var(--surface))` }}>{label}</Tag>;
+}
+
+export default function MailInbox({ settings, preview, toolbar, onPendingChange }: { onPendingChange: (count: number | null) => void; settings: string; preview: boolean; toolbar: HTMLElement | null }) {
   const [open, setOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [attachments, setAttachments] = useState<Record<string, File[]>>({});
@@ -19,9 +36,11 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
   const [folders, setFolders] = useState<{ value: string; label: string }[]>([]);
   const [folder, setFolder] = useState('INBOX');
   const [rows, setRows] = useState<MailRow[]>([]);
-  const [selected, setSelected] = useState<MailRow>();
+  const [selection, setSelected] = useState<MailRow>();
+  const selected = rows.find(row => row.id === selection?.id);
   const [body, setBody] = useState<MailBody>();
   const [query, setQuery] = useState('');
+  const [replyOnly, setReplyOnly] = useState(false);
   const [unread, setUnread] = useState(false);
   const [revision, refresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -48,31 +67,37 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
       const config = await mail.config();
       if (!active) return;
       setAccount(config?.email ?? null);
-      if (!config) { onUnreadChange(null); return; }
+      if (!config) { onPendingChange(null); return; }
       const [list, messages] = await Promise.all([mail.folders(), mail.messages(folder)]);
       if (!active) return;
       setFolders(list.map(item => ({ label: item.name, value: item.path })));
-      if (folder === 'INBOX') onUnreadChange(messages.filter(message => message.unread).length);
+      if (folder === 'INBOX') onPendingChange(messages.filter(row => needsReply(row, config.email)).length);
       setRows(messages);
       select(messages.find(m => m.id === last.current) || messages[0]);
     }
     load().catch(e => active && setError(e.message)).finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [folder, revision, onUnreadChange]);
+  }, [folder, revision, onPendingChange]);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selection) return;
     let active = true;
-    mail.read(folder, selected.id).then(result => active && setBody(result)).catch(e => active && setError(e.message));
+    mail.read(folder, selection.id).then(result => active && setBody(result)).catch(e => active && setError(e.message));
     return () => { active = false; };
-  }, [selected, folder]);
+  }, [selection, folder]);
 
   async function send() {
     if (!selected || !body || !translation.canSend || locked) return;
     setPosting(true); setError(''); setSent(false);
     try {
       const outgoing = translation.outgoing.trim();
-      await mail.reply(folder, selected.id, outgoing, files);
+      const result = await mail.reply(folder, selected.id, outgoing, files);
+      if (folder === 'INBOX') {
+        const updated = rows.map(row => row.id === selected.id ? { ...row, answered: true } : row);
+        setRows(updated);
+        onPendingChange(updated.filter(row => needsReply(row, account)).length);
+        if (result.statusSaved === false) setError('Odpowiedź wysłana. Serwer IMAP nie zapisał statusu odpowiedzi.');
+      }
       setAnswers(old => ({ ...old, [key]: [...(old[key] || []), outgoing] }));
       setAttachments(old => ({ ...old, [key]: [] }));
       translation.clearReply();
@@ -82,7 +107,7 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
       setError((e as Error).message + ' Sprawdź pocztę przed ponowną próbą.');
     } finally { setPosting(false); }
   }
-  const visible = rows.filter(m => (!unread || m.unread) && (m.from + ' ' + m.subject).toLocaleLowerCase('pl').includes(query.trim().toLocaleLowerCase('pl')));
+  const visible = rows.filter(m => (!replyOnly || needsReply(m, account)) && (!unread || m.unread) && (m.from + ' ' + m.subject).toLocaleLowerCase('pl').includes(query.trim().toLocaleLowerCase('pl')));
   const index = visible.findIndex(m => m.id === selected?.id);
   async function generate() {
     if (!selected || !body || locked) return;
@@ -108,9 +133,9 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
       <div className={`am-message-body ${ui['am-message-body']} p-[12px_16px] whitespace-pre-wrap [overflow-wrap:anywhere]`}>{text}</div>
     </div>;
   }
-  return <section className={`am-page ${ui['am-page']} ${selected ? 'am-reading' : ''} ${preview ? ui['am-demo'] + ' am-demo' : ''}`} aria-label="Wiadomości e-mail">
+  return <section className={`am-page [--accent:color-mix(in_srgb,var(--success)_70%,var(--text))] ${ui['am-page']} ${selected ? 'am-reading' : ''} ${preview ? ui['am-demo'] + ' am-demo' : ''}`} aria-label="Wiadomości e-mail">
     {toolbar && createPortal(<>
-      <Button color="primary" variant="filled" className="am-select-conversation" icon={<UnorderedListOutlined aria-hidden="true" />} disabled={!account} onClick={() => setOpen(true)}>Wybierz rozmowę</Button>
+      <Button color="primary" variant="filled" className="am-select-conversation !text-[color:color-mix(in_srgb,var(--success)_62%,var(--text))]" icon={<UnorderedListOutlined aria-hidden="true" />} disabled={!account} onClick={() => setOpen(true)}>Wybierz rozmowę</Button>
       <Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}>
         <Button type="text" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={locked || index <= 0} onClick={() => select(visible[index - 1])} />
         <Button type="text" aria-label="Następna rozmowa" icon={<RightOutlined />} disabled={locked || !visible[index + 1]} onClick={() => select(visible[index + 1])} />
@@ -130,6 +155,7 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
                 <div className="am-reader-identity min-w-0 flex-1 flex flex-col gap-[5px]">
                   <Typography.Text strong className={`am-reader-name ${ui['am-reader-name']}`}>{selected.from}</Typography.Text>
                   <div className={`am-reader-subtitle ${ui['am-reader-subtitle']}`}>{selected.subject}</div>
+                  {folder === 'INBOX' && selected.from !== account && selected.answered !== undefined && <div><ReplyStatus answered={selected.answered} /></div>}
                 </div>
               </header>
               {selected.date && <div className={`am-day ${ui['am-day']} flex items-center gap-4 shrink-0`}><span>{new Date(selected.date).toLocaleDateString('pl-PL', { dateStyle: 'long' })}</span></div>}
@@ -149,17 +175,21 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
           </ReplyComposer>}
         </article>}
     </div>
-    <Drawer title="Rozmowy" aria-label="Rozmowy" closable={{ placement: 'end' }}
+    <Drawer title={<Flex align="center" gap="small" className="min-w-0">
+      <span>Rozmowy</span>
+      {account && <Typography.Text type="secondary" ellipsis={{ tooltip: account }} className="min-w-0 !text-xs !font-normal">{account}</Typography.Text>}
+    </Flex>} aria-label="Rozmowy" closable={{ placement: 'end' }}
       extra={<Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież listę rozmów" loading={loading} disabled={locked} onClick={() => refresh(n => n + 1)} />}
-      className={`am-conversations-drawer ${ui['am-conversations-drawer']}`} rootClassName="am-conversations-overlay"
+      className={`am-conversations-drawer ${ui['am-conversations-drawer']}`} rootClassName="am-conversations-overlay [--accent:color-mix(in_srgb,var(--success)_70%,var(--text))]"
       motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }}
       width="min(520px, 100vw)" open={open && !!toolbar} onClose={() => setOpen(false)} footer={<div className="px-4 py-3">Do 30 najnowszych wiadomości w folderze</div>}>
       <div className={`am-filters ${ui['am-filters']} grid shrink-0 gap-3 p-4`}>
-        <Typography.Text strong className="break-all">{account}</Typography.Text>
         <Select aria-label="Folder poczty" disabled={loading || locked} options={folders} value={folder} onChange={value => {
-          select(); setFolder(value); setQuery(''); setUnread(false);
+          select(); setFolder(value); setQuery(''); setUnread(false); setReplyOnly(false);
         }} />
         <Input allowClear prefix={<SearchOutlined />} placeholder="Szukaj nadawcy lub tematu" aria-label="Szukaj w poczcie" value={query} onChange={e => setQuery(e.target.value)} />
+        {folder === 'INBOX' && <Segmented block aria-label="Filtr rozmów" value={replyOnly ? 'reply' : 'all'}
+          onChange={value => setReplyOnly(value === 'reply')} options={[{ value: 'all', label: 'Wszystkie' }, { value: 'reply', label: 'Odpowiedz' }]} />}
         <Checkbox checked={unread} onChange={e => setUnread(e.target.checked)}>Tylko nieprzeczytane</Checkbox>
       </div>
       <div className={`am-thread-list ${ui['am-thread-list']} flex flex-1 flex-col gap-2 min-h-0 overflow-auto p-3`}>
@@ -169,7 +199,11 @@ export default function MailInbox({ settings, preview, toolbar, onUnreadChange }
             onClick={() => { select(row); setOpen(false); }}>
             <Avatar className={`am-avatar ${ui['am-avatar']}`} size={40}>{row.from.slice(0, 2).toUpperCase()}</Avatar>
             <span className={`am-thread-copy ${ui['am-thread-copy']} grid gap-1.5 flex-1 min-w-0`}><strong>{row.from}</strong>
-              <span>{row.date && new Date(row.date).toLocaleString('pl-PL')} {row.unread && <Tag color="processing">Nowa</Tag>}</span>
+              <span className="am-thread-meta flex items-center gap-2">
+                {row.date && <time className="am-thread-date shrink-0 text-[11px] text-muted" dateTime={row.date}>{new Date(row.date).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}</time>}
+                {folder === 'INBOX' && row.from !== account && row.answered !== undefined && <ReplyStatus compact answered={row.answered} />}
+                {row.unread && <Tag color="success">Nowa</Tag>}
+              </span>
               <span>{row.subject}</span></span>
           </button>)}
       </div>

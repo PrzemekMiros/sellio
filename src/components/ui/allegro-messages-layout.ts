@@ -2,7 +2,7 @@
  * Semantic class names remain available to controllers and tests. */
 export const messageLayout = {
   "messages-center": [
-    "[&_.ant-tabs-tab[data-node-key=allegro]]:[--channel-color:var(--accent)] [&_.ant-tabs-tab[data-node-key=email]]:[--channel-color:var(--accent)]",
+    "[&_.ant-tabs-tab[data-node-key=allegro]]:[--channel-color:var(--accent)] [&_.ant-tabs-tab[data-node-key=email]]:[--channel-color:var(--success)]",
     "[&_.ant-tabs-tab[data-node-key=ebay]]:[--channel-color:var(--ebay-message-link)]",
     "[&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active[data-node-key]_.marketplace-tab-label]:bg-[color-mix(in_srgb,var(--channel-color)_12%,var(--surface))] [&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active[data-node-key]_.marketplace-tab-label]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--channel-color)_35%,transparent)]",
     "[&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active_.marketplace-tab-label]:text-[var(--text)] [&_.am-channel-toolbar_>_.ant-tabs-nav_.ant-tabs-tab-active_.marketplace-tab-label]:bg-[color-mix(in_srgb,var(--text)_5%,transparent)]",

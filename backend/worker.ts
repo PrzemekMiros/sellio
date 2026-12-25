@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { jobRPC, type Job } from './lib/jobs.ts';
+import { notifySlack } from './lib/slack.ts';
 import { runJob } from './lib/job-runner.ts';
 
 const concurrency = Number(process.env.WORKER_CONCURRENCY || 4);
@@ -34,7 +35,7 @@ while (!stopping) {
     const jobs = await jobRPC<Job[]>('claim_job', { p_kinds: ['orders.allegro.import', 'allegro.offer.publish', 'allegro.offer.sync', 'catalog.sync'] });
     lastDatabaseSuccess = Date.now();
     if (jobs[0]) {
-      const task = runJob(jobs[0]).catch(() => {
+      const task = runJob(jobs[0]).then(() => notifySlack(jobs[0])).catch(() => {
         console.error(JSON.stringify({ operationId: jobs[0].id, event: 'worker_storage_error' }));
       }).finally(() => active.delete(task));
       active.add(task);

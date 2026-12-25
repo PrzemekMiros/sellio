@@ -1,11 +1,17 @@
 import type { PropsWithChildren } from 'react';
 import { Card, ConfigProvider } from 'antd';
 import type { CardProps } from 'antd';
+import { adminLayoutTokens } from './admin-theme';
+
+const fieldHeight = adminLayoutTokens.controlHeightLG;
+const fieldFontSize = 15;
+const fieldPadding = 13;
 
 /** Shared settings controls; dimensions and appearance belong to Ant tokens. */
 export function SettingsProvider({ children, account = false }: PropsWithChildren<{ account?: boolean }>) {
   return <ConfigProvider theme={{ components: {
-    Input: { controlHeight: 48, inputFontSize: 15, paddingInline: 13 },
+    Input: { controlHeight: fieldHeight, inputFontSize: fieldFontSize, paddingInline: fieldPadding },
+    Select: { controlHeight: fieldHeight, fontSize: fieldFontSize, paddingSM: fieldPadding + 1 },
     Form: { labelFontSize: 14 },
     Typography: { fontSizeHeading3: 16 },
     Card: { headerHeight: account ? 64 : 62, headerFontSize: account ? 17 : 16 },

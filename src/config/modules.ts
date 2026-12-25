@@ -21,7 +21,7 @@ export type NavigationItem = { name: string; icon: string; section?: string; mod
 
 export const completedModuleSlugs = new Set(['', 'integracje', 'produkty/lista', 'produkty/import-eksport', 'zamowienia/lista', 'allegro/wystawianie', 'allegro/oferty', 'allegro/szablony-ofert', 'pomoc-i-kontakt', 'historia-i-logi', 'model-opisow-ai', 'email-responder', 'ustawienia', 'uzytkownicy']);
 completedModuleSlugs.add('wiadomosci');
-for (const section of ['faktury','zwroty','klienci','statusy']) completedModuleSlugs.add('zamowienia/'+section);
+for (const section of ['faktury','zwroty','klienci','statusy','automatyczne-akcje','wydruki-i-eksporty','ustawienia']) completedModuleSlugs.add('zamowienia/'+section);
 completedModuleSlugs.add('allegro/wiadomosci');
 completedModuleSlugs.add('allegro/cenniki-wysylek');
 completedModuleSlugs.add('allegro/osoby-odpowiedzialne');
@@ -89,9 +89,11 @@ export const navigation: NavigationItem[] = [
     page('Email responder', 'email-responder', 'mail', 'Styl i materiały marki do generowania odpowiedzi dla klientów.', 'Ustawienia'),
     page('Design system', 'ustawienia/design-system', 'settings', 'Standard interfejsu Sellnexo.', 'Ustawienia'),
   ]),
-  link('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzen systemowych.'),
-  link('Centrum zadań', 'zadania', 'activity', 'Postęp importów, wyniki i bezpieczne ponawianie zadań.'),
-  link('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.'),
+  submenuPages('System', 'activity', [
+    page('Historia i logi', 'historia-i-logi', 'activity', 'Historia operacji, synchronizacji i zdarzeń systemowych.', 'System'),
+    page('Centrum zadań', 'zadania', 'activity', 'Postęp importów, wyniki i bezpieczne ponawianie zadań.', 'System'),
+    page('Pomoc i kontakt', 'pomoc-i-kontakt', 'info', 'Materiały pomocnicze i informacje o kontakcie ze wsparciem.', 'System'),
+  ]),
   submenu('Allegro', 'allegro', 'tag', [
     ...marketplaceEntries.slice(0, 4),
     ['Osoby odpowiedzialne', 'osoby-odpowiedzialne', 'Dane osób odpowiedzialnych za produkty w ofertach.'],

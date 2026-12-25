@@ -49,7 +49,7 @@ export async function testMailbox(mailbox: StoredMailbox) {
   catch { throw new Error('Nie udało się połączyć z SMTP. Sprawdź serwer wysyłki i dane logowania.'); }
   finally { transport.close(); }
 }
-export async function listMailboxMessages(userId: string, folder = 'INBOX') { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = imap(mailbox); try { await client.connect(); const lock = await client.getMailboxLock(folder, { readOnly: true }); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; if (total > 0) for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.close(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
+export async function listMailboxMessages(userId: string, folder = 'INBOX') { const mailbox = await getMailbox(userId); if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę pocztową.'); const client = imap(mailbox); try { await client.connect(); const lock = await client.getMailboxLock(folder, { readOnly: true }); try { const total = client.mailbox && typeof client.mailbox !== 'boolean' ? client.mailbox.exists : 0; const start = Math.max(1, total - 29); const messages = []; if (total > 0) for await (const message of client.fetch(`${start}:*`, { envelope: true, flags: true, source: false })) { const envelope = message.envelope; messages.push({ id: String(message.uid), subject: envelope?.subject || '(bez tematu)', from: envelope?.from?.[0]?.address || envelope?.from?.[0]?.name || 'Nieznany nadawca', date: envelope?.date || null, answered: message.flags?.has('\\Answered'), unread: !message.flags?.has('\\Seen') }); } return { mailbox: { email: mailbox.email, provider: mailbox.provider }, messages: messages.reverse() }; } finally { lock.release(); client.close(); } } catch (error) { client.close(); throw new Error(error instanceof Error ? `Nie udało się pobrać wiadomości: ${error.message}` : 'Nie udało się pobrać wiadomości.'); } }
 
 export async function listMailboxFolders(userId: string) {
   const mailbox = await getMailbox(userId);
@@ -91,24 +91,27 @@ export async function sendMailboxReply(userId: string, id: string, body: string,
   const mailbox = await getMailbox(userId);
   if (!mailbox) throw new Error('Najpierw skonfiguruj skrzynkę.');
   const client = imap(mailbox);
-  let recipient = '';
-  let subject = '';
   try {
     await client.connect();
-    const lock = await client.getMailboxLock(folder, { readOnly: true });
+    const lock = await client.getMailboxLock(folder, { readOnly: false });
     try {
       const message = await client.fetchOne(id, { source: true }, { uid: true });
       if (!message || !('source' in message) || !message.source) throw new Error('Wiadomość nie jest już dostępna w tym folderze.');
       const parsed = await simpleParser(message.source, { skipHtmlToText: true });
-      recipient = parsed.from?.value?.[0]?.address || '';
-      subject = parsed.subject || '(bez tematu)';
+      const recipient = parsed.from?.value?.[0]?.address || '';
+      const subject = parsed.subject || '(bez tematu)';
+      if (!recipient) throw new Error('Nie udało się ustalić adresu nadawcy wiadomości.');
+      const transporter = smtp(mailbox);
+      const attachments = await Promise.all(files.map(async file => ({
+        filename: file.name, contentType: file.type, content: Buffer.from(await file.arrayBuffer()),
+      })));
+      await transporter.sendMail({ from: mailbox.email, to: recipient, attachments, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
+      // SMTP already accepted the reply. A failed IMAP update must never trigger another send.
+      let statusSaved = false;
+      try {
+        statusSaved = await client.messageFlagsAdd(id, ['\\Answered'], { uid: true });
+      } catch { /* The folder may be read-only or the IMAP connection may have closed. */ }
+      return { ok: true, to: recipient, statusSaved };
     } finally { lock.release(); }
   } finally { client.close(); }
-  if (!recipient) throw new Error('Nie udało się ustalić adresu nadawcy wiadomości.');
-  const transporter = smtp(mailbox);
-  const attachments = await Promise.all(files.map(async file => ({
-    filename: file.name, contentType: file.type, content: Buffer.from(await file.arrayBuffer()),
-  })));
-  await transporter.sendMail({ from: mailbox.email, to: recipient, attachments, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
-  return { ok: true, to: recipient };
 }

@@ -8,7 +8,7 @@ test('demo mailbox persists, reads and replies locally on mobile', async ({ page
   await expect(page.getByRole('tab', { name: /eBay \d+/ })).toBeVisible();
   await page.getByRole('tab', { name: 'E-mail' }).click();
   await expect(page).toHaveURL(/wiadomosci\/email/);
-  await expect(page.getByRole('tab', { name: 'E-mail 1' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'E-mail 2' })).toBeVisible();
   await page.getByRole('link', { name: 'Ustawienia skrzynki' }).click();
   const panel = page.locator('#skrzynka');
   await expect(panel.locator('input[type=password]')).toHaveCount(0);
@@ -28,7 +28,16 @@ test('demo mailbox persists, reads and replies locally on mobile', async ({ page
   await page.getByLabel('Treść odpowiedzi').fill('Przykładowa odpowiedź');
   await page.getByRole('button', { name: 'Dodaj odpowiedź w demo' }).click();
   await expect(page.getByText(/Odpowiedź dodana/)).toBeVisible();
+  await expect(page.locator('.am-history:visible')).toContainText('Odpowiedziano');
+  await page.reload();
+  await expect(page.locator('.am-history:visible')).toContainText('Odpowiedziano');
   await page.getByRole('button', { name: 'Wybierz rozmowę' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Rozmowy' });
+  await expect(drawer.locator('[data-status="replied"]')).toHaveCount(1);
+  await drawer.getByText('Odpowiedz', { exact: true }).click();
+  await expect(drawer.locator('.am-thread')).toHaveCount(1);
+  await expect(drawer.locator('.am-thread')).toContainText('marek@example.invalid');
+  await expect(drawer.locator('[data-status="pending"]')).toHaveCount(1);
   await page.getByRole('combobox', { name: 'Folder poczty' }).press('ArrowDown');
   await page.locator('.ant-select-item-option-content').filter({ hasText: 'Wysłane' }).click();
   await page.locator('.am-thread').filter({ hasText: 'Re: Termin dostawy' }).click();
@@ -54,7 +63,7 @@ test('admin connects via authenticated mailbox API and disconnects', async ({ pa
       if (req.method() === 'POST') {
         const input = req.postDataJSON();
         if (input.action === 'folders') return route.fulfill({ json: { folders: [{ path: 'INBOX', name: 'Odebrane' }] } });
-        if (input.action === 'messages') return route.fulfill({ json: { messages: [{ id: '1', from: 'client@example.invalid', subject: 'Test odbioru', unread: true }] } });
+        if (input.action === 'messages') return route.fulfill({ json: { messages: [{ id: '1', from: 'client@example.invalid', subject: 'Test odbioru', unread: false, answered: false }] } });
         if (input.action === 'message') return route.fulfill({ json: { text: 'Treść testowa', attachments: [] } });
         if (input.action === 'reply') sent = input.body;
         else {

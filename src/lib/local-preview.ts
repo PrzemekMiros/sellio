@@ -142,7 +142,7 @@ export async function previewRequest(input: string, init: RequestInit = {}) {
     const section=view==='labels'?'statusy':view;
     if(!section||!Object.hasOwn(sections,section))return blocked();
     const current=state.orderOffice[section]??{...emptyOffice(),version:'',canManage:true};
-    if(method==='GET')return Response.json(url.searchParams.get('view')==='labels'?{statusy:current.statusy,assigned:current.assigned}:current);
+    if(method==='GET')return Response.json(view==='labels'?{statusy:current.statusy,assigned:current.assigned,tags:current.tools?.tags,pageSize:current.tools?.prefs.pageSize,scanner:current.tools?.prefs.scanner}:current);
     if(method!=='POST')return blocked();
     try{
       const {command,version}:{command:import('./order-office').Command;version:string}=JSON.parse(String(init.body));

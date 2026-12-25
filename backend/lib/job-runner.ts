@@ -2,6 +2,7 @@ import { AllegroOAuth, AllegroError } from './allegro-oauth.ts';
 import { importAllegroOrders } from './allegro-orders.ts';
 import { JobLeaseLost, jobRPC, type Job } from './jobs.ts';
 import { runOperation } from './operation-jobs.ts';
+import type {SourceOrder} from '../../src/lib/order-office.ts';
 
 export function failurePolicy(error: unknown, job: Pick<Job, 'retry_safe' | 'attempts'>) {
   if (!job.retry_safe) return { status: 'unknown', code: 'provider_result_unknown', delay: 0 };
@@ -27,19 +28,39 @@ export async function runJob(job: Job) {
       return;
     }
     if (job.kind !== 'orders.allegro.import') throw new Error('Unsupported job');
+    const pending = new Map<string,SourceOrder>();
+    async function flush(){
+      if(!pending.size)return;
+      try{
+        const {automateOrders}=await import('./order-automation.ts');
+        await automateOrders(job.organization_id,'allegro',String(job.payload.sellerId),[...pending.values()]);
+      }catch{ console.warn('Order automation failed after Allegro import'); }
+      pending.clear();
+    }
+    function collect(key:string,value:unknown){
+      const row=value as SourceOrder;
+      if(key.startsWith('order:')&&row?.id)pending.set(String(row.id),row);
+    }
     const result = await importAllegroOrders(new AllegroOAuth(), job.payload.accountId, {
       sellerId: job.payload.sellerId, strict: true, guard: async () => { guard(); await jobRPC('operation_job_guard', { p_id: job.id, p_token: job.lease_token }); },
       checkpoint: job.checkpoint,
-      commitEvent: async records => { guard(); await jobRPC('commit_order_event', { p_id: job.id, p_token: job.lease_token, p_records: records }); },
+      commitEvent: async records => {
+        guard(); await jobRPC('commit_order_event', { p_id: job.id, p_token: job.lease_token, p_records: records });
+        for(const [key,value] of Object.entries(records))collect(key,value);
+        if(pending.size>=50)await flush();
+      },
       saveCheckpoint: async checkpoint => {
+        await flush();
         guard();
         if (!await jobRPC('checkpoint_job', { p_id: job.id, p_token: job.lease_token, p_checkpoint: checkpoint })) throw new JobLeaseLost();
       },
       write: async (key, payload) => {
         guard();
         await jobRPC('write_job_record', { p_id: job.id, p_token: job.lease_token, p_key: key, p_payload: payload });
+        collect(key,payload);
+        if(pending.size>=50)await flush();
       },
-    });
+    }).finally(flush);
     guard();
     if ('pending' in result && result.pending) {
       await jobRPC('finish_job', { p_id: job.id, p_token: job.lease_token, p_status: 'retry_wait', p_delay: 0 });

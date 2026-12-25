@@ -2,7 +2,7 @@ import { messageRequest } from './message-attachments';
 import { authenticatedFetch, isLocalPreview } from './auth';
 import type { MailConfig } from './mail-providers';
 
-export type MailRow = { id: string; from: string; subject: string; date: string | null; unread: boolean };
+export type MailRow = { id: string; from: string; subject: string; date: string | null; unread: boolean; answered?: boolean };
 export type MailBody = { text: string; to: string; attachments: { filename: string; size: number }[] };
 type Folder = { name: string; path: string };
 const key = 'sellnexo-demo-mail-v1';
@@ -11,7 +11,7 @@ const examples = [
   { id: '1', from: 'anna@example.invalid', subject: 'Termin dostawy zamówienia #1024', date: '2026-12-18T10:30:00Z', unread: true, text: 'Dzień dobry, czy mogę jeszcze zmienić adres dostawy? Zamówienie złożyłam dziś rano.' },
   { id: '2', from: 'marek@example.invalid', subject: 'Prośba o fakturę', date: '2026-12-17T08:20:00Z', unread: false, text: 'Dzień dobry, proszę o przesłanie faktury za ostatnie zamówienie.' },
 ];
-type Demo = { mailbox: MailConfig | null; sent: (MailRow & { text: string; to: string; attachments?: MailBody['attachments'] })[] };
+type Demo = { answered?: string[]; mailbox: MailConfig | null; sent: (MailRow & { text: string; to: string; attachments?: MailBody['attachments'] })[] };
 function demo(): Demo {
   return JSON.parse(localStorage.getItem(key) || 'null') ?? { mailbox: initial, sent: [] };
 }
@@ -39,7 +39,7 @@ export const mail = {
     const mailbox = { email, provider, imapHost, smtpHost, imapPort, smtpPort };
     if (!isLocalPreview()) return (await request<{ mailbox: MailConfig }>({ ...mailbox, password: values.password, imapSecure: imapPort === 993, smtpSecure: smtpPort === 465 })).mailbox;
     const old = demo();
-    persist({ mailbox, sent: old.mailbox?.email === email ? old.sent : [] });
+    persist(old.mailbox?.email === email ? { ...old, mailbox } : { mailbox, sent: [] });
     return mailbox;
   },
   async disconnect() {
@@ -53,7 +53,10 @@ export const mail = {
     return isLocalPreview() ? [{ name: 'Odebrane', path: 'INBOX' }, { name: 'Wysłane', path: 'Sent' }] : (await request<{ folders: Folder[] }>({ action: 'folders' })).folders;
   },
   async messages(folder: string): Promise<MailRow[]> {
-    if (isLocalPreview()) return folder === 'INBOX' ? examples : demo().sent;
+    if (isLocalPreview()) {
+      const data = demo();
+      return folder === 'INBOX' ? examples.map(row => ({ ...row, answered: data.answered?.includes(row.id) ?? false })) : data.sent;
+    }
     return (await request<{ messages: MailRow[] }>({ action: 'messages', folder })).messages;
   },
   async read(folder: string, id: string): Promise<MailBody> {
@@ -64,10 +67,11 @@ export const mail = {
     return { text: item.text, to: 'to' in item ? String(item.to) : data.mailbox!.email, attachments: data.sent.find(m => m.id === id)?.attachments || [] };
   },
   async reply(folder: string, id: string, body: string, files: File[] = []) {
-    if (!isLocalPreview()) return request({ action: 'reply', folder, id, body }, false, files);
+    if (!isLocalPreview()) return request<{ statusSaved: boolean }>({ action: 'reply', folder, id, body }, false, files);
     const data = demo(), item = examples.find(m => m.id === id);
     if (!data.mailbox || !item) throw new Error('Sprawdź połączenie skrzynki.');
     data.sent.unshift({ id: crypto.randomUUID(), to: item.from, from: data.mailbox.email, subject: 'Re: ' + item.subject, text: body, attachments: files.map(file => ({ filename: file.name, size: file.size })), date: new Date().toISOString(), unread: false });
-    persist({ ...data, sent: data.sent.slice(0, 30) });
+    persist({ ...data, answered: [...new Set([...(data.answered || []), id])], sent: data.sent.slice(0, 30) });
+    return { statusSaved: true };
   },
 };
