@@ -1,15 +1,32 @@
 /* Geometry preserves the original integration map; colors follow Ant tokens. */
 .integration-ant-overview .integration-overview,
 .integration-ant-overview .integration-settings { background: var(--surface); border-color: var(--border); border-radius: var(--list-radius); }
-.integration-ant-overview .integration-nodes { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; gap: 24px; }
-.integration-ant-overview .integration-node.ant-card { display: block; width: 190px; min-width: 0; padding: 0; background: var(--surface); border-color: var(--border); border-radius: var(--list-radius); }
-.integration-ant-overview .integration-node .ant-card-body { min-height: 132px; padding: 14px !important; }
+.integration-ant-overview .integration-nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); justify-items: center; width: 100%; gap: clamp(14px, 2vw, 24px); padding: 0 20px 24px; }
+.integration-ant-overview .integration-node.ant-card { display: block; width: 100%; max-width: 238px; min-width: 0; padding: 0; background: var(--surface); border-color: var(--border); border-radius: var(--list-radius); box-shadow: 0 3px 10px color-mix(in srgb, var(--text) 7%, transparent); }
+.integration-ant-overview .integration-node .ant-card-body { display: grid; grid-template-rows: 72px 18px minmax(34px, auto); align-content: center; justify-items: center; gap: 8px !important; min-height: 184px; padding: 16px 14px !important; }
 .integration-ant-overview .integration-node strong { max-width: 100%; font-size: 24px; letter-spacing: -1px; overflow-wrap: anywhere; }
 .integration-ant-overview .integration-node span { color: var(--muted); }
-.integration-ant-overview .integration-node small { max-width: 100%; overflow-wrap: anywhere; color: var(--text); border-color: var(--border); }
-.integration-ant-overview .integration-node-brand { display: grid; min-height: 42px; place-items: center; color: var(--text); }
-.integration-ant-overview .integration-node-brand img { width: 58px; height: 58px; object-fit: contain; }
-.integration-ant-overview .integration-node-brand strong { font-size: 30px; }
+.integration-ant-overview .integration-node .integration-node-brand { display: grid; width: 100%; min-height: 72px; place-items: center; color: var(--text); }
+.integration-ant-overview .integration-node-brand img { display: block; width: 112px; height: 56px; max-width: 100%; object-fit: contain; }
+.integration-ant-overview .integration-node-brand img[src$="ebay-logo.svg"] { width: 108px; height: 42px; }
+.integration-ant-overview .integration-node-brand img[src$="slack-logo.svg"],
+.integration-ant-overview .integration-node-brand img[src$="woocommerce.svg"],
+.integration-ant-overview .integration-node-brand img[src$="prestashop.svg"] { width: 64px; height: 64px; }
+.integration-ant-overview .integration-node-brand img[src$="slack-logo.svg"] { width: 52px; height: 52px; }
+.integration-ant-overview .integration-node-brand img[src$="fakturownia.png"] { width: 72px; height: 64px; }
+.integration-ant-overview .integration-node-brand strong { font-size: 30px; line-height: 1; }
+.integration-ant-overview .polkurier-node .integration-node-brand strong { font-size: clamp(16px, 1.65vw, 23px); letter-spacing: -1.2px; white-space: nowrap; overflow-wrap: normal; }
+.integration-ant-overview .integration-node .integration-node-brand + span { color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1; }
+.integration-ant-overview .integration-node small { display: flex; align-items: center; justify-content: center; gap: 7px; max-width: 100%; min-height: 32px; padding: 6px 11px; overflow: hidden; color: var(--text); border: 1px solid var(--border); border-radius: 999px; background: var(--list-header); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; text-overflow: ellipsis; overflow-wrap: anywhere; }
+.integration-ant-overview .integration-node small::before { content: ''; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+.integration-ant-overview .integration-map { position: relative; }
+.integration-ant-overview .integration-wires { position: absolute; z-index: 0; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.integration-ant-overview .integration-wires[hidden] { display: none !important; }
+.integration-ant-overview .integration-wires[data-connected="false"] { display: none !important; }
+.integration-ant-overview .integration-wires path { fill: none; stroke: color-mix(in srgb, var(--muted) 68%, transparent); stroke-width: 1.5; stroke-dasharray: 5 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.integration-ant-overview .integration-nodes { position: relative; z-index: 1; }
+.integration-ant-overview .integration-core { position: relative; z-index: 2; }
+.integration-ant-overview .subiekt-node .integration-node-brand strong { font-size: clamp(16px, 1.5vw, 19px); letter-spacing: -.5px; white-space: nowrap; overflow-wrap: normal; }
 .integration-ant-overview .woo-node .integration-node-brand strong { color: var(--purple); }
 .integration-ant-overview .integration-node-brand + span { font-weight: 600; }
 .integration-ant-overview .integration-core { color: var(--text); background: var(--surface); border-color: var(--border); }
@@ -170,9 +187,19 @@
 }
 
 @media (max-width: 650px) {
-  .integration-ant-overview .integration-nodes { gap: 12px; }
-  .integration-ant-overview .integration-node.ant-card { width: min(190px, 100%); }
+  .integration-ant-overview .integration-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 12px 18px; }
+  .integration-ant-overview .integration-node.ant-card { max-width: none; }
+  .integration-ant-overview .integration-node .ant-card-body { grid-template-rows: 64px 18px minmax(34px, auto); min-height: 170px; padding: 12px 8px !important; }
+  .integration-ant-overview .integration-node .integration-node-brand { min-height: 64px; }
+  .integration-ant-overview .integration-node-brand img[src$="slack-logo.svg"],
+  .integration-ant-overview .integration-node-brand img[src$="woocommerce.svg"],
+  .integration-ant-overview .integration-node-brand img[src$="prestashop.svg"] { width: 56px; height: 56px; }
+  .integration-ant-overview .integration-node-brand img[src$="ebay-logo.svg"] { width: min(120px, 100%); }
+  .integration-ant-overview .polkurier-node .integration-node-brand strong { font-size: clamp(15px, 4.4vw, 19px); letter-spacing: -.8px; }
+  .integration-ant-overview .integration-node small { padding: 5px 8px; font-size: 11px; }
+  .integration-ant-overview .integration-wires { display: none !important; }
   .integration-picker-modal .integration-picker-close.ant-btn { top: 20px; right: 18px; }
   #integration-picker .integration-picker-panel header { padding: 18px; }
   #integration-picker .integration-choice-logo strong { overflow-wrap: anywhere; }
 }
+.integration-ant-overview .integration-overview { border-top: 0; }

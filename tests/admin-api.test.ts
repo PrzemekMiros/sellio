@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const records = new Map<string, any>();
 const queued: any[] = [];
 const stores: any[] = [];
+let inventoryRowsForApi: any[] = [];
 const singleReads: string[] = [];
 const batchReads: string[][] = [];
 let failDatabase = false;
@@ -12,6 +13,7 @@ let failSync = false;
 let catalogRequests = 0;
 let lastCatalogToken: string | null = null;
 let lastPrestaCategories: string[] = [];
+const inventoryRpcCalls: Array<{ name: string; input: any }> = [];
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => { singleReads.push(key); return records.get(key) ?? null; },
   getMany: async (keys: string[]) => { batchReads.push(keys); return new Map(keys.filter(key => records.has(key)).map(key => [key, records.get(key)])); },
@@ -526,6 +528,8 @@ test('order import requires an operation key before enqueueing', async () => {
 
 beforeEach(() => {
   syncEnabled = true; failSync = false;
+  inventoryRowsForApi = [];
+  inventoryRpcCalls.length = 0;
   singleReads.length = 0; batchReads.length = 0;
   queued.length = 0; records.clear(); stores.length = 0; failDatabase = false; catalogRequests = 0; lastCatalogToken = null;
   mock.method(globalThis, 'fetch', async (input: string | URL, init: RequestInit = {}) => {
@@ -538,6 +542,14 @@ beforeEach(() => {
     if (url.pathname === '/rest/v1/rpc/enqueue_operation') {
       const args = JSON.parse(String(init.body)); queued.push(args);
       return Response.json({ id: '10000000-0000-4000-8000-000000000001', kind: args.p_kind, status: 'queued', retry_safe: true, payload: args.p_input });
+    }
+    const rpcName = url.pathname.startsWith('/rest/v1/rpc/') ? url.pathname.split('/').pop() || '' : '';
+    if (['list_subiekt_inventory', 'adjust_subiekt_inventory', 'resolve_subiekt_inventory_conflict'].includes(rpcName)) {
+      const input = JSON.parse(String(init.body || '{}'));
+      inventoryRpcCalls.push({ name: rpcName, input });
+      if (rpcName === 'list_subiekt_inventory') return Response.json({ items: [{ item_id: '10000000-0000-4000-8000-000000000001', id: '1001', name: 'Item', sku: 'SKU-1', on_hand: 12, reserved: 0, safety_stock: 0, available: 12, version: 3, status: 'synced' }], total: 1 });
+      if (rpcName === 'adjust_subiekt_inventory') return Response.json({ id: input.p_item, on_hand: input.p_quantity, version: input.p_expected_version + 1 });
+      return Response.json({ id: input.p_item, on_hand: input.p_winner === 'subiekt' ? input.p_expected_subiekt : input.p_expected_sellnexo, version: input.p_expected_version + 1 });
     }
     if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
     if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'organization-1', user_id: 'owner-1', role: 'owner' }]);
@@ -558,6 +570,7 @@ beforeEach(() => {
       if (siteUrl) return Response.json(stores.filter(store => `eq.${store.site_url}` === siteUrl));
       return Response.json(stores);
     }
+    if (url.pathname === '/rest/v1/inventory_items') return Response.json(inventoryRowsForApi);
     if (url.pathname === '/wp-json/sellio/v1/categories') return Response.json([{ id: '1', parent_id: '0', name: 'Akcesoria' }]);
     if (url.pathname === '/wp-json/sellio/v1/connection') return Response.json({ contract_version: '1' });
     if (url.pathname === '/wp-json/sellio/v1/products') {
@@ -676,10 +689,25 @@ test('Subiekt connection is registered, visible, and exposes only its last sync 
   assert.equal(typeof credentials.api_token, 'string');
   assert.equal(stores[0].provider, 'subiekt');
   assert.equal(records.get(`store:${credentials.store_id}`).metadata.platform, 'subiekt');
+  assert.equal(records.get(`store:${credentials.store_id}`).metadata.stock_writeback_enabled, false);
 
   const listed = await handler(new Request('https://panel.example.com/v1/admin/integrations/stores', { headers: { authorization: 'Bearer fixture' } }));
   assert.equal(listed.status, 200);
   assert.equal((await listed.json())[0].external_id, credentials.store_id);
+  records.set(`product:${credentials.store_id}:1001`, { id: '1001', name: 'Central stock item', sku: 'SKU-1001', stock_quantity: 3, stock_status: 'instock' });
+  inventoryRowsForApi = [{ source_ref: `subiekt:${credentials.store_id}:1001`, on_hand: 12, reserved: 2, safety_stock: 1, available: 9 }];
+  const productsResponse = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}/products`, { headers: { authorization: 'Bearer fixture' } }));
+  const productsResult = await productsResponse.json();
+  assert.equal(productsResponse.status, 200);
+  assert.equal(productsResult.products[0].stock_quantity, 12);
+  assert.equal(productsResult.products[0].central_inventory.available, 9);
+
+  const enabled = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}`, {
+    method: 'PATCH', headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ stock_writeback_enabled: true }),
+  }));
+  assert.equal(enabled.status, 200);
+  assert.equal((await enabled.json()).stock_writeback_enabled, true);
 
   records.set(`subiekt-sync:${credentials.store_id}`, { last_received_at: '2026-12-25T21:00:00.000Z', received: 37 });
   const status = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}`, { headers: { authorization: 'Bearer fixture' } }));
@@ -689,7 +717,28 @@ test('Subiekt connection is registered, visible, and exposes only its last sync 
   assert.equal(result.last_received_at, '2026-12-25T21:00:00.000Z');
   assert.equal(result.received, 37);
   assert.equal(result.can_delete, true);
+  assert.equal(result.can_manage_stock_sync, true);
+  assert.equal(result.stock_writeback_enabled, true);
   assert.equal('api_token' in result, false);
+
+  const stock = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}/stock?limit=50&offset=0`, { headers: { authorization: 'Bearer fixture' } }));
+  assert.equal(stock.status, 200);
+  assert.equal((await stock.json()).items[0].on_hand, 12);
+  const itemId = '10000000-0000-4000-8000-000000000001';
+  const adjust = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}/stock/${itemId}/adjust`, {
+    method: 'POST', headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ version: 3, on_hand: 13, safety_stock: 1 }),
+  }));
+  assert.equal(adjust.status, 200);
+  assert.equal(inventoryRpcCalls.at(-1)?.name, 'adjust_subiekt_inventory');
+  assert.equal(inventoryRpcCalls.at(-1)?.input.p_quantity, 13);
+  const resolve = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}/stock/${itemId}/resolve`, {
+    method: 'POST', headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ version: 4, conflict_subiekt: 12, conflict_sellnexo: 13, winner: 'sellnexo' }),
+  }));
+  const resolved = await resolve.json();
+  assert.equal(resolve.status, 200, JSON.stringify(resolved));
+  assert.equal(inventoryRpcCalls.at(-1)?.name, 'resolve_subiekt_inventory_conflict');
 });
 
 test('Subiekt connection deletion uses the organization owner check', async () => {

@@ -10,6 +10,8 @@
     "test:hostinger:browser": "playwright test --config playwright.hostinger.config.ts",
     "worker": "node --experimental-strip-types backend/worker.ts",
     "test:jobs": "node --experimental-strip-types --test tests/jobs.test.ts && node scripts/test-jobs-postgres.mjs",
+    "test:inventory": "node --experimental-strip-types --test tests/subiekt-inventory-pglite.test.mjs && node --experimental-strip-types --experimental-test-module-mocks --test tests/subiekt-connector.test.ts",
+    "test:inventory:postgres": "node tests/inventory-postgres.mjs",
     "build:function-deps": "node scripts/build-function-deps.mjs",
     "prebackend": "npm run build:function-deps",
     "prebuild": "npm run build:function-deps",

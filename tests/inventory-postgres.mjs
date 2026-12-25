@@ -17,11 +17,13 @@ try {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     create table organizations(id uuid primary key);
     create table organization_members(organization_id uuid,user_id uuid,role text);
+    create table stores(id uuid primary key default gen_random_uuid(),organization_id uuid not null,provider text not null,external_id text not null);
     insert into organizations values('${org}'),('${foreign}');
     insert into organization_members values('${org}','${a}','owner'),('${foreign}','${b}','owner');
     grant usage on schema auth to authenticated;
     grant select on organization_members to authenticated,service_role;`);
   sql(readFileSync(new URL('../supabase/migrations/20261217230000_inventory_reservations.sql',import.meta.url),'utf8'));
+  sql(readFileSync(new URL('../supabase/migrations/20261225220000_subiekt_inventory_sync.sql',import.meta.url),'utf8'));
   sql(`insert into inventory_items(id,organization_id,source_kind,source_ref,name,on_hand,safety_stock)
     values('${item}','${org}','sellnexo','fixture','Fixture',3,1)`);
   const reserve=(actor,key,quantity=1)=>`select reserve_inventory('${actor}','${item}',${quantity},'${key}');`;
@@ -64,5 +66,52 @@ try {
   assert.throws(()=>sql(`set role authenticated; update inventory_items set on_hand=999;`),'browser cannot bypass reservation accounting');
   sql(`update inventory_items set source_kind='prestashop' where id='${item}'`);
   assert.throws(()=>sql(`select adjust_inventory('${a}','${item}',${current},8,0)`),'external source protected');
-  console.log('Inventory PostgreSQL: concurrency, idempotency, restart, shortage, source protection and tenant isolation passed.');
+
+  const store='sgt_0123456789abcdef01';
+  sql(`insert into stores(organization_id,provider,external_id) values('${org}','subiekt','${store}')`);
+  const reconcile=rows=>JSON.parse(sql(`select reconcile_subiekt_inventory('${org}','${store}','${JSON.stringify(rows)}'::jsonb)`));
+  const preview=rows=>JSON.parse(sql(`select preview_subiekt_inventory('${org}','${store}','${JSON.stringify(rows)}'::jsonb)`));
+  const initialPreview=preview([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:3}]);
+  assert.equal(initialPreview.seed_sellnexo.length,1);
+  assert.equal(sql(`select count(*) from inventory_items where organization_id='${org}' and source_ref='subiekt:${store}:1001'`),'0','preview must not create stock rows');
+  const initial=reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:3}]);
+  assert.equal(initial.accepted,1); assert.deepEqual(initial.commands,[]); assert.deepEqual(initial.conflicts,[]);
+  const syncedItem=sql(`select item_id from subiekt_inventory_sync where organization_id='${org}' and store_id='${store}' and product_id='1001'`);
+  assert.equal(sql(`select on_hand from inventory_items where id='${syncedItem}'`),'3','first import seeds central physical stock');
+  let itemVersion=sql(`select version from inventory_items where id='${syncedItem}'`);
+  sql(`select adjust_subiekt_inventory('${a}','${syncedItem}',${itemVersion},4,0)`);
+  const outboundPreview=preview([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:3}]);
+  assert.deepEqual(outboundPreview.commands.map(row=>[row.expected_external_stock,row.target_stock]),[[3,4]]);
+  assert.equal(sql(`select on_hand from inventory_items where id='${syncedItem}'`),'4','preview does not modify central stock');
+  const outbound=reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:3}]);
+  assert.deepEqual(outbound.commands.map(row=>[row.id,row.expected_external_stock,row.target_stock]),[['1001',3,4]]);
+  assert.deepEqual(reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:3}]).commands,outbound.commands,'retries return the same absolute stock target');
+  assert.deepEqual(reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:4}]).commands,[],'verified Sfera write advances baseline once');
+  assert.equal(sql(`select on_hand from inventory_items where id='${syncedItem}'`),'4');
+
+  itemVersion=sql(`select version from inventory_items where id='${syncedItem}'`);
+  sql(`select adjust_subiekt_inventory('${a}','${syncedItem}',${itemVersion},5,0)`);
+  const conflict=reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:6}]);
+  assert.deepEqual(conflict.commands,[],'simultaneous changes are never overwritten');
+  assert.deepEqual(conflict.conflicts.map(row=>[row.sellnexo_stock,row.subiekt_stock]),[[5,6]]);
+  const listed=JSON.parse(sql(`select list_subiekt_inventory('${a}','${store}')`));
+  assert.equal(listed.items[0].status,'conflict');
+  assert.equal(listed.total,1);
+  assert.throws(()=>sql(`select list_subiekt_inventory('${b}','${store}')`),'inventory items stay organization-scoped');
+  itemVersion=sql(`select version from inventory_items where id='${syncedItem}'`);
+  sql(`select resolve_subiekt_inventory_conflict('${a}','${syncedItem}',${itemVersion},6,5,'sellnexo')`);
+  const chosenSellnexo=reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:6}]);
+  assert.deepEqual(chosenSellnexo.commands.map(row=>[row.expected_external_stock,row.target_stock]),[[6,5]],'manual SellNexo choice becomes an outbound PW/RW target');
+  assert.deepEqual(reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:5}]).commands,[],'external reread verifies the manual choice');
+
+  itemVersion=sql(`select version from inventory_items where id='${syncedItem}'`);
+  sql(`select adjust_subiekt_inventory('${a}','${syncedItem}',${itemVersion},8,0)`);
+  const secondConflict=reconcile([{id:'1001',name:'Subiekt item',sku:'S-1001',stock:7}]);
+  assert.equal(secondConflict.conflicts.length,1);
+  itemVersion=sql(`select version from inventory_items where id='${syncedItem}'`);
+  sql(`select resolve_subiekt_inventory_conflict('${a}','${syncedItem}',${itemVersion},7,8,'subiekt')`);
+  assert.equal(sql(`select on_hand from inventory_items where id='${syncedItem}'`),'7','manual Subiekt choice updates central stock');
+  assert.throws(()=>reconcile([{id:'1002',name:'Fractional item',sku:'S-1002',stock:1.5}]),'fractional stock cannot be rounded into central integer inventory');
+  assert.throws(()=>sql(`select adjust_subiekt_inventory('${b}','${syncedItem}',999,9,0)`),'other organizations cannot edit Subiekt stock');
+  console.log('Inventory PostgreSQL: reservations, Subiekt central stock, idempotent PW/RW targets, manual conflicts, tenant isolation and source protection passed.');
 } finally { try { docker('rm','-f',container); } catch {} }

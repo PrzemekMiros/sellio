@@ -1237,6 +1237,7 @@ main:has(.wordpress-setup) .module-placeholder {
 }
 .integration-map {
   @apply relative flex min-h-85 items-center flex-col pt-8 pr-6 pb-5.5 pl-6;
+  border-top: 0;
 }
 .integration-core, .integration-node {
   @apply z-[1];
@@ -1247,7 +1248,7 @@ main:has(.wordpress-setup) .module-placeholder {
   @apply rounded-[5px] relative;
 }
 .integration-wires {
-  border-top: 2px dashed color-mix(in srgb, var(--black) 40%, var(--paper));
+  border-top: 0;
 }
 .integration-wires::before {
   content: '';

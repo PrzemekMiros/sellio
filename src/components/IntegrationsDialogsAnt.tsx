@@ -1,6 +1,7 @@
 import IntegrationProductSync from './IntegrationProductSync';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Descriptions, Form, Input, Modal, Popconfirm, Progress, Result, Select, Space, Spin, Table, Tag, Typography, Upload } from 'antd';
+import { Alert, Button, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Progress, Result, Select, Space, Spin, Switch, Table, Tag, Typography, Upload } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { DeleteOutlined, LoadingOutlined, PlayCircleOutlined, ReloadOutlined, StopOutlined, UploadOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch, databaseFetch } from '../lib/auth';
@@ -98,19 +99,29 @@ function FakturowniaDialog({ open, onClose }: { open: boolean; onClose: () => vo
   return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Połącz Fakturownię"><Form form={form} layout="vertical" onFinish={submit} initialValues={{ name: 'Fakturownia' }}><Form.Item label="Nazwa połączenia" name="name" rules={[{ required: true }]}><Input /></Form.Item><Form.Item label="Adres konta Fakturowni" name="account_url" rules={[{ required: true }, { type: 'url' }]}><Input /></Form.Item><Form.Item label="Kod autoryzacyjny API" name="api_token" rules={[{ required: true }]}><Input.Password /></Form.Item><Button type="primary" htmlType="submit" loading={busy}>Sprawdź i połącz</Button>{feedback && <Alert style={{ marginTop: 16 }} message={feedback} showIcon />}</Form></Modal>;
 }
 
-type SubiektConnectionStatus = { store_id: string; name: string; version: string; can_delete: boolean; last_received_at: string | null; received: number | null };
+type SubiektConnectionStatus = { store_id: string; name: string; version: string; can_delete: boolean; can_manage_stock_sync: boolean; stock_writeback_enabled: boolean; last_received_at: string | null; last_stock_verified_at: string | null; received: number | null };
+type SubiektInventoryRow = { id: string; item_id: string; sku: string; name: string; on_hand: number; reserved: number; safety_stock: number; available: number; version: number; last_synced_stock: number; last_subiekt_stock: number; status: 'synced' | 'pending_to_subiekt' | 'conflict'; conflict_subiekt: number | null; conflict_sellnexo: number | null };
 
 function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalId?: string; onClose: () => void }) {
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
   const [credentials, setCredentials] = useState<{ storeId: string; token: string }>();
   const [connection, setConnection] = useState<SubiektConnectionStatus>();
+  const [stockItems, setStockItems] = useState<SubiektInventoryRow[]>([]);
+  const [stockTotal, setStockTotal] = useState(0);
+  const [stockPage, setStockPage] = useState(1);
+  const [stockFilter, setStockFilter] = useState<'all' | 'pending_to_subiekt' | 'conflict'>('all');
+  const [stockBusy, setStockBusy] = useState(false);
+  const [stockFeedback, setStockFeedback] = useState('');
+  const [stockFeedbackType, setStockFeedbackType] = useState<'info' | 'error'>('info');
+  const [stockWritebackBusy, setStockWritebackBusy] = useState(false);
+  const [stockDrafts, setStockDrafts] = useState<Record<string, number>>({});
   const [feedback, setFeedback] = useState('');
   const [feedbackType, setFeedbackType] = useState<'info' | 'error'>('info');
 
   useEffect(() => {
     if (!open) return;
-    form.resetFields(); setCredentials(undefined); setConnection(undefined); setFeedback('');
+    form.resetFields(); setCredentials(undefined); setConnection(undefined); setFeedback(''); setStockItems([]); setStockTotal(0); setStockPage(1); setStockFilter('all'); setStockFeedback(''); setStockDrafts({});
     if (!externalId) return;
     let active = true;
     setBusy(true);
@@ -120,6 +131,19 @@ function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalI
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [open, externalId, form]);
+
+  useEffect(() => {
+    if (!open || !externalId) return;
+    let active = true;
+    const params = new URLSearchParams({ limit: '50', offset: String((stockPage - 1) * 50) });
+    if (stockFilter !== 'all') params.set('status', stockFilter);
+    setStockBusy(true); setStockFeedback('');
+    void jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}/stock?${params}`)
+      .then(data => { if (active) { setStockItems(data.items || []); setStockTotal(data.total || 0); } })
+      .catch(error => { if (active) { setStockFeedbackType('error'); setStockFeedback(error instanceof Error ? error.message : 'Nie udało się odczytać centralnego zapasu.'); } })
+      .finally(() => { if (active) setStockBusy(false); });
+    return () => { active = false; };
+  }, [open, externalId, stockPage, stockFilter]);
 
   const submit = async (values: { name: string }) => {
     setBusy(true); setFeedback('');
@@ -146,12 +170,77 @@ function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalI
     } finally { setBusy(false); }
   };
 
+  const refreshStock = async () => {
+    if (!externalId) return;
+    const params = new URLSearchParams({ limit: '50', offset: String((stockPage - 1) * 50) });
+    if (stockFilter !== 'all') params.set('status', stockFilter);
+    setStockBusy(true); setStockFeedback('');
+    try {
+      const data = await jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}/stock?${params}`);
+      setStockItems(data.items || []); setStockTotal(data.total || 0);
+    } catch (error) {
+      setStockFeedbackType('error'); setStockFeedback(error instanceof Error ? error.message : 'Nie udało się odświeżyć centralnego zapasu.');
+    } finally { setStockBusy(false); }
+  };
+
+  const setWriteback = async (enabled: boolean) => {
+    if (!externalId) return;
+    setStockWritebackBusy(true); setStockFeedback('');
+    try {
+      const data = await jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stock_writeback_enabled: enabled }),
+      });
+      setConnection(current => current ? { ...current, stock_writeback_enabled: data.stock_writeback_enabled === true } : current);
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) {
+      setStockFeedbackType('error'); setStockFeedback(error instanceof Error ? error.message : 'Nie udało się zmienić ustawienia PW/RW.');
+    } finally { setStockWritebackBusy(false); }
+  };
+
+  const saveCentralStock = async (row: SubiektInventoryRow) => {
+    if (!externalId) return;
+    const onHand = stockDrafts[row.item_id] ?? row.on_hand;
+    if (!Number.isSafeInteger(onHand) || onHand < 0) return;
+    setStockBusy(true); setStockFeedback('');
+    try {
+      await jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}/stock/${encodeURIComponent(row.item_id)}/adjust`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: row.version, on_hand: onHand, safety_stock: row.safety_stock }),
+      });
+      setStockDrafts(current => { const next = { ...current }; delete next[row.item_id]; return next; });
+      await refreshStock();
+    } catch (error) {
+      setStockFeedbackType('error'); setStockFeedback(error instanceof Error ? error.message : 'Nie udało się zapisać centralnego stanu.');
+    } finally { setStockBusy(false); }
+  };
+
+  const resolveConflict = async (row: SubiektInventoryRow, winner: 'subiekt' | 'sellnexo') => {
+    if (!externalId || row.conflict_subiekt === null || row.conflict_sellnexo === null) return;
+    setStockBusy(true); setStockFeedback('');
+    try {
+      await jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}/stock/${encodeURIComponent(row.item_id)}/resolve`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: row.version, conflict_subiekt: row.conflict_subiekt, conflict_sellnexo: row.conflict_sellnexo, winner }),
+      });
+      await refreshStock();
+    } catch (error) {
+      setStockFeedbackType('error'); setStockFeedback(error instanceof Error ? error.message : 'Nie udało się rozstrzygnąć konfliktu.');
+    } finally { setStockBusy(false); }
+  };
+
+  const stockColumns: TableColumnsType<SubiektInventoryRow> = [
+    { title: 'Towar', key: 'product', render: (_, row) => <div className="flex min-w-0 flex-col"><Typography.Text strong className="truncate">{row.name}</Typography.Text><Typography.Text type="secondary">{row.sku || `ID ${row.id}`}</Typography.Text></div> },
+    { title: 'Subiekt', dataIndex: 'last_subiekt_stock', key: 'subiekt', align: 'right', width: 92 },
+    { title: 'Centralny on hand', dataIndex: 'on_hand', key: 'on_hand', width: 176, render: (_, row) => row.status === 'conflict' ? <Typography.Text>{row.on_hand}</Typography.Text> : <Space size="small"><InputNumber size="small" min={0} precision={0} value={stockDrafts[row.item_id] ?? row.on_hand} disabled={!connection?.can_manage_stock_sync || stockBusy} onChange={value => { if (typeof value === 'number') setStockDrafts(current => ({ ...current, [row.item_id]: value })); }} /><Button type="link" size="small" disabled={!connection?.can_manage_stock_sync || stockBusy || (stockDrafts[row.item_id] ?? row.on_hand) === row.on_hand} onClick={() => void saveCentralStock(row)}>Zapisz</Button></Space> },
+    { title: 'Dostępne', dataIndex: 'available', key: 'available', align: 'right', width: 86 },
+    { title: 'Status', dataIndex: 'status', key: 'status', width: 170, render: (_, row) => row.status === 'conflict' ? <Tag color="error">Konflikt</Tag> : row.status === 'pending_to_subiekt' ? <Tag color={connection?.stock_writeback_enabled ? 'warning' : 'default'}>{connection?.stock_writeback_enabled ? 'Oczekuje na PW/RW' : 'PW/RW wyłączone'}</Tag> : <Tag color="success">Zgodne</Tag> },
+    { title: 'Rozstrzygnięcie', key: 'resolution', width: 220, render: (_, row) => row.status !== 'conflict' ? null : <Space wrap><Popconfirm title={`Ustawić centralny stan na ${row.conflict_subiekt}?`} description="Zostanie użyta wartość odczytana z Subiekta." okText="Użyj Subiekta" cancelText="Anuluj" onConfirm={() => resolveConflict(row, 'subiekt')}><Button size="small" disabled={!connection?.can_manage_stock_sync || stockBusy}>Subiekt</Button></Popconfirm><Popconfirm title={`Wysłać do Subiekta stan ${row.conflict_sellnexo}?`} description="Konektor utworzy dokument PW/RW po ponownym odczycie stanu." okText="Użyj SellNexo" cancelText="Anuluj" onConfirm={() => resolveConflict(row, 'sellnexo')}><Button size="small" type="primary" disabled={!connection?.can_manage_stock_sync || stockBusy}>SellNexo</Button></Popconfirm></Space> },
+  ];
+
   const setup = <Button href="/connectors/subiekt-gt.zip">Pobierz konektor Windows (.zip)</Button>;
   const credentialText = credentials ? `ID: ${credentials.storeId}\nToken: ${credentials.token}` : '';
   const lastSync = connection?.last_received_at ? new Date(connection.last_received_at).toLocaleString('pl-PL') : 'Nie odebrano jeszcze partii danych';
 
   return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Subiekt GT — produkty, ceny i stany">
-    <Typography.Paragraph type="secondary">Konektor Windows odczytuje wybrany magazyn oraz ceny brutto w PLN. Nie zapisuje dokumentów ani zmian do Subiekta.</Typography.Paragraph>
+    <Typography.Paragraph type="secondary">Konektor Windows importuje produkty, ceny brutto i stany do SellNexo. Centralny stan można uzgadniać dokumentami PW/RW przez Sferę; nie wykonujemy bezpośrednich zapisów SQL do Subiekta.</Typography.Paragraph>
     {externalId ? <Spin spinning={busy}>
       {connection && <>
         <Descriptions size="small" column={1} items={[
@@ -159,6 +248,7 @@ function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalI
           { key: 'id', label: 'ID integracji', children: connection.store_id },
           { key: 'version', label: 'Wersja docelowa', children: connection.version },
           { key: 'sync', label: 'Ostatnia synchronizacja', children: lastSync },
+          ...(connection.last_stock_verified_at ? [{ key: 'verified', label: 'Potwierdzony stan w Subiekcie', children: new Date(connection.last_stock_verified_at).toLocaleString('pl-PL') }] : []),
           ...(connection.received !== null ? [{ key: 'received', label: 'Ostatnia odebrana partia', children: `${connection.received} produktów` }] : []),
         ]} />
         <Alert type="info" showIcon message="Token jest pokazywany tylko raz, przy tworzeniu integracji. Jeśli go utracono, usuń to połączenie i utwórz nowe." />
@@ -166,6 +256,25 @@ function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalI
           {setup}
           {connection.can_delete && <Popconfirm title="Usunąć integrację Subiekt GT?" description="Token zostanie unieważniony. Zatrzymaj harmonogram konektora przed usunięciem." okText="Usuń integrację" cancelText="Anuluj" okButtonProps={{ danger: true }} onConfirm={remove}><Button danger disabled={busy}>Usuń integrację</Button></Popconfirm>}
         </Space>
+        <section className="mt-6 flex min-w-0 flex-col gap-3" aria-label="Centralny zapas Subiekta">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <Typography.Title level={5} className="!mb-1">Centralny zapas</Typography.Title>
+              <Typography.Text type="secondary">Pierwszy odczyt z Subiekta inicjuje stan. Równoczesne zmiany zatrzymują synchronizację do ręcznego wyboru.</Typography.Text>
+            </div>
+            <Space align="center">
+              <Typography.Text>Automatyczne PW/RW</Typography.Text>
+              <Switch checked={connection.stock_writeback_enabled} disabled={!connection.can_manage_stock_sync || stockWritebackBusy} loading={stockWritebackBusy} checkedChildren="Wł." unCheckedChildren="Wył." onChange={enabled => void setWriteback(enabled)} />
+            </Space>
+          </div>
+          <Alert type={connection.stock_writeback_enabled ? 'warning' : 'info'} showIcon message={connection.stock_writeback_enabled ? 'Zapis PW/RW jest włączony po stronie SellNexo. Konektor musi mieć też zapis lokalnie włączony przez -Configure i przejść -Preview.' : 'PW/RW są wyłączone. Po sprawdzeniu podglądu możesz jawnie włączyć zapis po stronie SellNexo i konektora.'} />
+          {stockFeedback && <Alert type={stockFeedbackType} showIcon message={stockFeedback} />}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Typography.Text type="secondary">Stan centralny jest fizycznym on hand; Dostępne uwzględnia rezerwacje i próg bezpieczeństwa.</Typography.Text>
+            <Select aria-label="Filtruj stan synchronizacji" value={stockFilter} onChange={value => { setStockFilter(value); setStockPage(1); }} options={[{ value: 'all', label: 'Wszystkie pozycje' }, { value: 'pending_to_subiekt', label: 'Oczekujące na Subiekta' }, { value: 'conflict', label: 'Konflikty' }]} style={{ minWidth: 190 }} />
+          </div>
+          <Table<SubiektInventoryRow> size="small" rowKey="item_id" columns={stockColumns} dataSource={stockItems} loading={stockBusy} scroll={{ x: 940, y: 360 }} pagination={{ current: stockPage, pageSize: 50, total: stockTotal, showSizeChanger: false, onChange: page => setStockPage(page) }} locale={{ emptyText: stockFeedback ? 'Nie udało się odczytać stanów.' : 'Brak pozycji centralnych. Najpierw sprawdź -Preview, potem uruchom import bez -Preview.' }} />
+        </section>
       </>}
       {!connection && feedback && <Alert type={feedbackType} showIcon message={feedback} />}
     </Spin> : credentials ? <Result status="success" title="Integracja utworzona" subTitle={feedback} extra={<Space direction="vertical" size="middle">

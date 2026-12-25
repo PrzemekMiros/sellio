@@ -15,7 +15,8 @@ export async function databaseRequest(path: string, init: RequestInit = {}, fetc
   const response = await fetcher(`${base}/rest/v1/${path}`, { ...init, headers, redirect: 'error', signal: AbortSignal.timeout(30_000) });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    const conflicts = ['idempotency_key_conflict', 'operation_in_progress_conflict', 'ambiguous_organization', 'publication_changed'];
+    const conflicts = ['idempotency_key_conflict', 'operation_in_progress_conflict', 'ambiguous_organization', 'publication_changed',
+      'inventory_version_conflict', 'subiekt_stock_conflict_pending', 'subiekt_stock_conflict_stale', 'inventory_source_protected', 'inventory_access_denied', 'invalid_stock'];
     if (conflicts.includes(body?.message)) throw Object.assign(new Error('Operation conflict'), { code: body.message });
     throw new Error(`Magazyn Supabase: HTTP ${response.status}. Sprawdź migrację bazy i konfigurację serwera.`);
   }

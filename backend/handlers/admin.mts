@@ -1430,7 +1430,7 @@ export default async (request: Request) => {
         const ready = store.provider === 'subiekt' ? meta.platform === 'subiekt' : store.provider === 'csv' ? meta.catalog_status === 'imported' : store.provider === 'fakturownia'
           ? Boolean(meta.api_token && meta.checked_at)
           : Boolean(meta.catalog_token && ['connected', 'imported'].includes(String(meta.catalog_status)));
-        return ready ? store : null;
+        return ready ? { ...store, stock_writeback_enabled: store.provider === 'subiekt' && meta.stock_writeback_enabled === true } : null;
       });
       return json(active.filter(Boolean));
     } catch { return json({ error: 'Nie udało się potwierdzić aktywnych integracji. Spróbuj ponownie.' }, 503); }
@@ -1439,7 +1439,7 @@ export default async (request: Request) => {
     const input = await request.json().catch(() => null);
     if (typeof input?.name !== 'string' || !input.name.trim()) return json({ error: 'Podaj nazwę podmiotu i magazynu.' }, 400);
     const id = `sgt_${randomBytes(9).toString('hex')}`, token = randomBytes(32).toString('base64url'), now = new Date().toISOString();
-    const connection: Connection = { owner_id: user.id, secret_hash: hash(token), metadata: { name: input.name.trim().slice(0, 100), platform: 'subiekt', site_url: `subiekt://${id}`, version: '1.89 SP1 HF1' }, created_at: now, updated_at: now };
+    const connection: Connection = { owner_id: user.id, secret_hash: hash(token), metadata: { name: input.name.trim().slice(0, 100), platform: 'subiekt', site_url: `subiekt://${id}`, version: '1.89 SP1 HF1', stock_writeback_enabled: false }, created_at: now, updated_at: now };
     try {
       await blobs.setJSON(`store:${id}`, connection);
       try { await registerConnection(request, user.id, id, connection, 'subiekt'); }
@@ -1453,16 +1453,69 @@ export default async (request: Request) => {
     try {
       const connection = await findOwned(storeId, user.id, getMembers);
       if (!connection || connection.metadata.platform !== 'subiekt') return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
-      const sync = await blobs.get(`subiekt-sync:${storeId}`, { type: 'json' }) as { last_received_at?: unknown; received?: unknown } | null;
+      const sync = await blobs.get(`subiekt-sync:${storeId}`, { type: 'json' }) as { last_received_at?: unknown; last_stock_verified_at?: unknown; received?: unknown } | null;
       return json({
         store_id: storeId,
         name: String(connection.metadata.name || 'Subiekt GT'),
         version: String(connection.metadata.version || ''),
         can_delete: connection.owner_id === user.id || tenant.role === 'owner',
+        can_manage_stock_sync: ['owner', 'admin'].includes(String(tenant.role)),
+        stock_writeback_enabled: connection.metadata.stock_writeback_enabled === true,
         last_received_at: typeof sync?.last_received_at === 'string' ? sync.last_received_at : null,
+        last_stock_verified_at: typeof sync?.last_stock_verified_at === 'string' ? sync.last_stock_verified_at : null,
         received: sync && typeof sync.received === 'number' && Number.isSafeInteger(sync.received) && sync.received >= 0 ? sync.received : null,
       });
     } catch { return json({ error: 'Nie udało się odczytać statusu integracji Subiekt GT.' }, 503); }
+  }
+  if (request.method === 'PATCH' && subiektStoreMatch) {
+    if (!['owner', 'admin'].includes(String(tenant.role))) return json({ error: 'Tylko administrator może włączać zapis PW/RW.' }, 403);
+    const input = await request.json().catch(() => null);
+    if (typeof input?.stock_writeback_enabled !== 'boolean') return json({ error: 'Wymagana jest wartość stock_writeback_enabled.' }, 400);
+    const storeId = subiektStoreMatch[1];
+    try {
+      const owned = await findOwned(storeId, user.id, getMembers);
+      if (!owned || owned.metadata.platform !== 'subiekt') return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
+      const stored = await blobs.getWithMetadata(`store:${storeId}`);
+      const connection = stored?.data as Connection | null;
+      if (!stored || !connection || connection.metadata.platform !== 'subiekt' || !connection.owner_id) return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
+      const updated: Connection = { ...connection, metadata: { ...connection.metadata, stock_writeback_enabled: input.stock_writeback_enabled }, updated_at: new Date().toISOString() };
+      const result = await blobs.setJSON(`store:${storeId}`, updated, { onlyIfMatch: stored.etag });
+      if (!result.modified) return json({ error: 'Konfiguracja zmieniła się równocześnie. Odśwież status integracji.' }, 409);
+      return json({ stock_writeback_enabled: input.stock_writeback_enabled });
+    } catch { return json({ error: 'Nie udało się zmienić ustawienia zapisu PW/RW.' }, 503); }
+  }
+  const subiektStockMatch = url.pathname.match(/^\/v1\/admin\/subiekt\/stores\/([\w-]+)\/stock$/);
+  if (request.method === 'GET' && subiektStockMatch) {
+    const connection = await findOwned(subiektStockMatch[1], user.id, getMembers);
+    if (!connection || connection.metadata.platform !== 'subiekt') return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
+    const limit = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0), status = url.searchParams.get('status');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || (status && !['synced', 'pending_to_subiekt', 'conflict'].includes(status))) return json({ error: 'Nieprawidłowa strona centralnego zapasu.' }, 400);
+    try {
+      const response = await databaseRequest('rpc/list_subiekt_inventory', { method: 'POST', body: JSON.stringify({ p_user: user.id, p_store_id: subiektStockMatch[1], p_limit: limit, p_offset: offset, p_status: status }) });
+      return json(await response.json());
+    } catch { return json({ error: 'Nie udało się odczytać centralnego zapasu. Sprawdź migrację Subiekta.' }, 503); }
+  }
+  const subiektStockAction = url.pathname.match(/^\/v1\/admin\/subiekt\/stores\/([\w-]+)\/stock\/([0-9a-f-]{36})\/(adjust|resolve)$/);
+  if (request.method === 'POST' && subiektStockAction) {
+    if (!['owner', 'admin'].includes(String(tenant.role))) return json({ error: 'Tylko administrator może zmieniać centralny zapas.' }, 403);
+    const connection = await findOwned(subiektStockAction[1], user.id, getMembers);
+    if (!connection || connection.metadata.platform !== 'subiekt') return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
+    const input = await request.json().catch(() => null);
+    try {
+      const resolve = subiektStockAction[3] === 'resolve';
+      const path = resolve ? 'rpc/resolve_subiekt_inventory_conflict' : 'rpc/adjust_subiekt_inventory';
+      const payload = resolve
+        ? { p_user: user.id, p_item: subiektStockAction[2], p_expected_version: input?.version, p_expected_subiekt: input?.conflict_subiekt, p_expected_sellnexo: input?.conflict_sellnexo, p_winner: input?.winner }
+        : { p_user: user.id, p_item: subiektStockAction[2], p_expected_version: input?.version, p_quantity: input?.on_hand, p_safety: input?.safety_stock };
+      const response = await databaseRequest(path, { method: 'POST', body: JSON.stringify(payload) });
+      return json(await response.json());
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (['inventory_version_conflict', 'subiekt_stock_conflict_pending', 'subiekt_stock_conflict_stale'].includes(String(code))) return json({ error: 'Stan zmienił się od ostatniego odczytu. Odśwież pozycję.' }, 409);
+      if (code === 'inventory_access_denied') return json({ error: 'Brak uprawnień do centralnego zapasu.' }, 403);
+      if (code === 'invalid_stock') return json({ error: 'Stan i próg bezpieczeństwa muszą być nieujemnymi liczbami całkowitymi.' }, 422);
+      return json({ error: 'Nie udało się zapisać decyzji centralnego zapasu.' }, 503);
+    }
   }
   if (request.method === 'POST' && url.pathname === '/v1/admin/wordpress/stores') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
@@ -1586,13 +1639,28 @@ export default async (request: Request) => {
         return product && overrideIds.has(id) ? [`${overridePrefix}${id}`] : [];
       });
       const overrideRecords = await blobs.getMany(overrideKeys);
+      const centralStocks = new Map<string, { on_hand: number; reserved: number; safety_stock: number; available: number }>();
+      if (current.metadata.platform === 'subiekt') {
+        const productIds = pageKeys.map(entry => String(productRecords.get(entry.key)?.id ?? entry.key.slice(productPrefix.length))).filter(id => /^\d{1,12}$/.test(id));
+        for (let offset = 0; offset < productIds.length; offset += 100) {
+          const refs = productIds.slice(offset, offset + 100).map(id => `subiekt:${productsMatch[1]}:${id}`);
+          const query = new URLSearchParams({ source_kind: 'eq.external', source_ref: `in.(${refs.map(ref => `"${ref}"`).join(',')})`, select: 'source_ref,on_hand,reserved,safety_stock,available' });
+          const inventoryResponse = await databaseRequest(`inventory_items?${query}`);
+          const inventoryRows = await inventoryResponse.json() as Array<{ source_ref: string; on_hand: number; reserved: number; safety_stock: number; available: number }>;
+          for (const row of inventoryRows) {
+            const productId = row.source_ref.slice(`subiekt:${productsMatch[1]}:`.length);
+            if (/^\d{1,12}$/.test(productId)) centralStocks.set(productId, { on_hand: Number(row.on_hand), reserved: Number(row.reserved), safety_stock: Number(row.safety_stock), available: Number(row.available) });
+          }
+        }
+      }
       const products = pageKeys.map(entry => {
         const product = productRecords.get(entry.key) as Record<string, unknown> | undefined;
         if (!product) return null;
         const productId = String(product.id ?? entry.key.slice(productPrefix.length));
-        if (!overrideIds.has(productId)) return product;
-        const overrides = overrideRecords.get(`${overridePrefix}${productId}`) as Record<string, unknown> | undefined;
-        return overrides ? { ...product, ...overrides, ...(current.metadata.platform === 'prestashop' ? { stock_quantity: product.stock_quantity, stock_status: product.stock_status } : {}) } : product;
+        const overrides = overrideIds.has(productId) ? overrideRecords.get(`${overridePrefix}${productId}`) as Record<string, unknown> | undefined : undefined;
+        const merged = overrides ? { ...product, ...overrides, ...(current.metadata.platform === 'prestashop' ? { stock_quantity: product.stock_quantity, stock_status: product.stock_status } : {}) } : product;
+        const central = current.metadata.platform === 'subiekt' ? centralStocks.get(productId) : undefined;
+        return central ? { ...merged, stock_quantity: central.on_hand, stock_status: central.on_hand > 0 ? 'instock' : 'outofstock', central_inventory: central } : merged;
       }).filter((product): product is Record<string, unknown> => product !== null);
       products.sort((left, right) => String(left?.name ?? '').localeCompare(String(right?.name ?? ''), 'pl'));
       return json({ products, total: keys.length, store: current.metadata.name });

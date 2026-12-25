@@ -99,8 +99,8 @@ const groups: { title: string; ending: string; kicker: string; items: Provider[]
   summary::-webkit-details-marker { display:none; }
   .provider { gap:12px; font-size:18px; font-weight:600; letter-spacing:-.4px; }
   .brand { width:clamp(88px, 9vw, 118px); flex:none; height:59px; border-radius:13px; justify-content:center; display:flex; align-items:center; }
-  .brand img { width:80%; height:38px; object-fit:contain; }
-  .brand img[src$="ebay-logo.svg"] { width:58%; }
+  .brand img { width:90%; height:46px; object-fit:contain; }
+  .brand img[src$="ebay-logo.svg"] { width:72%; }
   .instruction { display:table; margin-top:4px; padding:3px 8px; border-radius:6px; font-size:12px; letter-spacing:0; text-decoration:none; color:color-mix(in srgb,var(--accent) 70%,var(--ink)); background:color-mix(in srgb,var(--accent) 8%,var(--paper)); }
   .instruction:hover { text-decoration:underline; }
   b { font-size:clamp(14px,1.3vw,19px); letter-spacing:-.8px; }
@@ -111,7 +111,7 @@ const groups: { title: string; ending: string; kicker: string; items: Provider[]
   [data-brand=Furgonetka], [data-brand="Subiekt GT"] { color:var(--info); }
   small { display:table; margin-top:4px; padding:3px 8px; font-size:12px; font-weight:500; color:var(--muted); background:color-mix(in srgb,var(--ink) 5%,var(--paper)); border-radius:6px; letter-spacing:0; }
   .arrow { margin-left:auto; color:var(--accent); font-size:20px; }
-  .scope { justify-content:space-between; margin-top:13px; height:62px; border-top:1px solid var(--border); font-size:16px; font-weight:600; color:var(--muted); }
+  .scope { justify-content:space-between; margin-top:13px; height:62px; border-top:0; font-size:16px; font-weight:600; color:var(--muted); }
   .scope::after { content:''; width:8px; height:8px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translate(-5px,-2px) rotate(45deg); }
   details[open] .scope::after { transform:translate(-5px,2px) rotate(225deg); }
   details[open] .arrow { transform:rotate(90deg); }
