@@ -28,6 +28,7 @@ import AllegroTemplates from './AllegroTemplatesApp';
 import AllegroDirectory from "./allegro/AllegroDirectory.astro";
 import ActivityHistory from './ActivityHistory';
 import JobsCenter from './JobsCenter';
+import Shipments from './Shipments.tsx';
 import PackingApp from './packing/PackingApp';
 import PackingStyles from './packing/PackingStyles.astro';
 import JobsCenterStyles from './JobsCenterStyles.astro';
@@ -51,6 +52,7 @@ const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
 {orderSection && <OrderOfficePage section={orderSection} demo={panelDemo} />}
 {toolPage && <OrderToolsPage view={toolPage} demo={panelDemo} />}
+{module.slug === 'przesylki' && <Shipments demo={panelDemo} client:load />}
 {module.slug === 'pakowanie' && <><PackingStyles demo={panelDemo} /><PackingApp demo={panelDemo} client:load /></>}
 {module.slug === 'zadania' && <><JobsCenterStyles /><JobsCenter client:load /></>}
 

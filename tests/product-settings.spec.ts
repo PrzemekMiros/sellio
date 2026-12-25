@@ -38,7 +38,9 @@ test("Katalog, magazyn, grupa cenowa, pole i tag w danych produktu", async ({
       .first()
       .click();
     await page.getByText("Dane katalogowe", { exact: true }).click();
+    await expect(dialog).toHaveClass(/ant-modal\b/);
     await expect(dialog).toContainText("Outlet");
+    await expect(dialog.locator(".ant-modal-footer")).toContainText("Zapisz dane katalogowe");
   };
   await open();
   await button("Zapisz dane katalogowe").click();
@@ -59,6 +61,11 @@ test("Katalog, magazyn, grupa cenowa, pole i tag w danych produktu", async ({
   await expect(dialog.getByLabel("Lokalizacja").last()).toHaveValue("A-5");
   await expect(dialog.getByLabel("Hurt (PLN)")).toHaveValue("25,70");
   await expect(dialog).toContainText("Wyprzedaż");
+  await page.setViewportSize({ width: 390, height: 680 });
+  await expect(dialog.getByRole("button", { name: "Anuluj" })).toBeInViewport();
+  await expect(button("Zapisz dane katalogowe")).toBeInViewport();
+  await button("Anuluj").click();
+  await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 test("Archiwum i walidacja nazwy na telefonie", async ({ page }) => {

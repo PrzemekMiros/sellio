@@ -34,6 +34,7 @@ completedModuleSlugs.add('allegro/powiazania');
 completedModuleSlugs.add('analityka');
 completedModuleSlugs.add('zadania');
 completedModuleSlugs.add('pakowanie');
+completedModuleSlugs.add('przesylki');
 completedModuleSlugs.add('ustawienia/dane-konta');
 completedModuleSlugs.add('ustawienia/design-system');
 
@@ -74,6 +75,7 @@ export const navigation: NavigationItem[] = [
     ['Ustawienia', 'ustawienia', 'Konfiguracja obsługi zamówień.'],
   ]),
   link('Pakowanie', 'pakowanie', 'box', 'Pakowanie zamówień.'),
+  link('Przesyłki', 'przesylki', 'truck', 'Wycena, nadawanie i śledzenie przesyłek.'),
   submenu('Produkty', 'produkty', 'box', [
     ['Lista produktów', 'lista', 'Katalog produktów, SKU, warianty i zdjęcia.'],
     ['Kontrola magazynu', 'kontrola-magazynu', 'Dostępność produktów, dostawy i kontrola stanów magazynowych.'],

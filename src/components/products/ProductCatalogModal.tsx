@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   Alert,
   Button,
-  Drawer,
+  Modal,
   Form,
   Input,
   InputNumber,
@@ -22,7 +22,7 @@ import { ruleIssue } from "../../lib/product-automations";
 import type { CatalogProduct } from "../../lib/products-table-store";
 import { useProductSettings } from "./useProductSettings";
 
-export default function ProductCatalogDrawer({
+export default function ProductCatalogModal({
   product,
   close,
 }: {
@@ -35,15 +35,45 @@ export default function ProductCatalogDrawer({
   });
   const { data, busy, error, save, reload } = useProductSettings("?" + params);
   const [toast, holder] = message.useMessage();
+  const [open, setOpen] = useState(true);
+  const [selection, selectCatalog] = useState<string>();
+  const catalogId = selection ?? data?.values?.catalog ?? data?.settings.defaultId;
+  const catalog = data?.settings.entries.find(
+    (entry) => entry.kind === "catalog" && entry.id === catalogId && !entry.archived,
+  );
+  const cancel = () => {
+    if (!busy) setOpen(false);
+  };
   return (
-    <Drawer
-      open
-      width={640}
+    <Modal
+      open={open}
+      centered
+      width={720}
       title="Dane katalogowe"
       maskClosable={false}
-      onClose={() => {
-        if (!busy) close();
+      closable={!busy}
+      keyboard={!busy}
+      onCancel={cancel}
+      afterClose={close}
+      classNames={{
+        content: "flex max-h-[calc(100dvh-3rem)] flex-col max-sm:p-0!",
+        header: "shrink-0",
+        body: "min-h-0 overflow-y-auto",
+        footer: "shrink-0",
       }}
+      footer={
+        <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+          <Button disabled={busy} onClick={cancel}>
+            {data?.canManage ? "Anuluj" : "Zamknij"}
+          </Button>
+          {data?.canManage && (
+            <Button type="primary" htmlType="submit" form="product-catalog-form"
+              disabled={!catalog || busy} loading={busy}>
+              Zapisz dane katalogowe
+            </Button>
+          )}
+        </div>
+      }
       loading={!data && !error}
     >
       {holder}
@@ -58,13 +88,15 @@ export default function ProductCatalogDrawer({
             showIcon
             type="error"
             message={error}
-            action={<Button onClick={reload}>Odśwież</Button>}
+            action={<Button onClick={() => { selectCatalog(undefined); reload(); }}>Odśwież</Button>}
           />
         )}
         {data && (
           <CatalogForm
             key={data.itemVersion}
             snapshot={data}
+            catalog={catalog}
+            setCatalogId={selectCatalog}
             busy={busy}
             submit={async (values, manual) => {
               if (await save({ values, manual }))
@@ -86,17 +118,21 @@ export default function ProductCatalogDrawer({
           </details>
         )}
       </div>
-    </Drawer>
+    </Modal>
   );
 }
 
 const option = (e: Entry) => ({ label: e.name, value: e.id });
 function CatalogForm({
   snapshot,
+  catalog,
+  setCatalogId,
   busy,
   submit,
 }: {
   snapshot: Snapshot;
+  catalog?: Entry;
+  setCatalogId: (id: string) => void;
   busy: boolean;
   submit: (value: Values, manual?: string) => void;
 }) {
@@ -104,11 +140,8 @@ function CatalogForm({
   const catalogs = settings.entries.filter(
     (e) => e.kind === "catalog" && !e.archived,
   );
-  const [catalogId, setCatalogId] = useState(
-    values?.catalog || settings.defaultId,
-  );
+  const catalogId = catalog?.id ?? values?.catalog ?? settings.defaultId;
   const [form] = Form.useForm();
-  const catalog = catalogs.find((e) => e.id === catalogId);
   const entries = catalog
     ? settings.entries.filter((e) => linked(catalog, e))
     : [];
@@ -169,6 +202,8 @@ function CatalogForm({
   }
   return (
     <Form
+      id="product-catalog-form"
+      scrollToFirstError
       form={form}
       layout="vertical"
       disabled={busy || !canManage}
@@ -314,16 +349,6 @@ function CatalogForm({
             />
           )}
         </div>
-      )}
-      {canManage && (
-        <Button
-          type="primary"
-          htmlType="submit"
-          disabled={!catalog || busy}
-          loading={busy}
-        >
-          Zapisz dane katalogowe
-        </Button>
       )}
     </Form>
   );
