@@ -110,3 +110,31 @@ test("Ograniczenie katalogu do wybranej grupy cenowej", async ({ page }) => {
   await expect(dialog.getByLabel("Cena podstawowa (PLN)")).toBeVisible();
   await expect(dialog.getByLabel("Stan (szt.)")).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) {
+  test(`Ustawienia produktów zachowują układ pierwszej klatki przy ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let resume!: () => void;
+    const ready = new Promise<void>((resolve) => { resume = resolve; });
+    await page.route(/\/ProductSettings\.tsx(?:\?|$)/, async (route) => {
+      await ready;
+      await route.continue();
+    });
+    const table = page.locator(".ant-card table").first();
+    const layout = () => table.evaluate((el) => ({
+      height: Math.round(el.getBoundingClientRect().height),
+      columns: Array.from(el.querySelectorAll("th"), (cell) => cell.offsetWidth),
+    }));
+    try {
+      await page.goto("/admin/produkty/ustawienia", { waitUntil: "commit" });
+      await expect(table.locator(".ant-table-placeholder")).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const first = await layout();
+      resume();
+      await expect(table.locator(".ant-table-row")).toBeVisible();
+      await expect.poll(layout).toEqual(first);
+    } finally {
+      resume();
+    }
+  });
+}

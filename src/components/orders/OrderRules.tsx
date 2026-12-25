@@ -20,6 +20,7 @@ import {
   DeleteOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
+import SlackRuleChannel from "../SlackRuleChannel";
 import { events, matchesRule, type Rule } from "../../lib/order-tools";
 import type { Order } from "../../lib/order-office";
 import { dialogProps, type ToolProps } from "./tool-props";
@@ -80,7 +81,7 @@ export default function OrderRules({
     }
   }
   const summary = (r: Rule) =>
-    [name(r.target), r.tag && "#" + r.tag].filter(Boolean).join(" · ");
+    [name(r.target), r.tag && "#" + r.tag, r.slack && "Slack #" + r.slack.name].filter(Boolean).join(" · ");
   const conditions = (r: Rule) =>
     [
       r.provider && channels.find((x) => x.value === r.provider)?.label,
@@ -394,6 +395,9 @@ export default function OrderRules({
                 onChange={(e) => patch({ tag: e.target.value })}
               />
             </label>
+            <div className="sm:col-span-2 min-w-0">
+              <SlackRuleChannel value={edit.slack} onChange={(slack) => patch({ slack })} />
+            </div>
             <Checkbox
               checked={edit.stop}
               onChange={(e) => patch({ stop: e.target.checked })}

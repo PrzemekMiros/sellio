@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
-const fields = ['catalog_token', 'api_token', 'webhook'];
+const fields = ['catalog_token', 'api_token', 'webhook', 'slack_bot_token'];
 const protectedRecord = (key: string) => key.startsWith('store:') || key.startsWith('slack:');
 function key() {
   const value = Buffer.from(process.env.SELLIO_INTEGRATION_ENCRYPTION_KEY || '', 'base64');

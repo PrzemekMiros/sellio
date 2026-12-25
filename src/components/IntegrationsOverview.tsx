@@ -1,5 +1,4 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
-import { createPortal } from 'react-dom';
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { PlusOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
@@ -52,17 +51,15 @@ function ProviderTag({ label, logo }: { label: string; logo?: string }) {
   return <Tag className="!m-0 inline-flex min-h-10 items-center whitespace-nowrap !px-3 !py-1.5 !text-base font-medium" bordered><Space align="center" size="small">{logo && <img src={logo} alt="" width={24} height={24} className="h-6 w-6 object-contain" />}<span>{label}</span></Space></Tag>;
 }
 
-function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, token, onQuery, onChoose, onClose }: { open: boolean; visible: Integration[]; query: string; feedback: string; visualTokens: React.CSSProperties; token: any; onQuery: (value: string) => void; onChoose: (item: Integration) => void; onClose: () => void }) {
+function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, token, onQuery, onChoose, onClose, afterClose }: { open: boolean; visible: Integration[]; query: string; feedback: string; visualTokens: React.CSSProperties; token: any; onQuery: (value: string) => void; onChoose: (item: Integration) => void; onClose: () => void; afterClose: () => void }) {
   useEffect(() => {
     if (!open) return;
-    const legacy = document.querySelectorAll('#integration-picker.integration-picker');
-    legacy.forEach(element => element.setAttribute('id', 'integration-picker-legacy'));
     const modal = document.querySelector('.integration-picker-modal-wrap .ant-modal');
     modal?.setAttribute('id', 'integration-picker');
     modal?.setAttribute('aria-label', 'Wybierz system do połączenia');
   }, [open]);
 
-  return <Modal open={open} onCancel={onClose} footer={null} closable={false} title={<span className="integration-picker-accessible-title">Wybierz system do połączenia</span>} modalRender={node => isValidElement(node) ? cloneElement(node as React.ReactElement<{ id?: string }>, { id: 'integration-picker' }) : node} width={1040} wrapClassName="integration-picker-modal-wrap" className="integration-picker-modal" destroyOnHidden>
+  return <Modal open={open} afterClose={afterClose} onCancel={onClose} footer={null} closable={false} title={<span className="integration-picker-accessible-title">Wybierz system do połączenia</span>} modalRender={node => isValidElement(node) ? cloneElement(node as React.ReactElement<{ id?: string }>, { id: 'integration-picker' }) : node} width={1040} wrapClassName="integration-picker-modal-wrap" className="integration-picker-modal" destroyOnHidden>
     <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
       <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title-ant" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={onClose}>×</Button></header>
       <label className="integration-picker-search"><SearchOutlined /><Input className="!items-center" type="search" autoFocus allowClear value={query} onChange={event => onQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
@@ -77,6 +74,7 @@ function IntegrationsOverviewContent() {
   const [slack, setSlack] = useState<SlackStatus>();
   const [slackOutcome, setSlackOutcome] = useState<string>();
   const [slackOpen, setSlackOpen] = useState(false);
+  const [pendingIntegration, setPendingIntegration] = useState<string>();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -152,7 +150,7 @@ function IntegrationsOverviewContent() {
   const visible = integrations.filter(item => `${item.name} ${item.type}`.toLocaleLowerCase('pl').includes(query.trim().toLocaleLowerCase('pl')));
   const choose = (item: Integration) => {
     if (item.id === 'slack' && !slack) { setFeedback(loading ? 'Trwa pobieranie ustawień.' : 'Odśwież ustawienia integracji.'); return; }
-    if (item.ready) { setPickerOpen(false); setQuery(''); openDialog(item.id); }
+    if (item.ready) { setPendingIntegration(item.id); setPickerOpen(false); }
     else setFeedback(`${item.name} będzie dostępna wkrótce.`);
   };
   const emptyMessage = loading ? 'Sprawdzanie aktywnych integracji…' : errors.length ? 'Nie udało się potwierdzić wszystkich połączeń.' : 'Brak aktywnych integracji. Kliknij „Dodaj integrację”, aby połączyć pierwszy system.';
@@ -179,15 +177,13 @@ function IntegrationsOverviewContent() {
       <Table<Row> rowKey="key" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: emptyMessage }} components={{ body: { wrapper: (props: HTMLAttributes<HTMLTableSectionElement>) => <tbody {...props} data-current-integrations /> } }} />
     </Card>
     {slackOpen && slack && <SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} />}
-    <IntegrationPickerModal open={pickerOpen} visible={visible} query={query} feedback={feedback} visualTokens={visualTokens} token={token} onQuery={setQuery} onChoose={choose} onClose={() => { setPickerOpen(false); setQuery(''); }} />
-    {pickerOpen && createPortal(<div id="integration-picker" role="dialog" aria-modal="true" aria-labelledby="integration-picker-title" className="integration-picker" onKeyDown={event => { if (event.key === 'Escape') setPickerOpen(false); }} style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: 0, padding: token.paddingLG, background: token.colorBgMask, border: 0, boxShadow: 'none', width: '100vw', maxWidth: 'none', maxHeight: 'none', color: token.colorText }}>
-      <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, width: 'min(1040px, 100%)', maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
-      <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={() => setPickerOpen(false)}>×</Button></header>
-      <label className="integration-picker-search"><SearchOutlined /><Input className="!items-center" type="search" autoFocus allowClear value={query} onChange={event => setQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
-      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => choose(item)} style={lightCardTokens}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy grid gap-[var(--space-1)] pt-3.25 pr-3.25 pb-1.25 pl-3.25"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
-      {feedback && <p className="integration-picker-feedback" role="status">{feedback}</p>}
-      </div>
-    </div>, document.body)}
+    <IntegrationPickerModal open={pickerOpen} visible={visible} query={query} feedback={feedback} visualTokens={visualTokens} token={token} onQuery={setQuery} onChoose={choose} onClose={() => setPickerOpen(false)}
+      afterClose={() => {
+        setQuery('');
+        if (pendingIntegration) openDialog(pendingIntegration);
+        setPendingIntegration(undefined);
+      }} />
+
   </div>;
 }
 

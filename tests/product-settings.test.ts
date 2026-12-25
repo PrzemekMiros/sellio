@@ -239,3 +239,16 @@ test("tags and custom fields survive reload, do not retrigger, and preserve hidd
   assert.deepEqual(next.values?.runs?.[0].names, ["Uzupełnij"]);
   assert.deepEqual(next.values?.tags, ["low", "hidden"]);
 });
+
+test("product notification uses only the matched rule's Slack channel", () => {
+  const pending: import("../src/lib/slack-events.ts").SlackDispatch[] = [];
+  const snapshot = { settings: initialSettings, canManage: true, version: "1" };
+  const slack = { team: "T123", id: "C111", name: "magazyn" };
+  const rule = { id: "test", name: "Stan", catalog: base.catalog, group: "", enabled: true,
+    event: "stock" as const, conditions: [], actions: [], stop: false, slack };
+  const configured = updateSnapshot(snapshot, { ...snapshot, rules: [rule] }, false, pending);
+  assert.equal(pending.length, 0);
+  const updated = updateSnapshot(configured, { ...configured, values: base }, true, pending);
+  updateSnapshot(updated, { ...updated, values: base }, true, pending);
+  assert.deepEqual(pending.map(item => item.channel), [slack]);
+});

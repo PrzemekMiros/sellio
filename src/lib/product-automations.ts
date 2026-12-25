@@ -1,4 +1,5 @@
 import type { Entry, Settings, Values } from "./product-settings.ts";
+import { parseSlackChannel, type SlackChannel, type SlackDispatch } from "./slack-events.ts";
 
 export const events = {
   first: "Pierwszy zapis danych katalogowych",
@@ -37,6 +38,7 @@ export type Step = {
   source?: string;
 };
 export type Rule = {
+  slack?: SlackChannel;
   id: string;
   name: string;
   group: string;
@@ -166,7 +168,7 @@ export function parseRules(rules: Rule[], settings: Settings): Rule[] {
       typeof r.stop !== "boolean" ||
       !Array.isArray(r.conditions) ||
       !Array.isArray(r.actions) ||
-      !r.actions.length ||
+      (!r.actions.length && !r.slack) ||
       r.actions.length > 10 ||
       r.conditions.length > 10
     )
@@ -192,7 +194,9 @@ export function parseRules(rules: Rule[], settings: Settings): Rule[] {
         ...(arithmetic(s.op) ? { source: s.source } : {}),
       };
     };
+    const slack = parseSlackChannel(r.slack);
     const rule = {
+      ...(slack ? { slack } : {}),
       id: r.id,
       name: r.name.trim(),
       group: r.group.trim(),
@@ -252,6 +256,7 @@ export function evaluate(
   submitted: Values,
   previous?: Values,
   manual?: string,
+  pending?: SlackDispatch[],
 ) {
   const next = structuredClone(submitted);
   const entries = targets(settings, next.catalog);
@@ -311,6 +316,7 @@ export function evaluate(
         next.fields[target] = price / 100;
       }
     }
+    if (r.slack) pending?.push({ channel: r.slack, rule: r.name, subject: "Produkt" });
     names.push(r.name);
     if (r.stop) break;
   }

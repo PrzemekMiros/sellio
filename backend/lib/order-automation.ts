@@ -5,6 +5,8 @@ import {
   type SourceOrder,
   type Office,
 } from "../../src/lib/order-office.ts";
+import { sendRuleNotifications } from "./slack.ts";
+import type { SlackDispatch } from "../../src/lib/slack-events.ts";
 import { applyRules } from "../../src/lib/order-tools.ts";
 
 export async function automateOrders(
@@ -20,16 +22,19 @@ export async function automateOrders(
     const saved = await db.getWithMetadata(key);
     const office: Office | undefined = saved?.data;
     if (!saved || !office?.tools) return;
+    const pending: SlackDispatch[] = [];
     const next = applyRules(
       office,
       source.map((o) => normalize(o, provider, store)),
       "created",
       "system",
       new Date().toISOString(),
+      "",
+      pending,
     );
     if (next === office) return;
     const result = await db.setJSON(key, next, { onlyIfMatch: saved.etag });
-    if (result.modified) return;
+    if (result.modified) return sendRuleNotifications(org, pending);
   }
   throw Error("Order automation version conflict");
 }

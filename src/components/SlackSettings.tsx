@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Select, Typography } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, Modal, Popconfirm, Select, Tag, Typography } from 'antd';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import { activeSlackEvents, slackEvents, slackTestText, slackWebhook, type SlackEvent, type SlackStatus } from '../lib/slack-events';
 
@@ -28,18 +28,19 @@ export default function SlackSettings({ status, update, close, outcome }: {
   status: SlackStatus; update: (value: SlackStatus) => void; close: () => void;
 }) {
   const demo = isLocalPreview();
+  const [open, setOpen] = useState(true);
   const [manual, setManual] = useState(false);
   const [form] = Form.useForm<Values>();
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'info'; message: string }>();
-  async function connect() {
+  async function connect(channels = !!status.channelAccess) {
     if (busy) return;
     setBusy('connect');
     setNotice(undefined);
     try {
       const response = await authenticatedFetch('/v1/admin/integrations/slack/connect', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ events: form.getFieldValue('events') ?? [] }), signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ events: form.getFieldValue('events') ?? [], ...(channels ? { channels } : {}) }), signal: AbortSignal.timeout(20000),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || 'Nie udało się rozpocząć połączenia.');
@@ -55,7 +56,7 @@ export default function SlackSettings({ status, update, close, outcome }: {
     try {
       const result = await slackRequest(method, values);
       update(result);
-      if (method === 'DELETE') return close();
+      if (method === 'DELETE') return setOpen(false);
       if (method === 'POST') {
         setNotice(demo ? { type: 'info', message: slackTestText } : { type: 'success', message: 'Slack potwierdził przyjęcie wiadomości testowej.' });
       } else {
@@ -66,10 +67,33 @@ export default function SlackSettings({ status, update, close, outcome }: {
     } catch (e) { setNotice({ type: 'error', message: (e as Error).message }); }
     finally { setBusy(''); }
   }
-  return <Modal open title="Slack · Powiadomienia" centered width={580} onCancel={close} footer={null} closable={!busy} maskClosable={!busy} keyboard={!busy}
-    classNames={{ body: 'max-h-[75dvh] overflow-y-auto px-1' }}>
-    {status.connected ? <Alert className="!mb-4" type="success" showIcon message={status.channel ? [status.team, status.channel].filter(Boolean).join(' · ') : 'Zapisano webhook Slacka'} />
-      : <Typography.Paragraph type="secondary">{demo ? 'Wybierz przykładowy kanał powiadomień.' : 'Zaloguj się do Slacka, wybierz kanał i zatwierdź dostęp.'}</Typography.Paragraph>}
+  const canSave = status.canManage && (demo || status.connected || manual);
+  const actions = canSave && <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+    {status.connected && <>
+      <Popconfirm title="Odłączyć Slack od firmy?" okText="Odłącz" cancelText="Anuluj" onConfirm={() => run('DELETE')}>
+        <Button type="text" danger className="sm:!mr-auto" disabled={!!busy} loading={busy === 'DELETE'}>Odłącz Slack</Button>
+      </Popconfirm>
+      <Button disabled={!!busy} loading={busy === 'POST'} onClick={() => run('POST')}>
+        {demo ? 'Podgląd testu' : 'Wyślij test'}
+      </Button>
+    </>}
+    <Button type="primary" disabled={!!busy} loading={busy === 'PUT'} onClick={() => form.submit()}>Zapisz ustawienia</Button>
+  </div>;
+
+  return <Modal open={open} afterClose={close} onCancel={() => setOpen(false)} centered width={580}
+    title={<div className="flex items-center gap-3 pr-6">
+      <img src="/brands/slack-logo.svg" alt="" width={24} height={24} />
+      <span>Slack · Powiadomienia</span>
+    </div>}
+    footer={actions || null} closable={!busy} maskClosable={!busy} keyboard={!busy}
+    classNames={{ content: '!p-0 flex flex-col max-h-[calc(100dvh-64px)]', body: 'min-h-0 overflow-y-auto', footer: '!mt-0' }}>
+    {status.connected ? <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-solid border-[var(--border)] p-3">
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <Tag color="success" bordered={false}>Połączono</Tag>
+        <Typography.Text strong className="break-all">{status.channel ? [status.team, status.channel].filter(Boolean).join(' · ') : 'Zapisano webhook Slacka'}</Typography.Text>
+      </div>
+      {!demo && status.canManage && !manual && <Button disabled={!!busy} loading={busy === 'connect'} onClick={() => connect()}>Zmień kanał</Button>}
+    </div> : <Typography.Paragraph type="secondary">{demo ? 'Wybierz przykładowy kanał powiadomień.' : 'Zaloguj się do Slacka, wybierz kanał i zatwierdź dostęp.'}</Typography.Paragraph>}
     {outcome === 'cancelled' && <Alert className="!mb-4" type="info" message="Anulowano łączenie ze Slackiem." />}
     {outcome === 'failed' && <Alert className="!mb-4" type="error" message="Nie udało się połączyć ze Slackiem. Spróbuj ponownie." />}
     {demo && <Alert showIcon type="info" className="!mb-4" message="Demo zapisuje wybór lokalnie. Podgląd nie wysyła wiadomości do Slacka." />}
@@ -78,31 +102,23 @@ export default function SlackSettings({ status, update, close, outcome }: {
       onFinish={values => run('PUT', values)}>
       {demo && <Form.Item name="channel" label="Kanał Slack"><Select options={['#sprzedaż', '#magazyn', '#obsługa-klienta'].map(value => ({ value, label: value }))} /></Form.Item>}
       {!demo && status.canManage && <>
-        {!manual && <Button className="!mb-2" type={status.connected ? 'default' : 'primary'} block
-          icon={<img src="/brands/slack-logo.svg" alt="" width={20} height={20} />} loading={busy === 'connect'} onClick={connect}>
-          {status.connected ? 'Zmień kanał w Slacku' : 'Połącz'}
-        </Button>}
-        <Button type="link" className="!mb-2 !px-0" onClick={() => { setNotice(undefined); form.resetFields(['webhook']); setManual(!manual); }}>
+        {!status.connected && !manual && <Button aria-label="Połącz" className="!mb-2" type="primary" block loading={busy === 'connect'} onClick={() => connect()}>Połącz</Button>}
+        {status.connected && !manual && (status.channelAccess
+          ? <Typography.Paragraph type="secondary">Kanał dla każdej reguły wybierzesz w automatycznych akcjach zamówień i produktów.</Typography.Paragraph>
+          : <Button block className="!mb-2" onClick={() => connect(true)} loading={busy === 'connect'}>Włącz wybór kanałów w regułach</Button>)}
+        <Button aria-expanded={manual} type="link" className="!mb-2 !px-0" onClick={() => { setNotice(undefined); form.resetFields(['webhook']); setManual(!manual); }}>
           {manual ? 'Ukryj konfigurację ręczną' : 'Użyj webhooka ręcznie'}
         </Button>
       </>}
+      {manual && status.channelAccess && <Alert type="warning" showIcon className="!mb-3" message="Zapisanie nowego webhooka wyłączy wysyłkę do kanałów wybranych w regułach." />}
       {!demo && manual && <Form.Item preserve={false} name="webhook" label="Adres Incoming Webhook" extra={<Typography.Link href="https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/" target="_blank" rel="noopener noreferrer">Jak utworzyć webhook dla kanału Slack?</Typography.Link>}
         rules={[{ required: !status.connected, message: 'Wprowadź adres webhooka.' }, { pattern: slackWebhook, message: 'Sprawdź adres webhooka Slacka.' }]}>
         <Input.Password autoComplete="new-password" maxLength={512} placeholder={status.connected ? 'Pozostaw puste, aby zachować zapisany adres' : 'https://hooks.slack.com/services/…'} />
       </Form.Item>}
       {notice && <Alert showIcon className="!mb-4" {...notice} />}
-      <Form.Item name="events" label="Powiadomienia" extra="Możesz połączyć Slack teraz, a powiadomienia włączyć później.">
+      <Form.Item name="events" className="!mb-0" label={<strong>Powiadomienia</strong>} extra={status.connected ? 'Odznacz wszystkie opcje, aby wstrzymać alerty z Centrum zadań.' : 'Powiadomienia możesz włączyć później.'}>
         <Checkbox.Group className="!flex !flex-col gap-3" options={Object.entries(slackEvents).map(([value, label]) => ({ value, label }))} />
       </Form.Item>
-      {status.canManage && <Flex wrap gap="small">
-        {(demo || status.connected || manual) && <Button type="primary" htmlType="submit" loading={busy === 'PUT'}>Zapisz ustawienia</Button>}
-        {status.connected && <>
-          <Button loading={busy === 'POST'} onClick={() => run('POST')}>{demo ? 'Podgląd testu' : 'Wyślij test na zapisany kanał'}</Button>
-          <Popconfirm title="Odłączyć Slack od firmy?" okText="Odłącz" cancelText="Anuluj" onConfirm={() => run('DELETE')}>
-            <Button danger loading={busy === 'DELETE'}>Odłącz Slack</Button>
-          </Popconfirm>
-        </>}
-      </Flex>}
     </Form>
   </Modal>;
 }

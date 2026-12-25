@@ -266,9 +266,10 @@ export function simulate(
   input: Values,
   previous?: Values,
   manual?: string,
+  pending?: import('./slack-events.ts').SlackDispatch[],
 ) {
   const submitted = parseValues(input, settings, previous);
-  const { next, names } = evaluate(settings, submitted, previous, manual);
+  const { next, names } = evaluate(settings, submitted, previous, manual, pending);
   const visible = new Set(
     settings.entries
       .filter(
@@ -293,6 +294,7 @@ export function updateSnapshot(
   snapshot: Snapshot,
   input: Snapshot & { rules?: Rule[]; manual?: string },
   product: boolean,
+  pending?: import('./slack-events.ts').SlackDispatch[],
 ) {
   check(snapshot.canManage, "Brak uprawnień do zapisu.");
   check(
@@ -307,6 +309,7 @@ export function updateSnapshot(
       input.values,
       snapshot.values,
       input.manual,
+      pending,
     );
     const runs = snapshot.values?.runs || [];
     if (names.length || runs.length)

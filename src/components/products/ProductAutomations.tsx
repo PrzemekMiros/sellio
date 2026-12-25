@@ -27,6 +27,7 @@ import {
 } from "@ant-design/icons";
 import AdminAntProvider from "../ui/AdminAntProvider";
 import { DirectoryTable } from "../allegro/DirectoryTable";
+import SlackRuleChannel from "../SlackRuleChannel";
 import { useProductSettings } from "./useProductSettings";
 import type { Entry, Settings } from "../../lib/product-settings";
 import {
@@ -230,7 +231,7 @@ function Editor({
   const available = targets(settings, r.catalog);
   const editing = settings.rules?.some((e) => e.id === r.id);
   const issue = ruleIssue(r, settings);
-  const blocked = !!issue || !r.name.trim() || !r.actions.length;
+  const blocked = !!issue || !r.name.trim() || (!r.actions.length && !r.slack);
   const compound = r.actions.some(
     (a) => arithmetic(a.op) && a.target === a.source,
   );
@@ -364,6 +365,7 @@ function Editor({
               </div>
             );
           })}
+          <SlackRuleChannel value={r.slack} onChange={(slack) => set({ ...r, slack })} />
           {compound && (
             <Alert
               showIcon
@@ -600,6 +602,7 @@ function Panel({ demo, base }: { demo: boolean; base: string }) {
               title: "Działania",
               render: (_, r) => (
                 <div className="grid gap-1">
+                  {r.slack && <span>Slack #{r.slack.name}</span>}
                   {r.actions.map((s, i) => (
                     <span key={i}>{describe(s, settings!)}</span>
                   ))}

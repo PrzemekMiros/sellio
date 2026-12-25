@@ -2352,6 +2352,9 @@ body.home-site :is(.landing-header, main) a:is(.button, .secondary-button, .sf-p
     @apply min-h-14 px-[27px] py-3 text-[length:16px];
   }
 }
+body.home-site .hero-actions a.button:not(:hover, :focus-visible) {
+  @apply bg-accent text-ink;
+}
 body.home-site :is(.sellio-result-actions .button, .sf-primary) > span[aria-hidden] {
   @apply hidden;
 }

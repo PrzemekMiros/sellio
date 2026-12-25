@@ -26,6 +26,7 @@ import {
 import AdminAntProvider from "../ui/AdminAntProvider";
 import {
   kinds,
+  initialSettings,
   formats,
   linked,
   type Entry,
@@ -47,6 +48,8 @@ const descriptions: Record<Kind, string> = {
 };
 const allKinds = Object.keys(kinds) as Kind[];
 const option = (e: Entry) => ({ label: e.name, value: e.id });
+const catalogSummary = "Wszystkie aktywne ustawienia";
+
 function summary(row: Entry, entries: Entry[]) {
   switch (row.kind) {
     case "catalog":
@@ -55,7 +58,7 @@ function summary(row: Entry, entries: Entry[]) {
             .filter((e) => linked(row, e))
             .map((e) => e.name)
             .join(", ") || "Bez przypisanych ustawień"
-        : "Wszystkie aktywne ustawienia";
+        : catalogSummary;
     case "price":
       return row.currency;
     case "warehouse":
@@ -362,7 +365,14 @@ function Panel({ demo, productsUrl }: Props) {
             dataSource={rows}
             pagination={{ hideOnSinglePage: true, defaultPageSize: 10 }}
             locale={{
-              emptyText: !data ? null : (
+              emptyText: !data ? (
+                // Match the first catalog row, including its wrapped summary on narrow screens.
+                <div aria-hidden="true" className="invisible grid w-[calc(50%-16px)] gap-1">
+                  <strong>{initialSettings.entries[0].name}</strong>
+                  <span className="h-[1lh]" />
+                  <span className="lg:hidden">{catalogSummary}</span>
+                </div>
+              ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={
@@ -378,6 +388,7 @@ function Panel({ demo, productsUrl }: Props) {
             columns={[
               {
                 title: "Nazwa",
+                className: "max-lg:w-1/2 transition-none!",
                 sorter: (a, b) => a.name.localeCompare(b.name, "pl"),
                 render: (_, row) => (
                   <div className="grid justify-items-start gap-1">
@@ -391,11 +402,12 @@ function Panel({ demo, productsUrl }: Props) {
               },
               {
                 title: "Szczegóły",
-                responsive: ["lg"],
+                className: "hidden! lg:table-cell!",
                 render: (_, row) => summary(row, entries),
               },
               {
                 title: "Akcje",
+                className: "max-lg:w-1/2 transition-none!",
                 render: (_, row) => (
                   <div className="flex flex-wrap gap-2">
                     {archived ? (

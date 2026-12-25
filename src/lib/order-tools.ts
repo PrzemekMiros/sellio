@@ -1,3 +1,4 @@
+import { parseSlackChannel, type SlackChannel, type SlackDispatch } from "./slack-events.ts";
 import type { Office, Order } from "./order-office.ts";
 
 export const toolPages = {
@@ -51,6 +52,7 @@ export type Rule = {
   product: string;
   shipping: string;
   paid: boolean;
+  slack?: SlackChannel;
   target: string;
   tag: string;
   stop: boolean;
@@ -194,6 +196,7 @@ export function applyRules(
   actor: string,
   now: string,
   manualId = "",
+  pending?: SlackDispatch[],
 ): Office {
   const t = old.tools ?? defaultTools();
   if (
@@ -248,6 +251,10 @@ export function applyRules(
         tags[key] = [...new Set([...(tags[key] ?? []), r.tag])];
         actions.push("#" + r.tag);
       }
+      if (r.slack) {
+        actions.push("Slack #" + r.slack.name);
+        pending?.push({ channel: r.slack, rule: r.name, subject: "Zamówienie " + o.number });
+      }
       runs.unshift({
         id: crypto.randomUUID(),
         date: now,
@@ -274,6 +281,7 @@ export function updateTools(
   orders: Order[],
   actor: string,
   now: string,
+  pending?: SlackDispatch[],
 ): Office {
   const t = old.tools ?? defaultTools();
   const valid = (id: string) =>
@@ -325,7 +333,8 @@ export function updateTools(
           /^[A-Z]{3}$/.test(r.currency),
       );
       const tag = text(r.tag, 40);
-      ensure(r.target || tag, "Wybierz status docelowy lub wpisz tag.");
+      const slack = parseSlackChannel(r.slack);
+      ensure(r.target || tag || slack, "Wybierz status, tag lub kanał Slack.");
       const rule: Rule = {
         id: prev?.id ?? crypto.randomUUID(),
         enabled: r.enabled,
@@ -340,6 +349,7 @@ export function updateTools(
         paid: r.paid,
         shipping: text(r.shipping),
         tag,
+        ...(slack ? { slack } : {}),
         target: r.target,
         stop: r.stop,
         since: prev?.enabled && prev.event === r.event ? prev.since : now,
@@ -408,7 +418,7 @@ export function updateTools(
         selected.every((o) => matchesRule(r, o, old.assigned[o.key] || "")),
         "Warunki się zmieniły. Odśwież podgląd.",
       );
-      return applyRules(old, selected, "manual", actor, now, c.id);
+      return applyRules(old, selected, "manual", actor, now, c.id, pending);
     }
     default:
       throw Error("Nieznana operacja.");

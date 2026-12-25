@@ -307,6 +307,7 @@ export function changeOffice(
   orders: Order[],
   actor: string,
   now = new Date().toISOString(),
+  pending?: import("./slack-events.ts").SlackDispatch[],
 ): Office {
   const byKey = new Map(orders.map((o) => [o.key, o]));
   check(
@@ -335,7 +336,7 @@ export function changeOffice(
     case "moveRule":
     case "execute":
     case "preferences":
-      return updateTools(old, c, orders, actor, now);
+      return updateTools(old, c, orders, actor, now, pending);
     case "invoice":
     case "return": {
       const o = byKey.get(c.order)!;
@@ -590,6 +591,8 @@ export function changeOffice(
         "status",
         actor,
         now,
+        "",
+        pending,
       );
     }
     default:

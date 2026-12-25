@@ -23,6 +23,8 @@ import { loadAllegroSettings } from '../lib/allegro-settings.ts';
 import { allegroDirectory } from '../lib/allegro-directories.ts';
 import { listAllegroOrders, normalizeAllegroOrder } from '../lib/allegro-orders.ts';
 import { packingResponse } from '../lib/packing.ts';
+import type { SlackDispatch } from '../../src/lib/slack-events.ts';
+import { sendRuleNotifications, verifySlackChannels } from '../lib/slack.ts';
 import { changeOffice, commandSections, sections, emptyOffice, normalize, refs, type Command, type Office, type Order, type SourceOrder } from '../../src/lib/order-office.ts';
 import { emptyBook, updateBook, type Book } from '../../src/lib/warehouse.ts';
 import { jobRPC, listJobs, publicJob, type Job } from '../lib/jobs.ts';
@@ -367,6 +369,7 @@ export default async (request: Request) => {
       if(raw.length>150000) return json({error:'Za dużo danych.'},413);
       const conflict=()=>json({error:'Dane zmieniły się. Odśwież widok przed zapisem.'},409);
       let next:Office;
+      const pending: SlackDispatch[] = [];
       try {
         const {command,version:expected}:{command:Command;version:string}=JSON.parse(raw);
         if(commandSections[command.action]!==section)return json({error:'Nieprawidłowa operacja.'},400);
@@ -396,10 +399,17 @@ export default async (request: Request) => {
             for(const row of found.values())if(row)orders.push(normalize(row as SourceOrder,provider,store));
           }
         }
-        next=changeOffice(office,command,orders,user.id);
+        next=changeOffice(office,command,orders,user.id,undefined,pending);
+        if (command.action === 'rule' && command.rule.slack) {
+          const previous = office.tools?.rules.find(r => r.id === command.rule.id);
+          if (!previous?.enabled || JSON.stringify(previous.slack) !== JSON.stringify(command.rule.slack))
+            await verifySlackChannels(tenant.organization_id, [command.rule.slack]);
+        }
       }catch(e){return json({error:e instanceof Error&&e.constructor===Error?e.message:'Sprawdź dane zamówienia.'},400)}
       const result=await draftBlobs.setJSON(key,next,version?{onlyIfMatch:version}:{onlyIfNew:true});
-      return result.modified?json({...next,canManage,version:result.etag}):conflict();
+      if (!result.modified) return conflict();
+      await sendRuleNotifications(tenant.organization_id, pending);
+      return json({...next,canManage,version:result.etag});
     }catch{return json({error:'Nie udało się potwierdzić operacji. Odśwież widok.'},503)}
   }
   if (url.pathname === '/v1/admin/catalog/warehouse') {
@@ -444,11 +454,25 @@ export default async (request: Request) => {
       const body=await request.text();
       if(body.length>1000000) return json({error:'Dane są zbyt duże.'},413);
       let next:Snapshot;
-      try {next=updateSnapshot(snapshot,JSON.parse(body),!!itemKey);}
+      const pending: SlackDispatch[] = [];
+      try {
+        const input = JSON.parse(body);
+        next = updateSnapshot(snapshot, input, !!itemKey, pending);
+        if (!itemKey && input.rules) {
+          const changed = (next.settings.rules ?? []).flatMap(rule => {
+            const old = snapshot.settings.rules?.find(r => r.id === rule.id);
+            return rule.slack && ((!old?.enabled && rule.enabled) || JSON.stringify(rule.slack) !== JSON.stringify(old?.slack)) ? [rule.slack] : [];
+          });
+          await verifySlackChannels(tenant.organization_id, changed);
+        }
+      }
       catch(error){return json({error:error instanceof Error && error.constructor===Error ? error.message : 'Nieprawidłowe dane.'},400);}
       const version=itemKey ? snapshot.itemVersion : snapshot.version;
       const saved=await draftBlobs.setJSON(itemKey||key,itemKey ? next.values : next.settings,version ? {onlyIfMatch:version} : {onlyIfNew:true});
       if(!saved.modified) return json({error:'Dane zostały zmienione. Odśwież widok przed zapisem.'},409);
+      if (itemKey) await sendRuleNotifications(tenant.organization_id, pending.map(item => ({
+        ...item, subject: 'Produkt ' + product,
+      })));
       return json({...next,[itemKey?'itemVersion':'version']:saved.etag});
     } catch { return json({error:'Nie udało się odczytać lub zapisać ustawień produktów.'},503); }
   }

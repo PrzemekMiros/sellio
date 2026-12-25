@@ -15,7 +15,11 @@
     ],
     "scopes": {
       "bot": [
-        "incoming-webhook"
+        "incoming-webhook",
+        "channels:read",
+        "groups:read",
+        "chat:write",
+        "chat:write.public"
       ]
     }
   }

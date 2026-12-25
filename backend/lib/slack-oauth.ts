@@ -4,6 +4,7 @@ import { getStore } from './app-store.ts';
 import { databaseRequest } from './database-store.ts';
 import { activeSlackEvents, slackEvents, slackWebhook, type SlackEvent } from '../../src/lib/slack-events.ts';
 
+const channelScopes = ['channels:read', 'groups:read', 'chat:write', 'chat:write.public'];
 const cookieName = '__Host-sellnexo-slack';
 const callbackUrl = () => appOrigin() + '/api/slack/callback';
 const cookie = (value: string) => `${cookieName}=${value}; Path=/; Max-Age=${value ? 600 : 0}; Secure; HttpOnly; SameSite=Lax`;
@@ -23,11 +24,11 @@ export async function beginSlack(request: Request, org: string, user: string, ro
     const current = await db.getWithMetadata('slack:' + org);
     const state = randomBytes(32).toString('hex');
     const saved = await db.setJSON('slack-oauth:' + user, {
-      org, state, events: [...new Set<SlackEvent>(input.events)], expires: Date.now() + 600000,
+      org, state, channels: input.channels === true, events: [...new Set<SlackEvent>(input.events)], expires: Date.now() + 600000,
       version: current?.etag ?? null,
     });
     if (!saved.modified) throw new Error();
-    const params = new URLSearchParams({ client_id: process.env.SLACK_CLIENT_ID!, scope: 'incoming-webhook', redirect_uri: callbackUrl(), state });
+    const params = new URLSearchParams({ client_id: process.env.SLACK_CLIENT_ID!, scope: input.channels === true ? ['incoming-webhook', ...channelScopes].join(',') : 'incoming-webhook', redirect_uri: callbackUrl(), state });
     return Response.json({ url: 'https://slack.com/oauth/v2/authorize?' + params }, {
       headers: { 'Set-Cookie': cookie(user + '.' + state), 'Cache-Control': 'no-store' },
     });
@@ -67,8 +68,13 @@ export async function slackCallback(request: Request) {
     const data = await response.json();
     const hook = data.incoming_webhook;
     if (data.ok !== true || typeof hook?.url !== 'string' || !slackWebhook.test(hook.url)) return finish('failed');
+    const enhanced = pending.data.channels === true;
+    if (enhanced && (typeof data.access_token !== 'string' || !data.access_token ||
+        !/^T[A-Z0-9]{2,30}$/.test(data.team?.id || '') ||
+        !channelScopes.every(scope => String(data.scope || '').split(',').includes(scope)))) return finish('failed');
     const saved = await db.setJSON('slack:' + org, {
-      metadata: { webhook: hook.url }, events: activeSlackEvents(events), team: String(data.team?.name || '').slice(0, 100),
+      ...(enhanced ? { teamId: data.team.id } : {}),
+      metadata: { webhook: hook.url, ...(enhanced ? { slack_bot_token: data.access_token } : {}) }, events: activeSlackEvents(events), team: String(data.team?.name || '').slice(0, 100),
       channel: String(hook.channel || '').slice(0, 100),
     }, version ? { onlyIfMatch: version } : { onlyIfNew: true });
     return finish(saved.modified ? 'connected' : 'failed');

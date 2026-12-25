@@ -126,3 +126,20 @@ test("exports retain column order, combine identical SKUs and escape spreadsheet
     }),
   );
 });
+
+test("Slack-only order rules route independently and skip duplicate imports", () => {
+  const pending: import("../src/lib/slack-events.ts").SlackDispatch[] = [];
+  let office = configured;
+  for (const id of ["C123", "C456"]) {
+    office = run(office, { action: "rule", rule: {
+      ...rule, tag: "", target: "", name: id, stop: false,
+      slack: { id, team: "T123", name: id.toLowerCase() },
+    } });
+  }
+  const first = applyRules(office, [order, order], "created", "system", now, "", pending);
+  applyRules(first, [order], "created", "system", now, "", pending);
+  assert.deepEqual(pending.map(item => item.channel.id), ["C123", "C456"]);
+  assert.throws(() => run(office, { action: "rule", rule: {
+    ...rule, slack: { team: "T123", id: "D123", name: "dm" },
+  } }));
+});
