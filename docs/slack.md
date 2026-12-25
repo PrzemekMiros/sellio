@@ -1,6 +1,6 @@
 # Powiadomienia Slack
 
-Otwórz **Ustawienia → Integracje → Dodaj integrację → Slack**. Opcjonalnie wybierz zdarzenia i kliknij **Połącz ze Slackiem**. W Slacku wybierz przestrzeń roboczą i kanał, a następnie zatwierdź dostęp. Po powrocie do panelu sprawdź nazwę kanału. Każda firma ma jeden kanał. Połączenie i zmianę kanału może wykonać właściciel lub administrator firmy.
+Otwórz **Ustawienia → Integracje → Dodaj integrację → Slack**. Opcjonalnie wybierz zdarzenia i kliknij **Połącz**. W razie potrzeby zaloguj się do Slacka. Następnie wybierz przestrzeń roboczą i kanał, a następnie zatwierdź dostęp. Po powrocie do panelu sprawdź nazwę kanału. Każda firma ma jeden kanał. Połączenie i zmianę kanału może wykonać właściciel lub administrator firmy.
 
 ## Jednorazowe przygotowanie aplikacji przez operatora Sellnexo
 

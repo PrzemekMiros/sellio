@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-test('admin validates Slack, clears the secret and sends only on explicit test', async ({ page }) => {
+async function openSlack(page: Page, oauthReady = true) {
   const user = { id: 'fixture-user', email: 'fixture@example.com', aud: 'authenticated', user_metadata: {} };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
@@ -13,6 +13,7 @@ test('admin validates Slack, clears the secret and sends only on explicit test',
     if (url.hostname === 'sellio-test.supabase.co') return route.fulfill({ json: url.pathname === '/auth/v1/user' ? user : [] });
     if (url.hostname === 'slack.com') return route.fulfill({ status: 302, headers: { location: 'http://localhost:4326/admin/integracje?slack=connected' } });
     if (url.pathname === '/v1/admin/integrations/slack/connect') {
+      if (!oauthReady) return route.fulfill({ status: 503, json: { error: 'Administrator serwera musi skonfigurować aplikację Slack.' } });
       events = req.postDataJSON().events;
       return route.fulfill({ json: { url: 'https://slack.com/oauth/v2/authorize?state=fixture' } });
     }
@@ -23,7 +24,7 @@ test('admin validates Slack, clears the secret and sends only on explicit test',
         events = req.postDataJSON().events;
       }
       if (req.method() === 'POST') tests++;
-      return route.fulfill({ json: { oauthReady: true, canManage: true, connected: !!events, events: events ?? [] } });
+      return route.fulfill({ json: { oauthReady, canManage: true, connected: !!events, events: events ?? [] } });
     }
     if (url.pathname.startsWith('/v1/admin/')) return route.fulfill({ json: [] });
     return route.continue();
@@ -31,7 +32,31 @@ test('admin validates Slack, clears the secret and sends only on explicit test',
   await page.goto('/admin/integracje');
   await page.getByRole('button', { name: /Dodaj integrację/ }).click();
   await page.locator('[data-integration-choice=slack]:visible').first().click();
-  await expect(page.getByRole('button', { name: 'Połącz ze Slackiem' })).toBeVisible();
+  const connect = page.getByRole('dialog').getByRole('button', { name: 'Połącz', exact: true });
+  await expect(connect).toBeVisible();
+  return { connect, fixture, testCount: () => tests };
+}
+
+test('Połącz opens Slack authorization directly without a webhook or notifications', async ({ page }) => {
+  const { connect } = await openSlack(page);
+  const request = page.waitForRequest('**/v1/admin/integrations/slack/connect');
+  const redirect = page.waitForRequest('https://slack.com/oauth/v2/authorize?state=fixture');
+  await connect.click();
+  expect((await request).postDataJSON()).toEqual({ events: [] });
+  await redirect;
+  await expect(page.getByRole('dialog').getByText('Zapisano webhook Slacka')).toBeVisible();
+});
+
+test('missing OAuth configuration leaves a manual fallback', async ({ page }) => {
+  const { connect } = await openSlack(page, false);
+  await connect.click();
+  await expect(page.getByText('Administrator serwera musi skonfigurować aplikację Slack.')).toBeVisible();
+  await expect(connect).toBeEnabled();
+  await expect(page.getByText('Użyj webhooka ręcznie')).toBeVisible();
+});
+
+test('admin validates Slack, clears the secret and sends only on explicit test', async ({ page }) => {
+  const { fixture, testCount } = await openSlack(page);
   await expect(page.locator('#slack_webhook')).toHaveCount(0);
   await page.getByText('Użyj webhooka ręcznie').click();
   const field = page.getByLabel('Adres Incoming Webhook');
@@ -44,11 +69,11 @@ test('admin validates Slack, clears the secret and sends only on explicit test',
   await page.getByText('Użyj webhooka ręcznie').click();
   await expect(field).toHaveValue('');
   await page.getByText('Ukryj konfigurację ręczną').click();
-  expect(tests).toBe(0);
+  expect(testCount()).toBe(0);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(fixture);
   await page.getByText('Wyślij test na zapisany kanał').click();
   await expect(page.getByText(/Slack potwierdził/)).toBeVisible();
-  expect(tests).toBe(1);
+  expect(testCount()).toBe(1);
   await expect(page.getByRole('button', { name: 'Zmień kanał w Slacku' })).toBeVisible();
   const redirect = page.waitForRequest('https://slack.com/oauth/v2/authorize?state=fixture');
   await page.getByRole('button', { name: 'Zmień kanał w Slacku' }).click();

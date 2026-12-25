@@ -2336,6 +2336,25 @@ h1, h2, h3, h4, h5, h6 {
 .sellio-bar-accent span { @apply bg-accent; }
 .sellio-saving { @apply block mt-4.5 text-success text-[length:17px]; }
 .sellio-result-actions .button { @apply min-h-10.5 py-0 px-5 rounded-[22px] bg-accent text-paper; }
+
+body.home-site :is(.landing-header, main) a:is(.button, .secondary-button, .sf-primary) {
+  --cta-color: #d52d0b;
+  @apply justify-center rounded-full border border-accent bg-paper text-center font-medium shadow-none;
+  color: var(--cta-color);
+  transition: background-color .18s, color .18s, border-color .18s;
+  &:hover, &:focus-visible {
+    @apply text-paper;
+    background-color: var(--cta-color);
+    border-color: var(--cta-color);
+    transform: none;
+  }
+  @media (min-width: 901px) {
+    @apply min-h-14 px-[27px] py-3 text-[length:16px];
+  }
+}
+body.home-site :is(.sellio-result-actions .button, .sf-primary) > span[aria-hidden] {
+  @apply hidden;
+}
 .sellio-result-actions > a:last-child { @apply text-muted text-[length:12px] font-[650]; }
 .sellio-pricing-note { @apply my-4.5 mx-0 text-muted text-[length:12px] text-center; }
 .sellio-pricing-note span { @apply mr-2 text-success text-[length:16px]; }

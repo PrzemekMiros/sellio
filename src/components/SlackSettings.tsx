@@ -34,13 +34,12 @@ export default function SlackSettings({ status, update, close, outcome }: {
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'info'; message: string }>();
   async function connect() {
     if (busy) return;
-    const values = await form.validateFields(['events']).catch(() => null);
-    if (!values) return;
     setBusy('connect');
+    setNotice(undefined);
     try {
       const response = await authenticatedFetch('/v1/admin/integrations/slack/connect', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ events: values.events }), signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ events: form.getFieldValue('events') ?? [] }), signal: AbortSignal.timeout(20000),
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || 'Nie udało się rozpocząć połączenia.');
@@ -70,7 +69,7 @@ export default function SlackSettings({ status, update, close, outcome }: {
   return <Modal open title="Slack · Powiadomienia" centered width={580} onCancel={close} footer={null} closable={!busy} maskClosable={!busy} keyboard={!busy}
     classNames={{ body: 'max-h-[75dvh] overflow-y-auto px-1' }}>
     {status.connected ? <Alert className="!mb-4" type="success" showIcon message={status.channel ? [status.team, status.channel].filter(Boolean).join(' · ') : 'Zapisano webhook Slacka'} />
-      : <Typography.Paragraph type="secondary">{demo ? 'Wybierz przykładowy kanał powiadomień.' : 'W Slacku wskaż kanał i zatwierdź dostęp.'}</Typography.Paragraph>}
+      : <Typography.Paragraph type="secondary">{demo ? 'Wybierz przykładowy kanał powiadomień.' : 'Zaloguj się do Slacka, wybierz kanał i zatwierdź dostęp.'}</Typography.Paragraph>}
     {outcome === 'cancelled' && <Alert className="!mb-4" type="info" message="Anulowano łączenie ze Slackiem." />}
     {outcome === 'failed' && <Alert className="!mb-4" type="error" message="Nie udało się połączyć ze Slackiem. Spróbuj ponownie." />}
     {demo && <Alert showIcon type="info" className="!mb-4" message="Demo zapisuje wybór lokalnie. Podgląd nie wysyła wiadomości do Slacka." />}
@@ -79,12 +78,11 @@ export default function SlackSettings({ status, update, close, outcome }: {
       onFinish={values => run('PUT', values)}>
       {demo && <Form.Item name="channel" label="Kanał Slack"><Select options={['#sprzedaż', '#magazyn', '#obsługa-klienta'].map(value => ({ value, label: value }))} /></Form.Item>}
       {!demo && status.canManage && <>
-        {!status.oauthReady && !status.connected && <Alert className="!mb-3" showIcon type="info" message="Połączenie jednym kliknięciem wymaga konfiguracji aplikacji Slack na serwerze. Możesz użyć webhooka." />}
-        {status.oauthReady && !manual && <Button className="!mb-4" type={status.connected ? 'default' : 'primary'} block
+        {!manual && <Button className="!mb-2" type={status.connected ? 'default' : 'primary'} block
           icon={<img src="/brands/slack-logo.svg" alt="" width={20} height={20} />} loading={busy === 'connect'} onClick={connect}>
-          {status.connected ? 'Zmień kanał w Slacku' : 'Połącz ze Slackiem'}
+          {status.connected ? 'Zmień kanał w Slacku' : 'Połącz'}
         </Button>}
-        <Button type="link" className="!mb-2 !px-0" onClick={() => { form.resetFields(['webhook']); setManual(!manual); }}>
+        <Button type="link" className="!mb-2 !px-0" onClick={() => { setNotice(undefined); form.resetFields(['webhook']); setManual(!manual); }}>
           {manual ? 'Ukryj konfigurację ręczną' : 'Użyj webhooka ręcznie'}
         </Button>
       </>}
@@ -92,10 +90,10 @@ export default function SlackSettings({ status, update, close, outcome }: {
         rules={[{ required: !status.connected, message: 'Wprowadź adres webhooka.' }, { pattern: slackWebhook, message: 'Sprawdź adres webhooka Slacka.' }]}>
         <Input.Password autoComplete="new-password" maxLength={512} placeholder={status.connected ? 'Pozostaw puste, aby zachować zapisany adres' : 'https://hooks.slack.com/services/…'} />
       </Form.Item>}
+      {notice && <Alert showIcon className="!mb-4" {...notice} />}
       <Form.Item name="events" label="Powiadomienia" extra="Możesz połączyć Slack teraz, a powiadomienia włączyć później.">
         <Checkbox.Group className="!flex !flex-col gap-3" options={Object.entries(slackEvents).map(([value, label]) => ({ value, label }))} />
       </Form.Item>
-      {notice && <Alert showIcon className="!mb-4" {...notice} />}
       {status.canManage && <Flex wrap gap="small">
         {(demo || status.connected || manual) && <Button type="primary" htmlType="submit" loading={busy === 'PUT'}>Zapisz ustawienia</Button>}
         {status.connected && <>
