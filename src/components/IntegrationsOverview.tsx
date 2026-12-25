@@ -32,7 +32,7 @@ const lightCardTokens = {
 
 const integrations: Integration[] = [
   { id: 'subiekt', name: 'Subiekt GT', type: 'Magazyn InsERT GT 1.89', mark: 'GT', ready: true },
-  { id: 'csv', name: 'Produkty bez sklepu', type: 'Import pliku CSV', mark: 'CSV', ready: true },
+  { id: 'csv', name: 'Produkty bez sklepu', type: 'Import pliku CSV', logo: '/brands/csv.svg', ready: true },
   { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep WordPress', logo: '/brands/woocommerce.svg', ready: true },
   { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', logo: '/brands/prestashop.svg', ready: true },
   { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
@@ -144,7 +144,7 @@ function IntegrationsOverviewContent() {
     if (slack?.connected) next.push({ key: 'slack', type: 'Slack', typeClass: 'slack-type', logo: '/brands/slack-logo.svg', name: slack.channel ? [slack.team, slack.channel].filter(Boolean).join(' · ') : 'Powiadomienia Slack', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' });
     stores.forEach(store => {
       const meta = store.provider === 'subiekt' ? ['Subiekt GT', 'GT', 'csv-type'] : store.provider === 'csv' ? ['Produkty bez sklepu', 'CSV', 'csv-type'] : store.provider === 'fakturownia' ? ['Fakturownia', 'F', 'fakturownia-type'] : store.provider === 'prestashop' ? ['PrestaShop', 'PS', 'prestashop-type'] : ['WooCommerce', 'WOO', 'woo-type'];
-      const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce.svg', prestashop: '/brands/prestashop.svg', fakturownia: '/brands/fakturownia.png' };
+      const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce.svg', prestashop: '/brands/prestashop.svg', fakturownia: '/brands/fakturownia.png', csv: '/brands/csv.svg' };
       next.push({ key: store.id, type: meta[0], typeClass: meta[2], mark: meta[1], logo: logos[store.provider], name: store.name, read: store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany'], write: store.provider === 'subiekt' ? ['Brak'] : store.provider === 'csv' ? ['Brak - import CSV'] : store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy'], configure: store.provider, externalId: store.external_id });
     });
     return next;

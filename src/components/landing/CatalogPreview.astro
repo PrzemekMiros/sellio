@@ -11,7 +11,7 @@ const products = [
 ---
 <div class="catalog-demo" data-catalog-demo>
   <aside class="catalog-sidebar" aria-label="Podgląd nawigacji panelu">
-    <div class="catalog-logo"><b>s</b>sellnexo<span>.</span></div>
+    <div class="catalog-logo"><img src="/logo-sellnexo-light.png" alt="Sellnexo" width="120" height="29" class="block h-auto" /></div>
     {[{name:'Strona główna',icon:'dashboard'}, {name:'Wiadomości',icon:'inbox'}, {name:'Zamówienia',icon:'bag'}, {name:'Pakowanie',icon:'box'}, {name:'Przesyłki',icon:'truck'}].map(item => <div class="catalog-nav"><Icon name={item.icon} size={17} />{item.name}</div>)}
     <div class="catalog-nav active"><Icon name="box" size={17} />Produkty<span class="catalog-nav-arrow">⌃</span></div>
     <div class="catalog-subnav"><span class="active">Lista produktów</span><span>Kontrola magazynu</span><span>Automatyczne akcje</span><span>Import/Eksport</span><span>Ustawienia</span></div>

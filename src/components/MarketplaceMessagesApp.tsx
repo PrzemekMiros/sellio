@@ -76,7 +76,7 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
         <span className={`${logoClass} !grid place-items-center text-[color:color-mix(in_srgb,var(--success)_80%,var(--ink))]`} aria-hidden="true"><MailOutlined className="!m-0 !text-[16px]" /></span>}
       <span className={`marketplace-tab-name ${messageLayout['marketplace-tab-name']}`}>{name}</span>
       <Tooltip title={hint ?? (count === null ? 'Licznik dostępny po ustaleniu statusu odpowiedzi rozmów tego kanału.' : 'Wszystkie rozmowy wymagające odpowiedzi w tym kanale.')}>
-        <Badge color={logo ? undefined : mailGreen} showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} />
+        <Badge color={logo ? undefined : mailGreen} showZero count={count ?? '—'} overflowCount={Number.MAX_SAFE_INTEGER} title="" />
       </Tooltip>
     </span>;
   };
