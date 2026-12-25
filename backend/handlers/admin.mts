@@ -1427,7 +1427,7 @@ export default async (request: Request) => {
         const meta = connection.metadata;
         const platform = meta.platform || 'woocommerce';
         if (platform !== store.provider) return null;
-        const ready = store.provider === 'csv' ? meta.catalog_status === 'imported' : store.provider === 'fakturownia'
+        const ready = store.provider === 'subiekt' ? meta.platform === 'subiekt' : store.provider === 'csv' ? meta.catalog_status === 'imported' : store.provider === 'fakturownia'
           ? Boolean(meta.api_token && meta.checked_at)
           : Boolean(meta.catalog_token && ['connected', 'imported'].includes(String(meta.catalog_status)));
         return ready ? store : null;
@@ -1441,10 +1441,28 @@ export default async (request: Request) => {
     const id = `sgt_${randomBytes(9).toString('hex')}`, token = randomBytes(32).toString('base64url'), now = new Date().toISOString();
     const connection: Connection = { owner_id: user.id, secret_hash: hash(token), metadata: { name: input.name.trim().slice(0, 100), platform: 'subiekt', site_url: `subiekt://${id}`, version: '1.89 SP1 HF1' }, created_at: now, updated_at: now };
     try {
-      await registerConnection(request, user.id, id, connection, 'subiekt');
       await blobs.setJSON(`store:${id}`, connection);
+      try { await registerConnection(request, user.id, id, connection, 'subiekt'); }
+      catch (error) { await blobs.delete(`store:${id}`); throw error; }
       return json({ store_id: id, api_token: token }, 201);
     } catch { return json({ error: 'Nie udało się utworzyć integracji. Sprawdź migrację 20261211180000_subiekt_provider.sql i połączenie z bazą.' }, 503); }
+  }
+  const subiektStoreMatch = url.pathname.match(/^\/v1\/admin\/subiekt\/stores\/([\w-]+)$/);
+  if (request.method === 'GET' && subiektStoreMatch) {
+    const storeId = subiektStoreMatch[1];
+    try {
+      const connection = await findOwned(storeId, user.id, getMembers);
+      if (!connection || connection.metadata.platform !== 'subiekt') return json({ error: 'Nie znaleziono integracji Subiekt GT.' }, 404);
+      const sync = await blobs.get(`subiekt-sync:${storeId}`, { type: 'json' }) as { last_received_at?: unknown; received?: unknown } | null;
+      return json({
+        store_id: storeId,
+        name: String(connection.metadata.name || 'Subiekt GT'),
+        version: String(connection.metadata.version || ''),
+        can_delete: connection.owner_id === user.id || tenant.role === 'owner',
+        last_received_at: typeof sync?.last_received_at === 'string' ? sync.last_received_at : null,
+        received: sync && typeof sync.received === 'number' && Number.isSafeInteger(sync.received) && sync.received >= 0 ? sync.received : null,
+      });
+    } catch { return json({ error: 'Nie udało się odczytać statusu integracji Subiekt GT.' }, 503); }
   }
   if (request.method === 'POST' && url.pathname === '/v1/admin/wordpress/stores') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }

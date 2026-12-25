@@ -653,14 +653,74 @@ test('PrestaShop variant IDs round-trip through draft routes', async () => {
 
 test('active integrations exclude orphaned, unverified and foreign connections without exposing secrets', async () => {
   for (const id of ['active', 'orphan', 'unverified', 'foreign']) stores.push({ id, external_id: id, provider: 'woocommerce', name: id, site_url: 'https://shop.example.com' });
+  stores.push({ id: 'subiekt-row', external_id: 'sgt_fixture', provider: 'subiekt', name: 'Firma — Magazyn 1', site_url: 'subiekt://sgt_fixture' });
   records.set('store:active', { ...connection(), metadata: { ...connection().metadata, catalog_status: 'connected' } });
   records.set('store:unverified', connection());
   records.set('store:foreign', { ...connection('other-owner'), metadata: { ...connection().metadata, catalog_status: 'connected' } });
+  records.set('store:sgt_fixture', { ...connection(), metadata: { platform: 'subiekt', name: 'Firma — Magazyn 1', site_url: 'subiekt://sgt_fixture' } });
   const response = await handler(new Request('https://panel.example.com/v1/admin/integrations/stores', { headers: { Authorization: 'Bearer test-session' } }));
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.deepEqual(body.map((item: any) => item.id), ['active']);
+  assert.deepEqual(body.map((item: any) => item.id), ['active', 'subiekt-row']);
   assert.equal(JSON.stringify(body).includes('stored-secret'), false);
+});
+
+test('Subiekt connection is registered, visible, and exposes only its last sync status', async () => {
+  const created = await handler(new Request('https://panel.example.com/v1/admin/subiekt/stores', {
+    method: 'POST', headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Firma testowa — Magazyn główny' }),
+  }));
+  assert.equal(created.status, 201);
+  const credentials = await created.json();
+  assert.match(credentials.store_id, /^sgt_[a-f0-9]{18}$/);
+  assert.equal(typeof credentials.api_token, 'string');
+  assert.equal(stores[0].provider, 'subiekt');
+  assert.equal(records.get(`store:${credentials.store_id}`).metadata.platform, 'subiekt');
+
+  const listed = await handler(new Request('https://panel.example.com/v1/admin/integrations/stores', { headers: { authorization: 'Bearer fixture' } }));
+  assert.equal(listed.status, 200);
+  assert.equal((await listed.json())[0].external_id, credentials.store_id);
+
+  records.set(`subiekt-sync:${credentials.store_id}`, { last_received_at: '2026-12-25T21:00:00.000Z', received: 37 });
+  const status = await handler(new Request(`https://panel.example.com/v1/admin/subiekt/stores/${credentials.store_id}`, { headers: { authorization: 'Bearer fixture' } }));
+  const result = await status.json();
+  assert.equal(status.status, 200);
+  assert.equal(result.name, 'Firma testowa — Magazyn główny');
+  assert.equal(result.last_received_at, '2026-12-25T21:00:00.000Z');
+  assert.equal(result.received, 37);
+  assert.equal(result.can_delete, true);
+  assert.equal('api_token' in result, false);
+});
+
+test('Subiekt connection deletion uses the organization owner check', async () => {
+  const originalFetch = globalThis.fetch;
+  records.set('store:sgt_delete', { ...connection(), metadata: { platform: 'subiekt' } });
+  let deleted = false;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: 'owner-1' });
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'organization-1', user_id: 'owner-1', role: 'owner' }]);
+    if (url.pathname === '/rest/v1/stores' && init?.method === 'DELETE') { deleted = true; return new Response(null, { status: 204 }); }
+    if (url.pathname === '/rest/v1/stores') return Response.json([{ organization_id: 'organization-1' }]);
+    return originalFetch(input, init);
+  }) as typeof fetch;
+  try {
+    const response = await handler(new Request('https://panel.example.com/v1/admin/subiekt/stores/sgt_delete', { method: 'DELETE', headers: { authorization: 'Bearer fixture' } }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { deleted: true, store_id: 'sgt_delete' });
+    assert.equal(deleted, true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('Subiekt registration failure leaves no inaccessible connection behind', async () => {
+  failDatabase = true;
+  const response = await handler(new Request('https://panel.example.com/v1/admin/subiekt/stores', {
+    method: 'POST', headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Firma testowa' }),
+  }));
+  assert.equal(response.status, 503);
+  assert.equal([...records.keys()].some(key => key.startsWith('store:')), false);
+  assert.equal(stores.length, 0);
 });
 
 for (const missingConnection of [false, true]) {

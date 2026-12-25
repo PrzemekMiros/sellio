@@ -4,8 +4,13 @@ Aktualne paczki instalacyjne:
 
 - PrestaShop: [allsellioconnector-1.1.6.zip](prestashop/allsellioconnector-1.1.6.zip)
 - WooCommerce: [sellio-connector-1.1.0.zip](woocommerce/sellio-connector-1.1.0.zip)
+- Subiekt GT: [subiekt-gt.zip](../public/connectors/subiekt-gt.zip) (Windows read-only product, price and stock connector)
 
 Wgraj paczkę jako aktualizację istniejącego modułu/wtyczki, zachowując konfigurację połączenia. Wymagane jest również wdrożenie aktualnego panelu i API Sellnexo. Ta zmiana nie wymaga nowej migracji bazy.
+
+Zestaw Subiekt GT jest osobnym konektorem PowerShell, a nie wtyczką instalowaną w Subiekcie. Pobierz i rozpakuj ZIP na komputerze z Windows, a następnie wykonaj dołączony `README.txt`. Wymaga wdrożenia migracji `supabase/migrations/20261211180000_subiekt_provider.sql`.
+
+Sprawdź lub przebuduj paczkę Subiekta ze źródeł poleceniami `python scripts/build-connectors.py --subiekt-only --check` oraz `python scripts/build-connectors.py --subiekt-only`.
 
 W Sellnexo otwórz **Produkty → Import/Eksport → Ustawienia importu** sklepu. Wybierz **Wszystkie produkty** albo **Produkty z wybranych kategorii**, zaznacz kategorie i kliknij **Importuj produkty**. Podkategorie trzeba zaznaczyć osobno. Import działa w kolejce; wynik jest w Centrum zadań. Synchronizacja produktów musi być włączona.
 

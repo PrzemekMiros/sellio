@@ -19,3 +19,9 @@ test('retry updates one source product without duplicates and accepts zero stock
   assert.equal(records.get('product:sgt_test:1').stock_quantity, 0);
   assert.equal([...records.keys()].filter(key => key.startsWith('product:')).length, 1);
 });
+test('empty catalog batches still record a successful sync heartbeat', async () => {
+  const response = await handler(request('test-token', []));
+  assert.equal(response.status, 200);
+  assert.deepEqual(records.get('subiekt-sync:sgt_test').received, 0);
+  assert.equal(typeof records.get('subiekt-sync:sgt_test').last_received_at, 'string');
+});

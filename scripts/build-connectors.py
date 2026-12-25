@@ -5,7 +5,10 @@ php = os.environ.get('PHP_BIN', 'php')
 packages = [
     ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.6.zip'),
     ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.1.0.zip'),
+    ('connectors/subiekt-gt', '', 'public/connectors/subiekt-gt.zip'),
 ]
+if '--subiekt-only' in sys.argv:
+    packages = [packages[-1]]
 for source, prefix, destination in packages:
     source_dir = root / source
     if not source_dir.is_dir():
@@ -21,7 +24,8 @@ for source, prefix, destination in packages:
         content = path.read_bytes().replace(b'\r\n', b'\n')
         if any(marker in content for marker in (b'<<<<<<<', b'>>>>>>>')):
             raise RuntimeError(f'Merge conflict: {path}')
-        expected[prefix + '/' + path.relative_to(root / source).as_posix()] = content
+        relative = path.relative_to(root / source).as_posix()
+        expected[f'{prefix}/{relative}' if prefix else relative] = content
     target = root / destination
     if '--check' in sys.argv:
         with zipfile.ZipFile(target) as archive:
@@ -33,4 +37,4 @@ for source, prefix, destination in packages:
                 info = zipfile.ZipInfo(name, (2026, 12, 20, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(info, content)
-    print(f'PHP/XML and ZIP source parity: {destination}')
+    print(f'Connector source and ZIP parity: {destination}')

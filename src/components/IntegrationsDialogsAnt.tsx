@@ -98,10 +98,87 @@ function FakturowniaDialog({ open, onClose }: { open: boolean; onClose: () => vo
   return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Połącz Fakturownię"><Form form={form} layout="vertical" onFinish={submit} initialValues={{ name: 'Fakturownia' }}><Form.Item label="Nazwa połączenia" name="name" rules={[{ required: true }]}><Input /></Form.Item><Form.Item label="Adres konta Fakturowni" name="account_url" rules={[{ required: true }, { type: 'url' }]}><Input /></Form.Item><Form.Item label="Kod autoryzacyjny API" name="api_token" rules={[{ required: true }]}><Input.Password /></Form.Item><Button type="primary" htmlType="submit" loading={busy}>Sprawdź i połącz</Button>{feedback && <Alert style={{ marginTop: 16 }} message={feedback} showIcon />}</Form></Modal>;
 }
 
-function SubiektDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [form] = Form.useForm(); const [busy, setBusy] = useState(false); const [credentials, setCredentials] = useState(''); const [feedback, setFeedback] = useState('');
-  const submit = async (values: any) => { setBusy(true); try { const data = await jsonRequest('/v1/admin/subiekt/stores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }); setCredentials(`ID: ${data.store_id}\nToken: ${data.api_token}`); setFeedback('Zapisz token i podaj go podczas konfiguracji konektora.'); window.dispatchEvent(new CustomEvent('sellio:integrations-changed')); } catch (error) { setFeedback(error instanceof Error ? error.message : 'Błąd połączenia.'); } finally { setBusy(false); } };
-  return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Subiekt GT — produkty, ceny i stany"><Typography.Paragraph type="secondary">Konektor Windows odczytuje wybrany magazyn oraz ceny brutto w PLN.</Typography.Paragraph>{!credentials ? <Form form={form} layout="vertical" onFinish={submit}><Form.Item label="Nazwa podmiotu i magazynu" name="name" rules={[{ required: true }]}><Input placeholder="Moja firma — magazyn główny" /></Form.Item><Button type="primary" htmlType="submit" loading={busy}>Utwórz integrację</Button></Form> : <Result status="success" title="Integracja utworzona" subTitle={feedback} extra={<Typography.Paragraph copyable={{ text: credentials }}>{credentials}</Typography.Paragraph>} />}</Modal>;
+type SubiektConnectionStatus = { store_id: string; name: string; version: string; can_delete: boolean; last_received_at: string | null; received: number | null };
+
+function SubiektDialog({ open, externalId, onClose }: { open: boolean; externalId?: string; onClose: () => void }) {
+  const [form] = Form.useForm();
+  const [busy, setBusy] = useState(false);
+  const [credentials, setCredentials] = useState<{ storeId: string; token: string }>();
+  const [connection, setConnection] = useState<SubiektConnectionStatus>();
+  const [feedback, setFeedback] = useState('');
+  const [feedbackType, setFeedbackType] = useState<'info' | 'error'>('info');
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields(); setCredentials(undefined); setConnection(undefined); setFeedback('');
+    if (!externalId) return;
+    let active = true;
+    setBusy(true);
+    void jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}`)
+      .then(data => { if (active) setConnection(data as SubiektConnectionStatus); })
+      .catch(error => { if (active) { setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się odczytać integracji.'); } })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [open, externalId, form]);
+
+  const submit = async (values: { name: string }) => {
+    setBusy(true); setFeedback('');
+    try {
+      const data = await jsonRequest('/v1/admin/subiekt/stores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+      setCredentials({ storeId: data.store_id, token: data.api_token });
+      setFeedback('Zapisz token — ze względów bezpieczeństwa nie będzie można go ponownie wyświetlić.');
+      setFeedbackType('info');
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+    } catch (error) {
+      setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się utworzyć integracji.');
+    } finally { setBusy(false); }
+  };
+
+  const remove = async () => {
+    if (!externalId) return;
+    setBusy(true); setFeedback('');
+    try {
+      await jsonRequest(`/v1/admin/subiekt/stores/${encodeURIComponent(externalId)}`, { method: 'DELETE' });
+      window.dispatchEvent(new CustomEvent('sellio:integrations-changed'));
+      onClose();
+    } catch (error) {
+      setFeedbackType('error'); setFeedback(error instanceof Error ? error.message : 'Nie udało się usunąć integracji.');
+    } finally { setBusy(false); }
+  };
+
+  const setup = <Button href="/connectors/subiekt-gt.zip">Pobierz konektor Windows (.zip)</Button>;
+  const credentialText = credentials ? `ID: ${credentials.storeId}\nToken: ${credentials.token}` : '';
+  const lastSync = connection?.last_received_at ? new Date(connection.last_received_at).toLocaleString('pl-PL') : 'Nie odebrano jeszcze partii danych';
+
+  return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Subiekt GT — produkty, ceny i stany">
+    <Typography.Paragraph type="secondary">Konektor Windows odczytuje wybrany magazyn oraz ceny brutto w PLN. Nie zapisuje dokumentów ani zmian do Subiekta.</Typography.Paragraph>
+    {externalId ? <Spin spinning={busy}>
+      {connection && <>
+        <Descriptions size="small" column={1} items={[
+          { key: 'name', label: 'Podmiot i magazyn', children: connection.name },
+          { key: 'id', label: 'ID integracji', children: connection.store_id },
+          { key: 'version', label: 'Wersja docelowa', children: connection.version },
+          { key: 'sync', label: 'Ostatnia synchronizacja', children: lastSync },
+          ...(connection.received !== null ? [{ key: 'received', label: 'Ostatnia odebrana partia', children: `${connection.received} produktów` }] : []),
+        ]} />
+        <Alert type="info" showIcon message="Token jest pokazywany tylko raz, przy tworzeniu integracji. Jeśli go utracono, usuń to połączenie i utwórz nowe." />
+        <Space wrap style={{ marginTop: 16 }}>
+          {setup}
+          {connection.can_delete && <Popconfirm title="Usunąć integrację Subiekt GT?" description="Token zostanie unieważniony. Zatrzymaj harmonogram konektora przed usunięciem." okText="Usuń integrację" cancelText="Anuluj" okButtonProps={{ danger: true }} onConfirm={remove}><Button danger disabled={busy}>Usuń integrację</Button></Popconfirm>}
+        </Space>
+      </>}
+      {!connection && feedback && <Alert type={feedbackType} showIcon message={feedback} />}
+    </Spin> : credentials ? <Result status="success" title="Integracja utworzona" subTitle={feedback} extra={<Space direction="vertical" size="middle">
+      <Typography.Paragraph copyable={{ text: credentialText }}>{credentialText}</Typography.Paragraph>
+      {setup}
+      <Typography.Text type="secondary">Pobrany zestaw zawiera skrypt i instrukcję konfiguracji oraz harmonogramu synchronizacji.</Typography.Text>
+    </Space>} /> : <Form form={form} layout="vertical" onFinish={submit}>
+      <Form.Item label="Nazwa podmiotu i magazynu" name="name" rules={[{ required: true, whitespace: true, message: 'Podaj nazwę podmiotu i magazynu.' }, { max: 100, message: 'Nazwa może mieć maksymalnie 100 znaków.' }]}><Input placeholder="Moja firma — magazyn główny" /></Form.Item>
+      <Button type="primary" htmlType="submit" loading={busy}>Utwórz integrację</Button>
+      {feedback && <Alert style={{ marginTop: 16 }} type={feedbackType} showIcon message={feedback} />}
+    </Form>}
+    {externalId && connection && feedback && <Alert style={{ marginTop: 16 }} type={feedbackType} showIcon message={feedback} />}
+  </Modal>;
 }
 
 function MarketplaceDialog({ kind, open, onClose }: { kind: 'allegro' | 'ebay'; open: boolean; onClose: () => void }) {
@@ -173,5 +250,5 @@ export default function IntegrationsDialogsAnt() {
   const [active, setActive] = useState<OpenDetail | null>(null);
   useEffect(() => { const open = (event: Event) => setActive((event as CustomEvent<OpenDetail>).detail); const listener = (event: Event) => { const detail = (event as CustomEvent<OpenDetail>).detail; if (detail?.kind) open(event); }; window.addEventListener('sellio:open-integration', listener); window.dispatchEvent(new Event('sellio:open-integration:ready')); return () => window.removeEventListener('sellio:open-integration', listener); }, []);
   const close = () => setActive(null);
-  return <AdminAntProvider><StoreDialog kind="woocommerce" externalId={active?.kind === 'woocommerce' ? active.externalId : undefined} open={active?.kind === 'woocommerce'} onClose={close} /><StoreDialog kind="prestashop" externalId={active?.kind === 'prestashop' ? active.externalId : undefined} open={active?.kind === 'prestashop'} onClose={close} /><FakturowniaDialog open={active?.kind === 'fakturownia'} onClose={close} /><SubiektDialog open={active?.kind === 'subiekt'} onClose={close} /><CSVDialog open={active?.kind === 'csv'} onClose={close} /><MarketplaceDialog kind="allegro" open={active?.kind === 'allegro'} onClose={close} /><MarketplaceDialog kind="ebay" open={active?.kind === 'ebay'} onClose={close} /></AdminAntProvider>;
+  return <AdminAntProvider><StoreDialog kind="woocommerce" externalId={active?.kind === 'woocommerce' ? active.externalId : undefined} open={active?.kind === 'woocommerce'} onClose={close} /><StoreDialog kind="prestashop" externalId={active?.kind === 'prestashop' ? active.externalId : undefined} open={active?.kind === 'prestashop'} onClose={close} /><FakturowniaDialog open={active?.kind === 'fakturownia'} onClose={close} /><SubiektDialog externalId={active?.kind === 'subiekt' ? active.externalId : undefined} open={active?.kind === 'subiekt'} onClose={close} /><CSVDialog open={active?.kind === 'csv'} onClose={close} /><MarketplaceDialog kind="allegro" open={active?.kind === 'allegro'} onClose={close} /><MarketplaceDialog kind="ebay" open={active?.kind === 'ebay'} onClose={close} /></AdminAntProvider>;
 }
