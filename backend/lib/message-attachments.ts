@@ -31,7 +31,7 @@ export async function readMessageInput(request: Request, { allowPdf = false } = 
     normalized.push(file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified }));
   }
   const body: Record<string, unknown> & { files: File[] } = { files: normalized };
-  for (const field of ['text', 'login', 'orderId', 'recipient', 'conversationId']) {
+  for (const field of ['text', 'login', 'orderId', 'recipient', 'conversationId', 'action', 'id', 'folder', 'body']) {
     if (form.has(field)) {
       const value = form.get(field);
       if (typeof value !== 'string' || form.getAll(field).length !== 1) throw new MessageAttachmentError('Nieprawidłowe dane wiadomości.');

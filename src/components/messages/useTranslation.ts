@@ -15,7 +15,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
   const [failure, setFailure] = useState<{ thread: string; source: string; message: string }>();
   const [retry, setRetry] = useState(0);
   const key = `sellnexo-message-language:${demo ? 'demo' : 'live'}:${marketplace}:${threadId}`;
-  const mode = preferences[key] || 'auto';
+  const mode = preferences[key] || (marketplace === 'email' && !demo ? 'original' : 'auto');
   useEffect(() => {
     if (!threadId) return;
     try {
@@ -59,7 +59,7 @@ export function useTranslation({ threadId, marketplace, demo, source, latestBuye
   }, [targetLanguage, source, replyKey, translate, retry, currentReply]);
   const error = failure?.thread === replyKey && failure.source === source && !currentReply ? failure.message : '';
   const outgoing = needsTranslation ? currentReply?.text || '' : source;
-  const canSend = !languagePending && !languageError && (!targetLanguage || !!currentReply) && !!outgoing.trim() && outgoing.length <= 2000;
+  const canSend = !languagePending && !languageError && (!targetLanguage || !!currentReply) && !!outgoing.trim() && outgoing.length <= (marketplace === 'email' && !needsTranslation ? 100000 : 2000);
   const edit = (value: string) => setReplies(previous => ({ ...previous, [replyKey]: { source, text: value } }));
   const retryTranslation = () => { setFailure(undefined); setRetry(value => value + 1); };
   const clearReply = () => setReplies(previous => { const next = { ...previous }; delete next[replyKey]; return next; });

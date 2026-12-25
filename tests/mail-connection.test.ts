@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 const records = new Map();
 let failure = '';
+let delivered: any;
 mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
   get: async (key: string) => records.get(key),
   setJSON: async (key: string, value: unknown) => records.set(key, value),
@@ -10,14 +11,17 @@ mock.module('../backend/lib/app-store.ts', { namedExports: { getStore: () => ({
 }) } });
 mock.module('imapflow', { namedExports: { ImapFlow: class {
   async connect() { if (failure === 'IMAP') throw new Error('test'); }
+  async getMailboxLock() { return { release() {} }; }
+  async fetchOne() { return { source: Buffer.from('From: client@example.invalid\r\nSubject: Test\r\n\r\nHello') }; }
   close() {}
 } } });
 mock.module('nodemailer', { defaultExport: { createTransport: () => ({
   async verify() { if (failure === 'SMTP') throw new Error('test'); },
+  async sendMail(input: unknown) { delivered = input; },
   close() {},
 }) } });
 process.env.MAILBOX_ENCRYPTION_KEY = 'test-fixture';
-const { saveMailbox, getMailbox, removeMailbox } = await import('../backend/lib/mailbox.ts');
+const { saveMailbox, getMailbox, removeMailbox, sendMailboxReply } = await import('../backend/lib/mailbox.ts');
 
 test('only save after both checks, keep secrets out of responses and isolate users', async () => {
   const values = { email: 'seller@example.invalid', password: 'fixture-password', imapHost: 'imap.example.invalid', smtpHost: 'smtp.example.invalid' };
@@ -30,6 +34,12 @@ test('only save after both checks, keep secrets out of responses and isolate use
     await assert.rejects(saveMailbox('one', { ...values, email: 'other@example.invalid' }), new RegExp(failure));
     assert.equal((await getMailbox('one'))?.email, values.email);
   }
+  failure = '';
+  const file = new File(['image'], 'photo.jpg', { type: 'image/jpeg' });
+  await sendMailboxReply('one', '1', 'Hello', 'INBOX', [file]);
+  assert.equal(delivered.to, 'client@example.invalid');
+  assert.equal(delivered.attachments[0].filename, file.name);
+  assert.deepEqual(delivered.attachments[0].content, Buffer.from('image'));
   await removeMailbox('one');
   assert.equal(await getMailbox('one'), null);
 });

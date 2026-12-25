@@ -705,12 +705,13 @@ export default async (request: Request) => {
       if (request.method === 'GET') { const mailbox = await getMailbox(user.id); return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers }); }
       if (request.method === 'DELETE') { await removeMailbox(user.id); return json({ deleted: true }); }
       if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
-      const input = await request.json() as Record<string, unknown>;
+      const input = await readMessageInput(request, { allowPdf: true });
+      if (input.files && input.action !== 'reply') return json({ error: 'Wybierz wiadomość do odpowiedzi.' }, 400);
       if (input.action === 'test') { const mailbox = await getMailbox(user.id); if (!mailbox) return json({ error: 'Najpierw zapisz konfigurację skrzynki.' }, 400); await testMailbox(mailbox); return json({ ok: true, message: 'Połączenia IMAP i SMTP działają.' }); }
       if (input.action === 'folders') return json(await listMailboxFolders(user.id));
       if (input.action === 'messages') return json(await listMailboxMessages(user.id, String(input.folder || 'INBOX')));
       if (input.action === 'message') return json(await readMailboxMessage(user.id, String(input.id || ''), String(input.folder || 'INBOX')));
-      if (input.action === 'reply') return json(await sendMailboxReply(user.id, String(input.id || ''), String(input.body || ''), String(input.folder || 'INBOX')));
+      if (input.action === 'reply') return json(await sendMailboxReply(user.id, String(input.id || ''), String(input.body || ''), String(input.folder || 'INBOX'), input.files));
       const mailbox = await saveMailbox(user.id, input as any); return json({ mailbox }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się obsłużyć skrzynki pocztowej.' }, 400); }
   }

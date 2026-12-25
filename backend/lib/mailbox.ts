@@ -83,7 +83,7 @@ export async function readMailboxMessage(userId: string, id: string, folder = 'I
   } finally { client.close(); }
 }
 
-export async function sendMailboxReply(userId: string, id: string, body: string, folder = 'INBOX') {
+export async function sendMailboxReply(userId: string, id: string, body: string, folder = 'INBOX', files: File[] = []) {
   if (!/^[1-9]\d*$/.test(id)) throw new Error('Nieprawidłowy identyfikator wiadomości.');
   const text = body.trim();
   if (!text) throw new Error('Wpisz treść odpowiedzi.');
@@ -106,6 +106,9 @@ export async function sendMailboxReply(userId: string, id: string, body: string,
   } finally { client.close(); }
   if (!recipient) throw new Error('Nie udało się ustalić adresu nadawcy wiadomości.');
   const transporter = smtp(mailbox);
-  await transporter.sendMail({ from: mailbox.email, to: recipient, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
+  const attachments = await Promise.all(files.map(async file => ({
+    filename: file.name, contentType: file.type, content: Buffer.from(await file.arrayBuffer()),
+  })));
+  await transporter.sendMail({ from: mailbox.email, to: recipient, attachments, subject: /^re:/i.test(subject) ? subject : `Re: ${subject}`, text });
   return { ok: true, to: recipient };
 }

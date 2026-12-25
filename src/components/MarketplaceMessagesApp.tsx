@@ -1,7 +1,7 @@
 import { messageLayout } from './ui/allegro-messages-layout';
 import { Badge, Button, ConfigProvider, Flex, Tabs, Tag, Tooltip, Typography } from 'antd';
 import MailInbox from './MailInbox';
-import { MailOutlined, SettingOutlined, LoadingOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { MailOutlined, LoadingOutlined, PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
 import AdminAntProvider from './ui/AdminAntProvider';
 import EbayMessages from './EbayMessages';
@@ -82,14 +82,14 @@ function Content({ initialPreview = false, initialMarketplace = 'allegro', baseP
         colorBgContainerDisabled: 'color-mix(in srgb,var(--text) 4%,var(--surface))',
         defaultShadow: 'none',
       } } }}><Flex className={`am-channel-actions ${messageLayout["am-channel-actions"]} shrink-0 !ml-auto [@media(max-width:700px)]:w-full`} gap={8} align="center" justify="flex-end" wrap>
-      {activeMarketplace === 'email' ? <Button icon={<SettingOutlined />} href={settings}>Ustawienia skrzynki</Button> : <><Button className="am-select-conversation" size="middle" color="primary" variant="filled" icon={<UnorderedListOutlined aria-hidden="true" />} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openList()}>Wybierz rozmowę</Button>
+      {activeMarketplace === 'email' ? <div ref={setNavigationHost} className="flex flex-wrap items-center gap-2" /> : <><Button className="am-select-conversation" size="middle" color="primary" variant="filled" icon={<UnorderedListOutlined aria-hidden="true" />} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openList()}>Wybierz rozmowę</Button>
       <div className={`am-channel-navigation ${messageLayout["am-channel-navigation"]}`} ref={setNavigationHost} />
       <Button size="middle" icon={<PlusOutlined aria-hidden="true" />} aria-label="Nowa wiadomość" disabled={activeMarketplace === 'ebay' ? ebayBusy : allegroBusy} onClick={() => (activeMarketplace === 'ebay' ? ebayActions : allegroActions).current?.openCompose()}>Nowa</Button></>}
     </Flex></ConfigProvider></div>} items={[
       { key: 'allegro', forceRender: true, label: marketplaceTab('Allegro', '/brands/allegro.ico', 'marketplace-tab-logo-allegro', allegroReplyCount), children: <AllegroMessages active={activeMarketplace === 'allegro'} initialPreview={initialPreview} actionsRef={allegroActions} onBusyChange={setAllegroBusy} onReplyCountChange={setAllegroReplyCount} onBackgroundCountChange={setAllegroBackgroundCount} toolbarTarget={activeMarketplace === 'allegro' ? navigationHost : null} /> },
       { key: 'ebay', forceRender: true, label: marketplaceTab('eBay', '/brands/ebay-logo.svg', 'marketplace-tab-logo-ebay', ebayReplyCount), children: initialPreview ? <AllegroMessages active={activeMarketplace === 'ebay'} marketplace="ebay" initialPreview actionsRef={ebayActions} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> : <EbayMessages active={activeMarketplace === 'ebay'} onBusyChange={setEbayBusy} onReplyCountChange={setEbayReplyCount} actionsRef={ebayActions} toolbarTarget={activeMarketplace === 'ebay' ? navigationHost : null} /> },
       { key: 'email', label: <span className={`marketplace-tab-label ${messageLayout['marketplace-tab-label']} inline-flex items-center gap-2 min-h-8 px-2 py-1 [--channel-color:var(--accent)]`}><MailOutlined aria-hidden="true" className="max-[500px]:!hidden" /><span className={messageLayout["marketplace-tab-name"]}>E-mail</span></span>,
-        children: <MailInbox settings={settings} preview={initialPreview} /> },
+        children: <MailInbox toolbar={activeMarketplace === 'email' ? navigationHost : null} settings={settings} preview={initialPreview} /> },
     ]} />
   </section></ConfigProvider>;
 }

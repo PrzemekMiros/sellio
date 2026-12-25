@@ -1,11 +1,11 @@
-import ReplyInput from './messages/ReplyInput';
+import ReplyComposer, { readerLayout, workspaceLayout, historyLayout } from './messages/ReplyComposer';
 import { ebayMessaging } from '../lib/ebay-messaging-adapter';
 import { decodeMessageText } from '../lib/message-text';
 import { messageLayout } from './ui/allegro-messages-layout';
 import { createPortal } from 'react-dom';
 import { Fragment, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Alert, Avatar, Badge, Button, Drawer, Empty, Flex, Form, Input, Modal, Segmented, Skeleton, Spin, Tag, Tooltip, Typography, theme } from 'antd';
-import { BulbOutlined, CheckCircleOutlined, ClockCircleOutlined, DownOutlined, LeftOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, ClockCircleOutlined, DownOutlined, LeftOutlined, PaperClipOutlined, ReloadOutlined, RightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons';
 import { authenticatedFetch, isLocalPreview } from '../lib/auth';
 import { isLocalAIEnvironment } from '../lib/local-ai';
 import { useTranslation } from './messages/useTranslation';
@@ -19,8 +19,7 @@ import AllegroAttachment from './messages/AllegroAttachment';
 import MessageAttachments from './messages/MessageAttachments';
 import MessageCommerceContext from './messages/MessageCommerceContext';
 import TranslatedMessage from './messages/TranslatedMessage';
-import { LanguageControls, ReplyTranslation } from './messages/TranslationControls';
-import { replyTemplates } from './messages/reply-templates';
+
 
 const useHistoryLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -91,8 +90,7 @@ const noFiles: File[] = [];
 const conversationAvatarStyle = { fontSize: 14, color: 'var(--text)', backgroundColor: 'color-mix(in srgb,var(--accent) 10%,var(--surface))', border: '1px solid color-mix(in srgb,var(--accent) 20%,var(--border))' };
 
 export type MessageActions = { openList: () => void; openCompose: () => void };
-const readerLayout = "flex flex-col min-w-0 min-h-0 [@media(min-width:1100px)]:grid [@media(min-width:1100px)]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] [@media(min-width:1100px)]:grid-rows-[minmax(0,1fr)]";
-const composerLayout = `${messageLayout["am-composer"]} [flex-shrink:1] p-[12px_24px_16px] max-h-[65%] min-h-0 overflow-auto [@media(min-width:1100px)]:[grid-column:2] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(min-width:1100px)]:h-full [@media(min-width:1100px)]:max-h-[none] [@media(min-width:1100px)]:p-4 [@media(max-width:1200px)]:p-[12px_16px] [@media(max-width:700px)]:max-h-[70%]`;
+
 
 function HistorySkeleton({ label = 'Wczytywanie historii rozmowy' }: { label?: string }) {
   return <div role="status" aria-label={label}
@@ -118,7 +116,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
   const [selected, select] = useState<Thread | null>(null), [offset, setOffset] = useState(0), [messageOffset, setMessageOffset] = useState(0);
   const [historyLoad, setHistoryLoad] = useState<'auto' | 'manual' | null>('auto'), [sending, setSending] = useState(false), [aiGenerating, setAiGenerating] = useState(false), [loaded, setLoaded] = useState(false), [preview, setPreview] = useState(initialPreview);
   const [notice, setNotice] = useState<{ type: 'error' | 'success' | 'warning'; text: string } | null>(null);
-  const [templatesOpen, setTemplatesOpen] = useState(false);
+
   const pageSize = isEbay && !preview ? 25 : 20;
   const [hasNextPage, setHasNextPage] = useState(false);
   const [totalPages, setTotalPages] = useState<number | null>(null);
@@ -133,7 +131,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [draftFiles, setDraftFiles] = useState<Record<string, File[]>>({});
   const [newFiles, setNewFiles] = useState<File[]>([]);
-  const attachmentInput = useRef<HTMLInputElement>(null);
+
   const [compose, setCompose] = useState(false), [newLogin, setNewLogin] = useState(''), [orderId, setOrderId] = useState(''), [newText, setNewText] = useState(''), [newError, setNewError] = useState('');
   const [buyerName, setBuyerName] = useState(''), [lookingUp, setLookingUp] = useState(false), [lookupRevision, setLookupRevision] = useState(0);
   const [query, setQuery] = useState(''), [filter, setFilter] = useState('all');
@@ -561,7 +559,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
   return <section className={`am-page ${messageLayout["am-page"]} ${selected ? 'am-reading' : ''} ${preview ? messageLayout["am-demo"] + " am-demo" : ''}`} aria-label={`Wiadomości klientów ${marketplaceName}`}>
     {backgroundError && <Alert showIcon type="warning" message={backgroundError} action={<Button onClick={() => { invalidateList(); void load(0); }} disabled={locked}>Ponów pobieranie</Button>} />}
     {notice && notice.type !== 'success' && <Alert showIcon type={notice.type} message={notice.text} closable onClose={() => setNotice(null)} />}
-    <div className={`am-workspace ${messageLayout["am-workspace"]} grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] h-[max(640px,calc(100dvh_-_210px))] overflow-hidden`} aria-busy={locked}>
+    <div className={`${workspaceLayout}`} aria-busy={locked}>
       {!selected && !busy ? (
         <div className="grid place-items-center p-6">
           {!loaded ? (
@@ -573,7 +571,7 @@ export default function AllegroMessages({ active = true, initialPreview = false,
           )}
         </div>
       ) : <article className={`am-reader relative ${readerLayout}`}>
-        <div className={`am-history ${messageLayout["am-history"]} ${loadingHistory ? '!p-0 !overflow-clip' : ''} flex-1 min-h-[120px] overflow-auto [overflow-anchor:none] flex flex-col gap-4 p-[16px_24px] [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:min-w-0 [@media(min-width:1100px)]:min-h-0 [@media(max-width:1200px)]:p-[12px_16px]`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; followLatest.current = !away; setAwayFromLatest(away); }}>
+        <div className={`${historyLayout} ${loadingHistory ? '!p-0 !overflow-clip' : ''}`} ref={history} onWheel={() => { followLatest.current = false; }} onTouchMove={() => { followLatest.current = false; }} onPointerDown={() => { followLatest.current = false; }} onKeyDown={() => { followLatest.current = false; }} onScroll={event => { const el = event.currentTarget; const away = el.scrollHeight - el.scrollTop - el.clientHeight > 80; followLatest.current = !away; setAwayFromLatest(away); }}>
           {loadingHistory || !selected ? (
             <HistorySkeleton label={selected ? undefined : `Ładowanie wiadomości ${marketplaceName}`} />
           ) : <>
@@ -612,18 +610,11 @@ export default function AllegroMessages({ active = true, initialPreview = false,
           </>}
         </div>
         {!busy && awayFromLatest && <div className={`am-latest ${messageLayout["am-latest"]} relative h-0 [z-index:1] flex justify-center [@media(min-width:1100px)]:[grid-column:1] [@media(min-width:1100px)]:[grid-row:1] [@media(min-width:1100px)]:[align-self:end]`}><Button size="small" icon={<DownOutlined aria-hidden="true" />} onClick={() => history.current?.scrollTo({ top: history.current.scrollHeight, behavior: 'smooth' })}>Do najnowszej wiadomości</Button></div>}
-        <form className={`am-composer ${composerLayout}`} onSubmit={event => { event.preventDefault(); void sendReply(); }}>
-          <div className={`am-composer-box ${messageLayout["am-composer-box"]} grid [align-content:start] gap-3 p-3 [@media(min-width:1100px)]:min-h-[100%]`}>
+        <ReplyComposer replyId={replyId} replyLabel={replyLabel} isEbay={isEbay} preview={preview} locked={locked}
+          sending={sending} aiGenerating={aiGenerating} canGenerate={!!messages.length} text={text} setText={setText}
+          files={files} setFiles={setFiles} translation={translation} sendReply={sendReply} generateAIReply={generateAIReply}>
             <MessageCommerceContext key={`${marketplace}:${selected?.id ?? ''}`} marketplace={marketplace} threadId={selected?.id ?? ''} conversationOffset={selected?.conversationOffset} demo={preview || (!!selected && isLocalPreview())} />
-            {!isEbay && <label className={`am-reply-label ${messageLayout["am-reply-label"]}`} htmlFor={replyId}>{replyLabel}</label>}
-            <LanguageControls state={translation} disabled={locked} />
-            <ReplyInput className={replyId === "am-reply" ? "!min-h-[180px] !max-h-[260px]" : undefined} id={replyId} aria-label={isEbay ? replyLabel : undefined} autoSize={{ minRows: 3, maxRows: 8 }} maxLength={2000} disabled={locked} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void sendReply(); } }} placeholder="Wpisz odpowiedź" />
-            <ReplyTranslation state={translation} source={text} disabled={locked} setSource={setText} />
-            <MessageAttachments allowPdf={!isEbay} files={files} onChange={setFiles} disabled={locked} inputRef={attachmentInput} hideButton />
-            <Flex className={`am-composer-footer ${messageLayout["am-composer-footer"]} mt-auto p-[8px_0_0]`} justify="space-between" align="center" gap={12} wrap><Flex gap={8} wrap><Button size="middle" htmlType="button" aria-label="Załącz plik" title={isEbay ? "Załącz plik" : "Załącz plik JPG, PNG lub PDF (do 2 MB)"} icon={<PaperClipOutlined />} disabled={locked || files.length >= 5} onClick={() => attachmentInput.current?.click()} /><Button size="middle" htmlType="button" disabled={locked} onClick={() => setTemplatesOpen(true)}>Wstaw</Button><Button size="middle" htmlType="button" icon={<BulbOutlined aria-hidden="true" />} loading={aiGenerating} disabled={locked || !messages.length} onClick={() => void generateAIReply()}>Napisz z AI</Button><Button size="middle" type="primary" htmlType="submit" icon={<SendOutlined aria-hidden="true" />} loading={sending} disabled={locked || !text.trim() || !translation.canSend}>{translation.needsTranslation ? (preview ? `Dodaj ${translation.targetLabel} w demo` : `Wyślij ${translation.targetLabel}`) : preview ? 'Dodaj odpowiedź w demo' : 'Wyślij odpowiedź'}</Button></Flex></Flex>
-            <Modal centered wrapClassName="min-[901px]:!left-[var(--sidebar-width)]" title="Wybierz gotową odpowiedź" open={templatesOpen} onCancel={() => setTemplatesOpen(false)} footer={<Button onClick={() => setTemplatesOpen(false)}>Anuluj</Button>} width={640} destroyOnHidden><Typography.Paragraph type="secondary">Wybierz odpowiedź i dopasuj ją przed wysłaniem.{text.trim() ? ' Wybrana odpowiedź zastąpi obecną treść.' : ''}</Typography.Paragraph><div className="grid gap-3 max-h-[60vh] overflow-y-auto p-1">{replyTemplates.map(template => <Button key={template.id} block disabled={locked} className="!h-auto !whitespace-normal !items-start !justify-start !text-left !px-4 !py-3" onClick={() => { setText(template.text); setTemplatesOpen(false); }}><span className="block min-w-0"><span className="block font-semibold mb-1">{template.title}</span><span className="block text-[var(--muted)] text-[13px] leading-normal">{template.text}</span></span></Button>)}</div></Modal>
-          </div>
-        </form>
+        </ReplyComposer>
         {selected && toolbarTarget && createPortal(<Flex className="am-conversation-controls" role="group" aria-label="Nawigacja rozmów" gap={0}><Button type="text" size="middle" aria-label="Poprzednia rozmowa" icon={<LeftOutlined />} disabled={listLocked || (!previousThread && !offset)} onClick={() => navigate(-1)} /><Button type="text" size="middle" aria-label="Następna rozmowa" icon={<RightOutlined aria-hidden="true" />} disabled={listLocked || (!nextThread && !hasNextPage)} onClick={() => navigate(1)} /><Button type="text" icon={<ReloadOutlined />} aria-label="Odśwież rozmowę" loading={busy} disabled={listLocked} onClick={() => { invalidateList(); void load(0, selected); }} /></Flex>, toolbarTarget)}
       </article>}
     </div>
