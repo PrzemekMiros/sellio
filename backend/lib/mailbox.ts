@@ -7,16 +7,57 @@ import { getStore } from './app-store.ts';
 export type MailboxProvider = 'ovh' | 'o2' | 'nazwa' | 'seohost' | 'custom';
 export type MailboxConfig = { id: string; provider: MailboxProvider; email: string; imapHost: string; imapPort: number; imapSecure: boolean; smtpHost: string; smtpPort: number; smtpSecure: boolean; createdAt: string; updatedAt: string };
 type StoredMailbox = MailboxConfig & { password: string };
+export class MailboxDecryptionError extends Error {
+  constructor() {
+    super('Nie można odszyfrować zapisanej konfiguracji skrzynki. Wprowadź ponownie dane; poprzednia konfiguracja pozostanie do czasu poprawnego testu IMAP i SMTP.');
+    this.name = 'MailboxDecryptionError';
+  }
+}
+class MailboxEncryptionKeyError extends Error {
+  constructor() {
+    super('Brakuje MAILBOX_ENCRYPTION_KEY w konfiguracji serwera.');
+    this.name = 'MailboxEncryptionKeyError';
+  }
+}
 const store = getStore({ name: 'sellio-mailboxes', consistency: 'strong' });
-const key = () => createHash('sha256').update(process.env.MAILBOX_ENCRYPTION_KEY || '').digest();
-const encrypt = (value: string) => { if (!process.env.MAILBOX_ENCRYPTION_KEY) throw new Error('Brakuje MAILBOX_ENCRYPTION_KEY w konfiguracji serwera.'); const iv = randomBytes(12); const cipher = createCipheriv('aes-256-gcm', key(), iv); const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]); return `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${encrypted.toString('base64url')}`; };
-const decrypt = (value: string) => { const [iv, tag, body] = value.split('.').map(item => Buffer.from(item, 'base64url')); const decipher = createDecipheriv('aes-256-gcm', key(), iv); decipher.setAuthTag(tag); return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8'); };
+const key = () => {
+  const secret = process.env.MAILBOX_ENCRYPTION_KEY;
+  if (!secret) throw new MailboxEncryptionKeyError();
+  return createHash('sha256').update(secret).digest();
+};
+const encrypt = (value: string) => { const iv = randomBytes(12); const cipher = createCipheriv('aes-256-gcm', key(), iv); const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]); return `${iv.toString('base64url')}.${cipher.getAuthTag().toString('base64url')}.${encrypted.toString('base64url')}`; };
+const decrypt = (value: string) => {
+  const encryptionKey = key();
+  try {
+    const parts = value.split('.');
+    if (parts.length !== 3) throw new Error('Invalid encrypted mailbox');
+    const iv = Buffer.from(parts[0], 'base64url'), tag = Buffer.from(parts[1], 'base64url'), body = Buffer.from(parts[2], 'base64url');
+    if (iv.length !== 12 || tag.length !== 16 || !body.length) throw new Error('Invalid encrypted mailbox');
+    const decipher = createDecipheriv('aes-256-gcm', encryptionKey, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
+  } catch { throw new MailboxDecryptionError(); }
+};
 const idFor = (userId: string) => `mailbox:${userId}`;
 import { providers } from '../../src/lib/mail-providers.ts';
 export { providers };
-export async function getMailbox(userId: string): Promise<StoredMailbox | null> { const stored = await store.get(idFor(userId), { type: 'json' }) as { encrypted?: string } | null; return stored?.encrypted ? JSON.parse(decrypt(stored.encrypted)) as StoredMailbox : null; }
+export async function getMailbox(userId: string): Promise<StoredMailbox | null> {
+  const stored = await store.get(idFor(userId), { type: 'json' }) as { encrypted?: string } | null;
+  if (!stored?.encrypted) return null;
+  try {
+    const mailbox = JSON.parse(decrypt(stored.encrypted));
+    if (!mailbox || typeof mailbox !== 'object' || typeof mailbox.password !== 'string') throw new Error('Invalid mailbox payload');
+    return mailbox as StoredMailbox;
+  } catch (error) {
+    if (error instanceof MailboxEncryptionKeyError || error instanceof MailboxDecryptionError) throw error;
+    throw new MailboxDecryptionError();
+  }
+}
 export async function saveMailbox(userId: string, input: Partial<StoredMailbox>): Promise<MailboxConfig> {
-  const previous = await getMailbox(userId); const now = new Date().toISOString();
+  let previous: StoredMailbox | null;
+  try { previous = await getMailbox(userId); }
+  catch (error) { if (error instanceof MailboxDecryptionError) previous = null; else throw error; }
+  const now = new Date().toISOString();
   const mailbox: StoredMailbox = { id: previous?.id || randomBytes(12).toString('hex'), provider: input.provider || previous?.provider || 'custom', email: String(input.email || previous?.email || '').trim(), imapHost: String(input.imapHost || previous?.imapHost || '').trim(), imapPort: Number(input.imapPort || previous?.imapPort || 993), imapSecure: input.imapSecure ?? previous?.imapSecure ?? true, smtpHost: String(input.smtpHost || previous?.smtpHost || '').trim(), smtpPort: Number(input.smtpPort || previous?.smtpPort || 465), smtpSecure: input.smtpSecure ?? previous?.smtpSecure ?? true, password: typeof input.password === 'string' ? input.password : '', createdAt: previous?.createdAt || now, updatedAt: now };
   if (!/^\S+@\S+\.\S+$/.test(mailbox.email) || !mailbox.imapHost || !mailbox.smtpHost || !mailbox.password) throw new Error('Uzupełnij adres, hasło oraz serwery IMAP i SMTP.');
   if (![993, 143].includes(mailbox.imapPort) || ![465, 587].includes(mailbox.smtpPort)) throw new Error('Użyj poprawnych portów IMAP i SMTP.');

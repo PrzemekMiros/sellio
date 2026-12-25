@@ -26,7 +26,11 @@ async function request<T>(payload?: Record<string, string | number | boolean | u
     signal: AbortSignal.timeout(45000),
   });
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result) throw new Error(result?.error || 'Nie udało się połączyć ze skrzynką.');
+  if (!response.ok || !result) {
+    const error = new Error(result?.error || 'Nie udało się połączyć ze skrzynką.') as Error & { mailboxNeedsReconfiguration?: boolean };
+    error.mailboxNeedsReconfiguration = result?.mailboxNeedsReconfiguration === true;
+    throw error;
+  }
   return result;
 }
 

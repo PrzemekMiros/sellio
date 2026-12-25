@@ -72,7 +72,7 @@ test('queued publication shows a visible confirmation and links to jobs', async 
   await expect(alert).toContainText('Zlecono publikację oferty');
   await expect(alert).toBeInViewport({ ratio: 1 });
   await expect(alert.getByRole('link', { name: 'Centrum zadań' })).toHaveAttribute('href', '/admin/zadania');
-  await expect(page.locator('[data-offer-feedback]')).toContainText('job-123');
+  await expect(page.getByText('ID zadania: job-123', { exact: false })).toHaveCount(0);
 });
 
 for (const width of [1440, 390]) test('table error above the offer form at ' + width, async ({ page }) => {

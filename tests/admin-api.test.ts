@@ -32,6 +32,33 @@ const { default: handler } = await import('../backend/handlers/admin.mts');
 const { AllegroOAuth, AllegroError } = await import('../backend/lib/allegro-oauth.ts');
 const { EbayOAuth } = await import('../backend/lib/ebay-oauth.ts');
 
+test('unreadable mailbox config returns a safe reconfiguration response', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousKey = process.env.MAILBOX_ENCRYPTION_KEY;
+  const ownerId = 'mailbox-recovery-fixture';
+  process.env.MAILBOX_ENCRYPTION_KEY = 'mailbox-test-key';
+  records.set(`mailbox:${ownerId}`, { encrypted: 'invalid-ciphertext' });
+  globalThis.fetch = (async input => {
+    const url = new URL(String(input));
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: ownerId });
+    if (url.pathname === '/rest/v1/organization_members') return Response.json([{ organization_id: 'fixture-org', role: 'admin' }]);
+    return new Response(null, { status: 404 });
+  }) as typeof fetch;
+  try {
+    const response = await handler(new Request('https://panel.example.com/v1/admin/mailbox', { headers: { authorization: 'Bearer fixture' } }));
+    const result = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(result.mailboxNeedsReconfiguration, true);
+    assert.match(result.error, /Wprowadź ponownie dane/);
+    assert.equal(JSON.stringify(result).includes('invalid-ciphertext'), false);
+  } finally {
+    records.delete(`mailbox:${ownerId}`);
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.MAILBOX_ENCRYPTION_KEY;
+    else process.env.MAILBOX_ENCRYPTION_KEY = previousKey;
+  }
+});
+
 test('eBay AI drafts resolve account and conversation page, include purchases, and reject invalid context', async (t) => {
   const ai = await import('../backend/lib/ai-descriptions.ts');
   await ai.saveMessageResponderSettings('organization:organization-1', { apiKey: 'fixture-responder-key-1234567', model: 'test-model' });

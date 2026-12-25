@@ -34,7 +34,7 @@ import { initialSettings, updateSnapshot, type Snapshot } from '../../src/lib/pr
 import { AIError, aiStatus, generateDescriptions, generateMessageReply, translateMessage, messageResponderSettings, saveAISettings, saveMessageResponderSettings } from '../lib/ai-descriptions.ts';
 import { normalizeCSVProduct, csvCatalogProduct, type CSVResult } from '../../src/lib/csv-products.ts';
 import { productTemplatePrice } from '../../src/lib/template-price.ts';
-import { getMailbox, listMailboxFolders, listMailboxMessages, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
+import { getMailbox, listMailboxFolders, listMailboxMessages, MailboxDecryptionError, readMailboxMessage, sendMailboxReply, providers, removeMailbox, saveMailbox, testMailbox } from '../lib/mailbox.ts';
 import { newAllegroMessage, allegroMessageRecipient } from '../lib/allegro-message-input.ts';
 import { isMessagePdf, readMessageInput, uploadAllegroMessageFiles, MessageAttachmentError } from '../lib/message-attachments.ts';
 
@@ -738,7 +738,15 @@ export default async (request: Request) => {
   }
   if (url.pathname === '/v1/admin/mailbox') {
     try {
-      if (request.method === 'GET') { const mailbox = await getMailbox(user.id); return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers }); }
+      if (request.method === 'GET') {
+        try {
+          const mailbox = await getMailbox(user.id);
+          return json({ mailbox: mailbox ? { id: mailbox.id, provider: mailbox.provider, email: mailbox.email, imapHost: mailbox.imapHost, imapPort: mailbox.imapPort, imapSecure: mailbox.imapSecure, smtpHost: mailbox.smtpHost, smtpPort: mailbox.smtpPort, smtpSecure: mailbox.smtpSecure, updatedAt: mailbox.updatedAt } : null, providers });
+        } catch (error) {
+          if (error instanceof MailboxDecryptionError) return json({ error: error.message, mailboxNeedsReconfiguration: true }, 409);
+          throw error;
+        }
+      }
       if (request.method === 'DELETE') { await removeMailbox(user.id); return json({ deleted: true }); }
       if (request.method !== 'POST') return json({ error: 'Niedozwolona metoda.' }, 405);
       const input = await readMessageInput(request, { allowPdf: true });
@@ -1707,4 +1715,3 @@ export default async (request: Request) => {
   }
   return json({ error: 'Not found' }, 404);
 };
-

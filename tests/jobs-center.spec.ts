@@ -22,7 +22,8 @@ test('job center survives reload and only allows safe retry', async ({ page }) =
   await page.route('**/src/lib/local-preview.ts*', route => route.fulfill({ contentType: 'application/javascript', body: `
     const rows = [
       {id:'10000000-0000-4000-8000-000000000001',kind:'orders.allegro.import',status:'failed',progress:12,attempts:8,max_attempts:8,canRetry:true},
-      {id:'10000000-0000-4000-8000-000000000002',kind:'allegro.offer.publish',status:'unknown',progress:0,attempts:1,max_attempts:8,canRetry:false,canReconcile:true,needsOfferId:true,error_code:'provider_result_unknown'}
+      {id:'10000000-0000-4000-8000-000000000002',kind:'allegro.offer.publish',status:'unknown',progress:0,attempts:1,max_attempts:8,canRetry:false,canReconcile:true,needsOfferId:true,error_code:'provider_result_unknown'},
+      {id:'10000000-0000-4000-8000-000000000003',kind:'allegro.offer.sync',status:'retry_wait',progress:0,attempts:2,max_attempts:8,canRetry:false,canReconcile:false,error_code:'provider_result_unknown',next_attempt_at:'2026-12-25T17:00:00Z'}
     ];
     export async function previewRequest(input, init = {}) {
       if (String(input).endsWith('/retry')) { sessionStorage.setItem('retried-job','yes'); return Response.json({accepted:true}); }
@@ -33,6 +34,10 @@ test('job center survives reload and only allows safe retry', async ({ page }) =
   ` }));
   await page.goto('/admin/zadania');
   await expect(page.getByText('Wymaga rozstrzygnięcia', { exact: true })).toBeVisible();
+  const verifying = page.getByRole('row', { name: /10000000-0000-4000-8000-000000000003/ });
+  await expect(verifying).toContainText('System automatycznie ponowi odczyt statusu oferty');
+  await expect(verifying).toContainText('nie wyśle ponownie zmian');
+  await expect(verifying.getByRole('button', { name: /Ponów bezpiecznie|Sprawdź wynik/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ponów bezpiecznie' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Ponów bezpiecznie' }).click();
   await expect(page.getByText('W kolejce', { exact: true })).toBeVisible();

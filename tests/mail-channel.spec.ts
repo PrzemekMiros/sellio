@@ -53,6 +53,7 @@ test('admin connects via authenticated mailbox API and disconnects', async ({ pa
   const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp, sub: user.id })).toString('base64url')}.signature`;
   await page.addInitScript(saved => localStorage.setItem('sellio-auth-session', JSON.stringify(saved)), { access_token: token, refresh_token: 'fixture', expires_at: exp, expires_in: 3600, token_type: 'bearer', user });
   let mailbox: Record<string, unknown> | null = null;
+  let needsReconfiguration = true;
   let sent = '';
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
@@ -60,6 +61,7 @@ test('admin connects via authenticated mailbox API and disconnects', async ({ pa
     if (url.pathname === '/v1/admin/mailbox') {
       expect(req.headers().authorization).toBe('Bearer ' + token);
       if (req.method() === 'DELETE') mailbox = null;
+      if (req.method() === 'GET' && needsReconfiguration) return route.fulfill({ status: 409, json: { error: 'Nie można odszyfrować zapisanej konfiguracji skrzynki. Wprowadź ponownie dane.', mailboxNeedsReconfiguration: true } });
       if (req.method() === 'POST') {
         const input = req.postDataJSON();
         if (input.action === 'folders') return route.fulfill({ json: { folders: [{ path: 'INBOX', name: 'Odebrane' }] } });
@@ -70,6 +72,7 @@ test('admin connects via authenticated mailbox API and disconnects', async ({ pa
           const { password, ...rest } = input;
           expect(password).toBe('fictional-pass');
           mailbox = rest;
+          needsReconfiguration = false;
         }
       }
       return route.fulfill({ json: { mailbox } });
@@ -79,6 +82,8 @@ test('admin connects via authenticated mailbox API and disconnects', async ({ pa
   });
   await page.goto('/admin/email-responder');
   const panel = page.locator('#skrzynka');
+  await expect(panel.getByText(/Nie można odszyfrować zapisanej konfiguracji skrzynki/)).toBeVisible();
+  await expect(panel.getByLabel('Hasło do poczty lub hasło aplikacji')).toBeVisible();
   await panel.getByLabel('Adres e-mail skrzynki').fill('test@example.invalid');
   await panel.getByLabel('Serwer IMAP').fill('imap.example.invalid');
   await panel.getByLabel('Serwer SMTP').fill('smtp.example.invalid');

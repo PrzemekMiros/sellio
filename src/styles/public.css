@@ -2402,7 +2402,7 @@ body.home-site :is(.sellio-result-actions .button, .sf-primary) > span[aria-hidd
 .polish-flag { @apply w-4.5 h-3 block; background: linear-gradient(color-mix(in srgb, var(--ink) 5%, var(--paper)) 50%, color-mix(in srgb, var(--danger) 90%, var(--ink)) 50%); @apply rounded-[1px]; box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 7%, transparent); }
 .nav-panel-link { @apply text-[color:color-mix(in_srgb,_var(--black)_10%,_var(--paper))] text-[length:14px] font-semibold whitespace-nowrap; }
 .nav-panel-link:hover { @apply text-[color:color-mix(in_srgb,_var(--accent)_70%,_var(--paper))]; }
-.landing-header .button.compact { @apply min-h-12 py-0 px-7.5 text-[length:16px] leading-none whitespace-nowrap; }
+.landing-header .button.compact { @apply min-h-12 py-0 px-7.5 text-[length:15px] leading-none font-semibold whitespace-nowrap; }
 .landing-header .mobile-nav { @apply top-[calc(100%_-_5px)]; background: color-mix(in srgb, var(--black) 90%, var(--paper)); @apply border border-[color-mix(in_srgb,_var(--paper)_15%,_var(--ink))]; @apply rounded-[14px] p-2.5; }
 .landing-header .mobile-nav a { @apply rounded-[8px] text-[length:15px] font-semibold text-[color:color-mix(in_srgb,_var(--black)_10%,_var(--paper))]; }
 .landing-header .mobile-nav a:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); @apply text-[color:color-mix(in_srgb,_var(--accent)_65%,_var(--paper))]; }
@@ -2427,7 +2427,7 @@ body.home-site :is(.sellio-result-actions .button, .sf-primary) > span[aria-hidd
   .landing-header .landing-nav { @apply h-20 gap-3; }
   .landing-header .wordmark { @apply w-36; }
   .landing-header .nav-actions { @apply gap-2.5; }
-  .landing-header .button.compact { @apply min-h-11 px-4.5 text-[length:12px]; }
+  .landing-header .button.compact { @apply min-h-11 px-4.5 text-[length:11px]; }
   .landing-header .mobile-toggle { @apply h-9.75 w-9.75 rounded-[50%]; @apply border-[color-mix(in_srgb,_var(--paper)_20%,_var(--ink))]; background: color-mix(in srgb, var(--paper) 2%, transparent); }
 }
 @media (max-width: 370px) {

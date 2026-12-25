@@ -31,7 +31,7 @@ mock.module('nodemailer', { defaultExport: { createTransport: () => ({
 process.env.MAILBOX_ENCRYPTION_KEY = 'test-fixture';
 const { saveMailbox, getMailbox, removeMailbox, sendMailboxReply } = await import('../backend/lib/mailbox.ts');
 
-test('only save after both checks, keep secrets out of responses and isolate users', async () => {
+test('only save after both checks, recover unreadable credentials safely and isolate users', async () => {
   const values = { email: 'seller@example.invalid', password: 'fixture-password', imapHost: 'imap.example.invalid', smtpHost: 'smtp.example.invalid' };
   const saved = await saveMailbox('one', values);
   assert.equal('password' in saved, false);
@@ -56,6 +56,19 @@ test('only save after both checks, keep secrets out of responses and isolate use
   const accepted = await sendMailboxReply('one', '3', 'Test');
   assert.equal(accepted.ok, true);
   assert.equal(accepted.statusSaved, false);
+  const stored = records.get('mailbox:one');
+  const [iv, tag, body] = stored.encrypted.split('.');
+  const invalidTag = Buffer.from(tag, 'base64url');
+  invalidTag[0] ^= 1;
+  const corrupt = { encrypted: `${iv}.${invalidTag.toString('base64url')}.${body}` };
+  records.set('mailbox:one', corrupt);
+  await assert.rejects(getMailbox('one'), { name: 'MailboxDecryptionError' });
+  failure = 'IMAP';
+  await assert.rejects(saveMailbox('one', { ...values, email: 'replacement@example.invalid' }), /IMAP/);
+  assert.deepEqual(records.get('mailbox:one'), corrupt, 'keep the old record until the replacement tests pass');
+  failure = '';
+  await saveMailbox('one', { ...values, email: 'replacement@example.invalid' });
+  assert.equal((await getMailbox('one'))?.email, 'replacement@example.invalid');
   await removeMailbox('one');
   assert.equal(await getMailbox('one'), null);
 });

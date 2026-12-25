@@ -13,6 +13,12 @@ const errors: Record<string, string> = { worker_lease_expired: 'Praca przerwana.
 errors.product_sync_disabled = 'Zadanie zatrzymano: synchronizacja produktów jest wyłączona w konfiguracji integracji.';
 errors.catalog_variants_unverified = 'Import przerwany: brak potwierdzenia pełnej listy wariantów. Zaktualizuj moduł PrestaShop do wersji 1.1.2 i ponów import. Poprzedni katalog został zachowany.';
 function jobMessage(job: Job, code: string) {
+  if (code === 'provider_result_unknown' && job.status === 'retry_wait') {
+    return 'Nie udało się jeszcze potwierdzić wyniku. System automatycznie ponowi odczyt statusu oferty; nie wyśle ponownie zmian.';
+  }
+  if (code === 'provider_result_unknown' && job.status === 'unknown') {
+    return 'Nie udało się potwierdzić wyniku. Przed kolejnym zapisem sprawdź ofertę lub wybierz „Sprawdź wynik”.';
+  }
   if (code === 'offer_invalid_parameters' && !job.invalidParameters?.length) {
     return 'Błąd parametrów oferty. W tym zadaniu nie zapisano, którego parametru dotyczy błąd.';
   }

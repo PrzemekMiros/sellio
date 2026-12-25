@@ -530,7 +530,7 @@ export function initAllegroListing(feedback: (message: string, status?: 'error' 
             throw new Error(`${status} Sprawdź zadanie ${result.job.id} w Centrum zadań przed ponowieniem.`);
           }
           if (result.job?.id) {
-            published++; cardFeedback(index, `Zlecono publikację · ID zadania: ${result.job.id}`); continue;
+            published++; continue;
           }
           const id = result.publication?.offerId;
           if (!id) throw new Error('Brak identyfikatora oferty w odpowiedzi. Przed ponowieniem sprawdź Centrum zadań i konto Allegro.');

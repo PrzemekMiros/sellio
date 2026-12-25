@@ -21,7 +21,11 @@ export default function MailSettings() {
       if (!active) return;
       setCurrent(value);
       if (value) form.setFieldsValue(value);
-    }).catch(error => active && setNotice({ type: 'error', message: error.message }));
+    }).catch(error => {
+      if (!active) return;
+      if ((error as Error & { mailboxNeedsReconfiguration?: boolean }).mailboxNeedsReconfiguration) setCurrent(null);
+      setNotice({ type: 'error', message: (error as Error).message });
+    });
     return () => { active = false; };
   }, [form]);
   async function run(action: string, task: () => Promise<void>, message: string) {
