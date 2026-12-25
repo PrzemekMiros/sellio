@@ -3,13 +3,13 @@ import { tableHeaderRow } from '../ui/table-layout';
 import ListToolbar, { ListActionArrow, listActionLayout } from '../ui/ListToolbar';
 import ListPagination from '../ui/ListPagination';
 import { catalogTableLayout, catalogTitleCell, catalogTitleLink, expandedFilterButton } from './catalog-layout';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useMemo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Card, Dropdown, Form, Input, InputNumber, Modal, Select, Space, Spin, Table, Tag, theme } from 'antd';
 import AdminAntProvider from '../ui/AdminAntProvider';
 import ProductFiltersPanel from './ProductFiltersPanel';
-import ProductCatalogModal from './ProductCatalogModal';
+const ProductCatalogModal = lazy(() => import('./ProductCatalogModal'));
 import { catalogIssue, type ProductFilters } from '../../lib/product-filters';
-import { ProTable, type ProColumns } from '@ant-design/pro-table';
+import type { TableColumnsType } from 'antd';
 import { productKey, productStoreKey, productTable, type CatalogProduct } from '../../lib/products-table-store';
 import { authenticatedFetch } from '../../lib/auth';
 import { useTablePreference } from '../../lib/use-table-preference';
@@ -109,6 +109,7 @@ export default function ProductsTable() {
   const [allegroMatches, setAllegroMatches] = useState<Array<{ id: string; name?: string; title?: string; status: string; sku?: string }>>([]);
   const [allegroMatchesLoading, setAllegroMatchesLoading] = useState(false);
   const [productEditorOpen, setProductEditorOpen] = useState(false);
+  const [aiVisible, setAiVisible] = useState(false);
   const productEditorHost = useCallback((host: HTMLDivElement | null) => {
     if (!host) return;
     const source = document.querySelector<HTMLElement>('[data-product-editor]');
@@ -147,11 +148,13 @@ export default function ProductsTable() {
   }, [state.busy, state.loading]);
   const [form] = Form.useForm();
   useEffect(() => {
-    const open = () => setProductEditorOpen(true);
-    const close = () => setProductEditorOpen(false);
+    const open = () => { setAiVisible(false); setProductEditorOpen(true); };
+    const close = () => { setAiVisible(false); setProductEditorOpen(false); };
+    const aiView = (event: Event) => setAiVisible(!!(event as CustomEvent<boolean>).detail);
+    window.addEventListener('product-ai:view', aiView);
     window.addEventListener('product-editor:open', open);
     window.addEventListener('product-editor:close', close);
-    return () => { window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
+    return () => { window.removeEventListener('product-ai:view', aiView); window.removeEventListener('product-editor:open', open); window.removeEventListener('product-editor:close', close); };
   }, []);
   const filtersDisabled = !state.ready || state.busy;
   const locked = filtersDisabled || state.loading;
@@ -196,7 +199,7 @@ export default function ProductsTable() {
     setAdvancedFilters(next);
     filterChanged();
   }
-  const columns: ProColumns<CatalogProduct>[] = [
+  const columns = useMemo<TableColumnsType<CatalogProduct>>(() => [
     { title: 'Produkt', dataIndex: 'name', width: 310, onCell: () => ({ className: `products-title-cell ${catalogTitleCell}` }),
       render: (_, p) => <div className="flex min-w-0 items-center gap-3">
         {p.images?.[0]?.url ? <img src={p.images[0].thumbnailUrl || p.images[0].url} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded object-contain" /> : <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded bg-black/5" />}
@@ -210,13 +213,13 @@ export default function ProductsTable() {
       render: (_, p) => p.stock_quantity ?? '—' },
     { title: 'Status', dataIndex: 'status', width: 140,
       render: (_, p) => <Tag color={p.status === 'publish' ? 'success' : undefined}>{p.__sellioConnection?.provider === 'csv' && p.status === 'draft' ? 'Zaimportowany' : statuses.find(s => s.value === p.status)?.label || p.status || 'Brak statusu'}</Tag> },
-    { title: 'Akcje', valueType: 'option', width: 90, render: (_, p) => <Dropdown menu={{ items: [
+    { title: 'Akcje', width: 90, render: (_, p) => <Dropdown menu={{ items: [
       { key: 'edit', label: 'Edytuj produkt', onClick: () => productTable.actions.edit(p) },
       { key: 'catalog-data', label: 'Dane katalogowe', disabled: !p.__sellioConnection?.store_id, onClick: () => setCatalogProduct(p) },
       { key: 'links', label: 'Powiązania', onClick: () => { setAssociationProduct(p); setAssociationLinks([p]); setAssociationFeedback(''); setAllegroMatches([]); void loadAllegroMatches(p); } },
       { key: 'delete', label: 'Usuń z katalogu', danger: true, onClick: () => void productTable.actions.remove(p) },
     ] }} trigger={['click']}><Button disabled={locked} aria-label={`Akcje produktu ${p.name}`}>•••</Button></Dropdown> },
-  ];
+  ], [locked, state.stores]);
   const addAssociation = async () => {
     const sku = associationSku.trim();
     if (!sku) { setAssociationFeedback('Wpisz SKU produktu.'); return; }
@@ -247,7 +250,7 @@ export default function ProductsTable() {
     finally { setAllegroMatchesLoading(false); }
   }
   return <AdminAntProvider>
-{catalogProduct && <ProductCatalogModal product={catalogProduct} close={() => setCatalogProduct(undefined)} />}
+{catalogProduct && <Suspense fallback={<div role="status">Wczytywanie danych katalogowych...</div>}><ProductCatalogModal product={catalogProduct} close={() => setCatalogProduct(undefined)} /></Suspense>}
 <div className="min-w-0 [&_.ant-table-thead_th]:!text-[var(--text)] [&_.ant-table-cell]:!border-[var(--border)] [&_.ant-pagination-item-link]:!border-[var(--border)]">
       <div className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-3 py-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2.4fr)_minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1.8fr)]" data-products-filters>
         <Input data-filter-selected={!!query.trim()} className="products-search-ant  " classNames={{input:'focus:!outline-none focus:!shadow-none'}} aria-label="Filtruj produkty" placeholder="Filtruj produkty po nazwie lub SKU" disabled={filtersDisabled}
@@ -283,16 +286,13 @@ export default function ProductsTable() {
           onPage={value => { productTable.actions.select([]); setPage(value); }} />
       </ListToolbar>
       <div ref={tableHost} aria-busy={loadingRows || state.busy} data-products-table className={`products-catalog-table ${catalogTableLayout} relative pt-px ${loadingRows ? 'min-h-screen' : ''}`}>
-      <ProTable<CatalogProduct> onHeaderRow={tableHeaderRow} tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={skeletonColumns[index]} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} search={false} size="small" cardBordered={false} cardProps={{ bodyStyle: { padding: 0 } }}
+      <Table<CatalogProduct> onHeaderRow={tableHeaderRow} tableLayout="fixed" columns={loadingRows ? columns.map((column, index) => ({ ...column, render: () => <SkeletonCell column={skeletonColumns[index]} /> })) : columns} dataSource={loadingRows ? skeletonRows : rows} rowKey={productKey} size="small"
         onRow={(_, index) => loadingRows ? { ...((index ?? 99) < 6 ? { 'data-products-skeleton-row': true } : { 'data-products-skeleton-fill-row': true }), 'aria-hidden': true } : {}}
         loading={!loadingRows && state.busy} scroll={{ x: 940 }}
-        options={false}
-        toolBarRender={false}
         locale={{ emptyText: state.products.length ? 'Brak produktów spełniających filtry.' : 'Brak produktów w połączonych magazynach.' }}
         rowSelection={{ selectedRowKeys: loadingRows ? [] : state.selected, preserveSelectedRowKeys: false, onChange: keys => productTable.actions.select(keys.map(String)),
           renderCell: (_checked, _record, _index, node) => loadingRows ? <span aria-hidden="true" className={`${skeletonClass} mx-auto size-4`} /> : node,
           getCheckboxProps: p => ({ disabled: locked, 'aria-label': `Zaznacz ${p.name || p.id}` }) }}
-        tableAlertRender={false}
         pagination={false}
         onChange={(_, _filters, sorter, extra) => {
           if (locked || extra.action !== 'sort') return;
@@ -305,7 +305,8 @@ export default function ProductsTable() {
       </div>
     </div>
     <Modal open={productEditorOpen} onCancel={() => window.dispatchEvent(new Event('product-editor:close'))} closable={false} footer={null} title={null} width="min(1520px, calc(100vw - var(--sidebar-width) - 32px))" className={`product-editor-ant-modal${productEditorOpen ? '' : ' product-editor-ant-modal--closed'}`} rootClassName={`product-editor-ant-root${productEditorOpen ? '' : ' product-editor-ant-root--closed'}`} wrapClassName={`product-editor-ant-modal-wrap${productEditorOpen ? '' : ' product-editor-ant-modal-wrap--closed'}`} getContainer={() => document.querySelector('.page-shell') as HTMLElement} styles={{ body: { padding: 0 } }}>
-      <div ref={productEditorHost} className="product-editor-ant-host flex [flex:1_1_auto] w-full h-full min-w-0 min-h-0 overflow-hidden" aria-busy={state.busy} {...(state.busy ? { inert: '' } : {})} />
+      <div ref={productEditorHost} className={`product-editor-ant-host flex [flex:1_1_auto] w-full h-full min-w-0 min-h-0 overflow-hidden${aiVisible ? ' !hidden' : ''}`} aria-busy={state.busy} {...(state.busy ? { inert: '' } : {})} />
+      <div data-product-ai-host className={`${aiVisible ? 'flex' : 'hidden'} flex-1 h-full min-h-0 min-w-0 overflow-hidden`} />
       {state.busy && <ProductEditorLoading />}
     </Modal>
     <Modal title={`Edycja ${state.selected.length} produktów`} open={editing} onCancel={() => { if (!state.busy) setEditing(false); }} onOk={() => form.submit()} okText="Zapisz zmiany" cancelText="Anuluj" confirmLoading={state.busy} cancelButtonProps={{ disabled: state.busy }} closable={!state.busy} maskClosable={!state.busy}>

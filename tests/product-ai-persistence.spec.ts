@@ -19,7 +19,7 @@ test('generate, apply, save, reload preserves both AI descriptions', async ({ pa
   const modal = page.locator('.product-ai-modal');
   await modal.getByRole('button', { name: 'Generuj', exact: true }).click();
   await expect(modal.locator('[data-ai-long-preview]')).toContainText('Opis z testu trwałości');
-  await modal.getByRole('button', { name: 'Zastosuj w edytorze' }).click();
+  await modal.getByRole('button', { name: 'Zastosuj opis' }).click();
   await expect(modal).not.toBeVisible();
   await expect(page.locator('[data-rich-editor="description"] [data-editor-visual]')).toContainText('Treść zapisana po zastosowaniu AI.');
   await page.getByRole('button', { name: 'Zapisz', exact: true }).click();

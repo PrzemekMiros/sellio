@@ -118,7 +118,12 @@ function Office({ section, base, demo }: Props) {
   const { token } = theme.useToken();
   const [data, setData] = useState(initial);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [dialog, open] = useState<Dialog>();
+  const [dialog, setDialog] = useState<Dialog>();
+  const [closing, setClosing] = useState(false);
+  function open(next?: Dialog) {
+    setClosing(false);
+    setDialog(next);
+  }
   const [error, fail] = useState("");
   const [warning, warn] = useState("");
   const [busy, wait] = useState(true);
@@ -195,7 +200,11 @@ function Office({ section, base, demo }: Props) {
     void refresh();
   }, []);
   function close() {
+    setClosing(true);
+  }
+  function afterClose() {
     open(undefined);
+    setClosing(false);
     fail("");
   }
   async function save(command: Command) {
@@ -752,7 +761,7 @@ function Office({ section, base, demo }: Props) {
       {dialog && (
         <OfficeDialogs
           key={dialog.kind === "invoice" ? dialog.queue?.[0]?.key : dialog.kind}
-          {...{ dialog, data, orders, close, save, busy, error, base, demo }}
+          {...{ dialog, data, orders, close, save, busy, error, base, demo, closing, afterClose }}
         />
       )}
     </Flex>

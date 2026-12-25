@@ -191,7 +191,6 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
     try {
         const configs = connections().filter(config => !background || config.provider === 'allegro'); if (!configs.length) throw new Error('Najpierw skonfiguruj połączenie sklepu lub konta Allegro w zakładce Integracje.');
       const results = await Promise.allSettled(configs.map(async config => {
-          const statuses = await loadStatuses(config); statusCache.set(config.storeId, statuses);
           if (config.provider === 'allegro' && startImport) {
             const backend = String(config.backendUrl).replace(/\/$/, '');
             const keyName = `sellnexo-order-import:${config.storeId}`;
@@ -204,7 +203,11 @@ import OrdersTableFallback from './orders/OrdersTableFallback.astro';
           }
           const route = config.provider === 'prestashop' ? 'prestashop' : 'wordpress';
           const endpoint = config.provider === 'allegro' ? `/v1/admin/allegro/orders` : `/v1/admin/${route}/stores/${encodeURIComponent(config.storeId)}/orders`;
-          const response = await getWithTransientRetry(`${String(config.backendUrl).replace(/\/$/, '')}${endpoint}`);
+          const [statuses, response] = await Promise.all([
+            loadStatuses(config),
+            getWithTransientRetry(`${String(config.backendUrl).replace(/\/$/, '')}${endpoint}`),
+          ]);
+          statusCache.set(config.storeId, statuses);
         const data = await response.json(); if (!response.ok) throw new Error(data.error || `Nie udało się pobrać zamówień (HTTP ${response.status}).`);
         return { config, statuses, orders: Array.isArray(data.orders) ? data.orders : [], total: Number(data.total || 0) };
       }));

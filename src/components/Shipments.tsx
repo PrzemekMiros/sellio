@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Skeleton, Table, Tag, Timeline, Typography } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
-import { ProviderError, polkurierApi, polkurierStatus, type PolkurierStatus } from './PolkurierSettings';
+import { ProviderError, polkurierApi, polkurierStatus, type PolkurierStatus } from '../lib/polkurier-client';
 
 type Account = PolkurierStatus & { demo: boolean };
 type Price = { code: string; name: string; gross: number };

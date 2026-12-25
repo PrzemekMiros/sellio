@@ -1,32 +1,8 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Popconfirm, Select, Typography } from 'antd';
-import { authenticatedFetch, isLocalPreview } from '../lib/auth';
+import { isLocalPreview } from '../lib/auth';
 
-export type PolkurierStatus = { connected: boolean; canManage: boolean; login?: string; sandbox?: boolean };
-const demoKey = 'sellnexo-polkurier-demo';
-
-export class ProviderError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
-}
-
-export async function polkurierApi(method: string, values?: object) {
-  if (isLocalPreview()) throw Error('Demo nie łączy się z Polkurierem.');
-  const response = await authenticatedFetch('/v1/admin/integrations/polkurier', {
-    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
-    signal: AbortSignal.timeout(38000),
-  });
-  if (response.ok && response.headers.get('content-type')?.startsWith('application/pdf')) return response.blob();
-  const data = await response.json();
-  if (!response.ok) throw new ProviderError(data.error || 'Nie udało się wykonać operacji.', response.status);
-  return data;
-}
-
-export async function polkurierStatus(method = 'GET', values?: object): Promise<PolkurierStatus> {
-  if (!isLocalPreview()) return polkurierApi(method, values);
-  if (method === 'PUT') localStorage.setItem(demoKey, '1');
-  if (method === 'DELETE') localStorage.removeItem(demoKey);
-  return { connected: !!localStorage.getItem(demoKey), canManage: true, sandbox: true, login: 'Demo' };
-}
+import { polkurierStatus, type PolkurierStatus } from '../lib/polkurier-client';
 
 export default function PolkurierSettings({ status, update, close }: {
   status: PolkurierStatus; update: (next: PolkurierStatus) => void; close: () => void;

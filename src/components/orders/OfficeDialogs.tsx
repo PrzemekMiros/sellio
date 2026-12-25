@@ -65,6 +65,8 @@ type Props = {
   data: Snapshot;
   orders: Order[];
   close: () => void;
+  closing: boolean;
+  afterClose: () => void;
   save: (c: Command) => void;
   busy: boolean;
   error: string;
@@ -123,6 +125,8 @@ export default function OfficeDialogs({
   data,
   orders,
   close,
+  closing,
+  afterClose,
   save,
   busy,
   error,
@@ -183,6 +187,8 @@ export default function OfficeDialogs({
   const order = orders.find((o) => o.key === key);
   const common = {
     ...dialogProps,
+    open: !closing,
+    afterClose,
     onCancel: () => !busy && close(),
     confirmLoading: busy,
   };

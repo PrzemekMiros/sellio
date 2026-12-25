@@ -18,10 +18,15 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
   });
   await page.goto('/admin/produkty/lista');
   await page.getByRole('button', { name: 'Zestaw mebli ogrodowych Verona', exact: true }).click();
+  const productName = page.locator('.product-editor-ant-host input[name="name"]:visible');
+  await productName.fill('Niezapisana nazwa produktu');
   await page.getByRole('tab', { name: 'Informacje', exact: true }).click();
   await page.getByRole('button', { name: 'Generuj opis z AI', exact: true }).click();
   const modal = page.locator('.product-ai-modal');
   await expect(modal).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(page.locator('.ant-modal-mask:visible')).toHaveCount(1);
+  await expect(page.getByRole('dialog').locator('.product-ai-modal')).toBeVisible();
   await expect(modal.getByRole('status')).toHaveText('Ładowanie konfiguracji generatora opisów AI');
   await expect(modal.getByRole('button', { name: 'Generuj', exact: true })).toBeDisabled();
   const skeleton = modal.locator('[data-ai-prompt-skeleton]');
@@ -70,8 +75,27 @@ test('Ant AI generator selects prompts, previews and applies both descriptions',
   expect(longBox!.y).toBeGreaterThanOrEqual(shortBox!.y + shortBox!.height);
   expect(Math.abs(shortBox!.width - longBox!.width)).toBeLessThanOrEqual(1);
   expect(longBox!.width).toBeGreaterThan(previewBox!.width * 0.9);
+  await page.screenshot({ path: 'test-results/ai-single-window-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(modal.locator('[data-ai-long-preview]')).toBeVisible();
+  expect(await modal.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await modal.getByText('Ustawienia', { exact: true }).click();
+  await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toBeVisible();
+  await modal.getByText('Wynik', { exact: true }).first().click();
+  await expect(modal.locator('[data-ai-long-preview]')).toBeVisible();
+  await page.screenshot({ path: 'test-results/ai-single-window-mobile.png' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
-  await modal.getByRole('button', { name: 'Zastosuj w edytorze' }).click();
+  await modal.getByRole('button', { name: 'Wróć do produktu', exact: true }).click();
+  await expect(modal).not.toBeVisible();
+  const reopen = page.getByRole('button', { name: 'Generuj opis z AI', exact: true });
+  await expect(reopen).toBeFocused();
+  await expect(page.locator('.product-editor-ant-host input[name="name"]').last()).toHaveValue('Niezapisana nazwa produktu');
+  await reopen.click();
+  await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toHaveValue('# Własny prompt');
+  await expect(modal.locator('[data-ai-long-preview]')).toHaveText('Nowy pełny opis');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await modal.getByRole('button', { name: 'Zastosuj opis' }).click();
   await expect(modal).not.toBeVisible();
   await expect(page.locator('[data-rich-editor="description"] [data-editor-visual]')).toHaveText('Nowy pełny opis');
   await expect(page.locator('[data-rich-editor="short_description"] [data-editor-visual]')).toHaveText('Nowy krótki opis');
@@ -96,7 +120,7 @@ test('AI settings failure disables generation and permits closing', async ({ pag
   await modal.getByRole('textbox', { name: 'Prompt dla tego produktu' }).fill('Własny prompt bez zapisanego szablonu');
   await expect(modal.getByRole('textbox', { name: 'Prompt dla tego produktu' })).toHaveValue('Własny prompt bez zapisanego szablonu');
   await expect(modal.getByRole('button', { name: 'Generuj', exact: true })).toBeDisabled();
-  await expect(modal.getByRole('button', { name: 'Zastosuj w edytorze' })).toBeDisabled();
+  await expect(modal.getByRole('button', { name: 'Zastosuj opis' })).toBeDisabled();
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const sidebar of ['expanded', 'collapsed']) {
@@ -117,6 +141,6 @@ test('AI settings failure disables generation and permits closing', async ({ pag
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
     expect(await modal.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   }
-  await modal.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await modal.getByRole('button', { name: 'Wróć bez zastosowania', exact: true }).click();
   await expect(modal).not.toBeVisible();
 });

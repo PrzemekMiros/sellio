@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Avatar, Button, Space, Tag, Tooltip, Typography, theme } from 'antd';
-import { CreditCardOutlined, InboxOutlined, FileTextOutlined, UndoOutlined, PictureOutlined, TruckOutlined } from '@ant-design/icons';
+import { CreditCardOutlined, InboxOutlined, FileTextOutlined, UndoOutlined, TruckOutlined } from '@ant-design/icons';
 
 export type OrderConfig = { backendUrl: string; storeId: string; provider: 'woocommerce' | 'prestashop' | 'allegro'; name: string };
 export type OrderRow = { order: Record<string, any>; config: OrderConfig; statuses: [string, string][] };
@@ -33,6 +33,10 @@ export function NumberCell({ row }: { row: OrderRow }) {
     <Tag>{source}</Tag>
   </Space>;
 }
+function ProductThumbnail({ src, size }: { src: string; size: number }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? null : <Avatar shape="square" size={size} src={src} onError={() => { setFailed(true); return false; }} />;
+}
 export function ProductsCell({ row }: { row: OrderRow }) {
   const { token } = theme.useToken();
   const items = Array.isArray(row.order.items) ? row.order.items : [];
@@ -43,7 +47,7 @@ export function ProductsCell({ row }: { row: OrderRow }) {
       const image = typeof item.image === 'string' ? item.image : item.image?.src || item.image?.url || item.image_url;
       const shortage = Number(item.missing_quantity);
       return <div key={item.id || index} className="orders-product-line max-w-full" style={{ gap: token.marginXS }}>
-        <Avatar shape="square" size={token.controlHeightSM} src={image} icon={<PictureOutlined />} />
+        {typeof image === 'string' && image.trim() && <ProductThumbnail key={image} src={image} size={token.controlHeightSM} />}
         <div className="min-w-0 flex-1"><Typography.Text className="orders-product-title !block !whitespace-normal !break-words [font-weight:var(--list-title-weight)]">{item.quantity ?? 1} × {item.name || 'Produkt'}</Typography.Text>
           {Number.isFinite(shortage) && shortage > 0 && <div><Tag color="error">brak {shortage}</Tag></div>}
         </div>

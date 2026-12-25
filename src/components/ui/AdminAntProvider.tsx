@@ -1,4 +1,4 @@
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { ConfigProvider, theme } from 'antd';
 import type { ThemeConfig } from 'antd';
 import plPLModule from 'antd/locale/pl_PL';
@@ -69,11 +69,11 @@ export default function AdminAntProvider({ children }: PropsWithChildren) {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
   }, []);
-  const tokens = theme.getDesignToken(config);
-  const sharedTheme: ThemeConfig = {
+  const tokens = useMemo(() => theme.getDesignToken(config), [config]);
+  const sharedTheme = useMemo<ThemeConfig>(() => ({
     ...config,
     components: { ...config.components, ...adminComponents },
-  };
+  }), [config]);
   return <ConfigProvider locale={plPL} componentSize="middle" theme={sharedTheme}>
     <style dangerouslySetInnerHTML={{ __html: `.admin-panel {
         --admin-ant-font-size: ${tokens.fontSize}px;

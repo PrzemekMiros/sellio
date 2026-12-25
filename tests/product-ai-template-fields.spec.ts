@@ -28,7 +28,7 @@ test('AI fills all selected template descriptions and persists them', async ({ p
   await modal.getByRole('button', { name: 'Generuj', exact: true }).click();
   await expect(modal.locator('[data-ai-additional-preview]')).toHaveCount(3);
   await expect(modal.locator('[data-ai-short-preview]')).toHaveText('Short generated');
-  await modal.getByRole('button', { name: 'Zastosuj w edytorze' }).click();
+  await modal.getByRole('button', { name: 'Zastosuj opis' }).click();
   for (let i=1;i<=3;i++) await expect(page.locator(`[data-rich-editor="description_additional_${i}"] [data-editor-html]`)).toHaveValue(`<p>Additional ${i}</p>`);
   await expect(short).toHaveValue('<p>Short generated</p>');
   await expect(page.locator('[data-rich-editor="description"] [data-editor-html]')).toHaveValue('<p>Main generated</p>');

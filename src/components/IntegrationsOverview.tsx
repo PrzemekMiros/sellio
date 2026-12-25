@@ -1,12 +1,14 @@
-import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
+import { lazy, Suspense, cloneElement, isValidElement, useCallback, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { PlusOutlined, SearchOutlined, SettingOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch } from '../lib/auth';
 import './integrations-overview.css';
-import PolkurierSettings, { polkurierStatus, type PolkurierStatus } from './PolkurierSettings.tsx';
-import SlackSettings, { slackRequest } from './SlackSettings';
+import { polkurierStatus, type PolkurierStatus } from '../lib/polkurier-client';
+const PolkurierSettings = lazy(() => import('./PolkurierSettings'));
+import { slackRequest } from '../lib/slack-client';
+const SlackSettings = lazy(() => import('./SlackSettings'));
 import type { SlackStatus } from '../lib/slack-events';
 
 type Store = { id: string; external_id: string; provider: 'fakturownia' | 'woocommerce' | 'prestashop' | 'csv' | 'subiekt'; name: string; site_url: string };
@@ -178,15 +180,15 @@ function IntegrationsOverviewContent() {
         </div>
       </div>
       <div className="integration-actions">
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => { setFeedback(''); setPickerOpen(true); }}>Dodaj integrację</Button>
+        <Button type="primary" disabled={loading} icon={<PlusOutlined />} onClick={() => { setFeedback(''); setPickerOpen(true); }}>Dodaj integrację</Button>
       </div>
     </Card>
     <Card className="integration-settings" title="Ustawienia integracji" extra={loading ? <Tag>Sprawdzanie…</Tag> : <Tag color={connected ? 'success' : undefined}>{connected} aktywnych</Tag>}>
       {errors.length > 0 && <Alert type="warning" showIcon message={errors.join(' ')} action={<Button size="small" onClick={() => void load()}>Odśwież</Button>} style={{ marginBottom: token.margin }} />}
       <Table<Row> rowKey="key" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: emptyMessage }} components={{ body: { wrapper: (props: HTMLAttributes<HTMLTableSectionElement>) => <tbody {...props} data-current-integrations /> } }} />
     </Card>
-    {polkurierOpen && polkurier && <PolkurierSettings status={polkurier} update={setPolkurier} close={() => setPolkurierOpen(false)} />}
-    {slackOpen && slack && <SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} />}
+    {polkurierOpen && polkurier && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><PolkurierSettings status={polkurier} update={setPolkurier} close={() => setPolkurierOpen(false)} /></Suspense>}
+    {slackOpen && slack && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} /></Suspense>}
     <IntegrationPickerModal open={pickerOpen} visible={visible} query={query} feedback={feedback} visualTokens={visualTokens} token={token} onQuery={setQuery} onChoose={choose} onClose={() => setPickerOpen(false)}
       afterClose={() => {
         setQuery('');
