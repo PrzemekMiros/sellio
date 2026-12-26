@@ -6,6 +6,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Drawer,
   Popconfirm,
   Select,
   Switch,
@@ -274,20 +275,21 @@ export default function OrderRules({
           ]}
         />
       )}
-      {edit && (
-        <Modal
-          {...dialogProps}
-          title={edit.id ? "Edytuj regułę" : "Nowa reguła"}
-          okText="Zapisz regułę"
-          confirmLoading={busy}
-          onCancel={() => {
-            if (!busy) {
-              clear();
-              set(undefined);
-            }
-          }}
-          onOk={() => commit({ action: "rule", rule: edit })}
-        >
+      <Drawer
+        open={!!edit}
+        forceRender
+        width="min(650px, 100vw)"
+        rootClassName="am-conversations-overlay"
+        motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }}
+        title={edit?.id ? 'Edytuj regułę' : 'Nowa reguła'}
+        maskClosable={false}
+        onClose={() => { if (!busy) { clear(); set(undefined); } }}
+        footer={<div className="flex justify-end gap-2">
+          <Button disabled={busy} onClick={() => { clear(); set(undefined); }}>Anuluj</Button>
+          <Button type="primary" loading={busy} disabled={!edit || !can} onClick={() => edit && commit({ action: 'rule', rule: edit })}>Zapisz regułę</Button>
+        </div>}
+      >
+        {edit && (
           <div className="grid gap-3 py-2 sm:grid-cols-2">
             <label>
               Nazwa reguły
@@ -414,8 +416,10 @@ export default function OrderRules({
               <Alert className="sm:col-span-2" type="error" message={error} />
             )}
           </div>
-        </Modal>
-      )}
+
+
+        )}
+      </Drawer>
       {preview && (
         <Modal
           {...dialogProps}

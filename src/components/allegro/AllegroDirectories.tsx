@@ -6,7 +6,6 @@ import {
   Drawer,
   Empty,
   Input,
-  Modal,
   Popconfirm,
   Select,
   Tag,
@@ -117,7 +116,7 @@ function RuleEditor({
   initialCategory,
   rules,
   save,
-  close,
+  close: onClosed,
   busy,
   error,
 }: {
@@ -130,6 +129,13 @@ function RuleEditor({
   busy: boolean;
   error: string;
 }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let next = 0;
+    const frame = requestAnimationFrame(() => { next = requestAnimationFrame(() => setOpen(true)); });
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(next); };
+  }, []);
+  const close = () => { if (!busy) setOpen(false); };
   const [rule, setRule] = useState<Binding>(
     existing || {
       ...account,
@@ -241,25 +247,23 @@ function RuleEditor({
     };
   }, [phrase]);
   return (
-    <Modal
-      open
+    <Drawer
+      open={open}
+      forceRender
+      rootClassName="am-conversations-overlay"
+      motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }}
+      afterOpenChange={(visible) => { if (!visible) onClosed(); }}
       title={existing ? "Edytuj powiązanie" : "Dodaj powiązanie"}
-      onCancel={close}
-      width={640}
-      okText="Zapisz powiązania"
-      cancelText="Anuluj"
-      confirmLoading={busy}
-      okButtonProps={{
-        disabled: duplicate || !rows.length || !fields.some((f) => rule[f]),
-      }}
-      onOk={() =>
-        save([
-          ...rules.filter(
-            (r) => !existing || bindingKey(r) !== bindingKey(existing),
-          ),
-          ...rows,
-        ])
-      }
+      onClose={close}
+      maskClosable={false}
+      width="min(650px, 100vw)"
+      footer={<div className="flex justify-end gap-2">
+        <Button disabled={busy} onClick={close}>Anuluj</Button>
+        <Button type="primary" loading={busy} disabled={duplicate || !rows.length || !fields.some((f) => rule[f])}
+          onClick={() => save([...rules.filter((r) => !existing || bindingKey(r) !== bindingKey(existing)), ...rows])}>
+          Zapisz powiązania
+        </Button>
+      </div>}
     >
       <div className="grid grid-cols-1 gap-4 py-4">
         {existing ? (
@@ -383,13 +387,13 @@ function RuleEditor({
           />
         )}
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 
 function Details({
   item,
-  close,
+  close: onClosed,
   seller,
 }: {
   item: Person;

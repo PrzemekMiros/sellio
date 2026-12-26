@@ -1,0 +1,2 @@
+import { chromium } from '@playwright/test';
+const b=await chromium.launch();const p=await b.newPage();await p.goto('http://localhost:4321/demo/produkty/automatyczne-akcje');await p.getByRole('button',{name:/Dodaj akc/}).click(); const frames=[]; for(let i=0;i<18;i++){frames.push(await p.locator('.ant-drawer-content-wrapper').evaluateAll(es=>es.map(e=>({x:e.getBoundingClientRect().x,transform:getComputedStyle(e).transform}))));await p.waitForTimeout(30);}console.log(JSON.stringify(frames));await b.close();

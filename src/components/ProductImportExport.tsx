@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Badge, Button, Card, Checkbox, Collapse, ConfigProvider, Descriptions, Empty, Form, Result, Select, Space, Spin, Steps, Tag, Typography, theme } from 'antd';
 import { CheckCircleOutlined, CloudDownloadOutlined, ReloadOutlined, SettingOutlined } from '@ant-design/icons';
 import AdminAntProvider from './ui/AdminAntProvider';
-import { authenticatedFetch, databaseFetch } from '../lib/auth';
+import { authenticatedFetch, databaseFetch, isDemo } from '../lib/auth';
 
 type Provider = 'woocommerce' | 'prestashop';
 type InventorySettings = { inventory_source?: string; sync_stock?: boolean };
@@ -22,6 +22,7 @@ async function readJson(response: Response) {
 
 function ProductImportExportContent() {
   const { token } = theme.useToken();
+  const demo = isDemo();
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -33,6 +34,7 @@ function ProductImportExportContent() {
   const [syncFeedback, setSyncFeedback] = useState('');
 
   const loadCategories = async (store: Store) => {
+    if (demo) return;
     setCategoryLoading(current => ({ ...current, [store.id]: true }));
     setCategoryErrors(current => ({ ...current, [store.id]: '' }));
     try {
@@ -74,6 +76,7 @@ function ProductImportExportContent() {
   const syncStoreOptions = useMemo(() => stores.map(store => ({ value: store.id, label: `${store.name} · ${providerMeta(store.provider).name}` })), [stores]);
 
   const importStore = async (store: Store, values: ImportValues) => {
+    if (demo) return;
     setImporting(current => ({ ...current, [store.id]: true }));
     setFeedback(current => ({ ...current, [store.id]: { type: 'info', text: 'Pobieranie katalogu…' } }));
     try {
@@ -115,53 +118,60 @@ function ProductImportExportContent() {
   if (error) return <Result status="error" title="Nie udało się wczytać importu produktów" subTitle={error} extra={<Button type="primary" icon={<ReloadOutlined />} onClick={() => void loadStores()}>Spróbuj ponownie</Button>} />;
   if (!stores.length) return <Card data-catalog-state><Empty description="Brak integracji obsługujących import produktów"><Button type="primary" href="/admin/integracje">Przejdź do integracji</Button></Empty></Card>;
 
-  return <Space direction="vertical" size={token.paddingLG} style={{ width: '100%' }} data-catalog-accordions aria-live="polite">
+  return <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]" data-catalog-accordions aria-live="polite">
+    <aside className="min-w-0 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1">
     <ConfigProvider theme={{ components: { Steps: { iconSize: token.controlHeightLG, iconFontSize: token.fontSizeLG, titleLineHeight: token.lineHeightLG, descriptionMaxWidth: 260, colorText: token.colorText, colorTextDescription: token.colorTextSecondary, colorTextDisabled: token.colorTextSecondary, colorSplit: token.colorBorderSecondary } } }}>
       <Card
         title={<Space size={token.marginSM} align="start"><CloudDownloadOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL, marginTop: token.marginXXS }} /><span><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4, lineHeight: token.lineHeightHeading4 }}>Import produktów</Typography.Title><Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginXXS, fontSize: token.fontSizeSM }}>Synchronizuj katalog z połączonym sklepem</Typography.Text></span></Space>}
-        extra={<Badge status="success" text={`${stores.length} ${stores.length === 1 ? 'połączony sklep' : 'połączone sklepy'}`} />}
+        classNames={{ title: 'whitespace-normal!' }}
         styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px`, minHeight: token.controlHeightLG + token.paddingSM }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px`, background: token.colorBgContainer } }}
       >
+        <div className="mb-5"><Badge status="success" text={`${stores.length} ${stores.length === 1 ? 'połączony sklep' : 'połączone sklepy'}`} /></div>
         <Steps
           current={0}
-          responsive
+          direction="vertical"
           items={[
             { title: <Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Wybierz sklep</Typography.Text>, description: <Typography.Text type="secondary">Wybierz połączony sklep, z którego pobierzesz produkty.</Typography.Text> },
             { title: <Typography.Text style={{ fontSize: token.fontSizeLG }}>Ustal zakres</Typography.Text>, description: <Typography.Text type="secondary">Zdecyduj, czy pobrać zmiany, czy cały katalog.</Typography.Text> },
             { title: <Typography.Text style={{ fontSize: token.fontSizeLG }}>Uruchom import</Typography.Text>, description: <Typography.Text type="secondary">Sprawdź ustawienia i rozpocznij import produktów.</Typography.Text> },
           ]}
         />
-        <Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginLG }}>Wybierz kartę sklepu poniżej, ustaw zakres danych i uruchom import.</Typography.Text>
+        <Typography.Text type="secondary" style={{ display: 'block', marginTop: token.marginLG }}>Wybierz kartę sklepu, ustaw zakres danych i uruchom import.</Typography.Text>
       </Card>
     </ConfigProvider>
+    </aside>
+    <div className="flex min-w-0 flex-col gap-6 xl:col-start-1 xl:row-start-1">
     <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}>
       {stores.map(store => {
         const meta = providerMeta(store.provider); const isImporting = Boolean(importing[store.id]); const categoryOptions = (categories[store.id] || []).map(category => ({ value: String(category.id), label: category.name }));
         return <Card key={store.id} data-store-id={store.id} title={<Space size={token.marginSM} align="center"><Tag color={store.provider === 'prestashop' ? 'blue' : 'purple'} style={{ fontSize: token.fontSizeSM, paddingInline: token.paddingSM }}>{meta.short}</Tag><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>{store.name}</Typography.Title></Space>} extra={<Typography.Text type="secondary" ellipsis={{ tooltip: `${meta.name} · ${store.site_url}` }} style={{ maxWidth: 360 }}>{meta.name} · {store.site_url}</Typography.Text>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
           <Collapse defaultActiveKey={[]} expandIconPosition="start" ghost items={[{ key: store.id, label: <Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeLG }} /><Typography.Text strong style={{ fontSize: token.fontSizeLG }}>Ustawienia importu</Typography.Text></Space>, children: <Form layout="vertical" initialValues={{ mode: 'full', scope: 'all', categories: [] }} onFinish={values => void importStore(store, values)}>
-            <Descriptions size="small" column={{ xs: 1, sm: 3 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
+            <Descriptions className="mb-6!" size="small" column={{ xs: 1, lg: 2 }} items={[{ key: 'system', label: 'System', children: meta.name }, { key: 'id', label: 'ID połączenia', children: store.external_id }, { key: 'url', label: 'Adres sklepu', children: store.site_url }]} />
+            <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
             <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>
               {({ getFieldValue }) => store.provider === 'prestashop' || getFieldValue('scope') !== 'categories' ? (
-                <Form.Item name="mode" label="Sposób odczytu" extra={store.provider === 'prestashop' ? 'W trybie „Tylko nowe i zmienione produkty” SellNexo porówna cały wybrany zakres, w tym stany i warianty. Zapisze tylko różnice, bez usuwania produktów.' : undefined}>
+                <Form.Item name="mode" label="Sposób odczytu">
                   <Select options={[{ value: 'full', label: 'Pełny odczyt produktów' }, { value: 'incremental', label: 'Tylko nowe i zmienione produkty' }]} />
                 </Form.Item>
               ) : null}
             </Form.Item>
             <Form.Item name="scope" label="Produkty do pobrania"><Select options={[{ value: 'all', label: 'Wszystkie produkty' }, { value: 'categories', label: 'Produkty z wybranych kategorii' }]} /></Form.Item>
+            </div>
             <Form.Item noStyle shouldUpdate={(previous, current) => previous.scope !== current.scope}>
               {({ getFieldValue }) => getFieldValue('scope') === 'categories' ? <Form.Item name="categories" label="Kategorie do importu" rules={[{ required: true, type: 'array', min: 1, max: 100, message: 'Wybierz od 1 do 100 kategorii.' }]} extra="Pobierz produkty przypisane do przynajmniej jednej wybranej kategorii. Podkategorie wybierz osobno. Ten zakres jest odczytywany w całości, także po zmianie przypisania produktu.">
                 <Select mode="multiple" allowClear optionFilterProp="label" placeholder="Wybierz kategorie" loading={categoryLoading[store.id]} disabled={Boolean(categoryErrors[store.id])} options={categoryOptions} />
               </Form.Item> : null}
             </Form.Item>
-            {categoryErrors[store.id] && <Alert type="warning" showIcon message={categoryErrors[store.id]} action={<Button size="small" icon={<ReloadOutlined />} onClick={() => void loadCategories(store)}>Ponów</Button>} />}
-            <Button type="primary" htmlType="submit" loading={isImporting} disabled={categoryLoading[store.id]} icon={<CloudDownloadOutlined />} style={{ marginTop: token.marginSM, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Importuj produkty</Button>
+            {demo && <Alert className="mb-5!" type="info" showIcon message="Podgląd importu" description="W wersji demo możesz sprawdzić ustawienia. Import ze sklepu jest dostępny na rzeczywistym koncie." />}
+            {!demo && categoryErrors[store.id] && <Alert className="mb-4!" type="warning" showIcon message={categoryErrors[store.id]} action={<Button size="small" icon={<ReloadOutlined />} onClick={() => void loadCategories(store)}>Ponów</Button>} />}
+            <Button type="primary" htmlType="submit" loading={isImporting} disabled={demo || categoryLoading[store.id]} icon={<CloudDownloadOutlined />} className="mt-2">Importuj produkty</Button>
             {feedback[store.id] && <Alert type={feedback[store.id].type} showIcon message={feedback[store.id].text} style={{ marginTop: token.marginLG }} />}
           </Form> }]} />
         </Card>;
       })}
     </Space>
-    <Card title={<Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL }} /><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Synchronizacja stanów między kanałami</Typography.Title></Space>} extra={<Tag color="processing" style={{ fontSize: token.fontSizeSM }}>NA ŻYWO</Tag>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
-      <Alert type="info" showIcon message="Zmiana stanu w sklepie źródłowym uruchamia synchronizację" description="Po zakupie lub ręcznej zmianie stanu konektor ponownie odczytuje WooCommerce albo PrestaShop. Sellnexo przekazuje bieżącą ilość do pozostałych połączonych sklepów i aktywnych ofert Allegro oraz eBay. Produkt musi zarządzać stanem i mieć unikalny SKU w danym kanale. Włącz synchronizację produktów w każdym sklepie docelowym i marketplace’ie." />
+    <Card title={<Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL }} /><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Synchronizacja stanów między kanałami</Typography.Title></Space>} extra={<Tag color="processing" style={{ fontSize: token.fontSizeSM }}>{demo ? 'DEMO' : 'Synchronizacja'}</Tag>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
+      <Alert className="block! mb-6!" type="info" showIcon message="Zmiana stanu w sklepie źródłowym uruchamia synchronizację" description="Po zakupie lub ręcznej zmianie stanu konektor ponownie odczytuje WooCommerce albo PrestaShop. Sellnexo przekazuje bieżącą ilość do pozostałych połączonych sklepów i aktywnych ofert Allegro oraz eBay. Produkt musi zarządzać stanem i mieć unikalny SKU w danym kanale. Włącz synchronizację produktów w każdym sklepie docelowym i marketplace’ie." />
       <Form layout="vertical" initialValues={{ inventory_source: stores.find(store => store.credentials?.inventory_sync?.sync_stock)?.id || stores[0]?.id, sync_stock: stores.find(store => store.credentials?.inventory_sync?.sync_stock)?.credentials.inventory_sync?.sync_stock === true }} onFinish={saveSync}>
         <Form.Item name="inventory_source" label="Główny magazyn" rules={[{ required: true, message: 'Wybierz sklep źródłowy.' }]}><Select size="middle" options={syncStoreOptions} disabled={loading || !stores.length} /></Form.Item>
         <Form.Item name="sync_stock" valuePropName="checked"><Checkbox>Przekazuj stany do połączonych sklepów i marketplace’ów</Checkbox></Form.Item>
@@ -169,7 +179,8 @@ function ProductImportExportContent() {
       </Form>
       {syncFeedback && <Alert type={syncFeedback.includes('zapisane') ? 'success' : 'info'} showIcon message={syncFeedback} style={{ marginTop: token.marginLG }} />}
     </Card>
-  </Space>;
+    </div>
+  </div>;
 }
 
 export default function ProductImportExport() { return <AdminAntProvider><ProductImportExportContent /></AdminAntProvider>; }

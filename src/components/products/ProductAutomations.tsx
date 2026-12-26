@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -215,7 +215,7 @@ function Editor({
   settings,
   busy,
   error,
-  close,
+  close: onClosed,
   save,
   settingsUrl,
 }: {
@@ -228,6 +228,18 @@ function Editor({
   settingsUrl: string;
 }) {
   const [r, set] = useState(initial);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let secondFrame = 0;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => setOpen(true));
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      cancelAnimationFrame(secondFrame);
+    };
+  }, []);
+  const close = () => { if (!busy) setOpen(false); };
   const available = targets(settings, r.catalog);
   const editing = settings.rules?.some((e) => e.id === r.id);
   const issue = ruleIssue(r, settings);
@@ -237,7 +249,11 @@ function Editor({
   );
   return (
     <Drawer
-      open
+      forceRender
+      rootClassName="am-conversations-overlay"
+      motion={{ motionName: 'am-drawer-slide', motionAppear: true, motionEnter: true, motionLeave: true, motionDeadline: 450 }}
+      open={open}
+      afterOpenChange={(visible) => { if (!visible) onClosed(); }}
       width={650}
       maskClosable={false}
       title={editing ? "Edytuj automatyczną akcję" : "Dodaj automatyczną akcję"}
