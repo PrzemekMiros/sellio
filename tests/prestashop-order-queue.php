@@ -66,7 +66,12 @@ class TestConnector extends AllsellioConnector {
 }
 $module = new TestConnector(); $db = Db::getInstance();
 check(upgrade_module_1_1_4($module), 'upgrade failed');
-check($module->hooks === array('actionValidateOrder', 'actionOrderStatusPostUpdate', 'actionFrontControllerInitAfter', 'actionAdminControllerInitAfter'), 'upgrade hooks');
+check($module->hooks === array('actionValidateOrder', 'actionOrderStatusPostUpdate', 'actionUpdateQuantity', 'actionFrontControllerInitAfter', 'actionAdminControllerInitAfter'), 'upgrade hooks');
+require __DIR__ . '/../connectors/prestashop/allsellio-prestashop-connector/upgrade/upgrade-1.1.7.php';
+$stockUpgrade = new TestConnector();
+$stockUpgrade->hooks = array('actionValidateOrder', 'actionOrderStatusPostUpdate', 'actionFrontControllerInitAfter', 'actionAdminControllerInitAfter');
+check(upgrade_module_1_1_7($stockUpgrade), 'upgrade 1.1.7 failed');
+check($stockUpgrade->hooks === array('actionValidateOrder', 'actionOrderStatusPostUpdate', 'actionFrontControllerInitAfter', 'actionAdminControllerInitAfter', 'actionUpdateQuantity'), 'upgrade 1.1.7 must add stock hook and preserve order hooks');
 $module->hookActionValidateOrder(array('order' => new Order(123)));
 check(count($module->calls) === 0 && $db->row(), 'checkout must queue without HTTP');
 $original = $db->row(); $module->processOrderQueue();
