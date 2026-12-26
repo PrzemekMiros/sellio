@@ -1,3 +1,4 @@
+import FakturowniaDialog from './FakturowniaDialog';
 import IntegrationProductSync from './IntegrationProductSync';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Progress, Result, Select, Space, Spin, Switch, Table, Tag, Typography, Upload } from 'antd';
@@ -91,12 +92,6 @@ function StoreDialog({ kind, externalId, open, onClose }: { kind: 'woocommerce' 
       {feedback && <Alert className="integration-feedback" message={feedback} type={status.startsWith('Błąd') ? 'error' : 'info'} showIcon />}
     </div>
   </Modal>;
-}
-
-function FakturowniaDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [form] = Form.useForm(); const [busy, setBusy] = useState(false); const [feedback, setFeedback] = useState('');
-  const submit = async (values: any) => { setBusy(true); setFeedback('Łączę z API Fakturowni…'); try { const data = await jsonRequest('/v1/admin/fakturownia/connection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }); setFeedback(`Połączono konto ${data.account}. Token API został bezpiecznie zapisany na serwerze.`); form.setFieldValue('api_token', ''); window.dispatchEvent(new CustomEvent('sellio:integrations-changed')); } catch (error) { setFeedback(error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.'); } finally { setBusy(false); } };
-  return <Modal open={open} onCancel={onClose} footer={null} destroyOnHidden title="Połącz Fakturownię"><Form form={form} layout="vertical" onFinish={submit} initialValues={{ name: 'Fakturownia' }}><Form.Item label="Nazwa połączenia" name="name" rules={[{ required: true }]}><Input /></Form.Item><Form.Item label="Adres konta Fakturowni" name="account_url" rules={[{ required: true }, { type: 'url' }]}><Input /></Form.Item><Form.Item label="Kod autoryzacyjny API" name="api_token" rules={[{ required: true }]}><Input.Password /></Form.Item><Button type="primary" htmlType="submit" loading={busy}>Sprawdź i połącz</Button>{feedback && <Alert style={{ marginTop: 16 }} message={feedback} showIcon />}</Form></Modal>;
 }
 
 type SubiektConnectionStatus = { store_id: string; name: string; version: string; can_delete: boolean; can_manage_stock_sync: boolean; stock_writeback_enabled: boolean; last_received_at: string | null; last_stock_verified_at: string | null; received: number | null };
@@ -359,5 +354,5 @@ export default function IntegrationsDialogsAnt() {
   const [active, setActive] = useState<OpenDetail | null>(null);
   useEffect(() => { const open = (event: Event) => setActive((event as CustomEvent<OpenDetail>).detail); const listener = (event: Event) => { const detail = (event as CustomEvent<OpenDetail>).detail; if (detail?.kind) open(event); }; window.addEventListener('sellio:open-integration', listener); window.dispatchEvent(new Event('sellio:open-integration:ready')); return () => window.removeEventListener('sellio:open-integration', listener); }, []);
   const close = () => setActive(null);
-  return <AdminAntProvider><StoreDialog kind="woocommerce" externalId={active?.kind === 'woocommerce' ? active.externalId : undefined} open={active?.kind === 'woocommerce'} onClose={close} /><StoreDialog kind="prestashop" externalId={active?.kind === 'prestashop' ? active.externalId : undefined} open={active?.kind === 'prestashop'} onClose={close} /><FakturowniaDialog open={active?.kind === 'fakturownia'} onClose={close} /><SubiektDialog externalId={active?.kind === 'subiekt' ? active.externalId : undefined} open={active?.kind === 'subiekt'} onClose={close} /><CSVDialog open={active?.kind === 'csv'} onClose={close} /><MarketplaceDialog kind="allegro" open={active?.kind === 'allegro'} onClose={close} /><MarketplaceDialog kind="ebay" open={active?.kind === 'ebay'} onClose={close} /></AdminAntProvider>;
+  return <AdminAntProvider><StoreDialog kind="woocommerce" externalId={active?.kind === 'woocommerce' ? active.externalId : undefined} open={active?.kind === 'woocommerce'} onClose={close} /><StoreDialog kind="prestashop" externalId={active?.kind === 'prestashop' ? active.externalId : undefined} open={active?.kind === 'prestashop'} onClose={close} /><FakturowniaDialog externalId={active?.kind === 'fakturownia' ? active.externalId : undefined} open={active?.kind === 'fakturownia'} onClose={close} /><SubiektDialog externalId={active?.kind === 'subiekt' ? active.externalId : undefined} open={active?.kind === 'subiekt'} onClose={close} /><CSVDialog open={active?.kind === 'csv'} onClose={close} /><MarketplaceDialog kind="allegro" open={active?.kind === 'allegro'} onClose={close} /><MarketplaceDialog kind="ebay" open={active?.kind === 'ebay'} onClose={close} /></AdminAntProvider>;
 }

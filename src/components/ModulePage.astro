@@ -29,6 +29,7 @@ import AllegroDirectory from "./allegro/AllegroDirectory.astro";
 import ActivityHistory from './ActivityHistory';
 import JobsCenter from './JobsCenter';
 import Shipments from './Shipments.tsx';
+import FakturowniaInvoicesPanel from './FakturowniaInvoices';
 import PackingApp from './packing/PackingApp';
 import PackingStyles from './packing/PackingStyles.astro';
 import JobsCenterStyles from './JobsCenterStyles.astro';
@@ -50,6 +51,7 @@ const panelDemo = /^\/demo(?:\/|$)/.test(Astro.url.pathname) || (import.meta.env
 {module.slug === 'produkty/ustawienia' && <ProductSettings demo={panelDemo} />}
 {module.slug === 'produkty/automatyczne-akcje' && <ProductAutomations demo={panelDemo} />}
 {module.slug === 'zamowienia/lista' && <WordpressOrders />}
+{module.slug === 'zamowienia/faktury' && <FakturowniaInvoicesPanel demo={panelDemo} client:load />}
 {orderSection && <OrderOfficePage section={orderSection} demo={panelDemo} />}
 {toolPage && <OrderToolsPage view={toolPage} demo={panelDemo} />}
 {module.slug === 'przesylki' && <Shipments demo={panelDemo} client:load />}

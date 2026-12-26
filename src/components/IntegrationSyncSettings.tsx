@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Collapse, ConfigProvider, Empty, Select, Space, Table, Typography, theme } from 'antd';
+import { Alert, Button, Collapse, ConfigProvider, Empty, Select, Space, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { authenticatedFetch } from '../lib/auth';
 
@@ -88,7 +88,7 @@ export default function IntegrationSyncSettings({ channels, demo, loading, confi
       <Table<Channel> size="middle" rowKey="key" columns={columns} dataSource={rows} loading={loading} pagination={false} scroll={{ x: 760 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Brak podłączonych sklepów i marketplace obsługujących te ustawienia." /> }} />
     </div>;
   }
-  return <ConfigProvider theme={{ inherit: false, algorithm: theme.defaultAlgorithm, components: { Collapse: { headerBg: '#ffffff', contentBg: '#ffffff' } } }}><div className="mt-4 flex flex-col gap-3">
+  return <ConfigProvider theme={{ components: { Collapse: { headerBg: 'var(--surface)', contentBg: 'var(--surface)' } } }}><div className="mt-4 flex flex-col gap-3">
     {([{ key: 'stock', title: 'Synchronizacja stanów' }, { key: 'price', title: 'Synchronizacja cen' }, { key: 'orders', title: 'Pobieranie zamówień' }] as const).map(section =>
       <Collapse key={section.key} defaultActiveKey={[]} expandIconPosition="end" items={[{ key: section.key, label: <Typography.Text strong>{section.title}</Typography.Text>, children: content(section.key) }]} />)}
   </div></ConfigProvider>;

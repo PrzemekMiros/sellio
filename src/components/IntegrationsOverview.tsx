@@ -57,7 +57,7 @@ const demoSamples: Array<Omit<Row, 'demoOnly'>> = [
   { key: 'demo-allegro', type: 'Allegro', typeClass: 'allegro-type', name: 'Konto demonstracyjne', logo: '/brands/allegro-logo.svg', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' },
   { key: 'demo-ebay', type: 'eBay', typeClass: 'ebay-type', name: 'przemi-0', logo: '/brands/ebay-logo.svg', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' },
   { key: 'demo-polkurier', type: 'Polkurier', typeClass: 'polkurier-type', name: 'Polkurier · Sandbox', mark: 'Polkurier', logo: '/brands/polkurier-logo.svg', read: ['Wyceny', 'Etykiety', 'Statusy'], write: ['Zlecenia'], configure: 'polkurier' },
-  { key: 'demo-fakturownia', type: 'Fakturownia', typeClass: 'fakturownia-type', name: 'Konto demonstracyjne', logo: '/brands/fakturownia-logo.svg', mark: 'F', read: ['Faktury', 'Klienci'], write: ['Faktury'], configure: 'fakturownia' },
+  { key: 'demo-fakturownia', type: 'Fakturownia', typeClass: 'fakturownia-type', name: 'Konto demonstracyjne', logo: '/brands/fakturownia-logo.svg', mark: 'F', read: ['Faktury', 'PDF'], write: ['Brak - odczyt dokumentów'], configure: 'fakturownia' },
   { key: 'demo-slack', type: 'Slack', typeClass: 'slack-type', name: 'Demo · #general', logo: '/brands/slack-logo.svg', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' },
 ];
 
@@ -72,10 +72,10 @@ const logoSizes: Record<string, string> = {
   apaczka: 'w-[128px] h-12', dpd: 'w-[112px] h-12', furgonetka: 'w-[138px] h-11',
   fakturownia: 'w-[124px] h-12', slack: 'size-11',
 };
-function IntegrationLogo({ id, logo, label }: { id: string; logo?: string; label: string }) {
+function IntegrationLogo({ id, logo, label, compact = false }: { id: string; logo?: string; label: string; compact?: boolean }) {
   const source = integrations.find(item => item.id === id)?.logo || logo;
   return <span className="grid h-[72px] w-full shrink-0 place-items-center px-4 text-[#24272d]">
-    {source ? <img src={source} alt={label} loading="lazy" decoding="async" className={`block max-w-full object-contain ${logoSizes[id] || 'w-[124px] h-12'}`} /> : <strong className="text-xl">{label}</strong>}
+    {source ? <img src={source} alt={label} loading="lazy" decoding="async" className={`block max-w-full object-contain ${compact ? 'scale-[0.85]' : ''} ${logoSizes[id] || 'w-[124px] h-12'}`} /> : <strong className="text-xl">{label}</strong>}
   </span>;
 }
 
@@ -101,7 +101,7 @@ function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, 
     <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
       <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title-ant" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={onClose}>×</Button></header>
       <label className="integration-picker-search"><SearchOutlined /><Input className="!items-center" type="search" autoFocus allowClear value={query} onChange={event => onQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
-      <div className="integration-picker-grid auto-rows-[minmax(176px,auto)]" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice h-full! basis-auto! gap-0!" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={lightCardTokens}><IntegrationLogo id={item.id} logo={item.logo} label={item.name} /><span className="mt-3 grid justify-items-center gap-1 px-2.5 py-2 text-center text-sm"><strong>{item.name}</strong></span><span className={`integration-choice-state${item.ready ? ' ready' : ''} self-center! mt-0! mx-2.5! mb-2.5!`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
+      <div className="integration-picker-grid auto-rows-[minmax(176px,auto)]" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice h-full! basis-auto! gap-0!" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={lightCardTokens}><IntegrationLogo id={item.id} logo={item.logo} label={item.name} compact /><span className="mt-3 grid justify-items-center gap-1 px-2.5 py-2 text-center text-sm"><strong>{item.name}</strong></span><span className={`integration-choice-state${item.ready ? ' ready' : ''} self-center! mt-0! mx-2.5! mb-2.5!`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
       {feedback && <p className="integration-picker-feedback" role="status">{feedback}</p>}
     </div>
   </Modal>;
@@ -183,7 +183,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
     stores.forEach(store => {
       const meta = store.provider === 'subiekt' ? ['Subiekt GT', 'Subiekt GT', 'subiekt-type'] : store.provider === 'csv' ? ['Produkty bez sklepu', 'CSV', 'csv-type'] : store.provider === 'fakturownia' ? ['Fakturownia', 'F', 'fakturownia-type'] : store.provider === 'prestashop' ? ['PrestaShop', 'PS', 'prestashop-type'] : ['WooCommerce', 'WOO', 'woo-type'];
       const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce-logo.svg', prestashop: '/brands/prestashop-logo.svg', fakturownia: '/brands/fakturownia-logo.svg', csv: '/brands/csv.svg', subiekt: '/brands/subiekt-gt-logo.png' };
-      next.push({ key: store.id, type: meta[0], typeClass: meta[2], mark: meta[1], logo: logos[store.provider], name: store.name, read: store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany'], write: store.provider === 'subiekt' ? ['Stany (PW/RW)'] : store.provider === 'csv' ? ['Brak - import CSV'] : store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy'], configure: store.provider, externalId: store.external_id });
+      next.push({ key: store.id, type: meta[0], typeClass: meta[2], mark: meta[1], logo: logos[store.provider], name: store.name, read: store.provider === 'fakturownia' ? ['Faktury', 'PDF'] : ['Produkty', 'Ceny', 'Stany'], write: store.provider === 'subiekt' ? ['Stany (PW/RW)'] : store.provider === 'csv' ? ['Brak - import CSV'] : store.provider === 'fakturownia' ? ['Brak - odczyt dokumentów'] : ['Zamówienia', 'Statusy'], configure: store.provider, externalId: store.external_id });
     });
     return next;
   }, [allegro, ebay, stores, slack, polkurier]);

@@ -1229,24 +1229,65 @@ export default async (request: Request) => {
       return json({ error: error instanceof EbayError ? error.message : 'Nie udało się obsłużyć połączenia eBay.' }, error instanceof EbayError ? (error.status === 401 ? 409 : error.status) : 503);
     }
   }
+  const invoiceRoute = url.pathname.match(/^\/v1\/admin\/fakturownia\/accounts\/([\w-]+)(?:\/(invoices)(?:\/(\d+)\/pdf)?)?$/);
+  if (invoiceRoute) {
+    try {
+      const id = invoiceRoute[1];
+      const connection = await findOwned(id, user.id, getMembers);
+      if (!connection || connection.metadata.platform !== 'fakturownia') return json({ error: 'Nie znaleziono konta Fakturowni.' }, 404);
+      const { fakturowniaRead, verifyFakturownia } = await import('../lib/fakturownia.ts');
+      if (request.method === 'GET' && invoiceRoute[3]) {
+        const response = await fakturowniaRead(connection.metadata, `/invoices/${invoiceRoute[3]}.pdf`);
+        if (!(response.headers.get('content-type') || '').toLowerCase().includes('application/pdf')) return json({ error: 'Fakturownia nie zwróciła pliku PDF.' }, 502);
+        return new Response(await response.arrayBuffer(), { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="faktura-${invoiceRoute[3]}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+      }
+      if (request.method === 'GET' && invoiceRoute[2]) {
+        const page = Number(url.searchParams.get('page') || 1);
+        if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return json({ error: 'Nieprawidłowy numer strony.' }, 422);
+        const result = await (await fakturowniaRead(connection.metadata, `/invoices.json?page=${page}&per_page=25&period=all&order=issue_date.desc`)).json();
+        if (!Array.isArray(result)) return json({ error: 'Nieprawidłowa lista faktur.' }, 502);
+        return json({ page, has_more: result.length === 25, invoices: result.map(row => ({ id: row.id, number: row.number, kind: row.kind, buyer_name: row.buyer_name, issue_date: row.issue_date, price_gross: row.price_gross, currency: row.currency, status: row.status })) });
+      }
+      if (invoiceRoute[2]) return json({ error: 'Niedozwolona metoda.' }, 405);
+      if (request.method === 'GET') return json({ id, name: connection.metadata.name, account_url: connection.metadata.site_url, checked_at: connection.metadata.checked_at });
+      if (request.method === 'PUT') {
+        const input = await request.json();
+        if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 100 || (input.api_token !== undefined && (typeof input.api_token !== 'string' || input.api_token.length > 4096))) return json({ error: 'Podaj nazwę konta i poprawny token.' }, 422);
+        const metadata = { ...connection.metadata, name: input.name.trim(), api_token: input.api_token?.trim() || connection.metadata.api_token };
+        await verifyFakturownia(metadata);
+        const now = new Date().toISOString();
+        await blobs.setJSON(`store:${id}`, { ...connection, metadata: { ...metadata, checked_at: now }, updated_at: now });
+        await databaseRequest(`stores?${new URLSearchParams({ organization_id: `eq.${tenant.organization_id}`, external_id: `eq.${id}`, provider: 'eq.fakturownia' })}`, { method: 'PATCH', body: JSON.stringify({ name: metadata.name, updated_at: now }) });
+        return json({ id, name: metadata.name, account_url: connection.metadata.site_url, checked_at: now });
+      }
+      if (request.method === 'DELETE') {
+        await databaseRequest(`stores?${new URLSearchParams({ organization_id: `eq.${tenant.organization_id}`, external_id: `eq.${id}`, provider: 'eq.fakturownia' })}`, { method: 'DELETE' });
+        await blobs.delete(`store:${id}`);
+        return json({ disconnected: true });
+      }
+      return json({ error: 'Niedozwolona metoda.' }, 405);
+    } catch (error) {
+      const { FakturowniaError } = await import('../lib/fakturownia.ts');
+      return json({ error: error instanceof FakturowniaError ? error.message : 'Nie udało się obsłużyć konta Fakturowni. Odśwież i spróbuj ponownie.' }, error instanceof FakturowniaError ? error.status : 503);
+    }
+  }
   if (request.method === 'POST' && url.pathname === '/v1/admin/fakturownia/connection') {
     let input: Record<string, unknown>; try { input = await request.json(); } catch { return json({ error: 'Nieprawidłowe dane formularza.' }, 400); }
     try {
       if (typeof input.name !== 'string' || !input.name.trim()) throw new Error('Nazwa połączenia jest wymagana.');
       if (typeof input.api_token !== 'string' || !input.api_token.trim()) throw new Error('Kod autoryzacyjny API jest wymagany.');
-      const accountUrl = validUrl(input.account_url);
+      const { fakturowniaOrigin, verifyFakturownia } = await import('../lib/fakturownia.ts');
+      const accountUrl = fakturowniaOrigin(input.account_url);
+      const duplicate = await (await databaseRequest(`stores?${new URLSearchParams({ organization_id: `eq.${tenant.organization_id}`, provider: 'eq.fakturownia', site_url: `eq.${accountUrl}`, select: 'id', limit: '1' })}`)).json();
+      if (Array.isArray(duplicate) && duplicate.length) return json({ error: 'To konto jest już podłączone. Wybierz Konfiguruj przy istniejącym koncie, aby zmienić nazwę lub token.' }, 409);
       const account = new URL(accountUrl);
-      if (account.port || !account.hostname.endsWith('.fakturownia.pl')) throw new Error('Podaj adres konta w domenie fakturownia.pl.');
-      const checkUrl = new URL('/clients.json', accountUrl); checkUrl.searchParams.set('api_token', input.api_token.trim()); checkUrl.searchParams.set('per_page', '1');
-      const check = await fetch(checkUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
-      const result = await check.json().catch(() => null);
-      if (!check.ok || !Array.isArray(result)) throw new Error(check.status === 401 || check.status === 403 ? 'Kod autoryzacyjny API jest nieprawidłowy.' : `Fakturownia zwróciła HTTP ${check.status}.`);
+      await verifyFakturownia({ site_url: accountUrl, api_token: input.api_token.trim() });
       const id = `fa_${randomBytes(9).toString('hex')}`, now = new Date().toISOString();
       const connection: Connection = { secret_hash: hash(input.api_token.trim()), owner_id: user.id, metadata: { name: input.name.trim().slice(0, 100), site_url: accountUrl, platform: 'fakturownia', api_token: input.api_token.trim(), checked_at: now }, created_at: now, updated_at: now };
       await blobs.setJSON(`store:${id}`, connection);
       try { await registerConnection(request, user.id, id, connection, 'fakturownia'); }
       catch (error) { await blobs.delete(`store:${id}`); throw error; }
-      return json({ connected: true, account: account.hostname }, 201);
+      return json({ connected: true, id, account: account.hostname }, 201);
     } catch (error) { return json({ error: error instanceof Error ? error.message : 'Nie udało się połączyć z Fakturownią.' }, 400); }
   }
   if (request.method === 'GET' && url.pathname === '/v1/admin/allegro/templates/categories') {
