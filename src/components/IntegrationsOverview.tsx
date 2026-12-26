@@ -1,3 +1,4 @@
+import InpostPanel from './InpostPanel';
 import { lazy, Suspense, cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -38,7 +39,7 @@ const integrations: Integration[] = [
   { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
   { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay-logo.svg', ready: true },
   { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI' },
-  { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost' },
+  { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost', ready: true },
   { id: 'polkurier', name: 'Polkurier', type: 'Dostawy', mark: 'Polkurier', ready: true },
   { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka.svg' },
   { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd' },
@@ -91,6 +92,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [wireLayout, setWireLayout] = useState<{ width: number; height: number; paths: Array<{ d: string; kind: 'branch' | 'bus' | 'trunk' | 'core'; centerX?: number }> }>({ width: 1, height: 1, paths: [] });
   const [polkurier, setPolkurier] = useState<PolkurierStatus>();
+  const [inpostOpen, setInpostOpen] = useState(false);
   const [polkurierOpen, setPolkurierOpen] = useState(false);
   const [slack, setSlack] = useState<SlackStatus>();
   const [slackOutcome, setSlackOutcome] = useState<string>();
@@ -106,6 +108,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
   const [errors, setErrors] = useState<string[]>([]);
 
   const openDialog = useCallback((kind: string, externalId?: string) => {
+    if (kind === 'inpost') { setInpostOpen(true); return; }
     if (kind === 'polkurier') { setPolkurierOpen(true); return; }
     if (kind === 'slack') { setSlackOpen(true); return; }
     window.dispatchEvent(new CustomEvent('sellio:open-integration', { detail: { kind, externalId } }));
@@ -255,6 +258,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
       {errors.length > 0 && <Alert type="warning" showIcon message={errors.join(' ')} action={<Button size="small" onClick={() => void load()}>Odśwież</Button>} style={{ marginBottom: token.margin }} />}
       <Table<Row> rowKey="key" columns={demo ? columns.map(column => column.key === 'actions' ? { ...column, title: 'Demo', render: (_, row) => row.demoOnly ? <Tag color="processing">Przykład</Tag> : <Button type="link" data-integration-configure={row.configure} onClick={() => openDialog(row.configure)}>Konfiguruj</Button> } : column) : columns} dataSource={displayRows} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: emptyMessage }} components={{ body: { wrapper: (props: HTMLAttributes<HTMLTableSectionElement>) => <tbody {...props} data-current-integrations /> } }} />
     </Card>
+    <Modal title="Integracja InPost" open={inpostOpen} onCancel={() => setInpostOpen(false)} footer={null} width={850} destroyOnHidden><InpostPanel demo={demo} /></Modal>
     {polkurierOpen && polkurier && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><PolkurierSettings status={polkurier} update={setPolkurier} close={() => setPolkurierOpen(false)} /></Suspense>}
     {slackOpen && slack && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} /></Suspense>}
     <IntegrationPickerModal open={pickerOpen} visible={visible} query={query} feedback={feedback} visualTokens={visualTokens} token={token} onQuery={setQuery} onChoose={choose} onClose={() => setPickerOpen(false)}

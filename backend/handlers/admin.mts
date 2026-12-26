@@ -241,6 +241,10 @@ export default async (request: Request) => {
     return rows.sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')).map(row => row.user_id);
   })()), { organizationId: tenant.organization_id });
   const url = new URL(request.url);
+  if (url.pathname === '/v1/admin/integrations/inpost') {
+    const { inpost } = await import('../lib/inpost.ts');
+    return inpost(request, tenant.organization_id, tenant.role);
+  }
   if (url.pathname === '/v1/admin/integrations/polkurier') {
     const { polkurier } = await import('../lib/polkurier.ts');
     return polkurier(request, tenant.organization_id, tenant.role);

@@ -1,3 +1,4 @@
+import InpostPanel from './InpostPanel';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Skeleton, Table, Tag, Timeline, Typography } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
@@ -207,6 +208,7 @@ export default function Shipments({ demo }: { demo: boolean }) {
     polkurierStatus().then(status => setAccount({ ...status, demo })).catch(() => setFailed(true));
   }, [demo]);
   return <AdminAntProvider>
+    <InpostPanel demo={demo} />
     {failed ? <Alert type="error" message="Nie udało się sprawdzić połączenia z Polkurierem." /> :
       !account ? <Skeleton active /> : !account.canManage ? <Alert type="info" message="Przesyłki Polkurier są dostępne dla administratora lub właściciela." /> :
       !account.connected ? <Card><Empty description="Połącz konto Polkurier, aby wyceniać i nadawać przesyłki.">
