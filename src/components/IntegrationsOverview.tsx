@@ -34,29 +34,29 @@ const lightCardTokens = {
 const integrations: Integration[] = [
   { id: 'subiekt', name: 'Subiekt GT', type: 'Magazyn InsERT GT 1.89', logo: '/brands/subiekt-gt-logo.png', ready: true },
   { id: 'csv', name: 'Produkty bez sklepu', type: 'Import pliku CSV', logo: '/brands/csv.svg', ready: true },
-  { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep WordPress', logo: '/brands/woocommerce.svg', ready: true },
-  { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', logo: '/brands/prestashop.svg', ready: true },
-  { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro.ico', ready: true },
+  { id: 'woocommerce', name: 'WooCommerce', type: 'Sklep WordPress', logo: '/brands/woocommerce-logo.svg', ready: true },
+  { id: 'prestashop', name: 'PrestaShop', type: 'Sklep internetowy', logo: '/brands/prestashop-logo.svg', ready: true },
+  { id: 'allegro', name: 'Allegro', type: 'Marketplace', logo: '/brands/allegro-logo.svg', ready: true },
   { id: 'ebay', name: 'eBay', type: 'Marketplace', logo: '/brands/ebay-logo.svg', ready: true },
-  { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI' },
-  { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost', ready: true },
-  { id: 'polkurier', name: 'Polkurier', type: 'Dostawy', mark: 'Polkurier', ready: true },
-  { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka.svg' },
-  { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd' },
-  { id: 'furgonetka', name: 'Furgonetka', type: 'Dostawy', mark: 'Furgonetka' },
-  { id: 'fakturownia', name: 'Fakturownia', type: 'Faktury', logo: '/brands/fakturownia.png', ready: true },
+  { id: 'erli', name: 'ERLI.pl', type: 'Marketplace', mark: 'ERLI', logo: '/brands/erli-logo.svg' },
+  { id: 'inpost', name: 'InPost', type: 'Dostawy', mark: 'InPost', logo: '/brands/inpost-logo.svg', ready: true },
+  { id: 'polkurier', name: 'Polkurier', type: 'Dostawy', mark: 'Polkurier', logo: '/brands/polkurier-logo.svg', ready: true },
+  { id: 'apaczka', name: 'Apaczka', type: 'Dostawy', logo: '/brands/apaczka-current.png' },
+  { id: 'dpd', name: 'DPD', type: 'Dostawy', mark: 'dpd', logo: '/brands/dpd-current.svg' },
+  { id: 'furgonetka', name: 'Furgonetka', type: 'Dostawy', mark: 'Furgonetka', logo: '/brands/furgonetka-current.svg' },
+  { id: 'fakturownia', name: 'Fakturownia', type: 'Faktury', logo: '/brands/fakturownia-logo.svg', ready: true },
   { id: 'slack', name: 'Slack', type: 'Powiadomienia', logo: '/brands/slack-logo.svg', ready: true },
 ];
 
 const demoSamples: Array<Omit<Row, 'demoOnly'>> = [
   { key: 'demo-subiekt', type: 'Subiekt GT', typeClass: 'subiekt-type', name: 'Firma demo', logo: '/brands/subiekt-gt-logo.png', read: ['Produkty', 'Ceny', 'Stany'], write: ['Stany (PW/RW)'], configure: 'subiekt' },
   { key: 'demo-csv', type: 'Produkty bez sklepu', typeClass: 'csv-type', name: 'Przykładowy plik CSV', mark: 'CSV', logo: '/brands/csv.svg', read: ['Produkty', 'Ceny', 'Stany'], write: ['Brak - import CSV'], configure: 'csv' },
-  { key: 'demo-woocommerce', type: 'WooCommerce', typeClass: 'woo-type', name: 'Sklep demonstracyjny', logo: '/brands/woocommerce.svg', read: ['Produkty', 'Ceny', 'Stany'], write: ['Zamówienia', 'Statusy'], configure: 'woocommerce' },
-  { key: 'demo-prestashop', type: 'PrestaShop', typeClass: 'prestashop-type', name: 'Sklep demonstracyjny', mark: 'PS', logo: '/brands/prestashop.svg', read: ['Produkty', 'Ceny', 'Stany'], write: ['Zamówienia', 'Statusy'], configure: 'prestashop' },
-  { key: 'demo-allegro', type: 'Allegro', typeClass: 'allegro-type', name: 'Konto demonstracyjne', logo: '/brands/allegro.ico', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' },
+  { key: 'demo-woocommerce', type: 'WooCommerce', typeClass: 'woo-type', name: 'Sklep demonstracyjny', logo: '/brands/woocommerce-logo.svg', read: ['Produkty', 'Ceny', 'Stany'], write: ['Zamówienia', 'Statusy'], configure: 'woocommerce' },
+  { key: 'demo-prestashop', type: 'PrestaShop', typeClass: 'prestashop-type', name: 'Sklep demonstracyjny', mark: 'PS', logo: '/brands/prestashop-logo.svg', read: ['Produkty', 'Ceny', 'Stany'], write: ['Zamówienia', 'Statusy'], configure: 'prestashop' },
+  { key: 'demo-allegro', type: 'Allegro', typeClass: 'allegro-type', name: 'Konto demonstracyjne', logo: '/brands/allegro-logo.svg', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' },
   { key: 'demo-ebay', type: 'eBay', typeClass: 'ebay-type', name: 'przemi-0', logo: '/brands/ebay-logo.svg', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' },
-  { key: 'demo-polkurier', type: 'Polkurier', typeClass: 'polkurier-type', name: 'Polkurier · Sandbox', mark: 'Polkurier', read: ['Wyceny', 'Etykiety', 'Statusy'], write: ['Zlecenia'], configure: 'polkurier' },
-  { key: 'demo-fakturownia', type: 'Fakturownia', typeClass: 'fakturownia-type', name: 'Konto demonstracyjne', logo: '/brands/fakturownia.png', mark: 'F', read: ['Faktury', 'Klienci'], write: ['Faktury'], configure: 'fakturownia' },
+  { key: 'demo-polkurier', type: 'Polkurier', typeClass: 'polkurier-type', name: 'Polkurier · Sandbox', mark: 'Polkurier', logo: '/brands/polkurier-logo.svg', read: ['Wyceny', 'Etykiety', 'Statusy'], write: ['Zlecenia'], configure: 'polkurier' },
+  { key: 'demo-fakturownia', type: 'Fakturownia', typeClass: 'fakturownia-type', name: 'Konto demonstracyjne', logo: '/brands/fakturownia-logo.svg', mark: 'F', read: ['Faktury', 'Klienci'], write: ['Faktury'], configure: 'fakturownia' },
   { key: 'demo-slack', type: 'Slack', typeClass: 'slack-type', name: 'Demo · #general', logo: '/brands/slack-logo.svg', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' },
 ];
 
@@ -64,9 +64,28 @@ function uniqueStores(stores: Store[]) {
   return stores.filter((store, index, list) => list.findIndex(item => item.id === store.id) === index);
 }
 
+const logoSizes: Record<string, string> = {
+  subiekt: 'w-[132px] h-12', csv: 'size-10', woocommerce: 'w-[120px] h-12',
+  prestashop: 'w-[132px] h-10', allegro: 'w-[116px] h-12', ebay: 'w-[110px] h-11',
+  erli: 'w-[108px] h-11', inpost: 'w-[124px] h-[58px]', polkurier: 'w-[132px] h-11',
+  apaczka: 'w-[128px] h-12', dpd: 'w-[112px] h-12', furgonetka: 'w-[138px] h-11',
+  fakturownia: 'w-[124px] h-12', slack: 'size-11',
+};
+function IntegrationLogo({ id, logo, label }: { id: string; logo?: string; label: string }) {
+  const source = integrations.find(item => item.id === id)?.logo || logo;
+  return <span className="grid h-[72px] w-full shrink-0 place-items-center px-4 text-[#24272d]">
+    {source ? <img src={source} alt={label} loading="lazy" decoding="async" className={`block max-w-full object-contain ${logoSizes[id] || 'w-[124px] h-12'}`} /> : <strong className="text-xl">{label}</strong>}
+  </span>;
+}
+
 function ProviderTag({ label, logo, icon }: { label: string; logo?: string; icon?: ReactNode }) {
   const wideLogo = logo?.endsWith('subiekt-gt-logo.png') === true;
-  return <Tag className="!m-0 inline-flex min-h-8 items-center whitespace-nowrap !px-2.5 !py-1 !text-sm font-medium" bordered><Space align="center" size={6}>{logo ? <img src={logo} alt="" width={wideLogo ? 30 : 20} height={wideLogo ? 18 : 20} className={`${wideLogo ? 'h-4 w-[30px]' : 'h-5 w-5'} object-contain`} /> : icon}<span>{label}</span></Space></Tag>;
+  return <span className="inline-flex min-w-0 max-w-full items-center gap-3 align-middle text-[var(--text)]">
+    <span className="inline-grid size-9 shrink-0 place-items-center rounded-lg border border-[#e3e6eb] bg-white" aria-hidden="true">
+      {logo ? <img src={logo} alt="" className={`block h-5 object-contain ${wideLogo ? 'w-[30px]' : 'w-5'}`} width={wideLogo ? 30 : 20} height={20} /> : icon}
+    </span>
+    <span className="text-sm font-medium leading-normal whitespace-normal [overflow-wrap:anywhere]">{label}</span>
+  </span>;
 }
 
 function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, token, onQuery, onChoose, onClose, afterClose }: { open: boolean; visible: Integration[]; query: string; feedback: string; visualTokens: React.CSSProperties; token: any; onQuery: (value: string) => void; onChoose: (item: Integration) => void; onClose: () => void; afterClose: () => void }) {
@@ -81,7 +100,7 @@ function IntegrationPickerModal({ open, visible, query, feedback, visualTokens, 
     <div className="integration-picker-panel flex flex-col min-h-0" style={{ ...visualTokens, maxHeight: 'min(820px, 100%)', overflow: 'hidden', border: `1px solid ${token.colorBorder}`, borderRadius: token.borderRadiusLG, background: token.colorBgElevated, boxShadow: token.boxShadowSecondary }}>
       <header><div><span className="eyebrow">CENTRUM INTEGRACJI</span><Typography.Title id="integration-picker-title-ant" level={2}>Wybierz system do połączenia</Typography.Title><Typography.Paragraph>Połącz kanał sprzedaży, sklep, dostawy lub fakturowanie z Sellio.</Typography.Paragraph></div><Button className="integration-picker-close" type="text" aria-label="Zamknij" onClick={onClose}>×</Button></header>
       <label className="integration-picker-search"><SearchOutlined /><Input className="!items-center" type="search" autoFocus allowClear value={query} onChange={event => onQuery(event.target.value)} placeholder="Szukaj integracji" aria-label="Szukaj integracji" variant="borderless" /></label>
-      <div className="integration-picker-grid" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={lightCardTokens}><span className={`integration-choice-logo integration-choice-logo-${item.id}`}>{item.logo ? <img src={item.logo} alt="" /> : <strong>{item.mark}</strong>}</span><span className="integration-choice-copy grid gap-[var(--space-1)] pt-3.25 pr-3.25 pb-1.25 pl-3.25"><strong>{item.name}</strong><small>{item.type}</small></span><span className={`integration-choice-state${item.ready ? ' ready' : ''}`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
+      <div className="integration-picker-grid auto-rows-[minmax(176px,auto)]" data-integration-grid>{visible.map(item => <Button key={item.id} className="integration-choice h-full! basis-auto! gap-0!" data-integration-choice={item.id} aria-label={`${item.name} - ${item.type}${item.ready ? '' : ', wkrótce'}`} onClick={() => onChoose(item)} style={lightCardTokens}><IntegrationLogo id={item.id} logo={item.logo} label={item.name} /><span className="mt-3 grid justify-items-center gap-1 px-2.5 py-2 text-center text-sm"><strong>{item.name}</strong></span><span className={`integration-choice-state${item.ready ? ' ready' : ''} self-center! mt-0! mx-2.5! mb-2.5!`}>{item.ready ? 'Połącz' : 'Wkrótce'}</span></Button>)}</div>
       {feedback && <p className="integration-picker-feedback" role="status">{feedback}</p>}
     </div>
   </Modal>;
@@ -155,14 +174,14 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
   const connected = stores.length + Number(allegro.connected) + Number(ebay.connected) + Number(!!slack?.connected) + Number(!!polkurier?.connected);
   const rows = useMemo<Row[]>(() => {
     const next: Row[] = [];
-    if (allegro.connected) next.push({ key: 'allegro', type: 'Allegro', typeClass: 'allegro-type', logo: '/brands/allegro.ico', name: allegro.account?.login || 'Konto Allegro', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' });
+    if (allegro.connected) next.push({ key: 'allegro', type: 'Allegro', typeClass: 'allegro-type', logo: '/brands/allegro-logo.svg', name: allegro.account?.login || 'Konto Allegro', read: ['Oferty', 'Statusy'], write: ['Oferty', 'Stany'], configure: 'allegro' });
     if (ebay.connected) next.push({ key: 'ebay', type: 'eBay', typeClass: 'ebay-type', logo: '/brands/ebay-logo.svg', name: ebay.account?.username || 'Konto eBay', read: ['Oferty', 'Zamówienia'], write: ['Oferty', 'Stany'], configure: 'ebay' });
     if (polkurier?.connected) next.push({ key: 'polkurier', type: 'Polkurier', typeClass: 'polkurier-type',
       name: polkurier.sandbox ? 'Polkurier · Sandbox' : 'Polkurier', read: ['Wyceny', 'Etykiety', 'Statusy'], write: ['Zlecenia'], configure: 'polkurier' });
     if (slack?.connected) next.push({ key: 'slack', type: 'Slack', typeClass: 'slack-type', logo: '/brands/slack-logo.svg', name: slack.channel ? [slack.team, slack.channel].filter(Boolean).join(' · ') : 'Powiadomienia Slack', read: ['Brak'], write: ['Centrum zadań'], configure: 'slack' });
     stores.forEach(store => {
       const meta = store.provider === 'subiekt' ? ['Subiekt GT', 'Subiekt GT', 'subiekt-type'] : store.provider === 'csv' ? ['Produkty bez sklepu', 'CSV', 'csv-type'] : store.provider === 'fakturownia' ? ['Fakturownia', 'F', 'fakturownia-type'] : store.provider === 'prestashop' ? ['PrestaShop', 'PS', 'prestashop-type'] : ['WooCommerce', 'WOO', 'woo-type'];
-      const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce.svg', prestashop: '/brands/prestashop.svg', fakturownia: '/brands/fakturownia.png', csv: '/brands/csv.svg', subiekt: '/brands/subiekt-gt-logo.png' };
+      const logos: Partial<Record<Store['provider'], string>> = { woocommerce: '/brands/woocommerce-logo.svg', prestashop: '/brands/prestashop-logo.svg', fakturownia: '/brands/fakturownia-logo.svg', csv: '/brands/csv.svg', subiekt: '/brands/subiekt-gt-logo.png' };
       next.push({ key: store.id, type: meta[0], typeClass: meta[2], mark: meta[1], logo: logos[store.provider], name: store.name, read: store.provider === 'fakturownia' ? ['Faktury', 'Klienci'] : ['Produkty', 'Ceny', 'Stany'], write: store.provider === 'subiekt' ? ['Stany (PW/RW)'] : store.provider === 'csv' ? ['Brak - import CSV'] : store.provider === 'fakturownia' ? ['Faktury'] : ['Zamówienia', 'Statusy'], configure: store.provider, externalId: store.external_id });
     });
     return next;
@@ -237,16 +256,22 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
   const visualTokens = { '--integration-radius': `${token.borderRadiusLG}px` } as React.CSSProperties;
   return <div className="integration-ant-overview min-w-0">
     <Card className="integration-overview" styles={{ body: { padding: 0 } }}>
-      <div className="integration-map" ref={mapRef} data-integration-map>
-        <div className="integration-core max-w-full px-6 py-4 sm:px-10" style={lightCardTokens} data-integration-core>
-          <img src="/logo-sellnexo-dark.png" alt="Sellnexo" width={208} height={50} className="h-auto w-44" />
+      <div className="relative flex min-h-0 flex-col items-center px-6 pt-3 pb-6 max-[600px]:p-3" ref={mapRef} data-integration-map>
+        <div className="relative z-2 grid h-[84px] w-52 max-w-full place-items-center rounded-[5px] border border-[#b7bbc6] px-6 py-4 shadow-none bg-white!" style={lightCardTokens} data-integration-core>
+          <img src="/logo-sellnexo-dark.png" alt="Sellnexo" width={208} height={50} className="h-auto w-40 max-w-full" />
         </div>
         <svg className="integration-wires" data-integration-wires data-connected={displayCount ? 'true' : 'false'} aria-hidden="true" viewBox={`0 0 ${wireLayout.width} ${wireLayout.height}`} preserveAspectRatio="none">
           {wireLayout.paths.map((path, index) => <path key={`${path.kind}-${index}`} d={path.d} data-wire-kind={path.kind} data-wire-center-x={path.centerX} />)}
         </svg>
-        <div className="integration-nodes" data-current-integration-nodes>
-          {displayRows.map(row => <Card key={row.key} data-integration-card={row.key} style={lightCardTokens} className={`integration-node integration-card ${row.typeClass.replace('-type', '-node')}`} size="small" variant="outlined" styles={{ body: { display: 'grid', placeItems: 'center', alignContent: 'center', gap: token.marginXS, padding: token.paddingLG } }}><span className="integration-node-brand">{row.logo ? <img src={row.logo} alt="" /> : <strong>{row.mark || row.type}</strong>}</span><span>{row.type.includes('Allegro') || row.type.includes('eBay') ? 'Marketplace' : 'Połączenie'}</span><small>{row.name}</small></Card>)}
-          {!connected && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyMessage} />}
+        <div className="relative z-1 mt-[26px] grid w-full max-w-[1400px] grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] items-stretch gap-x-8 gap-y-[26px] max-[600px]:grid-cols-2 max-[600px]:gap-x-3 max-[360px]:grid-cols-1" data-current-integration-nodes>
+          {displayRows.map(row => <Card key={row.key} data-integration-card={row.key} style={lightCardTokens}
+            className="w-full min-w-0 rounded-[5px]! border-[#b7bbc6]! shadow-none! bg-white!"
+            size="small" variant="outlined"
+            classNames={{ body: 'grid! h-full min-h-[168px] grid-rows-[minmax(80px,1fr)_34px] content-center place-items-center gap-3! px-2.5! pt-[18px]! pb-[22px]! max-[600px]:min-h-[150px] max-[600px]:px-2! max-[600px]:py-3!' }}>
+            <IntegrationLogo id={row.configure} logo={row.logo} label={row.type} />
+            <small title={row.name} className={`block min-h-6 w-fit min-w-0 max-w-full truncate rounded-full border border-current bg-transparent px-2 py-[3px] text-center text-[11px] leading-4 font-medium ${['allegro', 'ebay'].includes(row.configure) ? 'text-[#3574c5]' : ['woocommerce', 'prestashop'].includes(row.configure) ? 'text-[#58841d]' : row.configure === 'polkurier' ? 'text-[#087f82]' : 'text-[#667085]'}`}>{row.name}</small>
+          </Card>)}
+          {!displayCount && <Empty className="col-span-full" image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyMessage} />}
         </div>
       </div>
       <div className="integration-actions">

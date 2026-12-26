@@ -89,7 +89,6 @@
 #integration-picker .integration-picker-grid { min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; scrollbar-gutter: stable; align-content: start; }
 #integration-picker .integration-choice.ant-btn { height: auto; padding: 0; gap: 0; white-space: normal; align-items: stretch; justify-content: start; background: var(--surface) !important; color: var(--text); border-color: var(--border); }
 #integration-picker .integration-choice.ant-btn:hover { border-color: var(--accent); transform: none; }
-#integration-picker .integration-choice-copy { text-align: left; }
 #integration-picker .integration-choice-copy small { color: var(--muted); }
 #integration-picker .integration-choice-state { color: var(--muted); border-color: var(--border); }
 #integration-picker .integration-choice-state.ready { color: var(--accent); border-color: var(--accent); }
@@ -137,14 +136,11 @@
 .integration-picker-modal .integration-choice-logo-woocommerce img { width: 58px; height: 58px; }
 .integration-picker-modal .integration-choice-logo-allegro img,
 .integration-picker-modal .integration-choice-logo-ebay img { width: 48px; height: 48px; }
-.integration-picker-modal .integration-choice-copy { display: grid; gap: 4px; padding: 13px 13px 5px; text-align: left; }
 .integration-picker-modal .integration-choice-copy strong { font-size: 14px; }
 .integration-picker-modal .integration-choice-copy small { color: var(--muted); font-size: 12px; }
 .integration-picker-modal .integration-choice-state { align-self: flex-start; margin: auto 13px 13px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 14px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .integration-picker-modal .integration-choice-state.ready { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 /* Keep every card row intact; the list, not the card, owns scrolling. */
-.integration-picker-modal .integration-picker-grid { grid-auto-rows: 214px; align-content: start; padding-bottom: 30px; scrollbar-gutter: stable; }
-:root .integration-picker-modal .integration-choice.ant-btn { height: 214px !important; flex-basis: 214px; }
 
 @media (max-width: 900px) {
   .integration-picker-modal-wrap { left: 0 !important; width: 100% !important; padding: 16px; }
