@@ -264,11 +264,11 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
         <svg className="integration-wires" data-integration-wires data-connected={displayCount ? 'true' : 'false'} aria-hidden="true" viewBox={`0 0 ${wireLayout.width} ${wireLayout.height}`} preserveAspectRatio="none">
           {wireLayout.paths.map((path, index) => <path key={`${path.kind}-${index}`} d={path.d} data-wire-kind={path.kind} data-wire-center-x={path.centerX} />)}
         </svg>
-        <div className="relative z-1 mt-[26px] grid w-full max-w-[1400px] grid-cols-[repeat(auto-fill,minmax(min(100%,180px),1fr))] items-stretch gap-x-8 gap-y-[26px] max-[600px]:grid-cols-2 max-[600px]:gap-x-3 max-[360px]:grid-cols-1" data-current-integration-nodes>
+        <div className="relative z-1 mt-[42px] flex w-full max-w-[1440px] flex-wrap items-stretch justify-center gap-x-8 gap-y-[42px] max-[600px]:gap-x-3" data-current-integration-nodes>
           {displayRows.map(row => <Card key={row.key} data-integration-card={row.key} style={lightCardTokens}
-            className="w-full min-w-0 rounded-[5px]! border-[#b7bbc6]! shadow-none! bg-white!"
+            className="w-[calc((100%_-_160px)/6)] min-w-0 max-w-full shrink-0 rounded-[5px]! border-[#b7bbc6]! shadow-none! bg-white! max-[1100px]:w-[calc((100%_-_96px)/4)] max-[800px]:w-[calc((100%_-_64px)/3)] max-[600px]:w-[calc((100%_-_12px)/2)] max-[360px]:w-full"
             size="small" variant="outlined"
-            classNames={{ body: 'grid! h-full min-h-[168px] grid-rows-[minmax(80px,1fr)_34px] content-center place-items-center gap-3! px-2.5! pt-[18px]! pb-[22px]! max-[600px]:min-h-[150px] max-[600px]:px-2! max-[600px]:py-3!' }}>
+            classNames={{ body: 'grid! h-full min-h-[136px] grid-rows-[72px_24px] content-center place-items-center gap-2! px-2.5! py-3! max-[600px]:px-2!' }}>
             <IntegrationLogo id={row.configure} logo={row.logo} label={row.type} />
             <small title={row.name} className={`block min-h-6 w-fit min-w-0 max-w-full truncate rounded-full border border-current bg-transparent px-2 py-[3px] text-center text-[11px] leading-4 font-medium ${['allegro', 'ebay'].includes(row.configure) ? 'text-[#3574c5]' : ['woocommerce', 'prestashop'].includes(row.configure) ? 'text-[#58841d]' : row.configure === 'polkurier' ? 'text-[#087f82]' : 'text-[#667085]'}`}>{row.name}</small>
           </Card>)}
