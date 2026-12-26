@@ -1,3 +1,4 @@
+import IntegrationSyncSettings from './IntegrationSyncSettings';
 import InpostPanel from './InpostPanel';
 import { lazy, Suspense, cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography, theme } from 'antd';
@@ -256,7 +257,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
   const visualTokens = { '--integration-radius': `${token.borderRadiusLG}px` } as React.CSSProperties;
   return <div className="integration-ant-overview min-w-0">
     <Card className="integration-overview" styles={{ body: { padding: 0 } }}>
-      <div className="relative flex min-h-0 flex-col items-center px-6 pt-3 pb-6 max-[600px]:p-3" ref={mapRef} data-integration-map>
+      <div className="relative flex min-h-0 flex-col items-center px-6 pt-8 pb-6 max-[600px]:px-3 max-[600px]:pb-3" ref={mapRef} data-integration-map>
         <div className="relative z-2 grid h-[84px] w-52 max-w-full place-items-center rounded-[5px] border border-[#b7bbc6] px-6 py-4 shadow-none bg-white!" style={lightCardTokens} data-integration-core>
           <img src="/logo-sellnexo-dark.png" alt="Sellnexo" width={208} height={50} className="h-auto w-40 max-w-full" />
         </div>
@@ -283,6 +284,7 @@ function IntegrationsOverviewContent({ demo = false }: { demo?: boolean }) {
       {errors.length > 0 && <Alert type="warning" showIcon message={errors.join(' ')} action={<Button size="small" onClick={() => void load()}>Odśwież</Button>} style={{ marginBottom: token.margin }} />}
       <Table<Row> rowKey="key" columns={demo ? columns.map(column => column.key === 'actions' ? { ...column, title: 'Demo', render: (_, row) => row.demoOnly ? <Tag color="processing">Przykład</Tag> : <Button type="link" data-integration-configure={row.configure} onClick={() => openDialog(row.configure)}>Konfiguruj</Button> } : column) : columns} dataSource={displayRows} pagination={false} scroll={{ x: 900 }} locale={{ emptyText: emptyMessage }} components={{ body: { wrapper: (props: HTMLAttributes<HTMLTableSectionElement>) => <tbody {...props} data-current-integrations /> } }} />
     </Card>
+    <IntegrationSyncSettings channels={displayRows} demo={demo} loading={loading} configure={openDialog} />
     <Modal title="Integracja InPost" open={inpostOpen} onCancel={() => setInpostOpen(false)} footer={null} width={850} destroyOnHidden><InpostPanel demo={demo} /></Modal>
     {polkurierOpen && polkurier && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><PolkurierSettings status={polkurier} update={setPolkurier} close={() => setPolkurierOpen(false)} /></Suspense>}
     {slackOpen && slack && <Suspense fallback={<div role="status">Wczytywanie konfiguracji...</div>}><SlackSettings status={slack} outcome={slackOutcome} update={setSlack} close={() => { setSlackOpen(false); setSlackOutcome(undefined); }} /></Suspense>}
