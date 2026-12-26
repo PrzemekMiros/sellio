@@ -2,8 +2,8 @@
 
 Aktualne paczki instalacyjne:
 
-- PrestaShop: [allsellioconnector-1.1.6.zip](prestashop/allsellioconnector-1.1.6.zip)
-- WooCommerce: [sellio-connector-1.1.0.zip](woocommerce/sellio-connector-1.1.0.zip)
+- PrestaShop: [allsellioconnector-1.1.7.zip](prestashop/allsellioconnector-1.1.7.zip)
+- WooCommerce: [sellio-connector-1.1.2.zip](woocommerce/sellio-connector-1.1.2.zip)
 - Subiekt GT: [subiekt-gt.zip](../public/connectors/subiekt-gt.zip) (Windows stock connector; Sfera required for PW/RW writeback)
 
 Wgraj paczkę jako aktualizację istniejącego modułu/wtyczki, zachowując konfigurację połączenia. Wymagane jest również wdrożenie aktualnego panelu i API Sellnexo. Ta zmiana nie wymaga nowej migracji bazy.

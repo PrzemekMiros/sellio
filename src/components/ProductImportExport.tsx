@@ -5,11 +5,11 @@ import AdminAntProvider from './ui/AdminAntProvider';
 import { authenticatedFetch, databaseFetch } from '../lib/auth';
 
 type Provider = 'woocommerce' | 'prestashop';
-type InventorySettings = { inventory_source?: string; sync_stock?: boolean; sync_prices?: boolean; protect_source?: boolean };
+type InventorySettings = { inventory_source?: string; sync_stock?: boolean };
 type Store = { id: string; external_id: string; provider: Provider; name: string; site_url: string; credentials: { backend_url?: string; inventory_sync?: InventorySettings } };
 type Category = { id: string | number; name: string };
 type ImportValues = { scope: 'all' | 'categories'; mode: 'incremental' | 'full'; categories?: string[] };
-type SyncValues = { inventory_source: string; sync_stock: boolean; sync_prices: boolean; protect_source: boolean };
+type SyncValues = { inventory_source: string; sync_stock: boolean };
 
 const providerMeta = (provider: Provider) => provider === 'prestashop' ? { name: 'PrestaShop', short: 'PS' } : { name: 'WooCommerce', short: 'WOO' };
 const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
@@ -95,10 +95,18 @@ function ProductImportExportContent() {
     setSyncFeedback('Zapisywanie zasad…');
     try {
       const store = stores.find(item => item.id === values.inventory_source);
-      const response = await databaseFetch(`stores?id=eq.${encodeURIComponent(values.inventory_source)}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ credentials: { ...store?.credentials, inventory_sync: values } }) });
+      if (!store) throw new Error('Wybierz aktywny sklep źródłowy.');
+      for (const previous of stores.filter(item => item.id !== store.id && item.credentials?.inventory_sync)) {
+        const cleared = await databaseFetch(`stores?id=eq.${encodeURIComponent(previous.id)}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ credentials: { ...previous.credentials, inventory_sync: null } }) });
+        await readJson(cleared);
+      }
+      const settings = { inventory_source: store.id, sync_stock: values.sync_stock === true };
+      const response = await databaseFetch(`stores?id=eq.${encodeURIComponent(store.id)}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ credentials: { ...store.credentials, inventory_sync: settings } }) });
       const data = await readJson(response);
       if (!Array.isArray(data) || !data.length) throw new Error('Nie udało się zapisać zasad synchronizacji.');
-      setStores(current => current.map(item => item.id === values.inventory_source ? { ...item, credentials: { ...item.credentials, inventory_sync: values } } : item));
+      setStores(current => current.map(item => item.id === store.id
+        ? { ...item, credentials: { ...item.credentials, inventory_sync: settings } }
+        : item.credentials?.inventory_sync ? { ...item, credentials: { ...item.credentials, inventory_sync: undefined } } : item));
       setSyncFeedback('Zasady synchronizacji zostały zapisane.');
     } catch (reason) { setSyncFeedback(errorMessage(reason, 'Nie udało się zapisać zasad synchronizacji.')); }
   };
@@ -152,12 +160,12 @@ function ProductImportExportContent() {
         </Card>;
       })}
     </Space>
-    <Card title={<Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL }} /><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Synchronizacja magazynu → Allegro</Typography.Title></Space>} extra={<Tag color="processing" style={{ fontSize: token.fontSizeSM }}>STANY I CENY</Tag>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
-      <Alert type="warning" showIcon message="Synchronizacja automatyczna jest nieaktywna" description="Zapisane wcześniej zasady nie aktualizują cen ani stanów Allegro i nie chronią przed sprzedażą ostatniej sztuki w kilku kanałach." />
-      <Form disabled layout="vertical" initialValues={{ inventory_source: stores.find(store => store.credentials?.inventory_sync)?.id || stores[0].id, sync_stock: false, sync_prices: false, protect_source: false }} onFinish={saveSync}>
-        <Form.Item name="inventory_source" label="Główny magazyn"><Select size="middle" options={syncStoreOptions} /></Form.Item>
-        <Space direction="vertical" size={token.marginSM} style={{ width: '100%' }}><Form.Item name="sync_stock" valuePropName="checked" noStyle><Checkbox>Synchronizuj stany magazynowe</Checkbox></Form.Item><Form.Item name="sync_prices" valuePropName="checked" noStyle><Checkbox>Synchronizuj ceny</Checkbox></Form.Item><Form.Item name="protect_source" valuePropName="checked" noStyle><Checkbox>Chroń dane sklepu źródłowego</Checkbox></Form.Item></Space>
-        <Button type="primary" htmlType="submit" icon={<CheckCircleOutlined />} style={{ marginTop: token.marginLG, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Zapisz zasady synchronizacji</Button>
+    <Card title={<Space size={token.marginSM}><SettingOutlined style={{ color: token.colorPrimary, fontSize: token.fontSizeXL }} /><Typography.Title level={4} style={{ margin: 0, fontSize: token.fontSizeHeading4 }}>Synchronizacja stanów między kanałami</Typography.Title></Space>} extra={<Tag color="processing" style={{ fontSize: token.fontSizeSM }}>NA ŻYWO</Tag>} styles={{ header: { padding: `${token.paddingLG}px ${token.paddingLG}px` }, body: { padding: `${token.paddingXL}px ${token.paddingLG}px ${token.paddingLG}px` } }}>
+      <Alert type="info" showIcon message="Zmiana stanu w sklepie źródłowym uruchamia synchronizację" description="Po zakupie lub ręcznej zmianie stanu konektor ponownie odczytuje WooCommerce albo PrestaShop. Sellnexo przekazuje bieżącą ilość do pozostałych połączonych sklepów i aktywnych ofert Allegro oraz eBay. Produkt musi zarządzać stanem i mieć unikalny SKU w danym kanale. Włącz synchronizację produktów w każdym sklepie docelowym i marketplace’ie." />
+      <Form layout="vertical" initialValues={{ inventory_source: stores.find(store => store.credentials?.inventory_sync?.sync_stock)?.id || stores[0]?.id, sync_stock: stores.find(store => store.credentials?.inventory_sync?.sync_stock)?.credentials.inventory_sync?.sync_stock === true }} onFinish={saveSync}>
+        <Form.Item name="inventory_source" label="Główny magazyn" rules={[{ required: true, message: 'Wybierz sklep źródłowy.' }]}><Select size="middle" options={syncStoreOptions} disabled={loading || !stores.length} /></Form.Item>
+        <Form.Item name="sync_stock" valuePropName="checked"><Checkbox>Przekazuj stany do połączonych sklepów i marketplace’ów</Checkbox></Form.Item>
+        <Button type="primary" htmlType="submit" disabled={loading || !stores.length} icon={<CheckCircleOutlined />} style={{ marginTop: token.marginSM, background: token.colorPrimary, borderColor: token.colorPrimary, color: token.colorTextLightSolid }}>Zapisz zasady synchronizacji</Button>
       </Form>
       {syncFeedback && <Alert type={syncFeedback.includes('zapisane') ? 'success' : 'info'} showIcon message={syncFeedback} style={{ marginTop: token.marginLG }} />}
     </Card>

@@ -3,8 +3,8 @@ import os, pathlib, subprocess, sys, zipfile, xml.etree.ElementTree as ET
 root = pathlib.Path(__file__).resolve().parents[1]
 php = os.environ.get('PHP_BIN', 'php')
 packages = [
-    ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.6.zip'),
-    ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.1.0.zip'),
+    ('connectors/prestashop/allsellio-prestashop-connector', 'allsellioconnector', 'connectors/prestashop/allsellioconnector-1.1.7.zip'),
+    ('connectors/woocommerce/sellio-connector-wp-plugin', 'sellio-connector', 'connectors/woocommerce/sellio-connector-1.1.2.zip'),
     ('connectors/subiekt-gt', '', 'public/connectors/subiekt-gt.zip'),
 ]
 if '--subiekt-only' in sys.argv:

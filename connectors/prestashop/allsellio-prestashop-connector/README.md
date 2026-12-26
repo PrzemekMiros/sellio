@@ -69,3 +69,7 @@ W Sellnexo: **Produkty → Import/Eksport → Ustawienia importu** wybranego skl
 Import przechodzi przez wszystkie strony wyników. Kategorie są zawsze odczytywane w całości. Produkty już zapisane w Sellnexo poza wybranym zakresem pozostają w katalogu. Import nie zmienia produktów w sklepie. Wyłączona synchronizacja produktów w integracji blokuje także import.
 
 Zaktualizuj równocześnie panel i API Sellnexo. WooCommerce wymaga wtyczki 1.1.0 dla importu kategorii; starsza wersja nie potwierdzi zakresu i zadanie zostanie zatrzymane przed zapisem produktów.
+
+## Wersja 1.1.7 — synchronizacja stanów
+
+Konektor dodaje zmiany ilości produktu do trwałej kolejki po hooku `actionUpdateQuantity`. Sellnexo odczytuje potwierdzony stan źródłowy, a następnie przekazuje go do skonfigurowanych sklepów i aktywnych ofert marketplace. Zaktualizuj jednocześnie moduł i API Sellnexo.

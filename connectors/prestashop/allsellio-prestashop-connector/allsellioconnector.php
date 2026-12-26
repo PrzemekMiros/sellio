@@ -16,7 +16,7 @@ class AllsellioConnector extends Module
     {
         $this->name = 'allsellioconnector';
         $this->tab = 'administration';
-        $this->version = '1.1.6';
+        $this->version = '1.1.7';
         $this->author = 'Allsellio';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -46,6 +46,7 @@ class AllsellioConnector extends Module
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4')
             && $this->registerHook('actionValidateOrder')
             && $this->registerHook('actionOrderStatusPostUpdate')
+            && $this->registerHook('actionUpdateQuantity')
             && $this->registerHook('actionFrontControllerInitAfter')
             && $this->registerHook('actionAdminControllerInitAfter');
     }
@@ -120,6 +121,25 @@ class AllsellioConnector extends Module
             throw new RuntimeException('Nie udało się zapisać zamówienia w kolejce Sellnexo.');
         }
         return $eventId;
+    }
+
+    private function queueProductStockEvent($productId, $attributeId = 0)
+    {
+        $product = $this->productData((int) $productId, (int) $attributeId);
+        if (!$product || !Configuration::get(self::STORE_ID) || !self::apiToken()) { throw new RuntimeException('Nie można odczytać produktu lub konfiguracji Sellnexo.'); }
+        $eventId = $this->uuid();
+        $payload = array('event_id' => $eventId, 'event_type' => 'product.stock_changed', 'store_id' => (string) Configuration::get(self::STORE_ID), 'occurred_at' => gmdate('c'), 'data' => $product);
+        $json = json_encode($payload);
+        if ($json === false || !Db::getInstance()->insert('allsellio_outbox', array('event_id' => pSQL($eventId), 'id_shop' => (int) $this->context->shop->id, 'store_id' => pSQL($payload['store_id']), 'payload' => pSQL($json, true), 'next_attempt' => gmdate('Y-m-d H:i:s')))) {
+            throw new RuntimeException('Nie udało się dodać zmiany stanu do kolejki Sellnexo.');
+        }
+    }
+
+    public function hookActionUpdateQuantity($params)
+    {
+        if (empty($params['id_product'])) { return; }
+        try { $this->queueProductStockEvent($params['id_product'], $params['id_product_attribute'] ?? 0); $this->scheduleOrderDelivery(); }
+        catch (Throwable $e) { Configuration::updateValue(self::LAST_ERROR, $e->getMessage()); PrestaShopLogger::addLog('Sellnexo: product stock queue failed for product ' . (int) $params['id_product'], 3); }
     }
 
     private function captureOrder($orderId, $type)

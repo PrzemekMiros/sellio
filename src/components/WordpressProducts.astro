@@ -678,7 +678,7 @@ import Icon from './Icon.astro';
       payload.price = payload.sale_price || payload.regular_price;
       if (editorMediaDirty) payload.images = editorImages;
       if (payload.stock_quantity !== null) payload.stock_quantity = Number(payload.stock_quantity);
-      if (saved.provider === 'prestashop') payload.expected_stock_quantity = editorProduct?.stock_quantity;
+      if (saved.provider === 'prestashop' || saved.provider === 'wordpress') payload.expected_stock_quantity = editorProduct?.stock_quantity;
       openProductSavePopup(productName);
       try {
         const response = await authenticatedFetch(`${String(saved.backend_url).replace(/\/$/, '')}/v1/admin/${saved.provider}/stores/${encodeURIComponent(saved.store_id)}/products/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -748,5 +748,14 @@ import Icon from './Icon.astro';
       return !failures.length;
     },
   });
+  let lastFocusRefresh = Date.now();
+  const refreshOnReturn = () => {
+    if (document.visibilityState === 'hidden' || Date.now() - lastFocusRefresh < 5_000) return;
+    lastFocusRefresh = Date.now();
+    void reloadProducts(true);
+  };
+  window.addEventListener('focus', refreshOnReturn);
+  window.addEventListener('pageshow', refreshOnReturn);
+  document.addEventListener('visibilitychange', refreshOnReturn);
   void reloadProducts(false);
 </script>

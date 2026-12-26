@@ -1782,6 +1782,25 @@ export default async (request: Request) => {
         }
         delete overrides.stock_quantity; delete overrides.stock_status;
       }
+      if (current.metadata.platform === 'woocommerce') {
+        if ('stock_quantity' in input && input.stock_quantity !== existing.stock_quantity) {
+          if (!await productSyncEnabled('woocommerce', productMatch[1])) return json({ error: productSyncMessage, code: 'product_sync_disabled' }, 409);
+          const siteUrl = new URL(String(current.metadata.site_url || ''));
+          const token = String(current.metadata.catalog_token || '');
+          const expected = input.expected_stock_quantity;
+          if (siteUrl.protocol !== 'https:' || !token || !Number.isSafeInteger(expected)) return json({ error: 'Nie można bezpiecznie potwierdzić bieżącego stanu WooCommerce. Odśwież produkt.' }, 409);
+          const response = await fetch(new URL(`/wp-json/sellio/v1/products/${encodeURIComponent(productId)}/stock`, siteUrl), {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sellio-Catalog-Token': token },
+            body: JSON.stringify({ quantity: input.stock_quantity, expected_quantity: expected }), redirect: 'error', signal: AbortSignal.timeout(15_000),
+          });
+          const result = await response.json().catch(() => null);
+          if (response.status === 409) return json({ error: result?.message || 'Stan WooCommerce zmienił się. Odśwież produkt przed zapisem.', quantity: result?.data?.quantity ?? null }, 409);
+          if (!response.ok || result?.quantity !== input.stock_quantity) return json({ error: result?.message || 'WooCommerce nie potwierdził zapisu stanu.' }, response.status >= 400 && response.status < 500 ? response.status : 502);
+          existing.stock_quantity = result.quantity; existing.stock_status = result.stock_status;
+          await blobs.setJSON(`product:${productMatch[1]}:${productId}`, existing);
+        }
+        delete overrides.stock_quantity; delete overrides.stock_status;
+      }
       await blobs.setJSON(overrideKey, overrides);
       const product: Record<string, unknown> = { ...existing, ...overrides };
       let activityWarning: string | undefined;

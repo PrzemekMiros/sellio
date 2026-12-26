@@ -5,6 +5,7 @@ import type { MessageCommerceContext } from '../../src/lib/message-commerce-cont
 import { getStore } from './app-store.ts';
 import { appOrigin } from './app-origin.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { productSyncEnabled, productSyncMessage } from './product-sync.ts';
 
 const cookieName = '__Host-sellio-ebay-oauth';
 const legacyScopes = [
@@ -269,6 +270,40 @@ export class EbayOAuth {
     const token = await this.activeToken(userId);
     const read = () => this.readInventoryOffers(token, offset);
     return cached ? cachedOfferPage(this, JSON.stringify([userId, this.config.apiHost, digest(token), 'inventory', offset]), read) : read();
+  }
+  async syncInventoryQuantity(userId: string, sku: string, quantity: number) {
+    if (!await productSyncEnabled('ebay', userId)) throw new EbayError(productSyncMessage, 409);
+    if (!sku.trim() || sku.length > 100 || !Number.isSafeInteger(quantity) || quantity < 0) throw new EbayError('Nieprawidłowy SKU lub stan produktu.', 422);
+    const token = await this.activeToken(userId);
+    const getOffers = async (offset: number) => {
+      const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/offer?${new URLSearchParams({ sku, limit: '100', offset: String(offset) })}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(15_000),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(data?.offers)) throw new EbayError(`Nie udało się odczytać ofert eBay dla SKU ${sku}.`, response.status || 502);
+      if (!Number.isSafeInteger(data.total) || data.total < 0) throw new EbayError(`Niekompletna lista ofert eBay dla SKU ${sku}.`, 502);
+      return data as { offers: Array<{ offerId?: string; status?: string }>; total: number };
+    };
+    const offers: Array<{ offerId: string; availableQuantity: number }> = [];
+    let offset = 0;
+    while (true) {
+      const page = await getOffers(offset);
+      for (const offer of page.offers) if (offer.status === 'PUBLISHED' && typeof offer.offerId === 'string') offers.push({ offerId: offer.offerId, availableQuantity: quantity });
+      if (offset + page.offers.length >= page.total || page.offers.length === 0) break;
+      offset += page.offers.length;
+      if (offset > 2000) throw new EbayError(`Lista ofert eBay dla SKU ${sku} przekracza limit synchronizacji.`, 422);
+    }
+    if (!offers.length) return { updated: 0 };
+    const response = await this.fetcher(`${this.config.apiHost}/sell/inventory/v1/bulk_update_price_quantity`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ sku, shipToLocationAvailability: { quantity }, offers }] }),
+      redirect: 'error', signal: AbortSignal.timeout(20_000),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(result?.responses) || result.responses.some((row: any) => !Number.isSafeInteger(row.statusCode) || row.statusCode < 200 || row.statusCode >= 300 || row.errors?.length)) {
+      throw new EbayError(`eBay nie potwierdził aktualizacji stanu dla SKU ${sku}.`, response.status || 502);
+    }
+    return { updated: offers.length };
   }
   private async readInventoryOffers(token: string, offset: number) {
     const get = async (path: string) => {
